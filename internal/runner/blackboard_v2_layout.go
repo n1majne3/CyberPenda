@@ -59,7 +59,10 @@ func PrepareBlackboardV2TaskLayout(rootDir, taskID string, provider runtimeprofi
 		filepath.Join(taskID, "workdir", ".pentest"),
 	}
 	if provider == runtimeprofile.ProviderPi {
-		relatives = append(relatives, filepath.Join(taskID, "runtime-home", providerDir, "agent"))
+		relatives = append(relatives,
+			filepath.Join(taskID, "runtime-home", providerDir, "agent"),
+			filepath.Join(taskID, "runtime-home", providerDir, "agent", "extensions"),
+		)
 	}
 	for _, relative := range relatives {
 		if err := validateExistingBlackboardV2Directory(root, relative); err != nil {

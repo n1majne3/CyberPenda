@@ -15,6 +15,7 @@ import (
 	"pentest/internal/blackboardv2"
 	"pentest/internal/challengeworkflow"
 	"pentest/internal/credential"
+	"pentest/internal/execution"
 	"pentest/internal/fgs"
 	"pentest/internal/finishreadiness"
 	"pentest/internal/modelprovider"
@@ -110,6 +111,7 @@ type Server struct {
 	fgsWG                   sync.WaitGroup
 	challengeWorkflow       *challengeworkflow.Service
 	finishReadiness         *finishreadiness.Service
+	executions              *execution.Service
 	blackboardV2Continuity  *blackboardv2.ContinuityService
 	projectInterfaceGrants  *projectinterface.GrantStore
 	runtimeRoot             string
@@ -355,7 +357,13 @@ func newServer(config Config, openStore func(string) (*store.DB, error)) (*Serve
 	server.assets = asset.NewService(db, server.projects)
 	server.fgs = fgs.NewService(db)
 	server.challengeWorkflow = challengeworkflow.NewService(db, server.tasks)
+	server.executions = execution.NewService(db, server.containerCLI)
+	if _, err := server.executions.ReconcileInterrupted(context.Background()); err != nil {
+		_ = db.Close()
+		return nil, fmt.Errorf("reconcile interrupted execution handles: %w", err)
+	}
 	server.finishReadiness = finishreadiness.NewService(db, server.tasks)
+	server.finishReadiness.SetExecutionCounter(server.executions)
 	server.tasks.SetContinuationReconciler(server.blackboardV2)
 	server.blackboardV2Continuity = blackboardv2.NewContinuityService(db, server.blackboardV2, server.tasks, runtimeRoot)
 	if err := server.recoverBlackboardV2ContinuationFiles(context.Background()); err != nil {

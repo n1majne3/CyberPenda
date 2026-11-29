@@ -1,4 +1,4 @@
-.PHONY: dev ensure-web-deps build build-ui ensure-embed-stub install-git-hooks build-sandbox-image build-sandbox-smoke-image build-tsecbench-hosted-image smoke-tsecbench-hosted-image tsecbench-hosted-runtime-inventory build-tsecbench-hosted-bundle test test-ci test-ci-rest test-ci-windows test-backend test-concurrency smoke-sandbox-fgs smoke-runtime-tasks clean
+.PHONY: dev ensure-web-deps build build-ui ensure-embed-stub install-git-hooks build-sandbox-image build-sandbox-smoke-image build-tsecbench-hosted-image smoke-tsecbench-hosted-image tsecbench-hosted-runtime-inventory build-tsecbench-hosted-bundle test test-ci test-ci-rest test-ci-windows test-backend test-concurrency smoke-sandbox-fgs smoke-sandbox-executions smoke-runtime-tasks clean
 
 # Run the daemon and the Vite dev server together for local development.
 # The Vite proxy forwards /api and /health to the daemon on :8787.
@@ -57,6 +57,10 @@ build-sandbox-smoke-image:
 # Build the separate one-use TSecBench Hosted Image for its required platform.
 build-tsecbench-hosted-image:
 	docker buildx build --platform linux/amd64 --load -t $(TSECBENCH_HOSTED_IMAGE) -f docker/tsecbench-hosted/Dockerfile .
+
+# Exercise durable execution handles in a real Sandbox container without a model provider.
+smoke-sandbox-executions: build-sandbox-smoke-image ensure-embed-stub
+	PENTEST_SANDBOX_EXECUTION_SMOKE=1 PENTEST_SANDBOX_IMAGE=$(SANDBOX_SMOKE_IMAGE) go test ./internal/daemon -run TestSandboxExecutionHandlesLive -count=1
 
 # Exercise the built image without added capabilities, networking, or mounts.
 smoke-tsecbench-hosted-image:

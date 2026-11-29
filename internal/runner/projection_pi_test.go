@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"pentest/internal/credential"
@@ -53,6 +54,7 @@ func TestProjectPiConfigWritesModelsAndAuth(t *testing.T) {
 		GlobalModelProviderSnapshot: runner.CloneGlobalModelProviderSnapshot(nil),
 		Owner:                       owner.NewTaskContract("task-pi", "project-1", layout.Workdir),
 		Credentials:                 creds,
+		Sandbox:                     true,
 	})
 	if err != nil {
 		t.Fatalf("project config: %v", err)
@@ -97,6 +99,14 @@ func TestProjectPiConfigWritesModelsAndAuth(t *testing.T) {
 	}
 	if len(custom.Models) != 1 || custom.Models[0].ID != "claude-sonnet-4" {
 		t.Fatalf("unexpected models: %#v", custom.Models)
+	}
+
+	extensionRaw, err := os.ReadFile(filepath.Join(agentDir, "extensions", "cyberpenda-exec.ts"))
+	if err != nil {
+		t.Fatalf("read execution extension: %v", err)
+	}
+	if !strings.Contains(string(extensionRaw), "pentestctl") || !strings.Contains(string(extensionRaw), "createBashTool") {
+		t.Fatalf("execution extension does not route bash through pentestctl")
 	}
 
 	authRaw, err := os.ReadFile(authPath)
@@ -303,3 +313,33 @@ func TestProjectPiSettingsIgnoresHostSettings(t *testing.T) {
 // TestProjectPiConfigProjectsAllLaunchReadyGlobalProviders proves ADR 0015:
 // every launch-ready global Model Provider is projected into models.json and
 // auth.json for a Pi runtime. Drafts are skipped without blocking the launch.
+
+func TestProjectPiConfigOmitsExecutionExtensionWithoutContinuationProjection(t *testing.T) {
+	t.Setenv("ANTHROPIC_API_KEY", "sk-ant-test-key")
+	isolatePiHostHome(t)
+	db, err := store.Open(filepath.Join(t.TempDir(), "pentest.db"))
+	if err != nil {
+		t.Fatalf("open store: %v", err)
+	}
+	t.Cleanup(func() { _ = db.Close() })
+	root := t.TempDir()
+	layout, err := runner.PrepareTaskLayout(root, "task-pi-omitted", runtimeprofile.ProviderPi)
+	if err != nil {
+		t.Fatalf("prepare layout: %v", err)
+	}
+	profile := runtimeprofile.Profile{Provider: runtimeprofile.ProviderPi, Fields: runtimeprofile.Fields{Model: "claude-sonnet-4"}}
+	_, err = runner.ProjectRuntimeConfig(layout, profile, runner.ProjectionRequest{
+		BlackboardMode:              modeskill.ModeDisabled,
+		BlackboardProjection:        runner.BlackboardProjectionOmitted,
+		GlobalModelProviderSnapshot: runner.CloneGlobalModelProviderSnapshot(nil),
+		Owner:                       owner.NewTaskContract("task-pi-omitted", "project-1", layout.Workdir),
+		Credentials:                 credential.NewService(db),
+		Sandbox:                     true,
+	})
+	if err != nil {
+		t.Fatalf("project config: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(layout.ProviderHome, "agent", "extensions", "cyberpenda-exec.ts")); !os.IsNotExist(err) {
+		t.Fatalf("execution extension stat error = %v, want not exist", err)
+	}
+}

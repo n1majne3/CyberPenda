@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"time"
 
+	"pentest/internal/execution"
 	"pentest/internal/owner"
 	"pentest/internal/preflight"
 	"pentest/internal/projectinterface"
@@ -105,13 +106,16 @@ func (server *Server) stopSessionRuntime(sessionID string) error {
 	if active == nil && !bound && !harnessActive {
 		return nil
 	}
-	if server.sessionHarness != nil {
-		server.sessionHarness.Stop(sessionID)
-	}
 	server.cancelProviderTaskControls(sessionID)
 	deadline := time.Now().Add(server.runtimeStopTimeout)
 	stopContext, cancel := context.WithDeadline(context.Background(), deadline)
 	defer cancel()
+	if _, err := server.stopRuntimeExecutions(stopContext, execution.OwnerKindSession, sessionID); err != nil {
+		return executionCleanupError(err)
+	}
+	if server.sessionHarness != nil {
+		server.sessionHarness.Stop(sessionID)
+	}
 	if err := server.closeSessionProviderSessionForStop(stopContext, sessionID); err != nil && !errors.Is(err, runtime.ErrProviderSessionClosed) {
 		return err
 	}
