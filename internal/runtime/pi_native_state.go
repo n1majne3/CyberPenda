@@ -63,6 +63,8 @@ func (s *PiProviderSession) NativeRecoveryState(ctx context.Context) (PiNativeRe
 	if s == nil || s.transport == nil {
 		return PiNativeRecoveryState{}, fmt.Errorf("pi provider session transport is required")
 	}
+	s.nativeRecoveryMu.Lock()
+	defer s.nativeRecoveryMu.Unlock()
 	entriesResponse, err := s.transport.Send(ctx, SandboxBridgeRequest{ID: "native-recovery:entries", Method: "pi/get_entries", Params: json.RawMessage(`{}`)})
 	if err != nil {
 		return PiNativeRecoveryState{}, err

@@ -74,7 +74,9 @@ func (server *Server) applyPiNativeRecovery(ctx context.Context, ownerKind, owne
 	if !ok {
 		return launchGoal, nil
 	}
-	state, err := reporter.NativeRecoveryState(ctx)
+	queryCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	defer cancel()
+	state, err := reporter.NativeRecoveryState(queryCtx)
 	if err != nil {
 		return launchGoal, err
 	}
