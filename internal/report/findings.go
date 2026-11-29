@@ -118,10 +118,22 @@ func writeFindingFacts(output *strings.Builder, anchors []finding.FactAnchor) {
 
 func writeFindingSnapshotBlock(output *strings.Builder, value string) {
 	normalized := strings.ReplaceAll(strings.ReplaceAll(value, "\r\n", "\n"), "\r", "\n")
-	fence := "```"
-	for strings.Contains(normalized, fence) {
-		fence += "`"
+	longestRun, currentRun := 0, 0
+	for _, char := range normalized {
+		if char == '`' {
+			currentRun++
+			if currentRun > longestRun {
+				longestRun = currentRun
+			}
+		} else {
+			currentRun = 0
+		}
 	}
+	fenceLength := longestRun + 1
+	if fenceLength < 3 {
+		fenceLength = 3
+	}
+	fence := strings.Repeat("`", fenceLength)
 	output.WriteString(fence)
 	output.WriteString("\n")
 	output.WriteString(normalized)
