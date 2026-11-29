@@ -140,8 +140,12 @@ func listExchanges(ctx context.Context, q queryer, scopeColumn, scopeID string, 
 		}
 	}
 	if filter.BeforeCreatedAt != "" && filter.BeforeID != "" {
+		beforeCreatedAt := filter.BeforeCreatedAt
+		if parsed, err := parseStamp(beforeCreatedAt); err == nil {
+			beforeCreatedAt = stampTime(parsed)
+		}
 		where = append(where, "(created_at<? OR (created_at=? AND id<?))")
-		args = append(args, filter.BeforeCreatedAt, filter.BeforeCreatedAt, filter.BeforeID)
+		args = append(args, beforeCreatedAt, beforeCreatedAt, filter.BeforeID)
 	}
 	limit := filter.Limit
 	if limit <= 0 {

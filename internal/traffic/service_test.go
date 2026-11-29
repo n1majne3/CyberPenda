@@ -224,3 +224,36 @@ func TestEvidenceSnapshotIsDeterministicAndMasked(t *testing.T) {
 		t.Fatalf("snapshot masking/schema incorrect: %s", first)
 	}
 }
+
+func TestListPaginationNormalizesCursorOffset(t *testing.T) {
+	service, projects, db := newTestService(t)
+	projectID := createProject(t, projects)
+	older := validInput()
+	older.URL = "https://example.com/older"
+	olderResult, err := service.RecordProject(context.Background(), projectID, older, Origin{Kind: OriginOperator})
+	if err != nil {
+		t.Fatalf("record older: %v", err)
+	}
+	newer := validInput()
+	newer.URL = "https://example.com/newer"
+	newerResult, err := service.RecordProject(context.Background(), projectID, newer, Origin{Kind: OriginOperator})
+	if err != nil {
+		t.Fatalf("record newer: %v", err)
+	}
+	if _, err := db.Exec(`UPDATE traffic_exchanges SET created_at=? WHERE id=?`, "2026-01-02T03:04:04Z", olderResult.Exchange.ID); err != nil {
+		t.Fatalf("stamp older: %v", err)
+	}
+	if _, err := db.Exec(`UPDATE traffic_exchanges SET created_at=? WHERE id=?`, "2026-01-02T03:04:05Z", newerResult.Exchange.ID); err != nil {
+		t.Fatalf("stamp newer: %v", err)
+	}
+	items, err := service.ListProject(context.Background(), projectID, ListFilter{
+		BeforeCreatedAt: "2026-01-02T05:04:05+02:00",
+		BeforeID:        newerResult.Exchange.ID,
+	})
+	if err != nil {
+		t.Fatalf("list page: %v", err)
+	}
+	if len(items) != 1 || items[0].ID != olderResult.Exchange.ID {
+		t.Fatalf("wrong page: %#v", items)
+	}
+}
