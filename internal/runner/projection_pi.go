@@ -91,7 +91,7 @@ func projectPiConfig(layout Layout, profile runtimeprofile.Profile, req Projecti
 		authPreview = redactPiAuth(authDoc)
 	}
 
-	if req.Sandbox {
+	if req.Sandbox && req.BlackboardProjection != BlackboardProjectionOmitted {
 		executionExtensionPath := filepath.Join(agentDir, "extensions", "cyberpenda-exec.ts")
 		if err := writeOwnerOnlyFile(executionExtensionPath, piExecutionExtensionSource); err != nil {
 			return ConfigProjection{}, fmt.Errorf("write pi execution extension: %w", err)
