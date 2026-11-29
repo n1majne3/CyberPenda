@@ -17,6 +17,7 @@ import (
 	"pentest/internal/credential"
 	"pentest/internal/execution"
 	"pentest/internal/fgs"
+	"pentest/internal/finding"
 	"pentest/internal/finishreadiness"
 	"pentest/internal/modelprovider"
 	"pentest/internal/preflight"
@@ -90,6 +91,7 @@ type Server struct {
 	projects                *project.Service
 	scopeExpansions         *scopeexpansion.Service
 	assets                  *asset.Service
+	findings                *finding.Service
 	runtimePlugins          *runtimeplugin.Registry
 	runtimeExtensions       *runtimeextension.Registry
 	profiles                *runtimeprofile.Service
@@ -355,6 +357,7 @@ func newServer(config Config, openStore func(string) (*store.DB, error)) (*Serve
 	server.sessions.SetContinuationTerminalMarker(server.projectInterfaceGrants)
 	server.blackboardV2 = blackboardv2.NewServiceWithEvidence(db, blackboardv2.EvidenceConfig{ArtifactRoot: artifactRoot, RuntimeRoot: runtimeRoot})
 	server.assets = asset.NewService(db, server.projects)
+	server.findings = finding.NewService(db, server.projects)
 	server.fgs = fgs.NewService(db)
 	server.challengeWorkflow = challengeworkflow.NewService(db, server.tasks)
 	server.executions = execution.NewService(db, server.containerCLI)

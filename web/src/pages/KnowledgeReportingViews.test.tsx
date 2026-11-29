@@ -121,82 +121,35 @@ describe("knowledge and reporting views", () => {
     await waitFor(() => expect((screen.getByLabelText("Domains") as HTMLTextAreaElement).value).toContain("api.acme.test"));
   });
 
-  it("renders Findings from the v2 Snapshot with severity preserved per identity", async () => {
+  it("renders standalone Findings with detail and export controls", async () => {
     mockApi({
-      "/api/v2/projects/project-1/blackboard/snapshot": {
-        schema: "runtime-blackboard/v2",
-        semantics: "work is active; knowledge is current; history and details are available by key",
-        revision: 2,
-        work: {},
-        knowledge: {
-          findings: {
-            "finding:admin-exposed": {
-              version: 1,
-              status: "confirmed",
-              title: "Admin panel exposed",
-              target: "https://acme.test/admin",
-              severity: "high",
-              cvss_pending: false,
-            },
-            "finding:verbose": {
-              version: 1,
-              status: "unconfirmed",
-              title: "Verbose errors",
-              severity: "low",
-              cvss_pending: true,
-            },
-          },
-        },
-        relations: [],
-      },
+      "/api/projects/project-1/findings": { findings: [{
+        id: "finding-1", project_id: "project-1", title: "Admin panel exposed", status: "confirmed", severity: "high",
+        summary: "The admin panel is reachable without sufficient access control.", proof: "GET /admin returned 200.",
+        impact: "Administrative functions are exposed.", recommendation: "Require strong authentication.",
+        fact_anchors: [{ project_id: "project-1", finding_id: "finding-1", fact_key: "fact:admin", fact_version: 2, fact_summary: "Admin route responds", created_at: "2026-01-02T00:00:00Z" }],
+        assets: [{ project_id: "project-1", finding_id: "finding-1", asset_id: "asset-1", asset_type: "endpoint", asset_value: "https://acme.test/admin", created_at: "2026-01-02T00:00:00Z" }],
+        evidence: [{ project_id: "project-1", finding_id: "finding-1", id: "evidence:proof", artifact_type: "http_response", summary: "Admin response", artifact_ref: "traffic/1", snapshot: "HTTP/1.1 200 OK", created_at: "2026-01-02T00:00:00Z" }],
+        created_at: "2026-01-02T00:00:00Z", updated_at: "2026-01-02T00:00:00Z",
+      }] },
       "/api/projects/project-1": project,
     });
 
     renderRoute("/projects/project-1/findings", <FindingsPage />, "/projects/:projectId/findings");
 
-    expect(await screen.findByText("Confirmed (1)")).toHaveClass("tracking-tight");
-    expect(screen.getByText("Unconfirmed (1)")).toBeInTheDocument();
-    const findingLink = screen.getByRole("link", { name: /Admin panel exposed/i });
-    expect(findingLink).toHaveAttribute(
-      "href",
-      "/projects/project-1/blackboard/records/finding%3Aadmin-exposed",
-    );
-    expect(screen.getByText("high")).toBeInTheDocument();
-    expect(screen.getByText("low")).toBeInTheDocument();
-  });
+    expect(await screen.findByText("Admin panel exposed")).toBeInTheDocument();
+    expect(screen.getAllByText("confirmed").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("high").length).toBeGreaterThan(0);
+    expect(screen.getByRole("button", { name: /Export Markdown/i })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Export JSON/i })).toBeInTheDocument();
 
-  it("Findings row link uses Blackboard Key only", async () => {
-    mockApi({
-      "/api/v2/projects/project-1/blackboard/snapshot": {
-        schema: "runtime-blackboard/v2",
-        semantics: "work is active; knowledge is current; history and details are available by key",
-        revision: 1,
-        work: {},
-        knowledge: {
-          findings: {
-            "finding:sqli-login": {
-              version: 1,
-              status: "confirmed",
-              title: "SQL injection on login",
-              severity: "critical",
-              cvss_pending: false,
-            },
-          },
-        },
-        relations: [],
-      },
-      "/api/projects/project-1": project,
-    });
-
-    renderRoute("/projects/project-1/findings", <FindingsPage />, "/projects/:projectId/findings");
-
-    const link = await screen.findByRole("link", { name: /SQL injection on login/i });
-    expect(link).toHaveAttribute(
-      "href",
-      "/projects/project-1/blackboard/records/finding%3Asqli-login",
-    );
-    expect(link.getAttribute("href")).not.toContain("uuid");
-    expect(link.getAttribute("href")).not.toMatch(/node-/);
+    await userEvent.click(screen.getByRole("button", { name: /Admin panel exposed/i }));
+    expect(await screen.findByText("Finding detail")).toBeInTheDocument();
+    expect(screen.getByText("https://acme.test/admin")).toBeInTheDocument();
+    expect(screen.getByText("fact:admin · version 2")).toBeInTheDocument();
+    expect(screen.getByText("HTTP/1.1 200 OK")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^Markdown$/i })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^JSON$/i })).toBeInTheDocument();
   });
 
   it("renders Evidence from the v2 Snapshot by Blackboard Key", async () => {

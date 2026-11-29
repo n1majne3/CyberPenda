@@ -904,8 +904,16 @@ A narrative path that connects **Project Facts** and **Findings** into an explai
 _Avoid_: attack graph, exploit graph
 
 **Finding**:
-A reportable security issue with severity, proof, impact, recommendation, and status. Finding is the independent reporting layer beside FGS **Goal**, **Step**, and **Fact**, not an FGS node type.
+A reportable security issue with lifecycle status, severity, proof, impact, recommendation, linked FGS **Fact** anchors, linked Project **Assets**, and immutable evidence. Finding is the independent reporting layer beside FGS **Goal**, **Step**, and **Fact**, not an FGS node type.
 _Avoid_: vulnerability, vulnerability record, bug, FGS Fact
+
+**Finding Evidence Snapshot**:
+An immutable copy or artifact reference retained with one **Finding** at creation time. It supports deterministic reporting and does not depend on mutable Runtime workdir files.
+_Avoid_: live evidence, mutable proof file
+
+**Finding Report Export**:
+A deterministic Markdown or JSON rendering of Project **Findings** in stable lifecycle, severity, title, and ID order.
+_Avoid_: generated narrative, nondeterministic report
 
 **Finding Key**:
 A **Blackboard Key** used to update the same **Finding** over time.

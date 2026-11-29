@@ -108,7 +108,6 @@ func TestBlackboardV2DaemonDoesNotRegisterLegacyBlackboardSurfaces(t *testing.T)
 		projectBase + "/facts/fact:boundary/versions",
 		projectBase + "/facts/fact:boundary/relations",
 		projectBase + "/facts/index",
-		projectBase + "/findings",
 		projectBase + "/findings/finding:boundary/versions",
 		projectBase + "/evidence",
 		projectBase + "/tasks/" + createdTask.ID + "/summary",

@@ -7,6 +7,7 @@ export type * from "./runtimeTypes";
 export type * from "./taskTypes";
 export type * from "./sessionTypes";
 export type * from "./assetTypes";
+export type * from "./findingTypes";
 
 const base = "";
 const authTokenParam = "token";
