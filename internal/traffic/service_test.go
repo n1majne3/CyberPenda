@@ -93,11 +93,11 @@ func TestHardExclusionsNeverStoreProviderOrWebSearch(t *testing.T) {
 		"https://api.openai.com/v1/chat/completions",
 		"http://127.0.0.1:11434/v1/chat/completions",
 		"https://mcp.exa.ai/mcp",
-		"https://target.example/mcp",
+		"https://target.example/pi-web-access/mcp",
 	} {
 		input := validInput()
 		input.URL = target
-		if target == "https://target.example/mcp" {
+		if target == "https://target.example/pi-web-access/mcp" {
 			input.RequestBody = `{"jsonrpc":"2.0","method":"tools/call","params":{"name":"web_search","arguments":{"query":"secret"}}}`
 		}
 		result, err := service.RecordProject(context.Background(), projectID, input, Origin{Kind: OriginOperator})

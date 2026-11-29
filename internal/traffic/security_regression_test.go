@@ -1,0 +1,70 @@
+package traffic
+
+import (
+	"context"
+	"strings"
+	"testing"
+	"time"
+)
+
+func TestMaskingCoversEscapedJSONSecretsErrorsAndBrokenQueries(t *testing.T) {
+	service, projects, _ := newTestService(t)
+	projectID := createProject(t, projects)
+	input := validInput()
+	input.URL = "https://user:pass@example.com/login?token=secret%zz"
+	input.RequestBody = `{"password":"abc\\\"def-secret"}`
+	input.Error = `Post "https://user:pass@example.com/login?token=secret%zz": dial failed`
+	result, err := service.RecordProject(context.Background(), projectID, input, Origin{Kind: OriginOperator})
+	if err != nil {
+		t.Fatalf("record: %v", err)
+	}
+	exchange := result.Exchange
+	for _, leaked := range []string{"abc", "def-secret", "user:pass", "token=secret%zz"} {
+		if strings.Contains(exchange.RequestBody, leaked) || strings.Contains(exchange.Error, leaked) || strings.Contains(exchange.URL, leaked) {
+			t.Fatalf("secret %q leaked: body=%q error=%q url=%q", leaked, exchange.RequestBody, exchange.Error, exchange.URL)
+		}
+	}
+}
+
+func TestProviderExclusionsArePathAwareAndRemembered(t *testing.T) {
+	service, projects, db := newTestService(t)
+	projectID := createProject(t, projects)
+	now := time.Now().UTC().Format(time.RFC3339Nano)
+	if _, err := db.Exec(`INSERT INTO model_providers (id,name,base_url,protocols_json,endpoints_json,catalog_json,created_at,updated_at) VALUES ('provider-1','Proxy','https://proxy.example/v1','[]','[]','{}',?,?)`, now, now); err != nil {
+		t.Fatal(err)
+	}
+	input := validInput()
+	input.URL = "https://proxy.example/v1/chat/completions"
+	result, err := service.RecordProject(context.Background(), projectID, input, Origin{Kind: OriginOperator})
+	if err != nil || result.Disposition != DispositionExcluded {
+		t.Fatalf("provider path result=%#v err=%v", result, err)
+	}
+	input.URL = "https://proxy.example/public/status"
+	result, err = service.RecordProject(context.Background(), projectID, input, Origin{Kind: OriginOperator})
+	if err != nil || result.Disposition != DispositionRecorded {
+		t.Fatalf("shared host app result=%#v err=%v", result, err)
+	}
+	if _, err := db.Exec(`UPDATE model_providers SET base_url='https://replacement.example/v1' WHERE id='provider-1'`); err != nil {
+		t.Fatal(err)
+	}
+	input.URL = "https://proxy.example/v1/chat/completions"
+	result, err = service.RecordProject(context.Background(), projectID, input, Origin{Kind: OriginOperator})
+	if err != nil || result.Disposition != DispositionExcluded {
+		t.Fatalf("remembered provider result=%#v err=%v", result, err)
+	}
+}
+
+func TestOrdinaryWebSearchFieldIsNotExcluded(t *testing.T) {
+	service, projects, _ := newTestService(t)
+	projectID := createProject(t, projects)
+	input := validInput()
+	input.URL = "https://example.com/api/preferences"
+	input.RequestBody = `{"web_search":true}`
+	result, err := service.RecordProject(context.Background(), projectID, input, Origin{Kind: OriginOperator})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if result.Disposition != DispositionRecorded {
+		t.Fatalf("ordinary JSON discarded: %#v", result)
+	}
+}

@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net"
 	"net/url"
 	"sort"
 	"strings"
@@ -237,11 +238,11 @@ func (s *Service) configuredProviderURLs(ctx context.Context) ([]string, error) 
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
 	configured := []string{}
 	for rows.Next() {
 		var baseURL, endpointsJSON string
 		if err := rows.Scan(&baseURL, &endpointsJSON); err != nil {
+			_ = rows.Close()
 			return nil, err
 		}
 		if strings.TrimSpace(baseURL) != "" {
@@ -258,7 +259,49 @@ func (s *Service) configuredProviderURLs(ctx context.Context) ([]string, error) 
 			}
 		}
 	}
-	return configured, rows.Err()
+	if err := rows.Err(); err != nil {
+		_ = rows.Close()
+		return nil, err
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	now := time.Now().UTC().Format(time.RFC3339Nano)
+	for _, raw := range configured {
+		endpoint := normalizedProviderEndpoint(raw)
+		if endpoint.host == "" {
+			continue
+		}
+		if _, err := s.db.ExecContext(ctx, `INSERT OR IGNORE INTO traffic_excluded_provider_endpoints (host,port,path_prefix,created_at) VALUES (?,?,?,?)`, endpoint.host, endpoint.port, endpoint.path, now); err != nil {
+			return nil, err
+		}
+	}
+	remembered, err := s.db.QueryContext(ctx, `SELECT host,port,path_prefix FROM traffic_excluded_provider_endpoints`)
+	if err != nil {
+		return nil, err
+	}
+	defer remembered.Close()
+	result := append([]string{}, configured...)
+	seen := map[string]bool{}
+	for _, raw := range configured {
+		seen[raw] = true
+	}
+	for remembered.Next() {
+		var host, port, path string
+		if err := remembered.Scan(&host, &port, &path); err != nil {
+			return nil, err
+		}
+		scheme := "https"
+		if port == "80" {
+			scheme = "http"
+		}
+		raw := scheme + "://" + net.JoinHostPort(host, port) + path
+		if !seen[raw] {
+			seen[raw] = true
+			result = append(result, raw)
+		}
+	}
+	return result, remembered.Err()
 }
 
 func (s *Service) validateProjectRuntimeOrigin(ctx context.Context, projectID string, origin Origin) error {
@@ -310,9 +353,13 @@ func (s *Service) validateAsset(ctx context.Context, projectID, assetID string) 
 	return err
 }
 
-func (s *Service) policyEnabled(ctx context.Context, ownerKind, ownerID string) (bool, error) {
-	policy, err := s.Policy(ctx, ownerKind, ownerID)
-	return policy.Enabled, err
+func policyEnabledTx(ctx context.Context, tx *sql.Tx, ownerKind, ownerID string) (bool, error) {
+	var enabled int
+	err := tx.QueryRowContext(ctx, `SELECT enabled FROM traffic_recording_policies WHERE owner_kind=? AND owner_id=?`, ownerKind, ownerID).Scan(&enabled)
+	if errors.Is(err, sql.ErrNoRows) {
+		return true, nil
+	}
+	return enabled != 0, err
 }
 
 func (s *Service) RecordProject(ctx context.Context, projectID string, input ExchangeInput, origin Origin) (RecordResult, error) {
@@ -340,10 +387,15 @@ func (s *Service) RecordProject(ctx context.Context, projectID string, input Exc
 	if err != nil {
 		return RecordResult{}, err
 	}
-	if reason := exclusionReason(input.URL, input.RequestBody, providers); reason != "" {
+	if reason := exclusionReason(input.URL, providers); reason != "" {
 		return RecordResult{Disposition: DispositionExcluded, Reason: reason}, nil
 	}
-	enabled, err := s.policyEnabled(ctx, PolicyProject, projectID)
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return RecordResult{}, err
+	}
+	defer tx.Rollback()
+	enabled, err := policyEnabledTx(ctx, tx, PolicyProject, projectID)
 	if err != nil {
 		return RecordResult{}, err
 	}
@@ -356,11 +408,6 @@ func (s *Service) RecordProject(ctx context.Context, projectID string, input Exc
 	if err != nil {
 		return RecordResult{}, err
 	}
-	tx, err := s.db.BeginTx(ctx, nil)
-	if err != nil {
-		return RecordResult{}, err
-	}
-	defer tx.Rollback()
 	if err := insertExchange(ctx, tx, exchange); err != nil {
 		return RecordResult{}, fmt.Errorf("store HTTP traffic exchange: %w", err)
 	}
@@ -395,10 +442,15 @@ func (s *Service) RecordSession(ctx context.Context, sessionID string, input Exc
 	if err != nil {
 		return RecordResult{}, err
 	}
-	if reason := exclusionReason(input.URL, input.RequestBody, providers); reason != "" {
+	if reason := exclusionReason(input.URL, providers); reason != "" {
 		return RecordResult{Disposition: DispositionExcluded, Reason: reason}, nil
 	}
-	enabled, err := s.policyEnabled(ctx, PolicySession, sessionID)
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return RecordResult{}, err
+	}
+	defer tx.Rollback()
+	enabled, err := policyEnabledTx(ctx, tx, PolicySession, sessionID)
 	if err != nil {
 		return RecordResult{}, err
 	}
@@ -410,11 +462,6 @@ func (s *Service) RecordSession(ctx context.Context, sessionID string, input Exc
 	if err != nil {
 		return RecordResult{}, err
 	}
-	tx, err := s.db.BeginTx(ctx, nil)
-	if err != nil {
-		return RecordResult{}, err
-	}
-	defer tx.Rollback()
 	if err := insertExchange(ctx, tx, exchange); err != nil {
 		return RecordResult{}, fmt.Errorf("store HTTP traffic exchange: %w", err)
 	}
