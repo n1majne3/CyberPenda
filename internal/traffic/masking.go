@@ -9,9 +9,6 @@ import (
 
 const redactedValue = "[redacted]"
 
-// Masker is the pluggable local masking hook. Implementations must run on the
-// local host and must not send exchange content to a remote service. The
-// service always applies the safe default first; a hook can only add masking.
 type Masker interface {
 	MaskExchange(input ExchangeInput) (ExchangeInput, []string)
 }

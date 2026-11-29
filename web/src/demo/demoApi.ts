@@ -403,7 +403,7 @@ const readRoutes: Array<[RegExp, unknown | ((path: string) => unknown)]> = [
   [new RegExp(`^/api/projects/${PROJECT_ID}/scope-expansions$`), { expansions: [] }],
   [new RegExp(`^/api/projects/${PROJECT_ID}/assets$`), { assets: demoAssets }],
   [new RegExp(`^/api/projects/${PROJECT_ID}/assets/coverage$`), demoAssetCoverage],
-  [new RegExp(`^/api/projects/${PROJECT_ID}/traffic/exchanges(?:\?.*)?$`), { exchanges: [demoTrafficExchange] }],
+  [new RegExp(`^/api/projects/${PROJECT_ID}/traffic/exchanges(?:\\?.*)?$`), { exchanges: [demoTrafficExchange] }],
   [new RegExp(`^/api/projects/${PROJECT_ID}/traffic/policy$`), demoTrafficPolicy],
   [new RegExp(`^/api/projects/${PROJECT_ID}/dashboard$`), {
     project_id: PROJECT_ID,

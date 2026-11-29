@@ -1,5 +1,3 @@
-// Package traffic owns durable HTTP exchange evidence, its local masking
-// boundary, hard recording exclusions, and Project or Session recording policy.
 package traffic
 
 import (

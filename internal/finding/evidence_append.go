@@ -8,9 +8,6 @@ import (
 	"time"
 )
 
-// AppendEvidence atomically adds one immutable Evidence item to a Finding.
-// The read and replacement stay inside the Finding write lock so concurrent
-// append operations cannot discard each other's evidence.
 func (s *Service) AppendEvidence(ctx context.Context, projectID, findingID string, input EvidenceInput, origin Origin) (Finding, error) {
 	if err := s.prepareWrite(ctx, projectID, origin); err != nil {
 		return Finding{}, err
