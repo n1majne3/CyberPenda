@@ -228,7 +228,18 @@ func (s *Service) Update(ctx context.Context, projectID, findingID string, patch
 	if err := s.prepareWrite(ctx, projectID, origin); err != nil {
 		return Finding{}, err
 	}
-	existing, err := s.Get(ctx, projectID, findingID)
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return Finding{}, err
+	}
+	defer tx.Rollback()
+	if _, err := tx.ExecContext(ctx, `UPDATE project_findings SET updated_at=updated_at WHERE project_id=? AND id=?`, projectID, findingID); err != nil {
+		return Finding{}, fmt.Errorf("lock Finding update: %w", err)
+	}
+	existing, err := readFinding(ctx, tx, projectID, findingID)
+	if errors.Is(err, sql.ErrNoRows) {
+		return Finding{}, ErrNotFound
+	}
 	if err != nil {
 		return Finding{}, err
 	}
@@ -270,11 +281,6 @@ func (s *Service) Update(ctx context.Context, projectID, findingID string, patch
 			return Finding{}, ErrImmutableEvidence
 		}
 	}
-	tx, err := s.db.BeginTx(ctx, nil)
-	if err != nil {
-		return Finding{}, err
-	}
-	defer tx.Rollback()
 	anchors, err := s.buildFactAnchors(ctx, tx, projectID, findingID, factKeys, now)
 	if err != nil {
 		return Finding{}, err

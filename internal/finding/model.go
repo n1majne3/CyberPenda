@@ -1,6 +1,3 @@
-// Package finding owns the Project-scoped Finding report layer. Findings are
-// durable reporting records and are separate from FGS Goal, Step, and Fact
-// exploration state.
 package finding
 
 import (
