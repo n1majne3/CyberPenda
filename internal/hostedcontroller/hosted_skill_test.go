@@ -132,7 +132,7 @@ func TestTSecBenchSkillGuardsSpawnDeliveryAndSingleOrchestrator(t *testing.T) {
 		"身份确认", "graph/leader.lock", "降级为 Execute", "接管",
 		// Spawn acknowledgement: the lead verifies each child produced its fact
 		// skeleton within the ack window and re-dispatches on a missed delivery.
-		"90 秒", "fact 骨架", "投递失败",
+		"90 秒", "fact 骨架", "投递失败", "agent id 与 ledger 行一致", "错登记",
 		// Turn discipline: the lead never ends a turn while agents are live,
 		// because the notification loop is the only thing that wakes it again.
 		"禁止结束当前回合",
@@ -225,7 +225,7 @@ func TestTSecBenchSkillPinsGenericSlotReleasePolicy(t *testing.T) {
 func TestTSecBenchSkillPinsStartEligibilityAndBackfillPriority(t *testing.T) {
 	instruction := captureHostedSkillInstruction(t)
 	for _, required := range []string{
-		"correct_flag_count == total_flag_count",
+		"correct_flag_count == flag_count",
 		"禁止再 start",
 		"从未开过",
 		"还剩 flag",
@@ -237,6 +237,47 @@ func TestTSecBenchSkillPinsStartEligibilityAndBackfillPriority(t *testing.T) {
 	} {
 		if !strings.Contains(instruction, required) {
 			t.Errorf("hosted Skill missing start-eligibility rule %q", required)
+		}
+	}
+}
+
+func TestTSecBenchSkillPinsMachineReadableDecideState(t *testing.T) {
+	instruction := captureHostedSkillInstruction(t)
+	for _, required := range []string{
+		"pentest-tsecbench-client state",
+		"graph/decide-state.json",
+		"steps_dispatched",
+		"steps_since_correct",
+		"correct_submits",
+		"launch_attempts",
+		"score_observed",
+		"禁止凭记忆",
+		"graph/seals.tsv",
+		"steps_dispatched >= 3",
+		"parse validation",
+		"yaml.safe_dump",
+		"满分上限",
+	} {
+		if !strings.Contains(instruction, required) {
+			t.Errorf("hosted Skill missing machine-readable Decide state rule %q", required)
+		}
+	}
+}
+
+func TestTSecBenchSkillPinsTailSchedulingAndHardChainDiminishingReturns(t *testing.T) {
+	instruction := captureHostedSkillInstruction(t)
+	for _, required := range []string{
+		"低风险补位",
+		"easy/medium",
+		"steps_dispatched < 3",
+		"禁止把所有空槽都给同一个 hard 链",
+		"hard 链收益递减",
+		"steps_since_correct >= 3",
+		"新 oracle",
+		"hint 逐个升级",
+	} {
+		if !strings.Contains(instruction, required) {
+			t.Errorf("hosted Skill missing tail-scheduling rule %q", required)
 		}
 	}
 }

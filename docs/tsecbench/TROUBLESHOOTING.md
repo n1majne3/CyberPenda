@@ -101,15 +101,21 @@ resume, or perform Task Finish.
 
 After a live Runtime has started, Transcript, stdout, observe, and later Task
 status errors stay on standard error. The Controller keeps the Runtime until
-TSecBench terminates the container. Read standard error for operational
-diagnostics and standard output for the JSONL Hosted Transcript Stream.
+TSecBench terminates the container. If the Runtime stops, the Controller tries
+the native Task Resume operation at most two times. If the Runtime stays live
+but idle, the Controller sends the continue directive at most two times. Read
+standard error for these recovery diagnostics and standard output for the
+JSONL Hosted Transcript Stream.
 
 ## Challenge Platform API behavior changes
 
 The Hosted-adapted `ctf-orchestrator` uses the Hosted Challenge Client for the
 known `/openapi/v1` list, start, hint, submit, close, and abandon operations.
-The Runtime inspects unexpected responses and decides if a compatible request
-or retry is useful. The Controller does not apply an API retry policy.
+Its `state` operation is a local composite report: it performs `list` and then
+merges local FGS files. Invalid local state produces explicit warnings instead
+of silent zero counts. It does not add a platform mutation. The Runtime
+inspects unexpected responses and decides if a compatible request or retry is
+useful. The Controller does not apply an API retry policy.
 
 ## Local Mode cannot reach a challenge
 

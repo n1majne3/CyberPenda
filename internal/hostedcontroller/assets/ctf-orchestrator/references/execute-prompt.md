@@ -40,7 +40,7 @@ fact 编号与文件名、提交命令原文、环境）。
    printf '%s' "$flag" | pentest-tsecbench-client submit "{code}"
    核对结果，并把**提交返回的 JSON 原文回写 fact**
    （correct/awarded/cumulative_score/correct_flag_count——平台对账兜底依据）。
-   多 flag 目标逐枚提交。严禁调用 list/start/hint/close/abandon；这些操作只由 Decide 执行。
+   多 flag 目标逐枚提交。严禁调用 list/state/start/hint/close/abandon；这些操作只由 Decide 执行。
 4. 长任务（爆破/隧道/监听）一律 tmux 后台：会话名 step{XXX}-{主题}，
    启动并确认存活后在 {$WS}/graph/tmux-registry.md 追加一行登记，不要原地等待结果。
 5. 只连接本 step 的目标地址，严禁扫描其他 IP（同网段常有其他目标在并行）。
@@ -57,7 +57,7 @@ fact 编号与文件名、提交命令原文、环境）。
 - [ ] step 足够小（≤15 分钟可完成一轮试探）
 - [ ] 互斥范围写明（同资源其他 agent 在做什么）
 - [ ] fact 编号 NNN 已分配且不冲突
-- [ ] ledger.tsv 已追加（code, agent_id, budget, hard_stop = now + N*60）
+- [ ] ledger.tsv 已用 spawn 返回的 agent id 逐字追加（code, agent_id, budget, hard_stop = now + N*60）；90 秒复查时核对 agent id 与 ledger 行一致，错登记立即纠正/重派
 - [ ] 不贴长方法论清单——方法论由 agent 按需用 `pentest-knowledge-lookup` 自取，探索知识由它在轮内沉淀进图
 
 ## 补刀派发（换角度/续命/疑似坏实例重开）

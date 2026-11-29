@@ -142,9 +142,20 @@ full-size dictionaries stay excluded to keep the delivery bundle below the
 
 The Hosted daemon publishes only the Hosted-adapted `ctf-orchestrator` Skill.
 The Task runs with Blackboard disabled and uses the orchestrator FGS as its only
-agent-managed semantic state. The Decide process owns list, start, hint, close,
-and abandon. Execute agents may submit a candidate through the Hosted Challenge
-Client, but they do not change the challenge lifecycle.
+agent-managed semantic state. The Decide process owns list, state, start, hint,
+close, and abandon. Execute agents may submit a candidate through the Hosted
+Challenge Client, but they do not change the challenge lifecycle.
+
+`pentest-tsecbench-client state` is the machine-readable Decide State. It
+combines the platform list with local FGS evidence and reports Challenge,
+flag, step, launch, active-agent, seal, and observed-score counts. The observed
+score sums the maximum per-Challenge `cumulative_score` values retained in
+submit receipts; the platform `total_score` field is a maximum, not observed
+score. Decide must use that
+output instead of estimating these counts from conversation memory.
+The Hosted scheduling policy uses it as a tail fallback guard: low-step or
+easy/medium unfinished Challenges keep one slot eligible before Decide commits
+every free slot to hard exploitation chains.
 
 The Skill guards against Codex spawn-message delivery failures
 (ADR 0034). Every session confirms the `graph/leader.lock` heartbeat before it
@@ -160,9 +171,12 @@ Decide. The real-Codex acceptance test
 acknowledgement loop against each image build's Codex CLI.
 
 The container standard output is a sequence-ordered JSONL Hosted Transcript
-Stream. Operational logs use standard error. TSecBench owns the formal score
-and completion state. The container-local Project, Task, FGS, Evidence,
-database, and logs are diagnostic state only.
+Stream. Operational logs use standard error. After a live Runtime starts, the
+Hosted Controller watches Runtime liveness. It tries native Task Resume at most
+two times after a Runtime stop, and sends a continue directive at most two times
+when the Runtime stays live but idle. TSecBench owns the formal score and
+completion state. The container-local Project, Task, FGS, Evidence, database,
+and logs are diagnostic state only.
 
 ## Local Mode validation
 
