@@ -95,15 +95,6 @@ var baselineCoreStatements = []string{
 	ended_at TEXT NOT NULL DEFAULT '', runtime_config_version_id TEXT, blackboard_reconciliation_status TEXT NOT NULL DEFAULT '', blackboard_reconciliation_mutation_id TEXT NOT NULL DEFAULT '', blackboard_reconciled_at TEXT NOT NULL DEFAULT '',
 	UNIQUE (task_id, number)
 )`,
-	`CREATE TABLE runtime_continuation_native_states (
-	continuation_id TEXT PRIMARY KEY,
-	owner_kind TEXT NOT NULL CHECK (owner_kind IN ('task','session')),
-	owner_id TEXT NOT NULL,
-	provider TEXT NOT NULL,
-	state_json TEXT NOT NULL,
-	captured_at TEXT NOT NULL,
-	updated_at TEXT NOT NULL
-)`,
 	`CREATE TABLE task_events (
 	id TEXT PRIMARY KEY,
 	task_id TEXT NOT NULL,
