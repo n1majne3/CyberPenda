@@ -38,3 +38,30 @@ func TestModelProviderEditsKeepTrafficExcluded(t *testing.T) {
 		t.Fatalf("old provider traffic stored: %#v", decoded)
 	}
 }
+
+func TestAnthropicBackfilledProviderEditKeepsTrafficExcluded(t *testing.T) {
+	server := newAssetHTTPServer(t)
+	projectID := createAssetHTTPProject(t, server, "Traffic")
+	response, decoded := assetRequest(t, server, http.MethodPost, "/api/model-providers", map[string]any{
+		"name":      "Anthropic Provider",
+		"base_url":  "https://provider.example/api/v1",
+		"protocols": []string{"anthropic_messages"},
+		"catalog":   map[string]any{"manual": []string{"model"}, "default_model": "model"},
+	})
+	if response.Code != http.StatusCreated {
+		t.Fatalf("create provider: %d %#v", response.Code, decoded)
+	}
+	providerID, _ := decoded["id"].(string)
+	response, decoded = assetRequest(t, server, http.MethodPatch, "/api/model-providers/"+providerID, map[string]any{
+		"endpoints": []map[string]any{{"protocol": "anthropic_messages", "base_url": "https://replacement.example/api"}},
+	})
+	if response.Code != http.StatusOK {
+		t.Fatalf("patch provider: %d %#v", response.Code, decoded)
+	}
+	response, decoded = assetRequest(t, server, http.MethodPost, "/api/projects/"+projectID+"/traffic/exchanges", map[string]any{
+		"method": "POST", "url": "https://provider.example/api/messages", "response_status": 200,
+	})
+	if response.Code != http.StatusOK || decoded["disposition"] != "excluded" || decoded["reason"] != "model_provider" {
+		t.Fatalf("old backfilled provider traffic: %d %#v", response.Code, decoded)
+	}
+}
