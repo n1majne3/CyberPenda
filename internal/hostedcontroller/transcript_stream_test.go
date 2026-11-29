@@ -391,7 +391,7 @@ func newTranscriptHTTPApp(handler http.Handler) *hostedcontroller.HTTPApp {
 func newTranscriptHTTPAppWithDiagnostics(handler http.Handler, diagnostics io.Writer) *hostedcontroller.HTTPApp {
 	return hostedcontroller.NewHTTPApp(hostedcontroller.HTTPAppConfig{
 		BaseURL: "http://hosted.test", Client: transcriptHTTPClient(handler), PollPeriod: time.Millisecond,
-		Diagnostics: diagnostics,
+		IdleRecoveryAfter: time.Millisecond, Diagnostics: diagnostics,
 	})
 }
 
