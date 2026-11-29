@@ -113,6 +113,11 @@ func parseTrafficFilter(response http.ResponseWriter, request *http.Request) (tr
 	filter := traffic.ListFilter{
 		Query: request.URL.Query().Get("q"), Method: request.URL.Query().Get("method"),
 		OwnerKind: request.URL.Query().Get("owner_kind"), AssetID: request.URL.Query().Get("asset_id"),
+		BeforeCreatedAt: request.URL.Query().Get("before_created_at"), BeforeID: request.URL.Query().Get("before_id"),
+	}
+	if (filter.BeforeCreatedAt == "") != (filter.BeforeID == "") {
+		writeError(response, http.StatusBadRequest, "before_created_at and before_id are required together")
+		return filter, false
 	}
 	for _, item := range []struct {
 		name   string
@@ -312,17 +317,6 @@ func (server *Server) handlePutTrafficPolicyV2(response http.ResponseWriter, req
 	server.putTrafficPolicy(response, request, traffic.PolicyProject, principal.projectID)
 }
 
-func findingEvidenceInputs(items []finding.Evidence) []finding.EvidenceInput {
-	inputs := make([]finding.EvidenceInput, 0, len(items)+1)
-	for _, item := range items {
-		inputs = append(inputs, finding.EvidenceInput{
-			ID: item.ID, ArtifactType: item.ArtifactType, Summary: item.Summary, MediaType: item.MediaType,
-			ArtifactRef: item.ArtifactRef, SHA256: item.SHA256, Size: item.Size, CapturedAt: item.CapturedAt, Snapshot: item.Snapshot,
-		})
-	}
-	return inputs
-}
-
 func trafficFindingOrigin(origin traffic.Origin) finding.Origin {
 	if origin.Kind == traffic.OriginRuntime {
 		return finding.Origin{Kind: finding.OriginRuntime, ActorID: origin.ActorID, TaskID: origin.TaskID, ContinuationID: origin.ContinuationID}
@@ -343,11 +337,6 @@ func (server *Server) linkTrafficEvidence(response http.ResponseWriter, request 
 		writeTrafficError(response, err)
 		return
 	}
-	item, err := server.findings.Get(request.Context(), projectID, strings.TrimSpace(input.FindingID))
-	if err != nil {
-		writeFindingError(response, err)
-		return
-	}
 	snapshot, digest, size, err := traffic.RenderEvidenceSnapshot(exchange)
 	if err != nil {
 		writeTrafficError(response, err)
@@ -357,13 +346,12 @@ func (server *Server) linkTrafficEvidence(response http.ResponseWriter, request 
 	if summary == "" {
 		summary = fmt.Sprintf("HTTP %s %s returned %d", exchange.Method, exchange.Host, exchange.ResponseStatus)
 	}
-	evidence := findingEvidenceInputs(item.Evidence)
-	evidence = append(evidence, finding.EvidenceInput{
+	evidence := finding.EvidenceInput{
 		ID: "traffic-" + exchange.ID, ArtifactType: traffic.EvidenceArtifactType, Summary: summary, MediaType: "application/json",
 		ArtifactRef: "traffic://projects/" + projectID + "/exchanges/" + exchange.ID,
 		SHA256:      digest, Size: size, CapturedAt: exchange.CreatedAt.UTC().Format("2006-01-02T15:04:05.000000000Z"), Snapshot: snapshot,
-	})
-	updated, err := server.findings.Update(request.Context(), projectID, item.ID, finding.Patch{Evidence: &evidence}, trafficFindingOrigin(origin))
+	}
+	updated, err := server.findings.AppendEvidence(request.Context(), projectID, strings.TrimSpace(input.FindingID), evidence, trafficFindingOrigin(origin))
 	if err != nil {
 		writeFindingError(response, err)
 		return
