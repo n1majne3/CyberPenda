@@ -2,6 +2,7 @@ package traffic
 
 import (
 	"context"
+	"encoding/json"
 	"strings"
 	"testing"
 	"time"
@@ -83,5 +84,27 @@ func TestMaskingCoversCamelCaseSecretNames(t *testing.T) {
 		if strings.Contains(result.Exchange.RequestBody, leaked) || strings.Contains(result.Exchange.ResponseBody, leaked) {
 			t.Fatalf("secret %q leaked: request=%q response=%q", leaked, result.Exchange.RequestBody, result.Exchange.ResponseBody)
 		}
+	}
+}
+
+func TestFormMaskingKeepsJSONValidAndMasksBearerValues(t *testing.T) {
+	service, projects, _ := newTestService(t)
+	projectID := createProject(t, projects)
+	input := validInput()
+	input.RequestBody = `accessToken=Bearer abcdef123456789`
+	input.ResponseBody = `{"note":"accessToken: expired"}`
+	result, err := service.RecordProject(context.Background(), projectID, input, Origin{Kind: OriginOperator})
+	if err != nil {
+		t.Fatalf("record: %v", err)
+	}
+	if strings.Contains(result.Exchange.RequestBody, "abcdef123456789") {
+		t.Fatalf("bearer credential leaked: %q", result.Exchange.RequestBody)
+	}
+	if strings.Contains(result.Exchange.ResponseBody, "expired") {
+		t.Fatalf("form secret leaked: %q", result.Exchange.ResponseBody)
+	}
+	var decoded map[string]string
+	if err := json.Unmarshal([]byte(result.Exchange.ResponseBody), &decoded); err != nil || decoded["note"] == "" {
+		t.Fatalf("masked JSON invalid: body=%q err=%v decoded=%#v", result.Exchange.ResponseBody, err, decoded)
 	}
 }
