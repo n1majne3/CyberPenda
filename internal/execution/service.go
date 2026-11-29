@@ -60,6 +60,7 @@ func (DockerSupervisorLauncher) Launch(ctx context.Context, containerCLI, contai
 }
 
 type Service struct {
+	lifecycleMu  sync.Mutex
 	db           *store.DB
 	containerCLI string
 	launcher     SupervisorLauncher
@@ -101,6 +102,8 @@ func (s *Service) Create(ctx context.Context, ownerKind, ownerID, continuationID
 	if strings.TrimSpace(continuationID) == "" {
 		return Record{}, errInvalid("continuation_id is required")
 	}
+	s.lifecycleMu.Lock()
+	defer s.lifecycleMu.Unlock()
 	if existing, found, err := findByIdempotencyKey(ctx, s.db, ownerKind, ownerID, continuationID, input.IdempotencyKey); err != nil {
 		return Record{}, err
 	} else if found {
@@ -251,12 +254,15 @@ func (s *Service) StopOwner(ctx context.Context, ownerKind, ownerID string) ([]C
 	if len(continuationIDs) == 0 {
 		return []CleanupReport{}, nil
 	}
+	s.lifecycleMu.Lock()
 	for _, continuationID := range continuationIDs {
 		if err := sealContinuation(ctx, s.db, ownerKind, ownerID, continuationID); err != nil {
+			s.lifecycleMu.Unlock()
 			return nil, err
 		}
 	}
 	active, err = activeRecordsForOwner(ctx, s.db, ownerKind, ownerID)
+	s.lifecycleMu.Unlock()
 	if err != nil {
 		return nil, err
 	}
