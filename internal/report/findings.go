@@ -116,6 +116,22 @@ func writeFindingFacts(output *strings.Builder, anchors []finding.FactAnchor) {
 	}
 }
 
+func writeFindingSnapshotBlock(output *strings.Builder, value string) {
+	normalized := strings.ReplaceAll(strings.ReplaceAll(value, "\r\n", "\n"), "\r", "\n")
+	fence := "```"
+	for strings.Contains(normalized, fence) {
+		fence += "`"
+	}
+	output.WriteString(fence)
+	output.WriteString("\n")
+	output.WriteString(normalized)
+	if !strings.HasSuffix(normalized, "\n") {
+		output.WriteString("\n")
+	}
+	output.WriteString(fence)
+	output.WriteString("\n")
+}
+
 func writeFindingEvidence(output *strings.Builder, evidence []finding.Evidence) {
 	if len(evidence) == 0 {
 		return
@@ -146,7 +162,7 @@ func writeFindingEvidence(output *strings.Builder, evidence []finding.Evidence) 
 		}
 		if item.Snapshot != "" {
 			output.WriteString("  - Snapshot:\n\n")
-			writeV2LiteralBlock(output, item.Snapshot)
+			writeFindingSnapshotBlock(output, item.Snapshot)
 		}
 	}
 }
