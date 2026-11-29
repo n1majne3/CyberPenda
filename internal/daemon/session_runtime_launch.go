@@ -152,6 +152,12 @@ func (server *Server) startPreparedSessionRuntimeForBlackboardProjection(ctx con
 			server.failSessionProviderLaunch(found.ID, continuation.ID, err)
 			return continuation, err
 		}
+		plan.LaunchGoal, err = server.applyPiNativeRecovery(ctx, "session", found.ID, continuation.ID, string(profile.Provider), binding.Session, plan.LaunchGoal)
+		if err != nil {
+			_ = server.closeSessionProviderSession(found.ID)
+			server.failSessionProviderLaunch(found.ID, continuation.ID, err)
+			return continuation, err
+		}
 		if adapter, ok := binding.Adapter.(*runtime.ProviderSessionRunAdapter); ok {
 			adapter.SetInitialTurnSelection(plan.Selection)
 		}

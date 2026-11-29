@@ -1,6 +1,7 @@
 package task
 
 import (
+	"encoding/json"
 	"errors"
 	"time"
 
@@ -34,6 +35,7 @@ type TaskContinuation struct {
 	ContainerID                        string               `json:"container_id,omitempty"`
 	NativeSessionID                    string               `json:"native_session_id,omitempty"`
 	NativeSessionPath                  string               `json:"native_session_path,omitempty"`
+	NativeRecovery                     json.RawMessage      `json:"native_recovery,omitempty"`
 	StartedAt                          time.Time            `json:"started_at"`
 	UpdatedAt                          time.Time            `json:"updated_at"`
 	EndedAt                            *time.Time           `json:"ended_at,omitempty"`

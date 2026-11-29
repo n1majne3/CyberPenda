@@ -305,6 +305,14 @@ func (server *Server) launchTaskInBackground(created task.Task, plan taskLaunchP
 			server.failProviderSessionLaunch(created.ID, continuation.ID, redactedErr)
 			return redactedErr
 		}
+		var recoveryErr error
+		plan.LaunchGoal, recoveryErr = server.applyPiNativeRecovery(context.Background(), "task", created.ID, continuation.ID, string(plan.ResolvedProfile.Provider), binding.Session, plan.LaunchGoal)
+		if recoveryErr != nil {
+			_ = server.closeProviderSession(created.ID)
+			redactedErr := newProviderSessionFactoryError(recoveryErr, plan.MaterializedCredentials)
+			server.failProviderSessionLaunch(created.ID, continuation.ID, redactedErr)
+			return redactedErr
+		}
 		if adapter, ok := binding.Adapter.(*runtime.ProviderSessionRunAdapter); ok {
 			selection, selectionErr := initialProviderTurnSelection(plan)
 			if selectionErr != nil {

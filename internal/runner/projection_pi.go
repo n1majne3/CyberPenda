@@ -347,7 +347,10 @@ func projectPiSettings(agentDir string, profile runtimeprofile.Profile, req Proj
 		return nil, err
 	}
 
-	settings := map[string]any{"defaultThinkingLevel": string(effort)}
+	settings := map[string]any{
+		"defaultThinkingLevel": string(effort),
+		"defaultTools":         []string{"+tool_search"},
+	}
 	if len(packages) > 0 {
 		settings["packages"] = packages
 	}

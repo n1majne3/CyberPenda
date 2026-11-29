@@ -393,6 +393,12 @@ func (server *Server) decorateTask(found task.Task) (task.Task, error) {
 	if active != nil && latest != nil && active.ID == latest.ID {
 		active = latest
 	}
+	if active != nil {
+		active.NativeRecovery = server.continuationNativeRecoveryJSON(active.ID)
+	}
+	if latest != nil {
+		latest.NativeRecovery = server.continuationNativeRecoveryJSON(latest.ID)
+	}
 	controls, err := server.runtimeControlsForTask(found, latest)
 	if err != nil {
 		return task.Task{}, err

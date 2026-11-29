@@ -19,6 +19,12 @@ func (server *Server) decorateSession(found session.Session) (session.Session, e
 
 func (server *Server) decorateSessionFromData(found session.Session, data session.DecorationData, steeringControl steeringControlProjection) (session.Session, error) {
 	active, latest := data.Active, data.Latest
+	if active != nil {
+		active.NativeRecovery = server.continuationNativeRecoveryJSON(active.ID)
+	}
+	if latest != nil {
+		latest.NativeRecovery = server.continuationNativeRecoveryJSON(latest.ID)
+	}
 	snapshot, snapshotErr := decodeRuntimeSnapshot(data.Config)
 	found.ActiveContinuation, found.LatestContinuation = active, latest
 	provider := ""

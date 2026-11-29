@@ -287,6 +287,10 @@ func TestProjectPiSettingsIgnoresHostSettings(t *testing.T) {
 	if got := settings["defaultThinkingLevel"]; got != "high" {
 		t.Fatalf("defaultThinkingLevel = %#v, want resolved high (never host low)", got)
 	}
+	defaultTools, _ := settings["defaultTools"].([]any)
+	if len(defaultTools) != 1 || defaultTools[0] != "+tool_search" {
+		t.Fatalf("defaultTools = %#v, want Pi native tool_search enabled", defaultTools)
+	}
 	packages, _ := settings["packages"].([]any)
 	if len(packages) != 3 || packages[0] != "npm:@tintinweb/pi-subagents" || packages[1] != "npm:pi-web-access" || packages[2] != "npm:pi-rtk-optimizer" {
 		t.Fatalf("packages = %#v, want only the built-in defaults (host packages must not leak)", packages)

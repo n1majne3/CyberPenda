@@ -165,6 +165,9 @@ func (server *Server) BindProviderSession(taskID string, session runtime.Provide
 	if sink, ok := session.(runtime.ProviderSessionEventSink); ok {
 		sink.SetEventSink(func(kind task.EventKind, payload task.EventPayload) {
 			server.persistProviderSessionEvent(taskID, kind, payload)
+			if piTerminalRecoveryEvent(kind, payload) {
+				go server.capturePiNativeRecoveryForOwner("task", taskID, session)
+			}
 		})
 	}
 	server.triggerAcceptedSteeringDispatch(taskSteeringAdapter(server, taskID, server.taskConclusionSettlementForID(taskID)))
@@ -184,6 +187,9 @@ func (server *Server) BindSessionProviderSession(sessionID string, providerSessi
 	if sink, ok := providerSession.(runtime.ProviderSessionEventSink); ok {
 		sink.SetEventSink(func(kind task.EventKind, payload task.EventPayload) {
 			server.persistSessionProviderSessionEvent(sessionID, kind, payload)
+			if piTerminalRecoveryEvent(kind, payload) {
+				go server.capturePiNativeRecoveryForOwner("session", sessionID, providerSession)
+			}
 		})
 	}
 	server.triggerAcceptedSteeringDispatch(sessionSteeringAdapter(server, sessionID, server.sessionConclusionSettlementForID(sessionID)))
