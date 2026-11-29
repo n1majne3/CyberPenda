@@ -79,6 +79,20 @@ func (s *productionBoundSession) HandleEvent(event runtime.SandboxBridgeEvent, e
 	}
 }
 
+func (s *productionBoundSession) SetEventSink(sink runtime.ProviderSessionEmit) {
+	if eventSink, ok := s.ProviderSession.(runtime.ProviderSessionEventSink); ok {
+		eventSink.SetEventSink(sink)
+	}
+}
+
+func (s *productionBoundSession) NativeRecoveryState(ctx context.Context) (runtime.PiNativeRecoveryState, error) {
+	reporter, ok := s.ProviderSession.(runtime.ProviderSessionNativeRecoveryReporter)
+	if !ok {
+		return runtime.PiNativeRecoveryState{}, fmt.Errorf("provider session does not expose native recovery coordinates")
+	}
+	return reporter.NativeRecoveryState(ctx)
+}
+
 func (s *productionBoundSession) Close(ctx context.Context) error {
 	err := s.ProviderSession.Close(ctx)
 	if err == nil || errors.Is(err, runtime.ErrProviderSessionClosed) || s.SessionClosed() {

@@ -5,6 +5,7 @@
 package session
 
 import (
+	"encoding/json"
 	"errors"
 	"io"
 	"path/filepath"
@@ -269,20 +270,21 @@ type RuntimeConfigVersion struct {
 }
 
 type Continuation struct {
-	ID                string        `json:"id"`
-	SessionID         string        `json:"session_id"`
-	Number            int           `json:"number"`
-	RuntimeProfileID  string        `json:"runtime_profile_id,omitempty"`
-	RuntimeProvider   string        `json:"runtime_provider"`
-	Runner            Runner        `json:"runner"`
-	Status            RuntimeStatus `json:"status"`
-	ContainerID       string        `json:"container_id,omitempty"`
-	NativeSessionID   string        `json:"native_session_id,omitempty"`
-	NativeSessionPath string        `json:"native_session_path,omitempty"`
-	RuntimeConfigID   string        `json:"runtime_config_version_id,omitempty"`
-	StartedAt         time.Time     `json:"started_at"`
-	UpdatedAt         time.Time     `json:"updated_at"`
-	EndedAt           *time.Time    `json:"ended_at,omitempty"`
+	ID                string          `json:"id"`
+	SessionID         string          `json:"session_id"`
+	Number            int             `json:"number"`
+	RuntimeProfileID  string          `json:"runtime_profile_id,omitempty"`
+	RuntimeProvider   string          `json:"runtime_provider"`
+	Runner            Runner          `json:"runner"`
+	Status            RuntimeStatus   `json:"status"`
+	ContainerID       string          `json:"container_id,omitempty"`
+	NativeSessionID   string          `json:"native_session_id,omitempty"`
+	NativeSessionPath string          `json:"native_session_path,omitempty"`
+	NativeRecovery    json.RawMessage `json:"native_recovery,omitempty"`
+	RuntimeConfigID   string          `json:"runtime_config_version_id,omitempty"`
+	StartedAt         time.Time       `json:"started_at"`
+	UpdatedAt         time.Time       `json:"updated_at"`
+	EndedAt           *time.Time      `json:"ended_at,omitempty"`
 }
 
 type CreateContinuationRequest struct {

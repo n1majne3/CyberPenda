@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"strings"
+	"sync"
 
 	"pentest/internal/runtimeplugin"
 )
@@ -16,7 +17,11 @@ type PiProviderSessionConfig struct {
 	Capabilities runtimeplugin.Capabilities
 }
 
-type PiProviderSession struct{ *providerSessionAdapter }
+type PiProviderSession struct {
+	*providerSessionAdapter
+	nativeRecoveryMu  sync.Mutex
+	nativeRecoverySeq uint64
+}
 
 func NewPiProviderSession(config PiProviderSessionConfig) *PiProviderSession {
 	methods := providerWireMethods{
@@ -29,7 +34,7 @@ func NewPiProviderSession(config PiProviderSessionConfig) *PiProviderSession {
 		turnID:      func(record map[string]any) string { return providerJSONValue(record, "turn_id", "turnId", "id") },
 		sessionID:   identitySession,
 	}
-	return &PiProviderSession{newProviderSessionAdapter("pi", config.Transport, config.SessionID, config.ActiveTurnID, providerCapabilities(config.Capabilities), methods)}
+	return &PiProviderSession{providerSessionAdapter: newProviderSessionAdapter("pi", config.Transport, config.SessionID, config.ActiveTurnID, providerCapabilities(config.Capabilities), methods)}
 }
 
 // piPrepareSendSelection issues set_model then set_thinking_level before prompt
