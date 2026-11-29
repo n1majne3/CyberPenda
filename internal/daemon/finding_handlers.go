@@ -224,7 +224,7 @@ func (server *Server) authenticateFindingV2(response http.ResponseWriter, reques
 }
 
 func requireFindingV2WriteAccess(response http.ResponseWriter, principal blackboardV2Principal) bool {
-	if principal.operator || principal.grant.AllowsWrite() {
+	if principal.operator || principal.grant.Status().IsWriteable() {
 		return true
 	}
 	writeBlackboardV2Error(response, blackboardV2HTTPError("authority_denied", "Continuation Interface capability is closed for new Finding writes", "authority"), nil)
