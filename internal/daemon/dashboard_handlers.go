@@ -97,7 +97,17 @@ func (server *Server) handleDashboard(response http.ResponseWriter, request *htt
 	}
 	summary.Counts.Tasks = len(tasks)
 	summary.Counts.Facts = factCount
-	summary.Counts.Findings = findingCount
+	if server.findings != nil {
+		standaloneCount, findingErr := server.findings.Count(request.Context(), found.ID)
+		if findingErr != nil {
+			writeError(response, http.StatusInternalServerError, "count Findings")
+			return
+		}
+		summary.Counts.Findings = findingCount + standaloneCount
+	}
+	if server.findings == nil {
+		summary.Counts.Findings = findingCount
+	}
 	summary.Counts.Evidence = evidenceCount
 
 	writeJSON(response, http.StatusOK, summary)

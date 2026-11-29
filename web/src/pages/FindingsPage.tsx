@@ -1,131 +1,181 @@
-import { ProjectReportProtocol } from "./FGSReport";
-import { BlackboardPage } from "./BlackboardPage";
-import { useEffect, useState } from "react";
-import { Link, useParams } from "react-router-dom";
-import {
-  formatBlackboardV2Error,
-  listFindingEntries,
-  readSnapshot,
-  recordHref,
-  type SnapshotListEntry,
-} from "@/lib/blackboardv2";
-import { ShieldAlert } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { useParams } from "react-router-dom";
+import { Download, Plus, Search, ShieldAlert, X } from "lucide-react";
+import { apiGet, apiPost, type Finding, type FindingInput, type FindingSeverity, type FindingStatus, type Project } from "@/lib/api";
+import { notifyProjectCountsChanged } from "@/lib/projectEvents";
 import { ProjectPageShell } from "@/components/ProjectPageShell";
-import { Badge } from "@/components/ui";
-import { ErrorState, LoadingState, RichEmptyState, SectionHeading } from "@/components/shared";
+import { Badge, Button, Card, CardDescription, CardTitle, Input, Select, Textarea } from "@/components/ui";
+import { ErrorState, LoadingState, RichEmptyState, SectionLabel, SettingsAlert } from "@/components/shared";
+import { FindingDetailPanel } from "./FindingDetailPanel";
 
-const SEVERITY_VARIANT: Record<string, "destructive" | "warning" | "info" | "outline"> = {
-  critical: "destructive",
-  high: "destructive",
-  medium: "warning",
-  low: "info",
-  info: "info",
-};
+const statuses: FindingStatus[] = ["draft", "open", "confirmed", "fixed", "retested", "dismissed"];
+const severities: FindingSeverity[] = ["critical", "high", "medium", "low", "info"];
+const severityVariant = (severity: string): "destructive" | "warning" | "info" | "outline" =>
+  severity === "critical" || severity === "high" ? "destructive" : severity === "medium" ? "warning" : severity === "low" || severity === "info" ? "info" : "outline";
 
-function severityVariant(severity: string): "destructive" | "warning" | "info" | "outline" {
-  return SEVERITY_VARIANT[severity?.toLowerCase()] ?? "outline";
+function csv(value: string): string[] {
+  return value.split(",").map((item) => item.trim()).filter(Boolean);
 }
 
-/**
- * Focused Finding view over the current Blackboard v2 Snapshot.
- * Bookmark-compatible with /findings; detail loads by Blackboard Key.
- * Grouping is presentation-only and preserves each identity/severity.
- */
-export function FindingsPage() {return <ProjectReportProtocol legacy={<LegacyFindingsPage />} fgs={<BlackboardPage />} />;}
-function LegacyFindingsPage() {
+async function fetchFindings(projectId: string): Promise<[Project, Finding[]]> {
+  const [project, result] = await Promise.all([
+    apiGet<Project>(`/api/projects/${encodeURIComponent(projectId)}`),
+    apiGet<{ findings: Finding[] }>(`/api/projects/${encodeURIComponent(projectId)}/findings`),
+  ]);
+  return [project, result.findings ?? []];
+}
+
+export function FindingsPage() {
   const { projectId = "" } = useParams<{ projectId: string }>();
-  const [rows, setRows] = useState<SnapshotListEntry[]>([]);
-  const [error, setError] = useState<string | null>(null);
+  const [project, setProject] = useState<Project>();
+  const [findings, setFindings] = useState<Finding[]>([]);
+  const [selectedID, setSelectedID] = useState("");
+  const [query, setQuery] = useState("");
+  const [statusFilter, setStatusFilter] = useState("all");
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [formOpen, setFormOpen] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [form, setForm] = useState({
+    title: "", severity: "medium" as FindingSeverity, status: "draft" as FindingStatus,
+    category: "", summary: "", proof: "", impact: "", recommendation: "", factKeys: "", assetIDs: "",
+  });
+
+  const load = async () => {
+    const [nextProject, nextFindings] = await fetchFindings(projectId);
+    setProject(nextProject);
+    setFindings(nextFindings);
+  };
 
   useEffect(() => {
+    if (!projectId) return;
     let cancelled = false;
-    (async () => {
+    void (async () => {
       setLoading(true);
       try {
-        const snapshot = await readSnapshot(projectId);
+        const [nextProject, nextFindings] = await fetchFindings(projectId);
         if (cancelled) return;
-        setRows(listFindingEntries(snapshot));
-        setError(null);
-      } catch (e) {
-        if (!cancelled) setError(formatBlackboardV2Error(e));
+        setProject(nextProject);
+        setFindings(nextFindings);
+        setError("");
+      } catch (err) {
+        if (!cancelled) setError(err instanceof Error ? err.message : "Cannot load Findings");
       } finally {
         if (!cancelled) setLoading(false);
       }
     })();
-    return () => {
-      cancelled = true;
-    };
+    return () => { cancelled = true; };
   }, [projectId]);
 
-  const confirmed = rows.filter((row) => row.status === "confirmed");
-  const unconfirmed = rows.filter((row) => row.status !== "confirmed");
+  const filtered = useMemo(() => {
+    const needle = query.trim().toLowerCase();
+    return findings.filter((item) => {
+      if (statusFilter !== "all" && item.status !== statusFilter) return false;
+      if (!needle) return true;
+      return [item.title, item.summary, item.category, item.proof, item.impact, item.recommendation].filter(Boolean).join(" ").toLowerCase().includes(needle);
+    });
+  }, [findings, query, statusFilter]);
+  const selected = findings.find((item) => item.id === selectedID);
+  const counts = statuses.map((status) => ({ status, count: findings.filter((item) => item.status === status).length }));
+  const base = `/api/projects/${encodeURIComponent(projectId)}`;
+
+  const field = (name: keyof typeof form) => ({
+    value: form[name],
+    onChange: (event: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) =>
+      setForm((current) => ({ ...current, [name]: event.target.value })),
+  });
+
+  const createFinding = async () => {
+    setBusy(true);
+    setError("");
+    const input: FindingInput = {
+      title: form.title, severity: form.severity, status: form.status, category: form.category,
+      summary: form.summary, proof: form.proof, impact: form.impact, recommendation: form.recommendation,
+      fact_keys: csv(form.factKeys), asset_ids: csv(form.assetIDs),
+    };
+    try {
+      const created = await apiPost<Finding>(`${base}/findings`, input);
+      await load();
+      setSelectedID(created.id);
+      setFormOpen(false);
+      setForm({ ...form, title: "", category: "", summary: "", proof: "", impact: "", recommendation: "", factKeys: "", assetIDs: "" });
+      notifyProjectCountsChanged();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not create the Finding");
+    } finally {
+      setBusy(false);
+    }
+  };
 
   return (
-    <ProjectPageShell title="Findings" bodyClassName="space-y-4">
-      {loading && <LoadingState label="Loading findings" />}
-      {error && <ErrorState error={error} title="Couldn't load findings" />}
-      {!loading && rows.length === 0 && !error && (
-        <RichEmptyState
-          icon={<ShieldAlert className="h-6 w-6" aria-hidden="true" />}
-          title="No findings recorded yet"
-          description="Reportable issues from the Blackboard will appear here once confirmed."
-        />
+    <ProjectPageShell
+      title={project?.name ?? "Findings"}
+      description="Standalone Project Findings for the report layer. FGS keeps Goal, Step, and Fact exploration state; these records carry lifecycle, severity, evidence, assets, and Fact anchors."
+      actions={<div className="flex flex-wrap gap-2">
+        <Button type="button" variant="outline" onClick={() => { window.location.href = `${base}/findings/export?format=markdown`; }}><Download className="size-3.5" />Export Markdown</Button>
+        <Button type="button" variant="outline" onClick={() => { window.location.href = `${base}/findings/export?format=json`; }}><Download className="size-3.5" />Export JSON</Button>
+        <Button type="button" onClick={() => setFormOpen((open) => !open)}><Plus className="size-3.5" />New Finding</Button>
+      </div>}
+    >
+      {error && <SettingsAlert>{error}</SettingsAlert>}
+      <div className="mb-5 grid gap-3 sm:grid-cols-3 lg:grid-cols-6">
+        {counts.map((item) => <Card key={item.status} size="compact"><SectionLabel>{item.status}</SectionLabel><p className="mt-1 text-2xl font-semibold">{item.count}</p></Card>)}
+      </div>
+
+      {formOpen && (
+        <Card className="mb-6 border-signal/25 bg-signal/5" size="default">
+          <div className="flex items-start justify-between gap-3">
+            <div><CardTitle>New Finding</CardTitle><CardDescription className="mt-1">Evidence snapshots can be attached through the API or pentestctl. Fact keys and Asset IDs are comma-separated.</CardDescription></div>
+            <Button type="button" variant="ghost" onClick={() => setFormOpen(false)}><X className="size-3.5" />Close</Button>
+          </div>
+          <div className="grid gap-3 md:grid-cols-2">
+            <label className="text-xs font-medium text-muted-foreground md:col-span-2">Title<Input className="mt-1" required {...field("title")} /></label>
+            <label className="text-xs font-medium text-muted-foreground">Status<Select className="mt-1" {...field("status")}>{statuses.map((value) => <option key={value} value={value}>{value}</option>)}</Select></label>
+            <label className="text-xs font-medium text-muted-foreground">Severity<Select className="mt-1" {...field("severity")}>{severities.map((value) => <option key={value} value={value}>{value}</option>)}</Select></label>
+            <label className="text-xs font-medium text-muted-foreground">Category<Input className="mt-1" placeholder="xss, tls, access-control" {...field("category")} /></label>
+            <label className="text-xs font-medium text-muted-foreground">FGS Fact keys<Input className="mt-1" placeholder="fact:login,fact:admin" {...field("factKeys")} /></label>
+            <label className="text-xs font-medium text-muted-foreground md:col-span-2">Project Asset IDs<Input className="mt-1" placeholder="asset-id-1,asset-id-2" {...field("assetIDs")} /></label>
+            <label className="text-xs font-medium text-muted-foreground md:col-span-2">Summary<Textarea className="mt-1" {...field("summary")} /></label>
+            <label className="text-xs font-medium text-muted-foreground">Proof<Textarea className="mt-1" {...field("proof")} /></label>
+            <label className="text-xs font-medium text-muted-foreground">Impact<Textarea className="mt-1" {...field("impact")} /></label>
+            <label className="text-xs font-medium text-muted-foreground md:col-span-2">Recommendation<Textarea className="mt-1" {...field("recommendation")} /></label>
+          </div>
+          <div className="mt-4 flex justify-end"><Button type="button" disabled={busy || !form.title.trim()} onClick={createFinding}>{busy ? "Creating…" : "Create Finding"}</Button></div>
+        </Card>
       )}
-      {rows.length > 0 && !error && (
-        <>
-          <FindingSection projectId={projectId} title="Confirmed" items={confirmed} />
-          <FindingSection projectId={projectId} title="Unconfirmed" items={unconfirmed} muted />
-        </>
-      )}
+
+      <Card className="overflow-hidden" size="compact">
+        <div className="flex flex-col gap-3 border-b border-border pb-4 lg:flex-row lg:items-end lg:justify-between">
+          <div><CardTitle>Findings</CardTitle><CardDescription className="mt-1">Select a row for detail, evidence, links, lifecycle, and export.</CardDescription></div>
+          <div className="flex flex-wrap items-end gap-2">
+            <label className="text-xs font-medium text-muted-foreground">Search<span className="relative mt-1 block"><Search className="pointer-events-none absolute left-2.5 top-2.5 size-3.5 text-muted-foreground" /><Input className="w-56 pl-8" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Title or report text" /></span></label>
+            <label className="text-xs font-medium text-muted-foreground">Status<Select className="mt-1 w-40" value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)}><option value="all">All statuses</option>{statuses.map((value) => <option key={value} value={value}>{value}</option>)}</Select></label>
+          </div>
+        </div>
+        {loading ? <LoadingState label="Loading findings" /> : error ? <ErrorState error={error} title="Couldn't load findings" /> : filtered.length === 0 ? (
+          <RichEmptyState icon={<ShieldAlert className="size-5" />} title={findings.length === 0 ? "No Findings recorded yet" : "No Findings match the filters"} description={findings.length === 0 ? "Runtime or operator-created Findings will appear here." : "Adjust the search or lifecycle filter."} />
+        ) : (
+          <ul className="divide-y divide-border" role="list">
+            {filtered.map((item) => (
+              <li key={item.id}>
+                <button type="button" className="flex w-full flex-col gap-2 p-4 text-left transition-colors hover:bg-muted/45 sm:flex-row sm:items-center sm:justify-between" onClick={() => setSelectedID(item.id)}>
+                  <span className="min-w-0"><span className="block truncate text-sm font-medium">{item.title}</span><span className="mt-1 block truncate text-xs text-muted-foreground">{item.summary || item.category || item.id}</span></span>
+                  <span className="flex flex-wrap gap-1"><Badge variant={severityVariant(item.severity)}>{item.severity}</Badge><Badge variant="outline">{item.status}</Badge>{item.evidence.length > 0 && <Badge variant="outline">{item.evidence.length} evidence</Badge>}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Card>
+
+      {selected && <FindingDetailPanel key={selected.id} projectId={projectId} finding={selected} onClose={() => setSelectedID("")} onChanged={(next) => {
+        setFindings((current) => current.map((item) => item.id === next.id ? next : item));
+        notifyProjectCountsChanged();
+      }} onDeleted={(id) => {
+        setFindings((current) => current.filter((item) => item.id !== id));
+        setSelectedID("");
+        notifyProjectCountsChanged();
+      }} />}
     </ProjectPageShell>
-  );
-}
-
-function FindingSection({
-  projectId,
-  title,
-  items,
-  muted = false,
-}: {
-  projectId: string;
-  title: string;
-  items: SnapshotListEntry[];
-  muted?: boolean;
-}) {
-  return (
-    <section className="space-y-2 p-4">
-      <SectionHeading count={items.length} muted={muted}>{title}</SectionHeading>
-      {items.length === 0 ? (
-        <p className="py-2 text-sm text-muted-foreground">No records.</p>
-      ) : (
-        <ul className="divide-y divide-border border-y border-border" role="list">
-          {items.map((row) => (
-            <li key={row.key}>
-              <Link
-                to={recordHref(projectId, row.key)}
-                className="flex w-full flex-col gap-1 border-b border-border bg-transparent p-4 text-left transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:flex-row sm:items-center sm:justify-between"
-              >
-                <div className="min-w-0">
-                  <p className="truncate text-sm font-medium text-foreground">{row.primary}</p>
-                  <p className="truncate font-mono text-xs text-muted-foreground">
-                    {row.secondary || row.key}
-                  </p>
-                </div>
-                <div className="flex flex-wrap gap-1">
-                  {typeof row.fields.severity === "string" && row.fields.severity && (
-                    <Badge variant={severityVariant(row.fields.severity)}>{row.fields.severity}</Badge>
-                  )}
-                  {row.status && <Badge variant="outline">{row.status}</Badge>}
-                  {row.fields.cvss_pending === true && (
-                    <Badge variant="outline">cvss-pending</Badge>
-                  )}
-                </div>
-              </Link>
-            </li>
-          ))}
-        </ul>
-      )}
-    </section>
   );
 }

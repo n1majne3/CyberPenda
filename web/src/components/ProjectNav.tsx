@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { NavLink, useParams } from "react-router-dom";
 import { apiGet, type Project } from "@/lib/api";
+import { PROJECT_COUNTS_CHANGED_EVENT } from "@/lib/projectEvents";
 import { cn } from "@/lib/utils";
 
 type NavItem = { to: string; label: string; end?: boolean; count?: number };
@@ -14,6 +15,13 @@ export function ProjectNav() {
   const [fgs, setFGS] = useState(false);
   const [kind, setKind] = useState<string>("pentest");
   const [counts, setCounts] = useState<Record<string, number>>({});
+  const [refresh, setRefresh] = useState(0);
+
+  useEffect(() => {
+    const listener = () => setRefresh((value) => value + 1);
+    window.addEventListener(PROJECT_COUNTS_CHANGED_EVENT, listener);
+    return () => window.removeEventListener(PROJECT_COUNTS_CHANGED_EVENT, listener);
+  }, []);
 
   useEffect(() => {
     if (!projectId) return;
@@ -43,11 +51,11 @@ setFGS(project.blackboard_protocol === "fgs");
     return () => {
       cancelled = true;
     };
-  }, [projectId]);
+  }, [projectId, refresh]);
 
   const base = `/projects/${projectId}`;
   const isCTF = kind === "ctf_challenge";
-  const links: NavItem[] = fgs ? [{to:"",label:"Overview",end:true},{to:"/tasks",label:"Tasks",count:counts.tasks},{to:"/blackboard",label:"Blackboard"},{to:"/assets",label:"Assets",count:counts.assets},{to:"/report",label:"Report"},{to:"/scope",label:"Scope"}] : [
+  const links: NavItem[] = fgs ? [{to:"",label:"Overview",end:true},{to:"/tasks",label:"Tasks",count:counts.tasks},{to:"/blackboard",label:"Blackboard"},{to:"/assets",label:"Assets",count:counts.assets},...(isCTF?[]:[{to:"/findings",label:"Findings",count:counts.findings} satisfies NavItem]),{to:"/report",label:"Report"},{to:"/scope",label:"Scope"}] : [
     { to: "", label: "Overview", end: true },
     { to: "/tasks", label: "Tasks", count: counts.tasks },
     { to: "/blackboard", label: "Blackboard" },

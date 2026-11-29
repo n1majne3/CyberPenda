@@ -153,10 +153,11 @@ export function ProjectDashboardPage() {
         <span className="h-px min-w-5 flex-1 bg-border" />
         {project.updated_at && <span className="font-mono text-[10px]">Updated {formatRelativeTime(project.updated_at)}</span>}
       </div>
-      <div aria-label="Project totals" className={cn("mb-[35px] grid grid-cols-2 divide-x divide-border border-y border-border py-[22px]", usesSolution ? "sm:grid-cols-3" : "sm:grid-cols-4")}>
+      <div aria-label="Project totals" className={cn("mb-[35px] grid grid-cols-2 divide-x divide-border border-y border-border py-[22px]", usesSolution ? "sm:grid-cols-3" : project.blackboard_protocol === "fgs" ? "sm:grid-cols-5" : "sm:grid-cols-4")}>
         <StatCard label="Tasks" n={dash.counts.tasks} to={`${base}/tasks`} chip={runningCount > 0 ? `${runningCount} running` : undefined} detail={`${tasks.filter((task) => task.status === "completed").length} completed`} />
         <StatCard label="Facts" n={dash.counts.facts} to={`${base}/blackboard`} detail="Across this Project" />
         {project.blackboard_protocol === "fgs" ? <>
+          {!isCTF && <StatCard label="Findings" n={dash.counts.findings} to={`${base}/findings`} detail="Ready for review" />}
           <StatCard label="Goals" n={dash.counts.goals ?? 0} to={`${base}/blackboard`} detail="Accepted FGS records" />
           <StatCard label="Steps" n={dash.counts.steps ?? 0} to={`${base}/blackboard`} detail="Accepted FGS records" />
         </> : <>
