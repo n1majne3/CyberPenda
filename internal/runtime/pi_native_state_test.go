@@ -9,10 +9,12 @@ import (
 
 func TestPiNativeRecoveryStateDerivesCoordinatesAndInterruptedTools(t *testing.T) {
 	entries := []map[string]any{
-		{"type": "message", "id": "m1", "message": map[string]any{"role": "assistant", "content": []map[string]any{{"type": "toolCall", "id": "done", "name": "bash", "arguments": map[string]any{"command": "touch done"}}}}},
-		{"type": "message", "id": "m2", "message": map[string]any{"role": "toolResult", "toolCallId": "done"}},
-		{"type": "compaction", "id": "compact-1", "firstKeptEntryId": "m2", "tokensBefore": 1234},
-		{"type": "message", "id": "m3", "message": map[string]any{"role": "assistant", "content": []map[string]any{{"type": "toolCall", "id": "pending", "name": "bash", "arguments": map[string]any{"command": "nmap -sV target"}}}}},
+		{"type": "message", "id": "old", "parentId": nil, "message": map[string]any{"role": "assistant", "content": []map[string]any{{"type": "toolCall", "id": "old-call", "name": "bash", "arguments": map[string]any{"command": "old"}}}}},
+		{"type": "message", "id": "m1", "parentId": "old", "message": map[string]any{"role": "assistant", "content": []map[string]any{{"type": "toolCall", "id": "done", "name": "bash", "arguments": map[string]any{"command": "touch done"}}}}},
+		{"type": "message", "id": "m2", "parentId": "m1", "message": map[string]any{"role": "toolResult", "toolCallId": "done"}},
+		{"type": "compaction", "id": "compact-1", "parentId": "m2", "firstKeptEntryId": "m2", "tokensBefore": 1234},
+		{"type": "message", "id": "abandoned", "parentId": "m2", "message": map[string]any{"role": "assistant", "content": []map[string]any{{"type": "toolCall", "id": "abandoned-call", "name": "bash", "arguments": map[string]any{"command": "false"}}}}},
+		{"type": "message", "id": "m3", "parentId": "compact-1", "message": map[string]any{"role": "assistant", "content": []map[string]any{{"type": "toolCall", "id": "pending", "name": "bash", "arguments": map[string]any{"command": "nmap -sV target"}}}}},
 	}
 	entriesResult, err := json.Marshal(map[string]any{"data": map[string]any{"entries": entries, "leafId": "m3"}})
 	if err != nil {
@@ -31,7 +33,7 @@ func TestPiNativeRecoveryStateDerivesCoordinatesAndInterruptedTools(t *testing.T
 	if err != nil {
 		t.Fatalf("native recovery state: %v", err)
 	}
-	if state.LeafEntryID != "m3" || state.EntriesCursor != "m3" || state.EntryCount != 4 || state.TreeRootCount != 1 {
+	if state.LeafEntryID != "m3" || state.EntriesCursor != "m3" || state.EntryCount != 6 || state.TreeRootCount != 1 {
 		t.Fatalf("coordinates = %#v", state)
 	}
 	if state.Compaction == nil || state.Compaction.EntryID != "compact-1" || state.Compaction.FirstKeptEntryID != "m2" || state.Compaction.TokensBefore != 1234 {

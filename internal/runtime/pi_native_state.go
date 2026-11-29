@@ -108,10 +108,14 @@ func (s *PiProviderSession) NativeRecoveryState(ctx context.Context) (PiNativeRe
 	if len(entries) > 0 {
 		state.EntriesCursor = entries[len(entries)-1].ID
 	}
+	activeEntries := piActiveEntryIDs(entries, state.LeafEntryID)
 	results := map[string]bool{}
 	calls := map[string]PiInterruptedToolCall{}
 	callOrder := []string{}
 	for _, entry := range entries {
+		if len(activeEntries) > 0 && !activeEntries[entry.ID] {
+			continue
+		}
 		if entry.Type == "compaction" {
 			state.Compaction = &PiCompactionCoordinate{EntryID: entry.ID, FirstKeptEntryID: entry.FirstKept, TokensBefore: entry.TokensBefore}
 		}
@@ -152,6 +156,49 @@ func (s *PiProviderSession) NativeRecoveryState(ctx context.Context) (PiNativeRe
 		}
 	}
 	return state, nil
+}
+
+func piActiveEntryIDs(entries []piNativeEntry, leafID string) map[string]bool {
+	byID := make(map[string]piNativeEntry, len(entries))
+	for _, entry := range entries {
+		if entry.ID != "" {
+			byID[entry.ID] = entry
+		}
+	}
+	var path []piNativeEntry
+	seen := map[string]bool{}
+	for current := strings.TrimSpace(leafID); current != ""; {
+		entry, ok := byID[current]
+		if !ok || seen[current] {
+			break
+		}
+		seen[current] = true
+		path = append([]piNativeEntry{entry}, path...)
+		current = strings.TrimSpace(entry.ParentID)
+	}
+	cut := 0
+	for index, entry := range path {
+		if entry.Type != "compaction" {
+			continue
+		}
+		cut = index
+		for keptIndex, kept := range path {
+			if kept.ID == entry.FirstKept && keptIndex <= index {
+				cut = keptIndex
+				break
+			}
+		}
+	}
+	if len(path) < 2 {
+		return nil
+	}
+	active := map[string]bool{}
+	for index, entry := range path {
+		if index >= cut && entry.ID != "" {
+			active[entry.ID] = true
+		}
+	}
+	return active
 }
 
 func piToolActionPreview(name string, arguments map[string]any) string {
