@@ -3,13 +3,10 @@ package traffic
 import (
 	"context"
 	"crypto/rand"
-	"crypto/sha256"
 	"database/sql"
 	"encoding/hex"
-	"encoding/json"
 	"errors"
 	"fmt"
-	"net"
 	"net/url"
 	"sort"
 	"strings"
@@ -231,70 +228,6 @@ func buildExchange(input ExchangeInput, projectID, ownerKind, taskID, sessionID,
 		AssetID: strings.TrimSpace(input.AssetID), Error: strings.TrimSpace(input.Error), MaskedFields: maskedFields,
 		Masker: DefaultMasker, CreatedAt: now.UTC(),
 	}, nil
-}
-
-func (s *Service) configuredProviderURLs(ctx context.Context) ([]string, error) {
-	rows, err := s.db.QueryContext(ctx, `SELECT base_url,endpoints_json FROM model_providers`)
-	if err != nil {
-		return nil, err
-	}
-	configured := []string{}
-	for rows.Next() {
-		var baseURL, endpointsJSON string
-		if err := rows.Scan(&baseURL, &endpointsJSON); err != nil {
-			_ = rows.Close()
-			return nil, err
-		}
-		if strings.TrimSpace(baseURL) != "" {
-			configured = append(configured, baseURL)
-		}
-		var endpoints []struct {
-			BaseURL string `json:"base_url"`
-		}
-		if err := json.Unmarshal([]byte(endpointsJSON), &endpoints); err == nil {
-			for _, endpoint := range endpoints {
-				if strings.TrimSpace(endpoint.BaseURL) != "" {
-					configured = append(configured, endpoint.BaseURL)
-				}
-			}
-		}
-	}
-	if err := rows.Err(); err != nil {
-		_ = rows.Close()
-		return nil, err
-	}
-	if err := rows.Close(); err != nil {
-		return nil, err
-	}
-	if err := rememberProviderEndpoints(ctx, s.db, configured); err != nil {
-		return nil, err
-	}
-	remembered, err := s.db.QueryContext(ctx, `SELECT host,port,path_prefix FROM traffic_excluded_provider_endpoints`)
-	if err != nil {
-		return nil, err
-	}
-	defer remembered.Close()
-	result := append([]string{}, configured...)
-	seen := map[string]bool{}
-	for _, raw := range configured {
-		seen[raw] = true
-	}
-	for remembered.Next() {
-		var host, port, path string
-		if err := remembered.Scan(&host, &port, &path); err != nil {
-			return nil, err
-		}
-		scheme := "https"
-		if port == "80" {
-			scheme = "http"
-		}
-		raw := scheme + "://" + net.JoinHostPort(host, port) + path
-		if !seen[raw] {
-			seen[raw] = true
-			result = append(result, raw)
-		}
-	}
-	return result, remembered.Err()
 }
 
 func (s *Service) validateProjectRuntimeOrigin(ctx context.Context, projectID string, origin Origin) error {
@@ -558,25 +491,4 @@ func (s *Service) DeleteSession(ctx context.Context, sessionID, exchangeID strin
 		return err
 	}
 	return deleteExchange(ctx, s.db, "session_id", sessionID, exchangeID)
-}
-
-func EvidenceSnapshotFor(exchange Exchange) EvidenceSnapshot {
-	return EvidenceSnapshot{
-		Schema: EvidenceSnapshotSchema, ExchangeID: exchange.ID, ProjectID: exchange.ProjectID, OwnerKind: exchange.OwnerKind,
-		TaskID: exchange.TaskID, SessionID: exchange.SessionID, ContinuationID: exchange.ContinuationID, ActorID: exchange.ActorID,
-		Method: exchange.Method, URL: exchange.URL, RequestHeaders: exchange.RequestHeaders, RequestBody: exchange.RequestBody,
-		RequestBodyTruncated: exchange.RequestBodyTruncated, ResponseStatus: exchange.ResponseStatus, ResponseHeaders: exchange.ResponseHeaders,
-		ResponseBody: exchange.ResponseBody, ResponseBodyTruncated: exchange.ResponseBodyTruncated, StartedAt: stampTime(exchange.StartedAt),
-		DurationMS: exchange.DurationMS, AssetID: exchange.AssetID, Error: exchange.Error, MaskedFields: exchange.MaskedFields,
-		Masker: exchange.Masker, RecordedAt: stampTime(exchange.CreatedAt),
-	}
-}
-
-func RenderEvidenceSnapshot(exchange Exchange) (snapshot string, digest string, size int64, err error) {
-	raw, err := json.Marshal(EvidenceSnapshotFor(exchange))
-	if err != nil {
-		return "", "", 0, err
-	}
-	sum := sha256.Sum256(raw)
-	return string(raw), hex.EncodeToString(sum[:]), int64(len(raw)), nil
 }
