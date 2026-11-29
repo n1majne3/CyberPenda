@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useParams } from "react-router-dom";
 import { Download, Plus, Search, ShieldAlert, X } from "lucide-react";
 import { apiGet, apiPost, type Finding, type FindingInput, type FindingSeverity, type FindingStatus, type Project } from "@/lib/api";
+import { notifyProjectCountsChanged } from "@/lib/projectEvents";
 import { ProjectPageShell } from "@/components/ProjectPageShell";
 import { Badge, Button, Card, CardDescription, CardTitle, Input, Select, Textarea } from "@/components/ui";
 import { ErrorState, LoadingState, RichEmptyState, SectionLabel, SettingsAlert } from "@/components/shared";
@@ -98,6 +99,7 @@ export function FindingsPage() {
       setSelectedID(created.id);
       setFormOpen(false);
       setForm({ ...form, title: "", category: "", summary: "", proof: "", impact: "", recommendation: "", factKeys: "", assetIDs: "" });
+      notifyProjectCountsChanged();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not create the Finding");
     } finally {
@@ -168,9 +170,11 @@ export function FindingsPage() {
 
       {selected && <FindingDetailPanel key={selected.id} projectId={projectId} finding={selected} onClose={() => setSelectedID("")} onChanged={(next) => {
         setFindings((current) => current.map((item) => item.id === next.id ? next : item));
+        notifyProjectCountsChanged();
       }} onDeleted={(id) => {
         setFindings((current) => current.filter((item) => item.id !== id));
         setSelectedID("");
+        notifyProjectCountsChanged();
       }} />}
     </ProjectPageShell>
   );
