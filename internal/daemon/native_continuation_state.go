@@ -89,6 +89,17 @@ func (server *Server) applyPiNativeRecovery(ctx context.Context, ownerKind, owne
 	return launchGoal, nil
 }
 
+func observePiNativeRecovery(adapter *runtime.ProviderSessionRunAdapter, ownerKind, ownerID string, server *Server, providerSession runtime.ProviderSession) {
+	if adapter == nil {
+		return
+	}
+	adapter.SetEventObserver(func(kind task.EventKind, payload task.EventPayload) {
+		if piTerminalRecoveryEvent(kind, payload) {
+			go server.capturePiNativeRecoveryForOwner(ownerKind, ownerID, providerSession)
+		}
+	})
+}
+
 func piTerminalRecoveryEvent(kind task.EventKind, payload task.EventPayload) bool {
 	if payload["provider"] != "pi" {
 		return false

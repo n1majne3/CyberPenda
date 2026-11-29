@@ -314,6 +314,7 @@ func (server *Server) launchTaskInBackground(created task.Task, plan taskLaunchP
 			return redactedErr
 		}
 		if adapter, ok := binding.Adapter.(*runtime.ProviderSessionRunAdapter); ok {
+			observePiNativeRecovery(adapter, "task", created.ID, server, binding.Session)
 			selection, selectionErr := initialProviderTurnSelection(plan)
 			if selectionErr != nil {
 				_ = binding.Session.Close(context.Background())

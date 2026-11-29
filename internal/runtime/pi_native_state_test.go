@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"strings"
 	"testing"
+
+	"pentest/internal/task"
 )
 
 func TestPiNativeRecoveryStateDerivesCoordinatesAndInterruptedTools(t *testing.T) {
@@ -49,5 +51,21 @@ func TestPiNativeRecoveryStateDerivesCoordinatesAndInterruptedTools(t *testing.T
 	requests := transport.snapshot()
 	if len(requests) != 2 || requests[0].Method != "pi/get_entries" || requests[1].Method != "pi/get_tree" {
 		t.Fatalf("native recovery requests = %#v", requests)
+	}
+}
+
+func TestProviderSessionRunAdapterObservesNormalizedHarnessEvents(t *testing.T) {
+	transport := &fakeProviderTransport{responses: map[string]SandboxBridgeResponse{}}
+	session := NewPiProviderSession(PiProviderSessionConfig{Transport: transport, SessionID: "pi-session"})
+	adapter := NewProviderSessionRunAdapter(session, make(chan struct{}))
+	adapter.BindContinuation("continuation-1")
+	adapter.emit = func(task.EventKind, task.EventPayload) {}
+	var observed []task.EventPayload
+	adapter.SetEventObserver(func(_ task.EventKind, payload task.EventPayload) {
+		observed = append(observed, payload)
+	})
+	adapter.HandleBridgeEvent(SandboxBridgeEvent{Method: "agent_end", Params: json.RawMessage(`{"session_id":"pi-session","turn_id":"turn-1"}`)})
+	if len(observed) != 1 || observed[0]["outcome"] != "completed" {
+		t.Fatalf("observed payloads = %#v", observed)
 	}
 }

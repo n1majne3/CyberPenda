@@ -22,6 +22,7 @@ type ProviderSessionRunAdapter struct {
 	emit         func(task.EventKind, task.EventPayload)
 	record       func(NativeSessionMetadata) error
 	metadata     func() NativeSessionMetadata
+	observer     func(task.EventKind, task.EventPayload)
 	// initialTurn carries resolved Runtime Turn Selection fields for the
 	// launch turn. Message is still supplied by the Harness goal.
 	initialTurn ProviderSessionRequest
@@ -64,6 +65,12 @@ func (a *ProviderSessionRunAdapter) BindContinuation(id string) {
 func (a *ProviderSessionRunAdapter) SetInitialTurnSelection(selection ProviderSessionRequest) {
 	a.mu.Lock()
 	a.initialTurn = selection
+	a.mu.Unlock()
+}
+
+func (a *ProviderSessionRunAdapter) SetEventObserver(observer func(task.EventKind, task.EventPayload)) {
+	a.mu.Lock()
+	a.observer = observer
 	a.mu.Unlock()
 }
 
@@ -117,7 +124,15 @@ func (a *ProviderSessionRunAdapter) Run(ctx context.Context, goal string, emit f
 func (a *ProviderSessionRunAdapter) HandleBridgeEvent(event SandboxBridgeEvent) {
 	a.mu.Lock()
 	emit := a.emit
+	observer := a.observer
 	a.mu.Unlock()
+	if emit != nil && observer != nil {
+		forward := emit
+		emit = func(kind task.EventKind, payload task.EventPayload) {
+			observer(kind, payload)
+			forward(kind, payload)
+		}
+	}
 	if handler, ok := a.session.(ProviderSessionEventHandler); ok {
 		handler.HandleEvent(event, emit)
 		return

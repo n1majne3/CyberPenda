@@ -159,6 +159,7 @@ func (server *Server) startPreparedSessionRuntimeForBlackboardProjection(ctx con
 			return continuation, err
 		}
 		if adapter, ok := binding.Adapter.(*runtime.ProviderSessionRunAdapter); ok {
+			observePiNativeRecovery(adapter, "session", found.ID, server, binding.Session)
 			adapter.SetInitialTurnSelection(plan.Selection)
 		}
 		plan.Adapter, factoryErr = server.wrapOwnerProviderAdapter(binding.Adapter, found.OwnerContract(), profile.Provider, plan.ProviderHome)
