@@ -30,7 +30,11 @@ func TestApplyPiNativeRecoveryPersistsCoordinatesAndAnnotatesGoal(t *testing.T) 
 		"pi/get_tree":    treeResult,
 	}}
 	providerSession := runtime.NewPiProviderSession(runtime.PiProviderSessionConfig{Transport: transport, SessionID: "pi-session"})
-	goal, err := server.applyPiNativeRecovery(context.Background(), "task", "task-1", "continuation-1", string(runtimeprofile.ProviderPi), providerSession, "TASK GOAL")
+	boundSession := &productionBoundSession{ProviderSession: providerSession}
+	if _, ok := interface{}(boundSession).(runtime.ProviderSessionEventSink); !ok {
+		t.Fatal("production bound Pi session does not forward the event sink")
+	}
+	goal, err := server.applyPiNativeRecovery(context.Background(), "task", "task-1", "continuation-1", string(runtimeprofile.ProviderPi), boundSession, "TASK GOAL")
 	if err != nil {
 		t.Fatalf("apply native recovery: %v", err)
 	}
