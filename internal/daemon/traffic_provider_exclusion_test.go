@@ -65,3 +65,37 @@ func TestAnthropicBackfilledProviderEditKeepsTrafficExcluded(t *testing.T) {
 		t.Fatalf("old backfilled provider traffic: %d %#v", response.Code, decoded)
 	}
 }
+
+func TestUnsavedProviderURLsDoNotExcludeTraffic(t *testing.T) {
+	server := newAssetHTTPServer(t)
+	projectID := createAssetHTTPProject(t, server, "Traffic")
+	response, decoded := assetRequest(t, server, http.MethodPost, "/api/model-providers", map[string]any{
+		"name":      "Invalid Provider",
+		"endpoints": []map[string]any{{"protocol": "openai_chat_completions", "base_url": "https://rejected.example/v1/chat/completions"}},
+		"catalog":   map[string]any{"manual": []string{"model"}, "default_model": "model"},
+	})
+	if response.Code != http.StatusBadRequest {
+		t.Fatalf("invalid provider status: %d %#v", response.Code, decoded)
+	}
+	response, decoded = assetRequest(t, server, http.MethodPost, "/api/projects/"+projectID+"/traffic/exchanges", map[string]any{
+		"method": "POST", "url": "https://rejected.example/v1/chat/completions", "response_status": 200,
+	})
+	if response.Code != http.StatusCreated {
+		t.Fatalf("rejected provider traffic was excluded: %d %#v", response.Code, decoded)
+	}
+	response, decoded = assetRequest(t, server, http.MethodPost, "/api/model-providers", map[string]any{
+		"name":      "Split Provider",
+		"base_url":  "https://shared.example/base",
+		"endpoints": []map[string]any{{"protocol": "openai_chat_completions", "base_url": "https://provider.example/v1"}},
+		"catalog":   map[string]any{"manual": []string{"model"}, "default_model": "model"},
+	})
+	if response.Code != http.StatusCreated {
+		t.Fatalf("split provider status: %d %#v", response.Code, decoded)
+	}
+	response, decoded = assetRequest(t, server, http.MethodPost, "/api/projects/"+projectID+"/traffic/exchanges", map[string]any{
+		"method": "GET", "url": "https://shared.example/base/status", "response_status": 200,
+	})
+	if response.Code != http.StatusCreated {
+		t.Fatalf("discarded base URL traffic was excluded: %d %#v", response.Code, decoded)
+	}
+}

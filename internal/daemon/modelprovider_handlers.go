@@ -2,6 +2,7 @@ package daemon
 
 import (
 	"context"
+	"database/sql"
 	"encoding/json"
 	"errors"
 	"net/http"
@@ -10,6 +11,7 @@ import (
 
 	"pentest/internal/credential"
 	"pentest/internal/modelprovider"
+	"pentest/internal/traffic"
 )
 
 func (server *Server) handleListModelProviders(response http.ResponseWriter, request *http.Request) {
@@ -38,18 +40,13 @@ func (server *Server) handleCreateModelProvider(response http.ResponseWriter, re
 		writeError(response, http.StatusBadRequest, "invalid JSON body")
 		return
 	}
-	candidate := trafficProviderCandidate(input.BaseURL, input.Protocols, input.Endpoints)
-	if err := server.rememberModelProviderTrafficExclusions(request.Context(), candidate); err != nil {
-		writeError(response, http.StatusInternalServerError, "remember model provider traffic exclusion")
-		return
-	}
-	created, err := server.modelProviders.Create(modelprovider.CreateRequest{
+	created, err := server.modelProviders.CreateWithSaveHook(request.Context(), modelprovider.CreateRequest{
 		Name:      input.Name,
 		BaseURL:   input.BaseURL,
 		Protocols: input.Protocols,
 		Endpoints: input.Endpoints,
 		Catalog:   input.Catalog,
-	})
+	}, server.rememberModelProviderTrafficExclusionsTx)
 	if err != nil {
 		writeModelProviderError(response, err)
 		return
@@ -78,36 +75,13 @@ func (server *Server) handleUpdateModelProvider(response http.ResponseWriter, re
 		writeError(response, http.StatusBadRequest, "invalid JSON body")
 		return
 	}
-	if input.BaseURL != nil || input.Protocols != nil || input.Endpoints != nil {
-		if existing, err := server.modelProviders.Get(request.PathValue("id")); err == nil {
-			baseURL := existing.BaseURL
-			protocols := existing.Protocols
-			endpoints := existing.Endpoints
-			if input.BaseURL != nil {
-				baseURL = *input.BaseURL
-			}
-			if input.Protocols != nil {
-				protocols = *input.Protocols
-			}
-			if input.Endpoints != nil {
-				endpoints = *input.Endpoints
-			} else if input.BaseURL != nil || input.Protocols != nil {
-				endpoints = nil
-			}
-			candidate := trafficProviderCandidate(baseURL, protocols, endpoints)
-			if err := server.rememberModelProviderTrafficExclusions(request.Context(), candidate); err != nil {
-				writeError(response, http.StatusInternalServerError, "remember model provider traffic exclusion")
-				return
-			}
-		}
-	}
-	updated, err := server.modelProviders.Update(request.PathValue("id"), modelprovider.UpdateRequest{
+	updated, err := server.modelProviders.UpdateWithSaveHook(request.Context(), request.PathValue("id"), modelprovider.UpdateRequest{
 		Name:      input.Name,
 		BaseURL:   input.BaseURL,
 		Protocols: input.Protocols,
 		Endpoints: input.Endpoints,
 		Catalog:   input.Catalog,
-	})
+	}, server.rememberModelProviderTrafficExclusionsTx)
 	if err != nil {
 		writeModelProviderError(response, err)
 		return
@@ -276,31 +250,9 @@ func trafficProviderURLs(provider modelprovider.Provider) []string {
 	return urls
 }
 
-func (server *Server) rememberModelProviderTrafficExclusions(ctx context.Context, provider modelprovider.Provider) error {
+func (server *Server) rememberModelProviderTrafficExclusionsTx(ctx context.Context, tx *sql.Tx, provider modelprovider.Provider) error {
 	if server.traffic == nil {
 		return nil
 	}
-	return server.traffic.RememberProviderEndpoints(ctx, trafficProviderURLs(provider))
-}
-
-func trafficProviderCandidate(baseURL string, protocols []modelprovider.Protocol, endpoints []modelprovider.Endpoint) modelprovider.Provider {
-	candidate := modelprovider.Provider{
-		BaseURL:   strings.TrimSpace(baseURL),
-		Protocols: append([]modelprovider.Protocol{}, protocols...),
-		Endpoints: append([]modelprovider.Endpoint{}, endpoints...),
-	}
-	if len(endpoints) > 0 {
-		if normalized, err := modelprovider.NormalizeEndpoints(endpoints); err == nil {
-			candidate.Endpoints = normalized
-		}
-		return candidate
-	}
-	normalizedProtocols, err := modelprovider.NormalizeProtocols(protocols)
-	if err != nil || len(normalizedProtocols) == 0 || strings.TrimSpace(baseURL) == "" {
-		return candidate
-	}
-	if backfilled, err := modelprovider.BackfillEndpoints(baseURL, normalizedProtocols); err == nil {
-		candidate.Endpoints = backfilled
-	}
-	return candidate
+	return traffic.RememberProviderEndpoints(ctx, tx, trafficProviderURLs(provider))
 }
