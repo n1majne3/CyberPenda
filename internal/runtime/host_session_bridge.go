@@ -368,6 +368,14 @@ func (b *HostSessionBridge) diagnosticLoop(reader io.Reader) {
 	}
 }
 
+func (b *HostSessionBridge) DiscardResponse(id string) {
+	b.mu.Lock()
+	delete(b.completed, id)
+	delete(b.requests, id)
+	delete(b.pending, id)
+	b.mu.Unlock()
+}
+
 func (b *HostSessionBridge) finish(id string, response SandboxBridgeResponse, err error) {
 	b.mu.Lock()
 	pending, ok := b.pending[id]

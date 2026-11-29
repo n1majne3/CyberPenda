@@ -39,6 +39,16 @@ type ProviderSessionNativeRecoveryReporter interface {
 	NativeRecoveryState(context.Context) (PiNativeRecoveryState, error)
 }
 
+type providerSessionResponseDiscarder interface {
+	DiscardResponse(string)
+}
+
+func discardProviderSessionResponse(transport ProviderSessionTransport, id string) {
+	if discarder, ok := transport.(providerSessionResponseDiscarder); ok {
+		discarder.DiscardResponse(id)
+	}
+}
+
 type piNativeEntry struct {
 	Type         string `json:"type"`
 	ID           string `json:"id"`
@@ -67,14 +77,18 @@ func (s *PiProviderSession) NativeRecoveryState(ctx context.Context) (PiNativeRe
 	defer s.nativeRecoveryMu.Unlock()
 	s.nativeRecoverySeq++
 	sequence := s.nativeRecoverySeq
-	entriesResponse, err := s.transport.Send(ctx, SandboxBridgeRequest{ID: fmt.Sprintf("native-recovery:%d:entries", sequence), Method: "pi/get_entries", Params: json.RawMessage(`{}`)})
+	entriesID := fmt.Sprintf("native-recovery:%d:entries", sequence)
+	entriesResponse, err := s.transport.Send(ctx, SandboxBridgeRequest{ID: entriesID, Method: "pi/get_entries", Params: json.RawMessage(`{}`)})
+	discardProviderSessionResponse(s.transport, entriesID)
 	if err != nil {
 		return PiNativeRecoveryState{}, err
 	}
 	if len(entriesResponse.Error) > 0 && string(entriesResponse.Error) != "null" {
 		return PiNativeRecoveryState{}, fmt.Errorf("pi get_entries failed")
 	}
-	treeResponse, err := s.transport.Send(ctx, SandboxBridgeRequest{ID: fmt.Sprintf("native-recovery:%d:tree", sequence), Method: "pi/get_tree", Params: json.RawMessage(`{}`)})
+	treeID := fmt.Sprintf("native-recovery:%d:tree", sequence)
+	treeResponse, err := s.transport.Send(ctx, SandboxBridgeRequest{ID: treeID, Method: "pi/get_tree", Params: json.RawMessage(`{}`)})
+	discardProviderSessionResponse(s.transport, treeID)
 	if err != nil {
 		return PiNativeRecoveryState{}, err
 	}

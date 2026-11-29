@@ -75,3 +75,17 @@ func TestProviderSessionRunAdapterObservesNormalizedHarnessEvents(t *testing.T) 
 		t.Fatalf("observed payloads = %#v", observed)
 	}
 }
+
+func TestBridgeResponseDiscardEvictsOneShotNativeRecoveryReplies(t *testing.T) {
+	completion := bridgeCompletion{response: SandboxBridgeResponse{Result: json.RawMessage(`{"large":true}`)}}
+	sandbox := &SandboxSessionBridge{completed: map[string]bridgeCompletion{"one-shot": completion}, requests: map[string][32]byte{"one-shot": {}}, pending: map[string]*bridgePending{}}
+	sandbox.DiscardResponse("one-shot")
+	if len(sandbox.completed) != 0 || len(sandbox.requests) != 0 {
+		t.Fatalf("sandbox cache retains discarded response: %#v", sandbox.completed)
+	}
+	host := &HostSessionBridge{completed: map[string]bridgeCompletion{"one-shot": completion}, requests: map[string][32]byte{"one-shot": {}}, pending: map[string]*bridgePending{}}
+	host.DiscardResponse("one-shot")
+	if len(host.completed) != 0 || len(host.requests) != 0 {
+		t.Fatalf("host cache retains discarded response: %#v", host.completed)
+	}
+}
