@@ -124,9 +124,9 @@ func finishRecord(ctx context.Context, db *store.DB, id string, input EventInput
 	result, err := db.ExecContext(ctx, `UPDATE runtime_executions
 		SET status=?, ended_at=?, updated_at=?, exit_code=?, artifact_path=?, preview_text=?,
 			output_bytes=?, output_truncated=?, cleanup_status=?, cleanup_detail=?
-		WHERE id=? AND status IN (?,?)`,
+		WHERE id=? AND status IN (?,?,?)`,
 		input.Status, now, now, exit, input.ArtifactPath, input.Preview, input.OutputBytes, truncated,
-		input.CleanupStatus, input.CleanupDetail, id, StatusQueued, StatusRunning)
+		input.CleanupStatus, input.CleanupDetail, id, StatusQueued, StatusRunning, StatusOrphaned)
 	if err != nil {
 		return Record{}, err
 	}

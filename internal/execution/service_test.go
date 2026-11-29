@@ -182,3 +182,40 @@ func TestStopOwnerSealsCancelsAndReportsOrphaned(t *testing.T) {
 		t.Fatal("sealed continuation accepted a new execution")
 	}
 }
+
+func TestConfirmedCleanupCanResolveOrphanedHandle(t *testing.T) {
+	_, service, launcher := executionFixture(t)
+	created, err := service.Create(t.Context(), OwnerKindTask, "task-1", "cont-1", CreateInput{Command: "sleep 30", Cwd: "/task/workdir"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	process := launcher.process(t, created.ID)
+	if _, err := service.ApplyEvent(t.Context(), created.ID, EventInput{Type: "start", SupervisorPID: 10, CommandPID: 11}); err != nil {
+		t.Fatal(err)
+	}
+	exit := 143
+	if _, err := service.ApplyEvent(t.Context(), created.ID, EventInput{
+		Type: "finish", Status: StatusCanceled, ExitCode: &exit, ArtifactPath: created.ArtifactPath,
+		CleanupStatus: CleanupUnconfirmed, CleanupDetail: "confirmation delayed",
+	}); err != nil {
+		t.Fatal(err)
+	}
+	finished, err := service.ApplyEvent(t.Context(), created.ID, EventInput{
+		Type: "finish", Status: StatusCanceled, ExitCode: &exit, ArtifactPath: created.ArtifactPath,
+		CleanupStatus: CleanupProcessGroupReaped,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if finished.Status != StatusCanceled || finished.CleanupStatus != CleanupProcessGroupReaped {
+		t.Fatalf("resolved record: %+v", finished)
+	}
+	count, err := service.CountUnfinishedForTask(t.Context(), "task-1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if count != 0 {
+		t.Fatalf("unfinished count = %d, want 0", count)
+	}
+	process.done <- nil
+}
