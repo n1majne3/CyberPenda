@@ -48,6 +48,7 @@ func (b *limitedBuffer) Write(p []byte) (int, error) {
 func (b *limitedBuffer) String() string { return b.buf.String() }
 
 func (DockerSupervisorLauncher) Launch(ctx context.Context, containerCLI, containerID, executionID string) (SupervisorProcess, error) {
+	containerCLI = selectExecutionContainerCLI(ctx, containerCLI, containerID, probeExecutionContainerCLI)
 	args := []string{"exec", containerID, "pentestctl", "exec-supervise", "--id", executionID}
 	cmd := exec.CommandContext(ctx, containerCLI, args...)
 	var output limitedBuffer
@@ -57,6 +58,32 @@ func (DockerSupervisorLauncher) Launch(ctx context.Context, containerCLI, contai
 		return nil, fmt.Errorf("start sandbox execution supervisor: %w", err)
 	}
 	return dockerSupervisorProcess{cmd: cmd}, nil
+}
+
+func probeExecutionContainerCLI(ctx context.Context, containerCLI, containerID string) bool {
+	probeCtx, cancel := context.WithTimeout(ctx, 2*time.Second)
+	defer cancel()
+	cmd := exec.CommandContext(probeCtx, containerCLI, "inspect", "--format", "{{.Id}}", containerID)
+	return cmd.Run() == nil
+}
+
+func selectExecutionContainerCLI(ctx context.Context, containerCLI, containerID string, probe func(context.Context, string, string) bool) string {
+	containerCLI = strings.TrimSpace(containerCLI)
+	if containerCLI == "" {
+		containerCLI = "docker"
+	}
+	candidates := []string{containerCLI}
+	for _, candidate := range []string{"docker", "podman"} {
+		if candidate != containerCLI {
+			candidates = append(candidates, candidate)
+		}
+	}
+	for _, candidate := range candidates {
+		if probe(ctx, candidate, containerID) {
+			return candidate
+		}
+	}
+	return containerCLI
 }
 
 type Service struct {

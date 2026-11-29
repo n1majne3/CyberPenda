@@ -219,3 +219,24 @@ func TestConfirmedCleanupCanResolveOrphanedHandle(t *testing.T) {
 	}
 	process.done <- nil
 }
+
+func TestSelectExecutionContainerCLIUsesEngineThatOwnsContainer(t *testing.T) {
+	probed := []string{}
+	selected := selectExecutionContainerCLI(t.Context(), "docker", "container-1", func(_ context.Context, cli, containerID string) bool {
+		probed = append(probed, cli)
+		return cli == "podman" && containerID == "container-1"
+	})
+	if selected != "podman" {
+		t.Fatalf("selected CLI = %q, want podman", selected)
+	}
+	if len(probed) != 2 || probed[0] != "docker" || probed[1] != "podman" {
+		t.Fatalf("probed CLIs = %#v", probed)
+	}
+}
+
+func TestSelectExecutionContainerCLIKeepsDefaultWhenNoProbeMatches(t *testing.T) {
+	selected := selectExecutionContainerCLI(t.Context(), "docker", "missing", func(context.Context, string, string) bool { return false })
+	if selected != "docker" {
+		t.Fatalf("selected CLI = %q, want docker", selected)
+	}
+}
