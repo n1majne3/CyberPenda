@@ -25,6 +25,15 @@ function targetLabel(exchange: TrafficExchange): string {
   return `${exchange.host}${exchange.path || "/"}${exchange.query ? `?${exchange.query}` : ""}`;
 }
 
+function trafficFilters(query: string, method: string, statusClass: string): URLSearchParams {
+  const filters = new URLSearchParams();
+  if (query.trim()) filters.set("q", query.trim());
+  if (method !== "all") filters.set("method", method);
+  if (statusClass !== "all") filters.set("status_class", statusClass);
+  filters.set("limit", "200");
+  return filters;
+}
+
 async function fetchTraffic(projectId: string, filters: URLSearchParams): Promise<[Project, TrafficExchange[], TrafficPolicy]> {
   const suffix = filters.size ? `?${filters.toString()}` : "";
   const [project, list, policy] = await Promise.all([
@@ -82,19 +91,17 @@ export function TrafficPage() {
   const [method, setMethod] = useState("all");
   const [statusClass, setStatusClass] = useState("all");
   const [loading, setLoading] = useState(true);
+  const [hasMore, setHasMore] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
 
   const load = useCallback(async () => {
     if (!projectId) return;
-    const filters = new URLSearchParams();
-    if (query.trim()) filters.set("q", query.trim());
-    if (method !== "all") filters.set("method", method);
-    if (statusClass !== "all") filters.set("status_class", statusClass);
-    const [nextProject, nextExchanges, nextPolicy] = await fetchTraffic(projectId, filters);
+    const [nextProject, nextExchanges, nextPolicy] = await fetchTraffic(projectId, trafficFilters(query, method, statusClass));
     setProject(nextProject);
     setExchanges(nextExchanges);
+    setHasMore(nextExchanges.length === 200);
     setPolicy(nextPolicy);
     setSelectedID((current) => current && nextExchanges.some((item) => item.id === current) ? current : nextExchanges[0]?.id ?? "");
   }, [method, projectId, query, statusClass]);
@@ -116,6 +123,25 @@ export function TrafficPage() {
   }, [load]);
 
   const selected = useMemo(() => exchanges.find((item) => item.id === selectedID), [exchanges, selectedID]);
+
+  const loadMore = async () => {
+    const oldest = exchanges[exchanges.length - 1];
+    if (!oldest) return;
+    setBusy(true);
+    try {
+      const filters = trafficFilters(query, method, statusClass);
+      filters.set("before_created_at", oldest.created_at);
+      filters.set("before_id", oldest.id);
+      const result = await apiGet<TrafficExchangeList>(`/api/projects/${projectId}/traffic/exchanges?${filters.toString()}`);
+      const next = result.exchanges ?? [];
+      setExchanges((current) => [...current, ...next.filter((item) => !current.some((existing) => existing.id === item.id))]);
+      setHasMore(next.length === 200);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Cannot load older HTTP traffic");
+    } finally {
+      setBusy(false);
+    }
+  };
 
   const toggleRecording = async () => {
     if (!policy) return;
@@ -214,7 +240,11 @@ export function TrafficPage() {
                       onClick={() => setSelectedID(exchange.id)}
                     >
                       <td className="py-3 pr-3 font-mono text-xs font-semibold">{exchange.method}</td>
-                      <td className="max-w-[360px] truncate py-3 pr-3" title={exchange.url}>{targetLabel(exchange)}</td>
+                      <td className="max-w-[360px] truncate py-3 pr-3" title={exchange.url}>
+                        <button type="button" className="max-w-full truncate text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" onClick={() => setSelectedID(exchange.id)}>
+                          {targetLabel(exchange)}
+                        </button>
+                      </td>
                       <td className="py-3 pr-3"><Badge variant={statusVariant(exchange.response_status)}>{exchange.response_status || "error"}</Badge></td>
                       <td className="py-3 pr-3 text-muted-foreground">{ownerLabel(exchange)}</td>
                       <td className="py-3 pr-3 text-xs text-muted-foreground">{formatDateTime(exchange.started_at)}</td>
@@ -222,6 +252,11 @@ export function TrafficPage() {
                   ))}
                 </tbody>
               </table>
+            </div>
+          )}
+          {hasMore && (
+            <div className="mt-3 flex justify-center">
+              <Button type="button" variant="outline" size="sm" onClick={loadMore} disabled={busy}>Load older exchanges</Button>
             </div>
           )}
         </Card>

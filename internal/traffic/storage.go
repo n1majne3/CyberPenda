@@ -128,7 +128,7 @@ func listExchanges(ctx context.Context, q queryer, scopeColumn, scopeID string, 
 		where = append(where, "response_status=?")
 		args = append(args, filter.Status)
 	}
-	if filter.StatusClass >= 2 && filter.StatusClass <= 5 {
+	if filter.StatusClass >= 1 && filter.StatusClass <= 5 {
 		where = append(where, "response_status BETWEEN ? AND ?")
 		args = append(args, filter.StatusClass*100, filter.StatusClass*100+99)
 	}
@@ -138,6 +138,10 @@ func listExchanges(ctx context.Context, q queryer, scopeColumn, scopeID string, 
 		for index := 0; index < 7; index++ {
 			args = append(args, like)
 		}
+	}
+	if filter.BeforeCreatedAt != "" && filter.BeforeID != "" {
+		where = append(where, "(created_at<? OR (created_at=? AND id<?))")
+		args = append(args, filter.BeforeCreatedAt, filter.BeforeCreatedAt, filter.BeforeID)
 	}
 	limit := filter.Limit
 	if limit <= 0 {

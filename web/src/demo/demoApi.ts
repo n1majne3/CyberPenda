@@ -381,6 +381,20 @@ const demoAssetCoverage = {
   uncovered_in_scope_asset_ids: ["demo-asset-ip", "demo-asset-service"],
 };
 
+const demoTrafficExchange = {
+  id: "demo-traffic-login", project_id: PROJECT_ID, owner_kind: "task", task_id: TASK_ID, session_id: "",
+  continuation_id: "demo-continuation", actor_id: "runtime:demo", method: "POST",
+  url: "http://172.17.0.1:8080/login", scheme: "http", host: "172.17.0.1", port: 8080, path: "/login", query: "",
+  request_headers: { Authorization: ["[redacted]"], "Content-Type": ["application/json"] },
+  request_body: "{\"username\":\"demo\",\"password\":\"[redacted]\"}", request_body_truncated: false, request_body_bytes: 55,
+  response_status: 200, response_headers: { "Content-Type": ["application/json"] }, response_body: "{\"ok\":true}",
+  response_body_truncated: false, response_body_bytes: 11, started_at: updatedAt, duration_ms: 38,
+  asset_id: "demo-asset-endpoint", error: "", masked_fields: ["request_headers.authorization", "request_body"],
+  masker: "default-local-redaction/v1", created_at: updatedAt,
+};
+
+const demoTrafficPolicy = { owner_kind: "project", owner_id: PROJECT_ID, enabled: true, defaulted: true, updated_by_kind: "", updated_by_actor_id: "", updated_at: "" };
+
 const readRoutes: Array<[RegExp, unknown | ((path: string) => unknown)]> = [
   [/^\/api\/projects$/, { projects: [project] }],
   [/^\/api\/workspace\/navigation(?:\?.*)?$/, { revision: "demo-12", changed: true, projects: [{ ...project, tasks: [task] }] }],
@@ -389,6 +403,8 @@ const readRoutes: Array<[RegExp, unknown | ((path: string) => unknown)]> = [
   [new RegExp(`^/api/projects/${PROJECT_ID}/scope-expansions$`), { expansions: [] }],
   [new RegExp(`^/api/projects/${PROJECT_ID}/assets$`), { assets: demoAssets }],
   [new RegExp(`^/api/projects/${PROJECT_ID}/assets/coverage$`), demoAssetCoverage],
+  [new RegExp(`^/api/projects/${PROJECT_ID}/traffic/exchanges(?:\?.*)?$`), { exchanges: [demoTrafficExchange] }],
+  [new RegExp(`^/api/projects/${PROJECT_ID}/traffic/policy$`), demoTrafficPolicy],
   [new RegExp(`^/api/projects/${PROJECT_ID}/dashboard$`), {
     project_id: PROJECT_ID,
     name: project.name,

@@ -117,13 +117,15 @@ type Policy struct {
 }
 
 type ListFilter struct {
-	Query       string
-	Method      string
-	OwnerKind   string
-	AssetID     string
-	Status      int
-	StatusClass int
-	Limit       int
+	Query           string
+	Method          string
+	OwnerKind       string
+	AssetID         string
+	Status          int
+	StatusClass     int
+	Limit           int
+	BeforeCreatedAt string
+	BeforeID        string
 }
 
 type EvidenceSnapshot struct {
