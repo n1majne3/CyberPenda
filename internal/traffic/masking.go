@@ -22,8 +22,8 @@ func (fn MaskFunc) MaskExchange(input ExchangeInput) (ExchangeInput, []string) {
 type defaultLocalMasker struct{}
 
 var sensitiveNamePattern = regexp.MustCompile(`(?i)(^|[^a-z0-9])(authorization|proxy-authorization|cookie|set-cookie|api[-_]?key|x-api-key|auth[-_]?token|access[-_]?token|refresh[-_]?token|id[-_]?token|session[-_]?token|csrf[-_]?token|xsrf[-_]?token|token|secret|password|passwd|pwd|credential|private[-_]?key|client[-_]?secret)([^a-z0-9]|$)`)
-var jsonSecretPattern = regexp.MustCompile(`(?i)("(password|passwd|pwd|token|access_token|refresh_token|id_token|api_key|apikey|secret|client_secret|authorization|credential|session|csrf_token|xsrf_token)"\s*:\s*")((\\.|[^"\\])*)(")`)
-var formSecretPattern = regexp.MustCompile(`(?i)\b(password|passwd|pwd|token|access_token|refresh_token|id_token|api_key|apikey|secret|client_secret|authorization|credential|session|csrf_token|xsrf_token)(\s*[=:]\s*)([^\s&;,]+)`)
+var jsonSecretPattern = regexp.MustCompile(`(?i)("(password|passwd|pwd|token|access[-_]?token|refresh[-_]?token|id[-_]?token|api[-_]?key|apikey|secret|client[-_]?secret|authorization|credential|session|csrf[-_]?token|xsrf[-_]?token)"\s*:\s*")((\\.|[^"\\])*)(")`)
+var formSecretPattern = regexp.MustCompile(`(?i)\b(password|passwd|pwd|token|access[-_]?token|refresh[-_]?token|id[-_]?token|api[-_]?key|apikey|secret|client[-_]?secret|authorization|credential|session|csrf[-_]?token|xsrf[-_]?token)(\s*[=:]\s*)([^\s&;,]+)`)
 var bearerPattern = regexp.MustCompile(`(?i)\bBearer\s+[A-Za-z0-9._~+/=-]{8,}`)
 var jwtPattern = regexp.MustCompile(`\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\b`)
 var awsKeyPattern = regexp.MustCompile(`\b(AKIA|ASIA)[A-Z0-9]{16}\b`)

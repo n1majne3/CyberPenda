@@ -68,3 +68,20 @@ func TestOrdinaryWebSearchFieldIsNotExcluded(t *testing.T) {
 		t.Fatalf("ordinary JSON discarded: %#v", result)
 	}
 }
+
+func TestMaskingCoversCamelCaseSecretNames(t *testing.T) {
+	service, projects, _ := newTestService(t)
+	projectID := createProject(t, projects)
+	input := validInput()
+	input.RequestBody = `{"accessToken":"json-secret","clientSecret":"client-secret"}`
+	input.ResponseBody = `accessToken=form-secret&apiKey: key-secret`
+	result, err := service.RecordProject(context.Background(), projectID, input, Origin{Kind: OriginOperator})
+	if err != nil {
+		t.Fatalf("record: %v", err)
+	}
+	for _, leaked := range []string{"json-secret", "client-secret", "form-secret", "key-secret"} {
+		if strings.Contains(result.Exchange.RequestBody, leaked) || strings.Contains(result.Exchange.ResponseBody, leaked) {
+			t.Fatalf("secret %q leaked: request=%q response=%q", leaked, result.Exchange.RequestBody, result.Exchange.ResponseBody)
+		}
+	}
+}
