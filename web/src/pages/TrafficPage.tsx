@@ -96,14 +96,16 @@ export function TrafficPage() {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
 
-  const load = useCallback(async () => {
-    if (!projectId) return;
+  const load = useCallback(async (shouldApply: () => boolean = () => true) => {
+    if (!projectId) return false;
     const [nextProject, nextExchanges, nextPolicy] = await fetchTraffic(projectId, trafficFilters(query, method, statusClass));
+    if (!shouldApply()) return false;
     setProject(nextProject);
     setExchanges(nextExchanges);
     setHasMore(nextExchanges.length === 200);
     setPolicy(nextPolicy);
     setSelectedID((current) => current && nextExchanges.some((item) => item.id === current) ? current : nextExchanges[0]?.id ?? "");
+    return true;
   }, [method, projectId, query, statusClass]);
 
   useEffect(() => {
@@ -111,8 +113,8 @@ export function TrafficPage() {
     (async () => {
       setLoading(true);
       try {
-        await load();
-        if (!cancelled) setError("");
+        const applied = await load(() => !cancelled);
+        if (!cancelled && applied) setError("");
       } catch (err) {
         if (!cancelled) setError(err instanceof Error ? err.message : "Cannot load HTTP traffic");
       } finally {
