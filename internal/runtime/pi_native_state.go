@@ -65,14 +65,16 @@ func (s *PiProviderSession) NativeRecoveryState(ctx context.Context) (PiNativeRe
 	}
 	s.nativeRecoveryMu.Lock()
 	defer s.nativeRecoveryMu.Unlock()
-	entriesResponse, err := s.transport.Send(ctx, SandboxBridgeRequest{ID: "native-recovery:entries", Method: "pi/get_entries", Params: json.RawMessage(`{}`)})
+	s.nativeRecoverySeq++
+	sequence := s.nativeRecoverySeq
+	entriesResponse, err := s.transport.Send(ctx, SandboxBridgeRequest{ID: fmt.Sprintf("native-recovery:%d:entries", sequence), Method: "pi/get_entries", Params: json.RawMessage(`{}`)})
 	if err != nil {
 		return PiNativeRecoveryState{}, err
 	}
 	if len(entriesResponse.Error) > 0 && string(entriesResponse.Error) != "null" {
 		return PiNativeRecoveryState{}, fmt.Errorf("pi get_entries failed")
 	}
-	treeResponse, err := s.transport.Send(ctx, SandboxBridgeRequest{ID: "native-recovery:tree", Method: "pi/get_tree", Params: json.RawMessage(`{}`)})
+	treeResponse, err := s.transport.Send(ctx, SandboxBridgeRequest{ID: fmt.Sprintf("native-recovery:%d:tree", sequence), Method: "pi/get_tree", Params: json.RawMessage(`{}`)})
 	if err != nil {
 		return PiNativeRecoveryState{}, err
 	}

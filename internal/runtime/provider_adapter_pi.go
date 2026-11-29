@@ -19,7 +19,8 @@ type PiProviderSessionConfig struct {
 
 type PiProviderSession struct {
 	*providerSessionAdapter
-	nativeRecoveryMu sync.Mutex
+	nativeRecoveryMu  sync.Mutex
+	nativeRecoverySeq uint64
 }
 
 func NewPiProviderSession(config PiProviderSessionConfig) *PiProviderSession {

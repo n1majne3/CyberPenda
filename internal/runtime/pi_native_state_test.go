@@ -48,9 +48,15 @@ func TestPiNativeRecoveryStateDerivesCoordinatesAndInterruptedTools(t *testing.T
 	if call.ToolCallID != "pending" || call.ToolName != "bash" || call.EntryID != "m3" || !strings.Contains(call.ActionPreview, "nmap -sV target") {
 		t.Fatalf("interrupted call = %#v", call)
 	}
+	if _, err := session.NativeRecoveryState(context.Background()); err != nil {
+		t.Fatalf("second native recovery state: %v", err)
+	}
 	requests := transport.snapshot()
-	if len(requests) != 2 || requests[0].Method != "pi/get_entries" || requests[1].Method != "pi/get_tree" {
+	if len(requests) != 4 || requests[0].Method != "pi/get_entries" || requests[1].Method != "pi/get_tree" {
 		t.Fatalf("native recovery requests = %#v", requests)
+	}
+	if requests[0].ID == requests[2].ID || requests[1].ID == requests[3].ID {
+		t.Fatalf("native recovery reused idempotent request ids = %#v", requests)
 	}
 }
 
