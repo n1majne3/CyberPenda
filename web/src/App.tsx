@@ -35,6 +35,9 @@ const ProjectDashboardPage = lazy(() =>
 const AssetsPage = lazy(() =>
   import("@/pages/AssetsPage").then(({ AssetsPage }) => ({ default: AssetsPage })),
 );
+const TrafficPage = lazy(() =>
+  import("@/pages/TrafficPage").then(({ TrafficPage }) => ({ default: TrafficPage })),
+);
 const ScopeEditorPage = lazy(() =>
   import("@/pages/ScopeEditorPage").then(({ ScopeEditorPage }) => ({ default: ScopeEditorPage })),
 );
@@ -222,6 +225,7 @@ function createAppRouter() {
         { path: "/skills", element: <SkillsPage /> },
         { path: "/projects/:projectId", element: <ProjectDashboardPage /> },
         { path: "/projects/:projectId/assets", element: <AssetsPage /> },
+        { path: "/projects/:projectId/traffic", element: <TrafficPage /> },
         { path: "/projects/:projectId/scope", element: <ScopeEditorPage /> },
         { path: "/projects/:projectId/tasks", element: <TasksPage /> },
         { path: "/projects/:projectId/tasks/new", element: <TaskLaunchPage /> },
