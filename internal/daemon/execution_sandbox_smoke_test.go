@@ -159,6 +159,15 @@ func TestSandboxExecutionHandlesLive(t *testing.T) {
 		t.Fatalf("pentestctl exec run err=%v output=%s", err, cliOut)
 	}
 
+	backgroundHandle := createExecution(`sleep 62 & echo background-started`)
+	background := waitTerminal(backgroundHandle.ID)
+	if background.Status != execution.StatusCompleted || background.CleanupStatus != execution.CleanupProcessGroupReaped {
+		t.Fatalf("background record: %+v", background)
+	}
+	if out, _ := exec.Command(cli, "exec", containerID, "sh", "-c", "ps | grep '[s]leep 62' || true").CombinedOutput(); strings.TrimSpace(string(out)) != "" {
+		t.Fatalf("background process group still exists: %s", out)
+	}
+
 	canceledHandle := createExecution(`sleep 60`)
 	deadline := time.Now().Add(5 * time.Second)
 	for time.Now().Before(deadline) {
