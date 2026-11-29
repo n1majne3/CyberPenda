@@ -165,7 +165,7 @@ func piActiveEntryIDs(entries []piNativeEntry, leafID string) map[string]bool {
 			byID[entry.ID] = entry
 		}
 	}
-	var path []piNativeEntry
+	var reversePath []piNativeEntry
 	seen := map[string]bool{}
 	for current := strings.TrimSpace(leafID); current != ""; {
 		entry, ok := byID[current]
@@ -173,8 +173,12 @@ func piActiveEntryIDs(entries []piNativeEntry, leafID string) map[string]bool {
 			break
 		}
 		seen[current] = true
-		path = append([]piNativeEntry{entry}, path...)
+		reversePath = append(reversePath, entry)
 		current = strings.TrimSpace(entry.ParentID)
+	}
+	path := make([]piNativeEntry, 0, len(reversePath))
+	for index := len(reversePath) - 1; index >= 0; index-- {
+		path = append(path, reversePath[index])
 	}
 	cut := 0
 	for index, entry := range path {
