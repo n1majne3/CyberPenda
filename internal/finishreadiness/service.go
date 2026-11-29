@@ -15,6 +15,7 @@ const (
 	BlockerConclusionActionRequired = "blackboard_conclusion_action_required"
 	BlockerOpenAttempts             = "open_attempts"
 	BlockerReconciliation           = "continuation_reconciliation"
+	BlockerUnfinishedExecutions     = "unfinished_executions"
 )
 
 type Blocker struct {
@@ -33,12 +34,21 @@ type NotReadyError struct{ Readiness Readiness }
 
 func (err *NotReadyError) Error() string { return "Task is not ready to finish" }
 
+type ExecutionCounter interface {
+	CountUnfinishedForTask(ctx context.Context, taskID string) (int, error)
+}
+
 type Service struct {
-	db    *store.DB
-	tasks *task.Service
+	db               *store.DB
+	tasks            *task.Service
+	executionCounter ExecutionCounter
 }
 
 func NewService(db *store.DB, tasks *task.Service) *Service { return &Service{db: db, tasks: tasks} }
+
+func (service *Service) SetExecutionCounter(counter ExecutionCounter) {
+	service.executionCounter = counter
+}
 
 func (service *Service) Evaluate(ctx context.Context, projectID, taskID string) (Readiness, error) {
 	found, err := service.tasks.Get(taskID)
@@ -70,6 +80,15 @@ func (service *Service) Evaluate(ctx context.Context, projectID, taskID string) 
 		}
 		if count > 0 {
 			readiness.Blockers = append(readiness.Blockers, Blocker{Code: item.code, Count: count, Message: item.message, Links: []string{readinessLink(item.link, projectID, taskID)}})
+		}
+	}
+	if service.executionCounter != nil {
+		count, err := service.executionCounter.CountUnfinishedForTask(ctx, taskID)
+		if err != nil {
+			return Readiness{}, fmt.Errorf("evaluate Finish Readiness %s: %w", BlockerUnfinishedExecutions, err)
+		}
+		if count > 0 {
+			readiness.Blockers = append(readiness.Blockers, Blocker{Code: BlockerUnfinishedExecutions, Count: count, Message: "Task-owned execution handles are unfinished.", Links: []string{readinessLink("continuation", projectID, taskID)}})
 		}
 	}
 	continuation, err := service.tasks.LatestContinuation(taskID)

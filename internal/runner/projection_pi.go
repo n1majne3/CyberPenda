@@ -91,6 +91,13 @@ func projectPiConfig(layout Layout, profile runtimeprofile.Profile, req Projecti
 		authPreview = redactPiAuth(authDoc)
 	}
 
+	if req.Sandbox {
+		executionExtensionPath := filepath.Join(agentDir, "extensions", "cyberpenda-exec.ts")
+		if err := writeOwnerOnlyFile(executionExtensionPath, piExecutionExtensionSource); err != nil {
+			return ConfigProjection{}, fmt.Errorf("write pi execution extension: %w", err)
+		}
+	}
+
 	// settings.json is projection-owned: packages come from catalog-sourced
 	// Runtime Extensions, never from host ~/.pi/agent/settings.json.
 	packages, err := projectPiSettings(agentDir, profile, req)

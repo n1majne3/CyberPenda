@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"pentest/internal/execution"
 	"pentest/internal/owner"
 	"pentest/internal/runtime"
 	"pentest/internal/runtimeprofile"
@@ -267,6 +268,7 @@ func (server *Server) handleStopTask(response http.ResponseWriter, request *http
 	deadline := time.Now().Add(server.runtimeStopTimeout)
 	stopContext, cancelStop := context.WithDeadline(context.Background(), deadline)
 	defer cancelStop()
+	executionsStopped := false
 	if !server.acquireTaskControl(taskID) {
 		// Stop is the preemptive control. Cancel every queued or active provider
 		// operation for this Task, then take ownership after it unwinds.
@@ -274,6 +276,11 @@ func (server *Server) handleStopTask(response http.ResponseWriter, request *http
 			writeError(response, http.StatusConflict, "task control operation already active")
 			return
 		}
+		if _, err := server.stopRuntimeExecutions(stopContext, execution.OwnerKindTask, taskID); err != nil {
+			writeError(response, http.StatusConflict, executionCleanupError(err).Error())
+			return
+		}
+		executionsStopped = true
 		if server.harness != nil {
 			server.harness.Stop(taskID)
 		}
@@ -297,6 +304,12 @@ func (server *Server) handleStopTask(response http.ResponseWriter, request *http
 	}
 
 	if found.Status == task.StatusRunning || found.Status == task.StatusPaused {
+		if !executionsStopped {
+			if _, err := server.stopRuntimeExecutions(stopContext, execution.OwnerKindTask, taskID); err != nil {
+				writeError(response, http.StatusConflict, executionCleanupError(err).Error())
+				return
+			}
+		}
 		if server.harness != nil {
 			server.harness.Stop(taskID)
 		}

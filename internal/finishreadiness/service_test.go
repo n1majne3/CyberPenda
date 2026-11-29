@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	"pentest/internal/execution"
 	"pentest/internal/fgs"
 	"pentest/internal/finishreadiness"
 	"pentest/internal/project"
@@ -137,5 +138,33 @@ func TestRetiredChallengeOriginDoesNotHideOrdinaryOpenAttempt(t *testing.T) {
 	}
 	if readiness.ReadyToFinish || len(readiness.Blockers) != 1 || readiness.Blockers[0].Code != finishreadiness.BlockerOpenAttempts || readiness.Blockers[0].Count != 1 {
 		t.Fatalf("only ordinary Attempt must block: %+v", readiness)
+	}
+}
+
+func TestUnfinishedExecutionBlocksFinish(t *testing.T) {
+	db, _, tasks, proj, created, _ := fixture(t)
+	continuation, err := tasks.LatestContinuation(created.ID)
+	if err != nil || continuation == nil {
+		t.Fatalf("continuation: %v %v", continuation, err)
+	}
+	if _, err := db.Exec(`INSERT INTO runtime_executions (
+		id, owner_kind, owner_id, continuation_id, command, cwd, status, created_at, updated_at, artifact_path
+	) VALUES ('exec-block','task',?,?,'sleep 30','/task/workdir','running','2026-01-01T00:00:00Z','2026-01-01T00:00:00Z','/task/artifacts/executions/exec-block/output.log')`, created.ID, continuation.ID); err != nil {
+		t.Fatal(err)
+	}
+	service := finishreadiness.NewService(db, tasks)
+	service.SetExecutionCounter(execution.NewService(db, "docker"))
+	readiness, err := service.Evaluate(t.Context(), proj.ID, created.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	found := false
+	for _, blocker := range readiness.Blockers {
+		if blocker.Code == finishreadiness.BlockerUnfinishedExecutions && blocker.Count == 1 {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatalf("missing execution blocker: %+v", readiness)
 	}
 }

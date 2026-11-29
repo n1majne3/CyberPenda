@@ -180,6 +180,15 @@ _Avoid_: pentest tool executor, agent brain, sandbox
 An operator control action that changes Runtime progress within the same **Runtime Owner**, through current-turn input or a later **Runtime Continuation**.
 _Avoid_: direct tool control, hidden prompt mutation, new Runtime Owner
 
+**Runtime Execution Handle**:
+A durable, owner-scoped record of one command executed inside a **Sandbox**. It has a lifecycle state, a bounded output preview, and a retained output artifact.
+_Avoid_: shell result, tool output, process id
+
+**Execution Cleanup Report**:
+The daemon-owned result of sealing, signaling, and reaping the execution processes of one **Runtime Continuation** during owner stop or cancellation.
+_Avoid_: assumed cleanup, success message, container stop log
+
+
 **Accepted Steering**:
 A durable **Harness Steering** request whose ordered delivery and explicit settlement are the **Runtime Harness**'s responsibility.
 _Avoid_: saved message, in-memory callback, permanent pending state
@@ -855,7 +864,7 @@ The read-only assessment of whether **Task Finish** can proceed, with its curren
 _Avoid_: Task status, Runtime Activity Indicator, automatic completion
 
 **Finish Blocker**:
-A stable typed reason that prevents Task Finish, such as an unresolved FGS update, ordinary open Attempt, unsettled Blackboard conclusion, unsettled reconciliation, or invalidated Finish Intent.
+A stable typed reason that prevents Task Finish, such as an unresolved FGS update, ordinary open Attempt, unsettled Blackboard conclusion, unsettled reconciliation, invalidated Finish Intent, or unfinished Runtime Execution Handles.
 _Avoid_: warning text, latest conclusion status, runtime error
 
 **Runtime Blackboard Snapshot**:

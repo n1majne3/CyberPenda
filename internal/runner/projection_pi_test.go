@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"pentest/internal/credential"
@@ -53,6 +54,7 @@ func TestProjectPiConfigWritesModelsAndAuth(t *testing.T) {
 		GlobalModelProviderSnapshot: runner.CloneGlobalModelProviderSnapshot(nil),
 		Owner:                       owner.NewTaskContract("task-pi", "project-1", layout.Workdir),
 		Credentials:                 creds,
+		Sandbox:                     true,
 	})
 	if err != nil {
 		t.Fatalf("project config: %v", err)
@@ -97,6 +99,14 @@ func TestProjectPiConfigWritesModelsAndAuth(t *testing.T) {
 	}
 	if len(custom.Models) != 1 || custom.Models[0].ID != "claude-sonnet-4" {
 		t.Fatalf("unexpected models: %#v", custom.Models)
+	}
+
+	extensionRaw, err := os.ReadFile(filepath.Join(agentDir, "extensions", "cyberpenda-exec.ts"))
+	if err != nil {
+		t.Fatalf("read execution extension: %v", err)
+	}
+	if !strings.Contains(string(extensionRaw), "pentestctl") || !strings.Contains(string(extensionRaw), "createBashTool") {
+		t.Fatalf("execution extension does not route bash through pentestctl")
 	}
 
 	authRaw, err := os.ReadFile(authPath)
