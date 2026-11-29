@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Download, Trash2, X } from "lucide-react";
 import { apiDelete, apiPatch, type Finding, type FindingStatus } from "@/lib/api";
 import { formatDateTime } from "@/lib/format";
-import { Badge, Button, Card, CardDescription, CardTitle, Select } from "@/components/ui";
+import { Badge, Button, Card, CardDescription, CardTitle, Select, Textarea } from "@/components/ui";
 import { SectionLabel, SettingsAlert } from "@/components/shared";
 
 const statuses: FindingStatus[] = ["draft", "open", "confirmed", "fixed", "retested", "dismissed"];
@@ -19,6 +19,10 @@ function TextBlock({ label, value }: { label: string; value?: string }) {
   return <div><SectionLabel>{label}</SectionLabel><p className="mt-1 whitespace-pre-wrap text-sm leading-6">{value}</p></div>;
 }
 
+function EditBlock({ label, value, onChange }: { label: string; value: string; onChange: (value: string) => void }) {
+  return <label className="block text-xs font-medium text-muted-foreground"><SectionLabel>{label}</SectionLabel><Textarea className="mt-1 min-h-20 text-sm" value={value} onChange={(event) => onChange(event.target.value)} /></label>;
+}
+
 export function FindingDetailPanel({
   projectId,
   finding,
@@ -33,6 +37,9 @@ export function FindingDetailPanel({
   onDeleted: (id: string) => void;
 }) {
   const [status, setStatus] = useState<FindingStatus>(finding.status);
+  const [proof, setProof] = useState(finding.proof ?? "");
+  const [impact, setImpact] = useState(finding.impact ?? "");
+  const [recommendation, setRecommendation] = useState(finding.recommendation ?? "");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const base = `/api/projects/${encodeURIComponent(projectId)}/findings/${encodeURIComponent(finding.id)}`;
@@ -41,7 +48,7 @@ export function FindingDetailPanel({
     setBusy(true);
     setError("");
     try {
-      onChanged(await apiPatch<Finding>(base, { status }));
+      onChanged(await apiPatch<Finding>(base, { status, proof, impact, recommendation }));
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not update the Finding");
     } finally {
@@ -91,7 +98,7 @@ export function FindingDetailPanel({
             {statuses.map((value) => <option key={value} value={value}>{value}</option>)}
           </Select>
         </label>
-        <Button type="button" disabled={busy || status === finding.status} onClick={saveStatus}>{busy ? "Saving…" : "Save status"}</Button>
+        <Button type="button" disabled={busy || (status === finding.status && proof === (finding.proof ?? "") && impact === (finding.impact ?? "") && recommendation === (finding.recommendation ?? ""))} onClick={saveStatus}>{busy ? "Saving…" : "Save Finding"}</Button>
         <Badge variant={severityVariant(finding.severity)}>{finding.severity}</Badge>
         {finding.category && <Badge variant="outline">{finding.category}</Badge>}
         {finding.cvss_version && <Badge variant="outline">CVSS {finding.cvss_version}</Badge>}
@@ -100,9 +107,9 @@ export function FindingDetailPanel({
         <div className="space-y-4">
           <TextBlock label="Summary" value={finding.summary} />
           <TextBlock label="Description" value={finding.description} />
-          <TextBlock label="Proof" value={finding.proof} />
-          <TextBlock label="Impact" value={finding.impact} />
-          <TextBlock label="Recommendation" value={finding.recommendation} />
+          <EditBlock label="Proof" value={proof} onChange={setProof} />
+          <EditBlock label="Impact" value={impact} onChange={setImpact} />
+          <EditBlock label="Recommendation" value={recommendation} onChange={setRecommendation} />
           {finding.cvss_vector && <TextBlock label="CVSS vector" value={finding.cvss_vector} />}
         </div>
         <div className="space-y-5">

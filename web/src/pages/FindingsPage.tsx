@@ -166,7 +166,7 @@ export function FindingsPage() {
         )}
       </Card>
 
-      {selected && <FindingDetailPanel projectId={projectId} finding={selected} onClose={() => setSelectedID("")} onChanged={(next) => {
+      {selected && <FindingDetailPanel key={selected.id} projectId={projectId} finding={selected} onClose={() => setSelectedID("")} onChanged={(next) => {
         setFindings((current) => current.map((item) => item.id === next.id ? next : item));
       }} onDeleted={(id) => {
         setFindings((current) => current.filter((item) => item.id !== id));
