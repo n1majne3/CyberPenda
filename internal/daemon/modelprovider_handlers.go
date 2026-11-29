@@ -1,6 +1,7 @@
 package daemon
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"net/http"
@@ -48,6 +49,10 @@ func (server *Server) handleCreateModelProvider(response http.ResponseWriter, re
 		writeModelProviderError(response, err)
 		return
 	}
+	if err := server.rememberModelProviderTrafficExclusions(request.Context(), created); err != nil {
+		writeError(response, http.StatusInternalServerError, "remember model provider traffic exclusion")
+		return
+	}
 	writeJSON(response, http.StatusCreated, created)
 }
 
@@ -81,6 +86,10 @@ func (server *Server) handleUpdateModelProvider(response http.ResponseWriter, re
 	})
 	if err != nil {
 		writeModelProviderError(response, err)
+		return
+	}
+	if err := server.rememberModelProviderTrafficExclusions(request.Context(), updated); err != nil {
+		writeError(response, http.StatusInternalServerError, "remember model provider traffic exclusion")
 		return
 	}
 	writeJSON(response, http.StatusOK, updated)
@@ -232,4 +241,24 @@ func writeModelProviderError(response http.ResponseWriter, err error) {
 	default:
 		writeError(response, http.StatusInternalServerError, err.Error())
 	}
+}
+
+func trafficProviderURLs(provider modelprovider.Provider) []string {
+	urls := []string{}
+	if strings.TrimSpace(provider.BaseURL) != "" {
+		urls = append(urls, provider.BaseURL)
+	}
+	for _, endpoint := range provider.Endpoints {
+		if strings.TrimSpace(endpoint.BaseURL) != "" {
+			urls = append(urls, endpoint.BaseURL)
+		}
+	}
+	return urls
+}
+
+func (server *Server) rememberModelProviderTrafficExclusions(ctx context.Context, provider modelprovider.Provider) error {
+	if server.traffic == nil {
+		return nil
+	}
+	return server.traffic.RememberProviderEndpoints(ctx, trafficProviderURLs(provider))
 }

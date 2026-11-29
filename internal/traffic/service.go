@@ -266,15 +266,8 @@ func (s *Service) configuredProviderURLs(ctx context.Context) ([]string, error) 
 	if err := rows.Close(); err != nil {
 		return nil, err
 	}
-	now := time.Now().UTC().Format(time.RFC3339Nano)
-	for _, raw := range configured {
-		endpoint := normalizedProviderEndpoint(raw)
-		if endpoint.host == "" {
-			continue
-		}
-		if _, err := s.db.ExecContext(ctx, `INSERT OR IGNORE INTO traffic_excluded_provider_endpoints (host,port,path_prefix,created_at) VALUES (?,?,?,?)`, endpoint.host, endpoint.port, endpoint.path, now); err != nil {
-			return nil, err
-		}
+	if err := rememberProviderEndpoints(ctx, s.db, configured); err != nil {
+		return nil, err
 	}
 	remembered, err := s.db.QueryContext(ctx, `SELECT host,port,path_prefix FROM traffic_excluded_provider_endpoints`)
 	if err != nil {

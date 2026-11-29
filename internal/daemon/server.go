@@ -361,6 +361,19 @@ func newServer(config Config, openStore func(string) (*store.DB, error)) (*Serve
 	server.assets = asset.NewService(db, server.projects)
 	server.findings = finding.NewService(db, server.projects)
 	server.traffic = traffic.NewService(db, server.projects)
+	providers, err := server.modelProviders.List()
+	if err != nil {
+		_ = server.Close()
+		return nil, fmt.Errorf("list model providers for traffic exclusions: %w", err)
+	}
+	providerURLs := []string{}
+	for _, provider := range providers {
+		providerURLs = append(providerURLs, trafficProviderURLs(provider)...)
+	}
+	if err := server.traffic.RememberProviderEndpoints(context.Background(), providerURLs); err != nil {
+		_ = server.Close()
+		return nil, fmt.Errorf("remember model provider traffic exclusions: %w", err)
+	}
 	server.fgs = fgs.NewService(db)
 	server.challengeWorkflow = challengeworkflow.NewService(db, server.tasks)
 	server.executions = execution.NewService(db, server.containerCLI)
