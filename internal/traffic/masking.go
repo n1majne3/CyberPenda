@@ -118,7 +118,7 @@ func sensitiveName(name string) bool {
 		return false
 	}
 	canonical := strings.Join(tokens, "")
-	if sensitiveCompoundNames[canonical] {
+	if sensitiveNameTokens[canonical] || sensitiveCompoundNames[canonical] {
 		return true
 	}
 	for index, token := range tokens {
@@ -341,8 +341,10 @@ func assignmentAhead(value string, start int) bool {
 func quotedKeyContext(value string, quoteIndex int) bool {
 	for index := quoteIndex - 1; index >= 0; index-- {
 		switch value[index] {
-		case ' ', '\t', '\r', '\n':
+		case ' ', '\t':
 			continue
+		case '\r', '\n':
+			return true
 		case '{', ',', ';', '&':
 			return true
 		default:
@@ -353,6 +355,10 @@ func quotedKeyContext(value string, quoteIndex int) bool {
 }
 
 func maskJSONLikeSecretText(value string) (string, bool) {
+	return maskJSONLikeSecretTextDepth(value, 0)
+}
+
+func maskJSONLikeSecretTextDepth(value string, depth int) (string, bool) {
 	var result strings.Builder
 	position := 0
 	changed := false
@@ -399,7 +405,18 @@ func maskJSONLikeSecretText(value string) (string, bool) {
 			}
 		}
 		if !isKey {
-			masked, maskChanged := maskPlainSecretText(decoded, true)
+			masked := decoded
+			maskChanged := false
+			if depth < 8 {
+				if nested, changed := maskJSONLikeSecretTextDepth(decoded, depth+1); changed {
+					masked = nested
+					maskChanged = true
+				}
+			}
+			if plain, changed := maskPlainSecretText(masked, true); changed {
+				masked = plain
+				maskChanged = true
+			}
 			if maskChanged {
 				raw, err := json.Marshal(masked)
 				if err == nil {

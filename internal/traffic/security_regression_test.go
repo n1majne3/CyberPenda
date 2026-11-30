@@ -74,13 +74,13 @@ func TestMaskingCoversCamelCaseSecretNames(t *testing.T) {
 	service, projects, _ := newTestService(t)
 	projectID := createProject(t, projects)
 	input := validInput()
-	input.RequestBody = `{"accessToken":"json-secret","clientSecret":"client-secret"}`
+	input.RequestBody = `{"accessToken":"json-secret","clientSecret":"client-secret","PassWord":"mixed-secret"}`
 	input.ResponseBody = `accessToken=form-secret&apiKey: key-secret`
 	result, err := service.RecordProject(context.Background(), projectID, input, Origin{Kind: OriginOperator})
 	if err != nil {
 		t.Fatalf("record: %v", err)
 	}
-	for _, leaked := range []string{"json-secret", "client-secret", "form-secret", "key-secret"} {
+	for _, leaked := range []string{"json-secret", "client-secret", "mixed-secret", "form-secret", "key-secret"} {
 		if strings.Contains(result.Exchange.RequestBody, leaked) || strings.Contains(result.Exchange.ResponseBody, leaked) {
 			t.Fatalf("secret %q leaked: request=%q response=%q", leaked, result.Exchange.RequestBody, result.Exchange.ResponseBody)
 		}
@@ -135,12 +135,13 @@ func TestMaskingCoversJSONStreamsWithoutRewritingUnrelatedEvidence(t *testing.T)
 	projectID := createProject(t, projects)
 	input := validInput()
 	input.RequestBody = "{\"password\":\"ndjson-secret\"}\n{\"note\":\"first\"}\n{\"password\":\"incomplete-secret\""
+	input.RequestBody += "\n{\"payload\":\"{\\\"password\\\":\\\"wrapped-secret\\\"}\"}"
 	input.ResponseBody = `{"password":"response-secret","html":"<b>keep</b>","duplicate":"first","duplicate":"second"}`
 	result, err := service.RecordProject(context.Background(), projectID, input, Origin{Kind: OriginOperator})
 	if err != nil {
 		t.Fatalf("record: %v", err)
 	}
-	for _, leaked := range []string{"ndjson-secret", "incomplete-secret", "response-secret"} {
+	for _, leaked := range []string{"ndjson-secret", "incomplete-secret", "wrapped-secret", "response-secret"} {
 		if strings.Contains(result.Exchange.RequestBody, leaked) || strings.Contains(result.Exchange.ResponseBody, leaked) {
 			t.Fatalf("secret %q leaked: request=%q response=%q", leaked, result.Exchange.RequestBody, result.Exchange.ResponseBody)
 		}
@@ -216,7 +217,7 @@ func TestMaskingCoversQuotedNamesBeforeEquals(t *testing.T) {
 	service, projects, _ := newTestService(t)
 	projectID := createProject(t, projects)
 	input := validInput()
-	input.ResponseBody = `"password"="quoted-secret";"user%5Fpassword"="encoded-secret"`
+	input.ResponseBody = "\"password\"=\"quoted-secret\"\n\"user%5Fpassword\"=\"encoded-secret\""
 	result, err := service.RecordProject(context.Background(), projectID, input, Origin{Kind: OriginOperator})
 	if err != nil {
 		t.Fatalf("record: %v", err)
