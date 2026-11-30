@@ -55,11 +55,12 @@ setFGS(project.blackboard_protocol === "fgs");
 
   const base = `/projects/${projectId}`;
   const isCTF = kind === "ctf_challenge";
-  const links: NavItem[] = fgs ? [{to:"",label:"Overview",end:true},{to:"/tasks",label:"Tasks",count:counts.tasks},{to:"/blackboard",label:"Blackboard"},{to:"/assets",label:"Assets",count:counts.assets},...(isCTF?[]:[{to:"/findings",label:"Findings",count:counts.findings} satisfies NavItem]),{to:"/report",label:"Report"},{to:"/scope",label:"Scope"}] : [
+  const links: NavItem[] = fgs ? [{to:"",label:"Overview",end:true},{to:"/tasks",label:"Tasks",count:counts.tasks},{to:"/blackboard",label:"Blackboard"},{to:"/assets",label:"Assets",count:counts.assets},{to:"/traffic",label:"Traffic"},...(isCTF?[]:[{to:"/findings",label:"Findings",count:counts.findings} satisfies NavItem]),{to:"/report",label:"Report"},{to:"/scope",label:"Scope"}] : [
     { to: "", label: "Overview", end: true },
     { to: "/tasks", label: "Tasks", count: counts.tasks },
     { to: "/blackboard", label: "Blackboard" },
     { to: "/assets", label: "Assets", count: counts.assets },
+    { to: "/traffic", label: "Traffic" },
     isCTF
       ? { to: "/solution", label: "Solution" }
       : { to: "/findings", label: "Findings", count: counts.findings },
