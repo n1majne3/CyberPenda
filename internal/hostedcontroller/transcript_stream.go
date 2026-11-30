@@ -109,7 +109,7 @@ func (app *HTTPApp) streamInitialTranscript(ctx context.Context, run HostedEvalu
 // drainTranscript follows the committed live-tail cursor until one successful
 // page has no entries and cannot advance the cursor. The caller commits a page
 // only after every entry in it reaches stdout.
-func (app *HTTPApp) drainTranscript(ctx context.Context, run HostedEvaluationReference, output io.Writer, masker *exactMasker, cursor int) (int, error) {
+func (app *HTTPApp) drainTranscript(ctx context.Context, run HostedEvaluationReference, output io.Writer, masker *exactMasker, cursor int, observe func(transcript.Entry)) (int, error) {
 	base := taskTranscriptPath(run)
 	for {
 		var page transcriptPage
@@ -129,11 +129,30 @@ func (app *HTTPApp) drainTranscript(ctx context.Context, run HostedEvaluationRef
 		if err := app.emitTranscriptEntries(ctx, run, output, masker, page.Entries, cursor); err != nil {
 			return cursor, err
 		}
+		if observe != nil {
+			for _, entry := range page.Entries {
+				observe(entry)
+			}
+		}
 		previous := cursor
 		cursor = page.Cursor
 		if len(page.Entries) == 0 && cursor == previous {
 			return cursor, nil
 		}
+	}
+}
+
+func transcriptEntryIsProgress(entry transcript.Entry) bool {
+	switch entry.Kind {
+	case transcript.KindToolCall, transcript.KindToolResult,
+		transcript.KindReasoning, transcript.KindSubagentBlock:
+		return true
+	case transcript.KindRuntimeOutput:
+		return !strings.HasSuffix(entry.ID, "-process")
+	case transcript.KindMessage:
+		return entry.Role == transcript.RoleAssistant
+	default:
+		return false
 	}
 }
 

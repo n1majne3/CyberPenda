@@ -173,8 +173,10 @@ acknowledgement loop against each image build's Codex CLI.
 The container standard output is a sequence-ordered JSONL Hosted Transcript
 Stream. Operational logs use standard error. After a live Runtime starts, the
 Hosted Controller watches Runtime liveness. It tries native Task Resume at most
-two times after a Runtime stop, and sends a continue directive at most two times
-when the Runtime stays live but idle. TSecBench owns the formal score and
+two times after a Runtime stop, sends a continue directive at most two times
+when the Runtime stays live but idle, and interrupts and replaces the Turn at
+most two times per episode when a live busy Runtime makes no forward Transcript
+progress for about three minutes. TSecBench owns the formal score and
 completion state. The container-local Project, Task, FGS, Evidence, database,
 and logs are diagnostic state only.
 
