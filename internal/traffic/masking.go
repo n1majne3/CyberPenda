@@ -505,7 +505,7 @@ func secretReplacement(secret string) string {
 }
 
 func secretBoundaryByte(value byte) bool {
-	if value >= 'a' && value <= 'z' || value >= 'A' && value <= 'Z' || value >= '0' && value <= '9' {
+	if asciiLetterDigit(value) {
 		return false
 	}
 	switch value {
@@ -533,6 +533,9 @@ func maskSecretOccurrences(value, secret string) string {
 		end := index + len(secret)
 		beforeBoundary := index == 0 || secretBoundaryByte(value[index-1])
 		afterBoundary := end == len(value) || secretBoundaryByte(value[end])
+		if !afterBoundary && end < len(value) && value[end] == '.' {
+			afterBoundary = end+1 == len(value) || !asciiLetterDigit(value[end+1])
+		}
 		if beforeBoundary && afterBoundary {
 			result.WriteString(value[position:index])
 			result.WriteString(replacement)
@@ -548,6 +551,19 @@ func maskSecretOccurrences(value, secret string) string {
 	return result.String()
 }
 
+func maskSecretInMaskedURL(value, secret string) string {
+	schemeEnd := strings.Index(value, "://")
+	if schemeEnd < 0 {
+		return maskSecretOccurrences(value, secret)
+	}
+	authorityStart := schemeEnd + len("://")
+	authorityEnd := len(value)
+	if relative := strings.IndexAny(value[authorityStart:], "/?#"); relative >= 0 {
+		authorityEnd = authorityStart + relative
+	}
+	return maskSecretOccurrences(value[:authorityStart], secret) + value[authorityStart:authorityEnd] + maskSecretOccurrences(value[authorityEnd:], secret)
+}
+
 func maskSecretOutsideURLText(value, secret string) string {
 	matches := urlTextPattern.FindAllStringIndex(value, -1)
 	if len(matches) == 0 {
@@ -557,7 +573,7 @@ func maskSecretOutsideURLText(value, secret string) string {
 	position := 0
 	for _, match := range matches {
 		result.WriteString(maskSecretOccurrences(value[position:match[0]], secret))
-		result.WriteString(value[match[0]:match[1]])
+		result.WriteString(maskSecretInMaskedURL(value[match[0]:match[1]], secret))
 		position = match[1]
 	}
 	result.WriteString(maskSecretOccurrences(value[position:], secret))

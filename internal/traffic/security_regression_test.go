@@ -207,6 +207,26 @@ func TestMaskingCoversApostrophesInPlaintextSecrets(t *testing.T) {
 	}
 }
 
+func TestTransportErrorMasksRedirectPathsAndSentencePunctuation(t *testing.T) {
+	service, projects, _ := newTestService(t)
+	projectID := createProject(t, projects)
+	input := validInput()
+	input.URL = "https://user:pass@example.com/login?token=secret-token"
+	input.Error = `redirected to https://example.com/reset/pass?next=home. token secret-token.`
+	result, err := service.RecordProject(context.Background(), projectID, input, Origin{Kind: OriginOperator})
+	if err != nil {
+		t.Fatalf("record: %v", err)
+	}
+	for _, leaked := range []string{"secret-token", "/pass", "reset/pass"} {
+		if strings.Contains(result.Exchange.Error, leaked) {
+			t.Fatalf("secret %q leaked: %q", leaked, result.Exchange.Error)
+		}
+	}
+	if !strings.Contains(result.Exchange.Error, "https://example.com/reset/") {
+		t.Fatalf("redirect evidence was lost: %q", result.Exchange.Error)
+	}
+}
+
 func TestTransportErrorMasksURLSecretsBeforeEvidenceSnapshot(t *testing.T) {
 	service, projects, _ := newTestService(t)
 	projectID := createProject(t, projects)
