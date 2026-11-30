@@ -190,6 +190,9 @@ func maskFormSecretText(value string, greedy bool) string {
 		if valueStart < position {
 			continue
 		}
+		if valueStart < len(value) && value[valueStart] == '\\' && valueStart+1 < len(value) && (value[valueStart+1] == '"' || value[valueStart+1] == '\'') {
+			continue
+		}
 		valueEnd := sensitiveValueEnd(value, valueStart, greedy)
 		if valueEnd == valueStart {
 			continue

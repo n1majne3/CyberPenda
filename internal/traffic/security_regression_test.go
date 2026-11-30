@@ -173,6 +173,24 @@ func TestTransportErrorMaskingKeepsHostnamesAndErrorBudget(t *testing.T) {
 	}
 }
 
+func TestMaskingKeepsEscapedJSONAssignmentsValid(t *testing.T) {
+	service, projects, _ := newTestService(t)
+	projectID := createProject(t, projects)
+	input := validInput()
+	input.RequestBody = `{"note":"password=\"plaintext-secret\"","status":"ok"}`
+	result, err := service.RecordProject(context.Background(), projectID, input, Origin{Kind: OriginOperator})
+	if err != nil {
+		t.Fatalf("record: %v", err)
+	}
+	if strings.Contains(result.Exchange.RequestBody, "plaintext-secret") {
+		t.Fatalf("secret leaked: %q", result.Exchange.RequestBody)
+	}
+	var decoded map[string]any
+	if err := json.Unmarshal([]byte(result.Exchange.RequestBody), &decoded); err != nil {
+		t.Fatalf("masked request JSON invalid: body=%q err=%v", result.Exchange.RequestBody, err)
+	}
+}
+
 func TestMaskingCoversApostrophesInPlaintextSecrets(t *testing.T) {
 	service, projects, _ := newTestService(t)
 	projectID := createProject(t, projects)
