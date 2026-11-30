@@ -308,7 +308,7 @@ func TestMaskingCoversQuotedPlaintextSecrets(t *testing.T) {
 	service, projects, _ := newTestService(t)
 	projectID := createProject(t, projects)
 	input := validInput()
-	input.ResponseBody = `password="plaintext-secret"`
+	input.ResponseBody = `note=1 password="plaintext-secret"`
 	result, err := service.RecordProject(context.Background(), projectID, input, Origin{Kind: OriginOperator})
 	if err != nil {
 		t.Fatalf("record: %v", err)

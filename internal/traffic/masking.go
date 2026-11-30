@@ -452,10 +452,11 @@ func sensitiveAssignmentBeforeQuote(value string, quoteIndex int) bool {
 	}
 	prefix := value[start:quoteIndex]
 	segment := prefix[strings.LastIndexAny(prefix, "&;\r\n{,")+1:]
-	match := assignmentKeyPattern.FindStringSubmatchIndex(segment)
-	if match == nil {
+	matches := assignmentKeyPattern.FindAllStringSubmatchIndex(segment, -1)
+	if len(matches) == 0 {
 		return false
 	}
+	match := matches[len(matches)-1]
 	keyStart := match[2]
 	if keyStart > 0 && (segment[keyStart-1] == '"' || segment[keyStart-1] == '\'') {
 		return false
