@@ -64,6 +64,8 @@ func (s *Service) sessionProjectLinked(ctx context.Context, projectID, sessionID
 	return nil
 }
 func (s *Service) CreateGate(ctx context.Context, projectID string, input GateInput, actor Actor) (Gate, error) {
+	s.writeMu.Lock()
+	defer s.writeMu.Unlock()
 	input.TaskID = clean(input.TaskID)
 	input.SessionID = clean(input.SessionID)
 	input.AssetID = clean(input.AssetID)
@@ -257,6 +259,8 @@ func (s *Service) checkRuntimeAttentionCapacity(ctx context.Context, projectID s
 	return nil
 }
 func (s *Service) CreateMessage(ctx context.Context, projectID string, input MessageInput, actor Actor) (Message, error) {
+	s.writeMu.Lock()
+	defer s.writeMu.Unlock()
 	input.TaskID = clean(input.TaskID)
 	input.SessionID = clean(input.SessionID)
 	input.Type = clean(input.Type)
@@ -392,6 +396,8 @@ func (s *Service) ReadMessage(ctx context.Context, projectID, id string) (Messag
 	return s.GetMessage(ctx, projectID, id)
 }
 func (s *Service) ReplyMessage(ctx context.Context, projectID, id, body string, actor Actor) (Message, error) {
+	s.writeMu.Lock()
+	defer s.writeMu.Unlock()
 	orig, err := s.GetMessage(ctx, projectID, id)
 	if err != nil {
 		return Message{}, err

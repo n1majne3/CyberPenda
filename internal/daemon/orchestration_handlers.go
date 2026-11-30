@@ -89,7 +89,7 @@ func orchestrationError(response http.ResponseWriter, err error) {
 	case errors.Is(err, orchestration.ErrOutOfScope):
 		writeError(response, http.StatusConflict, "asset is not currently in Scope")
 	default:
-		writeError(response, http.StatusInternalServerError, err.Error())
+		writeError(response, http.StatusInternalServerError, "orchestration operation failed")
 	}
 }
 func decodeOrchestrationBody(response http.ResponseWriter, request *http.Request, target any) error {

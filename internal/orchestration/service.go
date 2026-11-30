@@ -3,6 +3,7 @@ package orchestration
 import (
 	"context"
 	"strings"
+	"sync"
 
 	"pentest/internal/asset"
 	"pentest/internal/project"
@@ -10,6 +11,7 @@ import (
 )
 
 type Service struct {
+	writeMu  sync.Mutex
 	db       *store.DB
 	projects *project.Service
 	assets   *asset.Service
