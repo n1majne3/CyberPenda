@@ -203,8 +203,8 @@ func (s *Service) SetTaskStatus(ctx context.Context, projectID, id, status strin
 	if _, err = tx.ExecContext(ctx, `UPDATE orchestration_tasks SET status=?,updated_at=?,completed_at=? WHERE id=?`, status, t, done, id); err != nil {
 		return x, err
 	}
-	if status == "canceled" {
-		if _, err = tx.ExecContext(ctx, `UPDATE orchestration_dispatches SET status='canceled',settled_at=?,updated_at=? WHERE task_id=? AND status IN ('assigned','in_progress')`, t, t, id); err != nil {
+	if status == "succeeded" || status == "failed" || status == "canceled" {
+		if _, err = tx.ExecContext(ctx, `UPDATE orchestration_dispatches SET status=?,settled_at=?,updated_at=? WHERE task_id=? AND status IN ('assigned','in_progress')`, status, t, t, id); err != nil {
 			return x, err
 		}
 	}
