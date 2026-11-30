@@ -30,6 +30,7 @@ var awsKeyPattern = regexp.MustCompile(`\b(AKIA|ASIA)[A-Z0-9]{16}\b`)
 var privateKeyPattern = regexp.MustCompile(`(?s)-----BEGIN [A-Z ]*PRIVATE KEY-----.*?-----END [A-Z ]*PRIVATE KEY-----`)
 var assignmentKeyPattern = regexp.MustCompile(`(?i)((?:%[0-9a-f]{2}|[a-z0-9_.-]){1,160})(\s*[=:]\s*)`)
 var assignmentBeforeQuotePattern = regexp.MustCompile(`(?i)((?:%[0-9a-f]{2}|[a-z0-9_.-]){1,160})\s*[=:]\s*$`)
+var assignmentAheadPattern = regexp.MustCompile(`(?i)^(?:%[0-9a-f]{2}|[a-z0-9_.-]){1,160}\s*[=:]`)
 var urlTextPattern = regexp.MustCompile(`(?i)\bhttps?://[^\s"'<>]+`)
 
 var sensitiveNameTokens = map[string]bool{
@@ -300,8 +301,12 @@ func jsonValueEnd(value string, start int) int {
 	if value[start] != '{' && value[start] != '[' {
 		for index := start; index < len(value); index++ {
 			switch value[index] {
-			case ',', '}', ']', '&', ';', ' ', '\t', '\r', '\n':
+			case ',', '}', ']', ' ', '\t', '\r', '\n':
 				return index
+			case '&', ';':
+				if assignmentAhead(value, index+1) {
+					return index
+				}
 			}
 		}
 		return len(value)
@@ -328,6 +333,11 @@ func jsonValueEnd(value string, start int) int {
 	return len(value)
 }
 
+func assignmentAhead(value string, start int) bool {
+	start = skipJSONSpace(value, start)
+	return assignmentAheadPattern.MatchString(value[start:])
+}
+
 func maskJSONLikeSecretText(value string) (string, bool) {
 	var result strings.Builder
 	position := 0
@@ -346,12 +356,23 @@ func maskJSONLikeSecretText(value string) (string, bool) {
 			continue
 		}
 		after := skipJSONSpace(value, end)
-		isKey := after < len(value) && value[after] == ':'
+		isKey := after < len(value) && (value[after] == ':' || value[after] == '=')
 		if isKey && sensitiveName(decoded) {
 			valueStart := skipJSONSpace(value, after+1)
 			valueEnd := jsonValueEnd(value, valueStart)
 			if valueEnd > valueStart {
-				result.WriteString(value[position:valueStart])
+				keyWritten := false
+				if maskedKey, keyChanged := maskPlainSecretText(decoded, true); keyChanged {
+					if raw, err := json.Marshal(maskedKey); err == nil {
+						result.WriteString(value[position:index])
+						result.Write(raw)
+						result.WriteString(value[end:valueStart])
+						keyWritten = true
+					}
+				}
+				if !keyWritten {
+					result.WriteString(value[position:valueStart])
+				}
 				result.WriteString(`"[redacted]"`)
 				position = valueEnd
 				changed = true
