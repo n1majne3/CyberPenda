@@ -140,9 +140,36 @@ func maskAtomicSecretText(value string) string {
 	return masked
 }
 
+func escapedQuoteStart(value string, start int) (byte, bool) {
+	if start+1 >= len(value) || value[start] != '\\' {
+		return 0, false
+	}
+	if value[start+1] != '"' && value[start+1] != '\'' {
+		return 0, false
+	}
+	return value[start+1], true
+}
+
 func sensitiveValueEnd(value string, start int, greedy bool) int {
 	if start >= len(value) {
 		return start
+	}
+	if quote, escaped := escapedQuoteStart(value, start); escaped {
+		for index := start + 2; index+1 < len(value); index++ {
+			if value[index] != '\\' {
+				continue
+			}
+			if value[index+1] != quote {
+				index++
+				continue
+			}
+			after := index + 2
+			if after == len(value) || !asciiLetterDigit(value[after]) {
+				return index
+			}
+			index++
+		}
+		return len(value)
 	}
 	if value[start] == '"' || value[start] == '\'' {
 		quote := value[start]
@@ -194,15 +221,14 @@ func maskFormSecretText(value string, greedy bool) string {
 		if valueStart < position {
 			continue
 		}
-		if valueStart < len(value) && value[valueStart] == '\\' && valueStart+1 < len(value) && (value[valueStart+1] == '"' || value[valueStart+1] == '\'') {
-			continue
-		}
 		valueEnd := sensitiveValueEnd(value, valueStart, greedy)
 		if valueEnd == valueStart {
 			continue
 		}
 		replacementStart := valueStart
-		if value[valueStart] == '"' || value[valueStart] == '\'' {
+		if _, escaped := escapedQuoteStart(value, valueStart); escaped {
+			replacementStart += 2
+		} else if value[valueStart] == '"' || value[valueStart] == '\'' {
 			replacementStart++
 		}
 		result.WriteString(value[position:replacementStart])

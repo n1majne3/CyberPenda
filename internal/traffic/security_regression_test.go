@@ -191,6 +191,23 @@ func TestMaskingKeepsEscapedJSONAssignmentsValid(t *testing.T) {
 	}
 }
 
+func TestMaskingCoversEscapedQuotedPlaintextSecrets(t *testing.T) {
+	service, projects, _ := newTestService(t)
+	projectID := createProject(t, projects)
+	input := validInput()
+	input.ResponseBody = `password=\"plaintext-secret\"`
+	result, err := service.RecordProject(context.Background(), projectID, input, Origin{Kind: OriginOperator})
+	if err != nil {
+		t.Fatalf("record: %v", err)
+	}
+	if strings.Contains(result.Exchange.ResponseBody, "plaintext-secret") {
+		t.Fatalf("secret leaked: %q", result.Exchange.ResponseBody)
+	}
+	if !strings.Contains(result.Exchange.ResponseBody, `\"[redacted]\"`) {
+		t.Fatalf("escaped quotes were not preserved: %q", result.Exchange.ResponseBody)
+	}
+}
+
 func TestMaskingCoversApostrophesInPlaintextSecrets(t *testing.T) {
 	service, projects, _ := newTestService(t)
 	projectID := createProject(t, projects)
