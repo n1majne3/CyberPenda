@@ -2,7 +2,6 @@ package traffic
 
 import (
 	"encoding/json"
-	"io"
 	"net/url"
 	"regexp"
 	"sort"
@@ -213,73 +212,141 @@ func maskPlainSecretText(value string, greedy bool) (string, bool) {
 	return masked, masked != value
 }
 
-func maskJSONValue(value any) (any, bool) {
-	switch typed := value.(type) {
-	case map[string]any:
-		changed := false
-		for key, child := range typed {
-			if sensitiveName(key) {
-				typed[key] = redactedValue
-				changed = true
-				continue
-			}
-			maskedChild, childChanged := maskJSONValue(child)
-			if childChanged {
-				typed[key] = maskedChild
-				changed = true
-			}
-		}
-		return typed, changed
-	case []any:
-		changed := false
-		for index, child := range typed {
-			maskedChild, childChanged := maskJSONValue(child)
-			if childChanged {
-				typed[index] = maskedChild
-				changed = true
-			}
-		}
-		return typed, changed
-	case string:
-		return maskPlainSecretText(typed, true)
-	default:
-		return value, false
+func scanJSONStringToken(value string, start int) (int, string, bool) {
+	if start >= len(value) || value[start] != '"' {
+		return start, "", false
 	}
+	escaped := false
+	for index := start + 1; index < len(value); index++ {
+		if escaped {
+			escaped = false
+			continue
+		}
+		if value[index] == '\\' {
+			escaped = true
+			continue
+		}
+		if value[index] != '"' {
+			continue
+		}
+		var decoded string
+		if err := json.Unmarshal([]byte(value[start:index+1]), &decoded); err != nil {
+			return index + 1, "", false
+		}
+		return index + 1, decoded, true
+	}
+	return len(value), "", false
 }
 
-func maskJSONSecretText(value string) (string, bool) {
-	trimmed := strings.TrimSpace(value)
-	if trimmed == "" || (trimmed[0] != '{' && trimmed[0] != '[') {
-		return value, false
+func skipJSONSpace(value string, position int) int {
+	for position < len(value) {
+		switch value[position] {
+		case ' ', '\t', '\r', '\n':
+			position++
+		default:
+			return position
+		}
 	}
-	decoder := json.NewDecoder(strings.NewReader(value))
-	decoder.UseNumber()
-	var parsed any
-	if err := decoder.Decode(&parsed); err != nil {
-		return value, false
+	return position
+}
+
+func jsonValueEnd(value string, start int) int {
+	if start >= len(value) {
+		return start
 	}
-	var extra any
-	if err := decoder.Decode(&extra); err != io.EOF {
-		return value, false
+	if value[start] == '"' {
+		end, _, _ := scanJSONStringToken(value, start)
+		return end
 	}
-	masked, changed := maskJSONValue(parsed)
+	if value[start] != '{' && value[start] != '[' {
+		for index := start; index < len(value); index++ {
+			switch value[index] {
+			case ',', '}', ']', ' ', '\t', '\r', '\n':
+				return index
+			}
+		}
+		return len(value)
+	}
+	depth := 0
+	for index := start; index < len(value); index++ {
+		if value[index] == '"' {
+			end, _, ok := scanJSONStringToken(value, index)
+			if ok {
+				index = end - 1
+				continue
+			}
+		}
+		switch value[index] {
+		case '{', '[':
+			depth++
+		case '}', ']':
+			depth--
+			if depth == 0 {
+				return index + 1
+			}
+		}
+	}
+	return len(value)
+}
+
+func maskJSONLikeSecretText(value string) (string, bool) {
+	var result strings.Builder
+	position := 0
+	changed := false
+	for index := 0; index < len(value); {
+		if value[index] != '"' {
+			index++
+			continue
+		}
+		end, decoded, ok := scanJSONStringToken(value, index)
+		if !ok {
+			if end >= len(value) {
+				break
+			}
+			index = end
+			continue
+		}
+		after := skipJSONSpace(value, end)
+		isKey := after < len(value) && value[after] == ':'
+		if isKey && sensitiveName(decoded) {
+			valueStart := skipJSONSpace(value, after+1)
+			valueEnd := jsonValueEnd(value, valueStart)
+			if valueEnd > valueStart {
+				result.WriteString(value[position:valueStart])
+				result.WriteString(`"[redacted]"`)
+				position = valueEnd
+				changed = true
+				index = valueEnd
+				continue
+			}
+		}
+		if !isKey {
+			masked, maskChanged := maskPlainSecretText(decoded, true)
+			if maskChanged {
+				raw, err := json.Marshal(masked)
+				if err == nil {
+					result.WriteString(value[position:index])
+					result.Write(raw)
+					position = end
+					changed = true
+				}
+			}
+		}
+		index = end
+	}
 	if !changed {
 		return value, false
 	}
-	raw, err := json.Marshal(masked)
-	if err != nil {
-		return value, false
-	}
-	return string(raw), true
+	result.WriteString(value[position:])
+	return result.String(), true
 }
 
 func maskSecretText(value string) (string, bool) {
 	masked := maskAtomicSecretText(value)
-	if jsonMasked, changed := maskJSONSecretText(masked); changed {
+	if jsonMasked, changed := maskJSONLikeSecretText(masked); changed {
 		masked = jsonMasked
-	} else {
-		masked = maskFormSecretText(masked, false)
 	}
+	masked = maskFormSecretText(masked, false)
 	return masked, masked != value
 }
 

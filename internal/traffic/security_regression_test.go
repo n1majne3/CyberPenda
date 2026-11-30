@@ -130,6 +130,28 @@ func TestMaskingCoversEscapedAndCompoundBodySecretNames(t *testing.T) {
 	}
 }
 
+func TestMaskingCoversJSONStreamsWithoutRewritingUnrelatedEvidence(t *testing.T) {
+	service, projects, _ := newTestService(t)
+	projectID := createProject(t, projects)
+	input := validInput()
+	input.RequestBody = "{\"password\":\"ndjson-secret\"}\n{\"note\":\"first\"}\n{\"password\":\"incomplete-secret\""
+	input.ResponseBody = `{"password":"response-secret","html":"<b>keep</b>","duplicate":"first","duplicate":"second"}`
+	result, err := service.RecordProject(context.Background(), projectID, input, Origin{Kind: OriginOperator})
+	if err != nil {
+		t.Fatalf("record: %v", err)
+	}
+	for _, leaked := range []string{"ndjson-secret", "incomplete-secret", "response-secret"} {
+		if strings.Contains(result.Exchange.RequestBody, leaked) || strings.Contains(result.Exchange.ResponseBody, leaked) {
+			t.Fatalf("secret %q leaked: request=%q response=%q", leaked, result.Exchange.RequestBody, result.Exchange.ResponseBody)
+		}
+	}
+	for _, kept := range []string{"<b>keep</b>", `"duplicate":"first"`, `"duplicate":"second"`} {
+		if !strings.Contains(result.Exchange.ResponseBody, kept) {
+			t.Fatalf("unrelated evidence %q lost: %q", kept, result.Exchange.ResponseBody)
+		}
+	}
+}
+
 func TestTransportErrorMasksURLSecretsBeforeEvidenceSnapshot(t *testing.T) {
 	service, projects, _ := newTestService(t)
 	projectID := createProject(t, projects)
