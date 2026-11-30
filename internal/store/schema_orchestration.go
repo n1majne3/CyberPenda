@@ -11,22 +11,18 @@ func ensureOrchestrationSchema(db *sql.DB) error {
 	recipient_kind TEXT NOT NULL CHECK(recipient_kind IN ('operator','task','session')), recipient_task_id TEXT NOT NULL DEFAULT '', recipient_session_id TEXT NOT NULL DEFAULT '', status TEXT NOT NULL CHECK(status IN ('unread','read','answered','closed')),
 	in_reply_to TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL, read_at TEXT NOT NULL DEFAULT '', answered_at TEXT NOT NULL DEFAULT ''
 )`,
-		`CREATE INDEX IF NOT EXISTS idx_orchestration_messages_project ON orchestration_messages(project_id,created_at DESC)`,
 		`CREATE TABLE IF NOT EXISTS orchestration_gates (
 	id TEXT PRIMARY KEY, project_id TEXT NOT NULL, task_id TEXT NOT NULL DEFAULT '', session_id TEXT NOT NULL DEFAULT '', asset_id TEXT NOT NULL,
 	action TEXT NOT NULL, reason TEXT NOT NULL DEFAULT '', status TEXT NOT NULL CHECK(status IN ('pending','approved','rejected')),
 	requested_by_kind TEXT NOT NULL, requested_by_actor_id TEXT NOT NULL DEFAULT '', requested_task_id TEXT NOT NULL DEFAULT '', requested_continuation_id TEXT NOT NULL DEFAULT '',
 	decision_by_actor_id TEXT NOT NULL DEFAULT '', decision_note TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL, updated_at TEXT NOT NULL, decided_at TEXT NOT NULL DEFAULT ''
 )`,
-		`CREATE INDEX IF NOT EXISTS idx_orchestration_gates_project ON orchestration_gates(project_id,status,created_at)`,
-		`CREATE INDEX IF NOT EXISTS idx_orchestration_gates_owner_asset ON orchestration_gates(task_id,session_id,asset_id,action,status)`,
 		`CREATE TABLE IF NOT EXISTS orchestration_attention_items (
 	id TEXT PRIMARY KEY, project_id TEXT NOT NULL, kind TEXT NOT NULL CHECK(kind IN ('gate_decision','message_reply')), source_id TEXT NOT NULL,
 	title TEXT NOT NULL, summary TEXT NOT NULL DEFAULT '', status TEXT NOT NULL CHECK(status IN ('open','resolved','dismissed')),
 	created_at TEXT NOT NULL, updated_at TEXT NOT NULL, resolved_at TEXT NOT NULL DEFAULT '', resolution TEXT NOT NULL DEFAULT '',
 	UNIQUE(kind,source_id)
 )`,
-		`CREATE INDEX IF NOT EXISTS idx_orchestration_attention_project ON orchestration_attention_items(project_id,status,created_at)`,
 	}
 	for _, statement := range statements {
 		if _, err := db.Exec(statement); err != nil {
@@ -39,6 +35,16 @@ func ensureOrchestrationSchema(db *sql.DB) error {
 		{"orchestration_gates", "session_id", "session_id TEXT NOT NULL DEFAULT ''"},
 	} {
 		if err := ensureOrchestrationColumn(db, item.table, item.column, item.definition); err != nil {
+			return err
+		}
+	}
+	for _, statement := range []string{
+		`CREATE INDEX IF NOT EXISTS idx_orchestration_messages_project ON orchestration_messages(project_id,created_at DESC)`,
+		`CREATE INDEX IF NOT EXISTS idx_orchestration_gates_project ON orchestration_gates(project_id,status,created_at)`,
+		`CREATE INDEX IF NOT EXISTS idx_orchestration_gates_owner_asset ON orchestration_gates(task_id,session_id,asset_id,action,status)`,
+		`CREATE INDEX IF NOT EXISTS idx_orchestration_attention_project ON orchestration_attention_items(project_id,status,created_at)`,
+	} {
+		if _, err := db.Exec(statement); err != nil {
 			return err
 		}
 	}
