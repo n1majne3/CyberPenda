@@ -126,6 +126,7 @@ func (server *Server) routes() {
 	server.registerAssetV2Routes()
 	server.registerFindingV2Routes()
 	server.registerTrafficV2Routes()
+	server.registerOrchestrationV2Routes()
 	server.registerFGSRoutes()
 	server.mux.HandleFunc("POST /api/operator-session", server.handleOperatorSession)
 	server.mux.HandleFunc("DELETE /api/operator-session", server.handleOperatorSessionDelete)

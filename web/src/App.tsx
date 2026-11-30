@@ -32,6 +32,9 @@ const SkillsPage = lazy(() =>
 const ProjectDashboardPage = lazy(() =>
   import("@/pages/ProjectDashboardPage").then(({ ProjectDashboardPage }) => ({ default: ProjectDashboardPage })),
 );
+const OrchestrationPage = lazy(() =>
+  import("@/pages/OrchestrationPage").then(({ OrchestrationPage }) => ({ default: OrchestrationPage })),
+);
 const AssetsPage = lazy(() =>
   import("@/pages/AssetsPage").then(({ AssetsPage }) => ({ default: AssetsPage })),
 );
@@ -224,6 +227,7 @@ function createAppRouter() {
         { path: "/credentials", element: <CredentialBindingsPage /> },
         { path: "/skills", element: <SkillsPage /> },
         { path: "/projects/:projectId", element: <ProjectDashboardPage /> },
+        { path: "/projects/:projectId/orchestration", element: <OrchestrationPage /> },
         { path: "/projects/:projectId/assets", element: <AssetsPage /> },
         { path: "/projects/:projectId/traffic", element: <TrafficPage /> },
         { path: "/projects/:projectId/scope", element: <ScopeEditorPage /> },
