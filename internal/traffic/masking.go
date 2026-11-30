@@ -29,6 +29,7 @@ var jwtPattern = regexp.MustCompile(`\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.
 var awsKeyPattern = regexp.MustCompile(`\b(AKIA|ASIA)[A-Z0-9]{16}\b`)
 var privateKeyPattern = regexp.MustCompile(`(?s)-----BEGIN [A-Z ]*PRIVATE KEY-----.*?-----END [A-Z ]*PRIVATE KEY-----`)
 var assignmentKeyPattern = regexp.MustCompile(`(?i)((?:%[0-9a-f]{2}|[a-z0-9_.-]){1,160})(\s*[=:]\s*)`)
+var assignmentBeforeQuotePattern = regexp.MustCompile(`(?i)((?:%[0-9a-f]{2}|[a-z0-9_.-]){1,160})\s*[=:]\s*$`)
 var urlTextPattern = regexp.MustCompile(`(?i)\bhttps?://[^\s"'<>]+`)
 
 var sensitiveNameTokens = map[string]bool{
@@ -157,9 +158,6 @@ func sensitiveValueEnd(value string, start int, greedy bool) int {
 	}
 	if quote, escaped := escapedQuoteStart(value, start); escaped {
 		for index := start + 2; index+1 < len(value); index++ {
-			if value[index] == quote {
-				return index
-			}
 			if value[index] != '\\' {
 				continue
 			}
@@ -348,7 +346,7 @@ func maskJSONLikeSecretText(value string) (string, bool) {
 			continue
 		}
 		after := skipJSONSpace(value, end)
-		isKey := after < len(value) && value[after] == ':'
+		isKey := after < len(value) && (value[after] == ':' || value[after] == '=')
 		if isKey && sensitiveName(decoded) {
 			valueStart := skipJSONSpace(value, after+1)
 			valueEnd := jsonValueEnd(value, valueStart)
@@ -382,6 +380,28 @@ func maskJSONLikeSecretText(value string) (string, bool) {
 	return result.String(), true
 }
 
+func sensitiveAssignmentBeforeQuote(value string, quoteIndex int) bool {
+	start := quoteIndex - 256
+	if start < 0 {
+		start = 0
+	}
+	prefix := value[start:quoteIndex]
+	prefix = strings.TrimSuffix(prefix, "\\")
+	match := assignmentBeforeQuotePattern.FindStringSubmatchIndex(prefix)
+	if match == nil {
+		return false
+	}
+	keyStart := match[2]
+	if keyStart > 0 && (prefix[keyStart-1] == '"' || prefix[keyStart-1] == '\'') {
+		return false
+	}
+	key := prefix[keyStart:match[3]]
+	if unescaped, err := url.QueryUnescape(key); err == nil {
+		key = unescaped
+	}
+	return sensitiveName(key)
+}
+
 func maskFormSecretTextOutsideQuotedStrings(value string, greedy bool) string {
 	var result strings.Builder
 	position := 0
@@ -393,7 +413,14 @@ func maskFormSecretTextOutsideQuotedStrings(value string, greedy bool) string {
 		}
 		end, _, ok := scanJSONStringToken(value, index)
 		if !ok {
-			index++
+			if end >= len(value) {
+				break
+			}
+			index = end
+			continue
+		}
+		if sensitiveAssignmentBeforeQuote(value, index) {
+			index = end
 			continue
 		}
 		maskedOutside := maskFormSecretText(value[position:index], greedy)

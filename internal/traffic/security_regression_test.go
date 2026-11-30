@@ -212,6 +212,36 @@ func TestMaskingKeepsUnmatchedEscapedQuoteInsideJSONString(t *testing.T) {
 	}
 }
 
+func TestMaskingCoversQuotedPlaintextSecrets(t *testing.T) {
+	service, projects, _ := newTestService(t)
+	projectID := createProject(t, projects)
+	input := validInput()
+	input.ResponseBody = `password="plaintext-secret"`
+	result, err := service.RecordProject(context.Background(), projectID, input, Origin{Kind: OriginOperator})
+	if err != nil {
+		t.Fatalf("record: %v", err)
+	}
+	if strings.Contains(result.Exchange.ResponseBody, "plaintext-secret") {
+		t.Fatalf("secret leaked: %q", result.Exchange.ResponseBody)
+	}
+}
+
+func TestMaskingCoversRawQuotesInsideEscapedQuotedSecrets(t *testing.T) {
+	service, projects, _ := newTestService(t)
+	projectID := createProject(t, projects)
+	input := validInput()
+	input.ResponseBody = `password=\"alpha"beta\"`
+	result, err := service.RecordProject(context.Background(), projectID, input, Origin{Kind: OriginOperator})
+	if err != nil {
+		t.Fatalf("record: %v", err)
+	}
+	for _, leaked := range []string{"alpha", "beta"} {
+		if strings.Contains(result.Exchange.ResponseBody, leaked) {
+			t.Fatalf("secret fragment %q leaked: %q", leaked, result.Exchange.ResponseBody)
+		}
+	}
+}
+
 func TestMaskingCoversEscapedQuotedPlaintextSecrets(t *testing.T) {
 	service, projects, _ := newTestService(t)
 	projectID := createProject(t, projects)
