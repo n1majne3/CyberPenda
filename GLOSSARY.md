@@ -1011,24 +1011,12 @@ _Avoid_: filtered display row, low-value traffic, sampling exclusion
 A deliverable generated from **Findings**, **Project Facts**, **Blackboard Relationships**, and **Evidence Artifacts**.
 _Avoid_: transcript, export, source of truth
 
-**Orchestration Run**:
-A durable Project-scoped coordination container for related **Orchestration Tasks**. It records objective and lifecycle state; it does not launch execution.
-_Avoid_: runtime execution, agent decision, automatic workflow
-
-**Orchestration Task**:
-A durable unit of coordinated work inside one **Orchestration Run**. It is separate from the runtime-owner **Task** that executes work in the Pi/Sandbox execution model.
-_Avoid_: Task, Runtime Owner, shell command, automatic dispatch
-
-**Orchestration Dispatch**:
-A durable record that assigns one **Orchestration Task** to one existing runtime-owner **Task** in the same Project. It records explicit assignment, start, and outcome only; the daemon does not launch work because of it.
-_Avoid_: execution process, automatic dispatch, retry policy
-
 **Coordination Message**:
-A durable Project-scoped message between an operator and a Runtime coordination context. Questions, handoffs, escalations, and merge-ready notices to the operator can enter the **Needs You Queue**.
+A durable Project-scoped message between an operator and an existing runtime-owner **Task** or **Session** coordination context. Questions, handoffs, escalations, and merge-ready notices to the operator can enter the **Needs You Queue**.
 _Avoid_: chat transcript, wake signal, LLM instruction
 
 **Asset Gate**:
-A durable operator decision for one Project **Asset** and one requested action. Approval applies only while the Asset is in current **Scope**; it never expands Scope and is not a tool-level execution gate.
+A durable operator decision for one Project **Asset** and one requested action, attached to one existing runtime-owner **Task** or **Session**. Approval applies only while the Asset is in current **Scope**; it never expands Scope and is not a tool-level execution gate.
 _Avoid_: authorization expansion, tool permission, permanent approval
 
 **Needs You Queue**:

@@ -9,64 +9,11 @@ type Actor struct {
 	ContinuationID string `json:"continuation_id,omitempty"`
 }
 
-type Run struct {
-	ID                    string `json:"id"`
-	ProjectID             string `json:"project_id"`
-	Objective             string `json:"objective"`
-	Status                string `json:"status"`
-	CreatedByKind         string `json:"created_by_kind"`
-	CreatedByActorID      string `json:"created_by_actor_id"`
-	CreatedTaskID         string `json:"created_task_id,omitempty"`
-	CreatedContinuationID string `json:"created_continuation_id,omitempty"`
-	CreatedAt             string `json:"created_at"`
-	UpdatedAt             string `json:"updated_at"`
-	CompletedAt           string `json:"completed_at,omitempty"`
-}
-
-type Task struct {
-	ID                    string   `json:"id"`
-	ProjectID             string   `json:"project_id"`
-	RunID                 string   `json:"run_id"`
-	Title                 string   `json:"title"`
-	Spec                  string   `json:"spec"`
-	Status                string   `json:"status"`
-	DependsOn             []string `json:"depends_on"`
-	AssetIDs              []string `json:"asset_ids"`
-	GateAction            string   `json:"gate_action"`
-	ResultSummary         string   `json:"result_summary"`
-	CreatedByKind         string   `json:"created_by_kind"`
-	CreatedByActorID      string   `json:"created_by_actor_id"`
-	CreatedTaskID         string   `json:"created_task_id,omitempty"`
-	CreatedContinuationID string   `json:"created_continuation_id,omitempty"`
-	CreatedAt             string   `json:"created_at"`
-	UpdatedAt             string   `json:"updated_at"`
-	CompletedAt           string   `json:"completed_at,omitempty"`
-}
-
-type Dispatch struct {
-	ID                    string `json:"id"`
-	ProjectID             string `json:"project_id"`
-	RunID                 string `json:"run_id"`
-	TaskID                string `json:"task_id"`
-	TargetTaskID          string `json:"target_task_id"`
-	Status                string `json:"status"`
-	Note                  string `json:"note"`
-	CreatedByKind         string `json:"created_by_kind"`
-	CreatedByActorID      string `json:"created_by_actor_id"`
-	CreatedTaskID         string `json:"created_task_id,omitempty"`
-	CreatedContinuationID string `json:"created_continuation_id,omitempty"`
-	CreatedAt             string `json:"created_at"`
-	UpdatedAt             string `json:"updated_at"`
-	StartedAt             string `json:"started_at,omitempty"`
-	SettledAt             string `json:"settled_at,omitempty"`
-}
-
 type Message struct {
 	ID                   string `json:"id"`
 	ProjectID            string `json:"project_id"`
-	RunID                string `json:"run_id,omitempty"`
 	TaskID               string `json:"task_id,omitempty"`
-	DispatchID           string `json:"dispatch_id,omitempty"`
+	SessionID            string `json:"session_id,omitempty"`
 	Type                 string `json:"type"`
 	Subject              string `json:"subject"`
 	Body                 string `json:"body"`
@@ -76,6 +23,7 @@ type Message struct {
 	SenderContinuationID string `json:"sender_continuation_id,omitempty"`
 	RecipientKind        string `json:"recipient_kind"`
 	RecipientTaskID      string `json:"recipient_task_id,omitempty"`
+	RecipientSessionID   string `json:"recipient_session_id,omitempty"`
 	Status               string `json:"status"`
 	InReplyTo            string `json:"in_reply_to,omitempty"`
 	CreatedAt            string `json:"created_at"`
@@ -86,9 +34,8 @@ type Message struct {
 type Gate struct {
 	ID                      string `json:"id"`
 	ProjectID               string `json:"project_id"`
-	RunID                   string `json:"run_id,omitempty"`
 	TaskID                  string `json:"task_id,omitempty"`
-	DispatchID              string `json:"dispatch_id,omitempty"`
+	SessionID               string `json:"session_id,omitempty"`
 	AssetID                 string `json:"asset_id"`
 	Action                  string `json:"action"`
 	Reason                  string `json:"reason"`
@@ -127,6 +74,5 @@ var (
 	ErrInvalidInput = errors.New("invalid orchestration input")
 	ErrNotFound     = errors.New("orchestration record not found")
 	ErrConflict     = errors.New("orchestration state conflict")
-	ErrGateRequired = errors.New("asset gate approval is required")
 	ErrOutOfScope   = errors.New("asset gate cannot authorize an out-of-scope asset")
 )

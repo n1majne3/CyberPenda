@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -29,7 +30,7 @@ func orchestrationRequest(t *testing.T, server *daemon.Server, method, path stri
 	response := httptest.NewRecorder()
 	server.ServeHTTP(response, request)
 	decoded := map[string]any{}
-	if response.Body.Len() > 0 {
+	if response.Body.Len() > 0 && strings.HasPrefix(strings.TrimSpace(response.Body.String()), "{") {
 		if err := json.Unmarshal(response.Body.Bytes(), &decoded); err != nil {
 			t.Fatalf("decode %d %q: %v", response.Code, response.Body.String(), err)
 		}
@@ -49,41 +50,16 @@ func TestOrchestrationV2HTTPFlow(t *testing.T) {
 		t.Fatalf("create project status %d body %v", projectResponse.Code, projectDecoded)
 	}
 	projectID, _ := projectDecoded["id"].(string)
-	response, decoded := orchestrationRequest(t, server, http.MethodPost, "/api/v2/projects/"+projectID+"/orchestration/runs", map[string]any{"objective": "Coordinate web work"})
-	if response.Code != http.StatusCreated {
-		t.Fatalf("run status %d body %v", response.Code, decoded)
-	}
-	runID, _ := decoded["id"].(string)
-	response, decoded = orchestrationRequest(t, server, http.MethodPost, "/api/v2/projects/"+projectID+"/orchestration/runs/"+runID+"/tasks", map[string]any{"title": "Test example.com"})
-	if response.Code != http.StatusCreated {
-		t.Fatalf("task status %d body %v", response.Code, decoded)
-	}
-	taskID, _ := decoded["id"].(string)
-	response, decoded = orchestrationRequest(t, server, http.MethodPost, "/api/v2/projects/"+projectID+"/orchestration/messages", map[string]any{"type": "question", "subject": "May I probe?", "body": "Need a decision", "recipient_kind": "operator"})
-	if response.Code != http.StatusCreated {
-		t.Fatalf("message status %d body %v", response.Code, decoded)
-	}
-	messageID, _ := decoded["id"].(string)
-	response, decoded = orchestrationRequest(t, server, http.MethodGet, "/api/v2/projects/"+projectID+"/orchestration/attention", nil)
+	response, decoded := orchestrationRequest(t, server, http.MethodPost, "/api/projects/"+projectID+"/assets/upsert", map[string]any{"assets": []map[string]any{{"type": "root_domain", "value": "example.com"}}})
 	if response.Code != http.StatusOK {
-		t.Fatalf("attention status %d body %v", response.Code, decoded)
+		t.Fatalf("asset status %d body %v", response.Code, decoded)
 	}
-	items, _ := decoded["items"].([]any)
-	if len(items) != 1 {
-		t.Fatalf("attention items: %#v", decoded)
+	response, decoded = orchestrationRequest(t, server, http.MethodGet, "/api/projects/"+projectID+"/assets", nil)
+	assets, _ := decoded["assets"].([]any)
+	if response.Code != http.StatusOK || len(assets) != 1 {
+		t.Fatalf("assets status %d body %v", response.Code, decoded)
 	}
-	response, decoded = orchestrationRequest(t, server, http.MethodPost, "/api/v2/projects/"+projectID+"/orchestration/messages/"+messageID+"/reply", map[string]any{"body": "Yes, inside Scope"})
-	if response.Code != http.StatusCreated {
-		t.Fatalf("reply status %d body %v", response.Code, decoded)
-	}
-	response, decoded = orchestrationRequest(t, server, http.MethodGet, "/api/v2/projects/"+projectID+"/orchestration/attention", nil)
-	if response.Code != http.StatusOK || len(decoded["items"].([]any)) != 0 {
-		t.Fatalf("attention after reply status %d body %v", response.Code, decoded)
-	}
-	response, decoded = orchestrationRequest(t, server, http.MethodPost, "/api/v2/projects/"+projectID+"/orchestration/tasks/"+taskID+"/status", map[string]any{"status": "canceled"})
-	if response.Code != http.StatusOK {
-		t.Fatalf("status status %d body %v", response.Code, decoded)
-	}
+	assetID, _ := assets[0].(map[string]any)["id"].(string)
 
 	db, err := store.Open(dbPath)
 	if err != nil {
@@ -94,8 +70,36 @@ func TestOrchestrationV2HTTPFlow(t *testing.T) {
 	if _, err = db.Exec(`INSERT INTO tasks (id,project_id,goal,status,runner,runtime_profile_id,run_controls_json,scope_snapshot_json,created_at,updated_at,task_type) VALUES(?,?,?,?,?,?,?,?,?,?,?)`, "runtime-task-1", projectID, "target", "pending", "sandbox", "profile", "{}", "{}", now, now, "pentest"); err != nil {
 		t.Fatal(err)
 	}
-	response, decoded = orchestrationRequest(t, server, http.MethodPost, "/api/v2/projects/"+projectID+"/orchestration/tasks/"+taskID+"/dispatches", map[string]any{"target_task_id": "runtime-task-1"})
-	if response.Code != http.StatusConflict {
-		t.Fatalf("canceled dispatch status %d body %v", response.Code, decoded)
+
+	response, decoded = orchestrationRequest(t, server, http.MethodPost, "/api/v2/projects/"+projectID+"/orchestration/gates", map[string]any{"task_id": "runtime-task-1", "asset_id": assetID, "action": "test", "reason": "first test"})
+	if response.Code != http.StatusCreated {
+		t.Fatalf("gate status %d body %v", response.Code, decoded)
+	}
+	gateID, _ := decoded["id"].(string)
+	response, decoded = orchestrationRequest(t, server, http.MethodGet, "/api/v2/projects/"+projectID+"/orchestration/attention", nil)
+	if response.Code != http.StatusOK || len(decoded["items"].([]any)) != 1 {
+		t.Fatalf("attention gate status %d body %v", response.Code, decoded)
+	}
+	response, decoded = orchestrationRequest(t, server, http.MethodPost, "/api/v2/projects/"+projectID+"/orchestration/gates/"+gateID+"/decision", map[string]any{"decision": "approved", "note": "ok"})
+	if response.Code != http.StatusOK {
+		t.Fatalf("decision status %d body %v", response.Code, decoded)
+	}
+
+	response, decoded = orchestrationRequest(t, server, http.MethodPost, "/api/v2/projects/"+projectID+"/orchestration/messages", map[string]any{"type": "question", "subject": "May I probe?", "body": "Need a decision", "recipient_kind": "operator", "task_id": "runtime-task-1"})
+	if response.Code != http.StatusCreated {
+		t.Fatalf("message status %d body %v", response.Code, decoded)
+	}
+	messageID, _ := decoded["id"].(string)
+	response, decoded = orchestrationRequest(t, server, http.MethodPost, "/api/v2/projects/"+projectID+"/orchestration/messages/"+messageID+"/reply", map[string]any{"body": "Yes, inside Scope"})
+	if response.Code != http.StatusCreated {
+		t.Fatalf("reply status %d body %v", response.Code, decoded)
+	}
+	response, decoded = orchestrationRequest(t, server, http.MethodGet, "/api/v2/projects/"+projectID+"/orchestration/attention", nil)
+	if response.Code != http.StatusOK || len(decoded["items"].([]any)) != 0 {
+		t.Fatalf("attention after reply status %d body %v", response.Code, decoded)
+	}
+	response, _ = orchestrationRequest(t, server, http.MethodGet, "/api/v2/projects/"+projectID+"/orchestration/runs", nil)
+	if response.Code != http.StatusNotFound {
+		t.Fatalf("removed registry route status %d", response.Code)
 	}
 }

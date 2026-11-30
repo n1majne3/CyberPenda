@@ -9,23 +9,22 @@ import (
 )
 
 type GateInput struct {
-	RunID      string `json:"run_id"`
-	TaskID     string `json:"task_id"`
-	DispatchID string `json:"dispatch_id"`
-	AssetID    string `json:"asset_id"`
-	Action     string `json:"action"`
-	Reason     string `json:"reason"`
+	TaskID    string `json:"task_id"`
+	SessionID string `json:"session_id"`
+	AssetID   string `json:"asset_id"`
+	Action    string `json:"action"`
+	Reason    string `json:"reason"`
 }
 type MessageInput struct {
-	RunID           string `json:"run_id"`
-	TaskID          string `json:"task_id"`
-	DispatchID      string `json:"dispatch_id"`
-	Type            string `json:"type"`
-	Subject         string `json:"subject"`
-	Body            string `json:"body"`
-	RecipientKind   string `json:"recipient_kind"`
-	RecipientTaskID string `json:"recipient_task_id"`
-	InReplyTo       string `json:"in_reply_to"`
+	TaskID             string `json:"task_id"`
+	SessionID          string `json:"session_id"`
+	Type               string `json:"type"`
+	Subject            string `json:"subject"`
+	Body               string `json:"body"`
+	RecipientKind      string `json:"recipient_kind"`
+	RecipientTaskID    string `json:"recipient_task_id"`
+	RecipientSessionID string `json:"recipient_session_id"`
+	InReplyTo          string `json:"in_reply_to"`
 }
 
 func (s *Service) assetScope(ctx context.Context, projectID, assetID string) (asset.Asset, string, error) {
@@ -41,35 +40,23 @@ func (s *Service) assetScope(ctx context.Context, projectID, assetID string) (as
 	return asset.Asset{}, "", ErrNotFound
 }
 
-func (s *Service) validateTaskGates(ctx context.Context, ot Task) error {
-	for _, assetID := range ot.AssetIDs {
-		_, scope, err := s.assetScope(ctx, ot.ProjectID, assetID)
-		if err != nil {
-			return err
-		}
-		if scope != asset.ScopeStatusInScope {
-			return ErrOutOfScope
-		}
-		var count int
-		if err := s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM orchestration_gates WHERE task_id=? AND asset_id=? AND action=? AND status='approved'`, ot.ID, assetID, ot.GateAction).Scan(&count); err != nil {
-			return err
-		}
-		if count == 0 {
-			return ErrGateRequired
-		}
-	}
-	return nil
-}
-
 func (s *Service) CreateGate(ctx context.Context, projectID string, input GateInput, actor Actor) (Gate, error) {
+	input.TaskID = clean(input.TaskID)
+	input.SessionID = clean(input.SessionID)
 	input.AssetID = clean(input.AssetID)
 	input.Action = clean(input.Action)
 	input.Reason = clean(input.Reason)
 	if input.Action == "" {
 		input.Action = "test"
 	}
-	if input.AssetID == "" {
+	if input.AssetID == "" || (input.TaskID == "") == (input.SessionID == "") {
 		return Gate{}, ErrInvalidInput
+	}
+	if err := s.project(ctx, projectID); err != nil {
+		return Gate{}, err
+	}
+	if err := s.validateOwner(ctx, projectID, input.TaskID, input.SessionID); err != nil {
+		return Gate{}, err
 	}
 	_, scope, err := s.assetScope(ctx, projectID, input.AssetID)
 	if err != nil {
@@ -78,12 +65,7 @@ func (s *Service) CreateGate(ctx context.Context, projectID string, input GateIn
 	if scope != asset.ScopeStatusInScope {
 		return Gate{}, ErrOutOfScope
 	}
-	if input.TaskID != "" {
-		if _, err = s.GetTask(ctx, projectID, input.TaskID); err != nil {
-			return Gate{}, err
-		}
-	}
-	rows, err := s.db.QueryContext(ctx, `SELECT `+gateCols+` FROM orchestration_gates WHERE project_id=? AND task_id=? AND asset_id=? AND action=? AND status IN ('pending','approved') ORDER BY created_at DESC LIMIT 1`, projectID, input.TaskID, input.AssetID, input.Action)
+	rows, err := s.db.QueryContext(ctx, `SELECT `+gateCols+` FROM orchestration_gates WHERE project_id=? AND task_id=? AND session_id=? AND asset_id=? AND action=? AND status IN ('pending','approved') ORDER BY created_at DESC LIMIT 1`, projectID, input.TaskID, input.SessionID, input.AssetID, input.Action)
 	if err != nil {
 		return Gate{}, err
 	}
@@ -92,16 +74,16 @@ func (s *Service) CreateGate(ctx context.Context, projectID string, input GateIn
 		return Gate{}, err
 	}
 	if len(existing) > 0 {
-		return existing[0], nil
+		return s.decorateGate(ctx, existing[0]), nil
 	}
 	t := now()
-	x := Gate{ID: newID(), ProjectID: projectID, RunID: clean(input.RunID), TaskID: clean(input.TaskID), DispatchID: clean(input.DispatchID), AssetID: input.AssetID, Action: input.Action, Reason: input.Reason, Status: "pending", RequestedByKind: actor.Kind, RequestedByActorID: actor.ActorID, RequestedTaskID: actor.TaskID, RequestedContinuationID: actor.ContinuationID, CreatedAt: t, UpdatedAt: t}
+	x := Gate{ID: newID(), ProjectID: projectID, TaskID: input.TaskID, SessionID: input.SessionID, AssetID: input.AssetID, Action: input.Action, Reason: input.Reason, Status: "pending", RequestedByKind: actor.Kind, RequestedByActorID: actor.ActorID, RequestedTaskID: actor.TaskID, RequestedContinuationID: actor.ContinuationID, CreatedAt: t, UpdatedAt: t}
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return x, err
 	}
 	defer tx.Rollback()
-	if _, err = tx.ExecContext(ctx, `INSERT INTO orchestration_gates (`+gateCols+`) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`, x.ID, x.ProjectID, x.RunID, x.TaskID, x.DispatchID, x.AssetID, x.Action, x.Reason, x.Status, x.RequestedByKind, x.RequestedByActorID, x.RequestedTaskID, x.RequestedContinuationID, x.DecisionByActorID, x.DecisionNote, x.CreatedAt, x.UpdatedAt, x.DecidedAt); err != nil {
+	if _, err = tx.ExecContext(ctx, `INSERT INTO orchestration_gates (`+gateCols+`) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`, x.ID, x.ProjectID, x.TaskID, x.SessionID, x.AssetID, x.Action, x.Reason, x.Status, x.RequestedByKind, x.RequestedByActorID, x.RequestedTaskID, x.RequestedContinuationID, x.DecisionByActorID, x.DecisionNote, x.CreatedAt, x.UpdatedAt, x.DecidedAt); err != nil {
 		return x, err
 	}
 	if err = addAttentionTx(ctx, tx, projectID, "gate_decision", x.ID, "Asset gate: "+x.Action, x.Reason); err != nil {
@@ -184,7 +166,7 @@ func (s *Service) DecideGate(ctx context.Context, projectID, id, decision, note 
 
 func validMessageType(kind string) bool {
 	switch kind {
-	case "status", "question", "handoff", "dispatch", "merge_ready", "escalation", "worker_done":
+	case "status", "question", "handoff", "merge_ready", "escalation", "worker_done":
 		return true
 	}
 	return false
@@ -196,39 +178,70 @@ func attentionMessageType(kind string) bool {
 	}
 	return false
 }
+func validRecipientKind(kind string) bool {
+	return kind == "operator" || kind == "task" || kind == "session"
+}
+func (s *Service) checkRuntimeMessageQuota(ctx context.Context, projectID string) error {
+	var recent int
+	if err := s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM orchestration_messages WHERE project_id=? AND sender_kind='runtime' AND created_at>=?`, projectID, time.Now().UTC().Add(-time.Hour).Format(time.RFC3339Nano)).Scan(&recent); err != nil {
+		return err
+	}
+	if recent >= 200 {
+		return ErrConflict
+	}
+	return nil
+}
 func (s *Service) CreateMessage(ctx context.Context, projectID string, input MessageInput, actor Actor) (Message, error) {
+	input.TaskID = clean(input.TaskID)
+	input.SessionID = clean(input.SessionID)
 	input.Type = clean(input.Type)
 	input.Subject = clean(input.Subject)
 	input.Body = clean(input.Body)
 	input.RecipientKind = clean(input.RecipientKind)
+	input.RecipientTaskID = clean(input.RecipientTaskID)
+	input.RecipientSessionID = clean(input.RecipientSessionID)
 	if input.RecipientKind == "" {
 		input.RecipientKind = "operator"
 	}
-	if !validMessageType(input.Type) || input.Subject == "" || (input.RecipientKind != "operator" && input.RecipientKind != "task") {
+	if !validMessageType(input.Type) || input.Subject == "" || !validRecipientKind(input.RecipientKind) || (input.TaskID != "" && input.SessionID != "") {
 		return Message{}, ErrInvalidInput
 	}
-	if input.TaskID != "" {
-		if _, err := s.GetTask(ctx, projectID, input.TaskID); err != nil {
+	if input.RecipientKind == "task" && input.RecipientTaskID == "" {
+		return Message{}, ErrInvalidInput
+	}
+	if input.RecipientKind == "session" && input.RecipientSessionID == "" {
+		return Message{}, ErrInvalidInput
+	}
+	if err := s.project(ctx, projectID); err != nil {
+		return Message{}, err
+	}
+	if err := s.validateOwner(ctx, projectID, input.TaskID, input.SessionID); err != nil {
+		return Message{}, err
+	}
+	if input.RecipientKind != "operator" {
+		taskID, sessionID := "", ""
+		if input.RecipientKind == "task" {
+			taskID = input.RecipientTaskID
+		} else {
+			sessionID = input.RecipientSessionID
+		}
+		if err := s.validateOwner(ctx, projectID, taskID, sessionID); err != nil {
 			return Message{}, err
 		}
 	}
 	if actor.Kind == "runtime" {
-		var recent int
-		if err := s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM orchestration_messages WHERE project_id=? AND sender_kind='runtime' AND created_at>=?`, projectID, time.Now().UTC().Add(-time.Hour).Format(time.RFC3339Nano)).Scan(&recent); err != nil {
+		if err := s.checkRuntimeMessageQuota(ctx, projectID); err != nil {
 			return Message{}, err
-		}
-		if recent >= 200 {
-			return Message{}, ErrConflict
 		}
 	}
 	t := now()
-	x := Message{ID: newID(), ProjectID: projectID, RunID: clean(input.RunID), TaskID: clean(input.TaskID), DispatchID: clean(input.DispatchID), Type: input.Type, Subject: input.Subject, Body: input.Body, SenderKind: actor.Kind, SenderActorID: actor.ActorID, SenderTaskID: actor.TaskID, SenderContinuationID: actor.ContinuationID, RecipientKind: input.RecipientKind, RecipientTaskID: clean(input.RecipientTaskID), Status: "unread", InReplyTo: clean(input.InReplyTo), CreatedAt: t}
+	x := Message{ID: newID(), ProjectID: projectID, TaskID: input.TaskID, SessionID: input.SessionID, Type: input.Type, Subject: input.Subject, Body: input.Body, SenderKind: actor.Kind, SenderActorID: actor.ActorID, SenderTaskID: actor.TaskID, SenderContinuationID: actor.ContinuationID, RecipientKind: input.RecipientKind, RecipientTaskID: input.RecipientTaskID, RecipientSessionID: input.RecipientSessionID, Status: "unread", InReplyTo: clean(input.InReplyTo), CreatedAt: t}
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return x, err
 	}
 	defer tx.Rollback()
-	if _, err = tx.ExecContext(ctx, `INSERT INTO orchestration_messages (`+messageCols+`) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`, x.ID, x.ProjectID, x.RunID, x.TaskID, x.DispatchID, x.Type, x.Subject, x.Body, x.SenderKind, x.SenderActorID, x.SenderTaskID, x.SenderContinuationID, x.RecipientKind, x.RecipientTaskID, x.Status, x.InReplyTo, x.CreatedAt, x.ReadAt, x.AnsweredAt); err != nil {
+	if _, err = tx.ExecContext(ctx, `INSERT INTO orchestration_messages (`+messageCols+`) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`, x.ID, x.ProjectID, x.TaskID, x.SessionID, x.Type, x.Subject, x.Body, x.SenderKind, x.SenderActorID, x.SenderTaskID, x.SenderContinuationID, x.RecipientKind, x.RecipientTaskID, x.RecipientSessionID, x.Status, x.InReplyTo, x.CreatedAt, x.ReadAt, x.AnsweredAt); err != nil {
 		return x, err
 	}
 	if x.RecipientKind == "operator" && (x.InReplyTo == "" || x.SenderKind == "runtime") && attentionMessageType(x.Type) {
@@ -283,16 +296,15 @@ func (s *Service) ReplyMessage(ctx context.Context, projectID, id, body string, 
 	if orig.RecipientKind == "operator" && attentionMessageType(orig.Type) && actor.Kind != "operator" {
 		return Message{}, ErrConflict
 	}
-	if orig.RecipientKind == "task" && actor.Kind == "runtime" && orig.RecipientTaskID != "" && orig.RecipientTaskID != actor.TaskID {
+	if orig.RecipientKind == "task" && actor.Kind == "runtime" && orig.RecipientTaskID != actor.TaskID {
+		return Message{}, ErrConflict
+	}
+	if orig.RecipientKind == "session" && actor.Kind == "runtime" {
 		return Message{}, ErrConflict
 	}
 	if actor.Kind == "runtime" {
-		var recent int
-		if err := s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM orchestration_messages WHERE project_id=? AND sender_kind='runtime' AND created_at>=?`, projectID, time.Now().UTC().Add(-time.Hour).Format(time.RFC3339Nano)).Scan(&recent); err != nil {
+		if err := s.checkRuntimeMessageQuota(ctx, projectID); err != nil {
 			return Message{}, err
-		}
-		if recent >= 200 {
-			return Message{}, ErrConflict
 		}
 	}
 	body = clean(body)
@@ -301,18 +313,22 @@ func (s *Service) ReplyMessage(ctx context.Context, projectID, id, body string, 
 	}
 	recipientKind := "operator"
 	recipientTask := ""
+	recipientSession := ""
 	if orig.SenderKind == "runtime" {
 		recipientKind = "task"
 		recipientTask = orig.SenderTaskID
+		if recipientTask == "" {
+			return Message{}, ErrConflict
+		}
 	}
 	t := now()
-	reply := Message{ID: newID(), ProjectID: projectID, RunID: orig.RunID, TaskID: orig.TaskID, DispatchID: orig.DispatchID, Type: orig.Type, Subject: "Re: " + strings.TrimPrefix(orig.Subject, "Re: "), Body: body, SenderKind: actor.Kind, SenderActorID: actor.ActorID, SenderTaskID: actor.TaskID, SenderContinuationID: actor.ContinuationID, RecipientKind: recipientKind, RecipientTaskID: recipientTask, Status: "unread", InReplyTo: orig.ID, CreatedAt: t}
+	reply := Message{ID: newID(), ProjectID: projectID, TaskID: orig.TaskID, SessionID: orig.SessionID, Type: orig.Type, Subject: "Re: " + strings.TrimPrefix(orig.Subject, "Re: "), Body: body, SenderKind: actor.Kind, SenderActorID: actor.ActorID, SenderTaskID: actor.TaskID, SenderContinuationID: actor.ContinuationID, RecipientKind: recipientKind, RecipientTaskID: recipientTask, RecipientSessionID: recipientSession, Status: "unread", InReplyTo: orig.ID, CreatedAt: t}
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return reply, err
 	}
 	defer tx.Rollback()
-	if _, err = tx.ExecContext(ctx, `INSERT INTO orchestration_messages (`+messageCols+`) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`, reply.ID, reply.ProjectID, reply.RunID, reply.TaskID, reply.DispatchID, reply.Type, reply.Subject, reply.Body, reply.SenderKind, reply.SenderActorID, reply.SenderTaskID, reply.SenderContinuationID, reply.RecipientKind, reply.RecipientTaskID, reply.Status, reply.InReplyTo, reply.CreatedAt, reply.ReadAt, reply.AnsweredAt); err != nil {
+	if _, err = tx.ExecContext(ctx, `INSERT INTO orchestration_messages (`+messageCols+`) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`, reply.ID, reply.ProjectID, reply.TaskID, reply.SessionID, reply.Type, reply.Subject, reply.Body, reply.SenderKind, reply.SenderActorID, reply.SenderTaskID, reply.SenderContinuationID, reply.RecipientKind, reply.RecipientTaskID, reply.RecipientSessionID, reply.Status, reply.InReplyTo, reply.CreatedAt, reply.ReadAt, reply.AnsweredAt); err != nil {
 		return reply, err
 	}
 	result, err := tx.ExecContext(ctx, `UPDATE orchestration_messages SET status='answered',answered_at=? WHERE id=? AND status<>'answered' AND status<>'closed'`, t, orig.ID)
