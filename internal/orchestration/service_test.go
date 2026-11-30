@@ -306,3 +306,18 @@ func TestAttentionCapacityIsPerRuntimeOwner(t *testing.T) {
 		t.Fatalf("second runtime should remain writable: %v", err)
 	}
 }
+
+func TestOperatorDirectedRuntimeMessageDropsSessionRecipient(t *testing.T) {
+	ctx := context.Background()
+	service, _, created, db := newTestService(t)
+	insertRuntimeTask(t, db, created.ID, "runtime-task-1")
+	insertSession(t, db, "session-1")
+	message, err := service.CreateMessage(ctx, created.ID, MessageInput{Type: "status", Subject: "status", RecipientKind: "operator", RecipientSessionID: "session-1"}, Actor{Kind: "runtime", ActorID: "runtime", TaskID: "runtime-task-1"})
+	if err != nil || message.RecipientSessionID != "" {
+		t.Fatalf("operator recipient fields: %#v err=%v", message, err)
+	}
+	items, err := service.ListMessagesForSession(ctx, created.ID, "session-1")
+	if err != nil || len(items) != 0 {
+		t.Fatalf("session messages: %#v err=%v", items, err)
+	}
+}

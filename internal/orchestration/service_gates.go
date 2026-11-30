@@ -281,6 +281,10 @@ func (s *Service) CreateMessage(ctx context.Context, projectID string, input Mes
 	if input.RecipientKind == "session" && input.RecipientSessionID == "" {
 		return Message{}, ErrInvalidInput
 	}
+	if input.RecipientKind == "operator" {
+		input.RecipientTaskID = ""
+		input.RecipientSessionID = ""
+	}
 	if actor.Kind == "runtime" && input.TaskID == "" && input.SessionID == "" {
 		input.TaskID = actor.TaskID
 		input.SessionID = actor.SessionID
