@@ -20,6 +20,7 @@ import (
 	"pentest/internal/finding"
 	"pentest/internal/finishreadiness"
 	"pentest/internal/modelprovider"
+	"pentest/internal/orchestration"
 	"pentest/internal/preflight"
 	"pentest/internal/project"
 	"pentest/internal/projectinterface"
@@ -94,6 +95,7 @@ type Server struct {
 	assets                  *asset.Service
 	findings                *finding.Service
 	traffic                 *traffic.Service
+	orchestration           *orchestration.Service
 	runtimePlugins          *runtimeplugin.Registry
 	runtimeExtensions       *runtimeextension.Registry
 	profiles                *runtimeprofile.Service
@@ -361,6 +363,7 @@ func newServer(config Config, openStore func(string) (*store.DB, error)) (*Serve
 	server.assets = asset.NewService(db, server.projects)
 	server.findings = finding.NewService(db, server.projects)
 	server.traffic = traffic.NewService(db, server.projects)
+	server.orchestration = orchestration.NewService(db, server.projects, server.assets)
 	providers, err := server.modelProviders.List()
 	if err != nil {
 		_ = server.Close()

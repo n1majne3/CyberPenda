@@ -1010,3 +1010,15 @@ _Avoid_: filtered display row, low-value traffic, sampling exclusion
 **Report**:
 A deliverable generated from **Findings**, **Project Facts**, **Blackboard Relationships**, and **Evidence Artifacts**.
 _Avoid_: transcript, export, source of truth
+
+**Coordination Message**:
+A durable Project-scoped message between an operator and an existing runtime-owner **Task** or **Session** coordination context. Questions, handoffs, escalations, and merge-ready notices to the operator can enter the **Needs You Queue**.
+_Avoid_: chat transcript, wake signal, LLM instruction
+
+**Asset Gate**:
+A durable operator decision for one Project **Asset** and one requested action, attached to one existing runtime-owner **Task** or **Session**. Approval applies only while the Asset is in current **Scope**; it never expands Scope and is not a tool-level execution gate.
+_Avoid_: authorization expansion, tool permission, permanent approval
+
+**Needs You Queue**:
+The durable Project-scoped operator attention queue. It contains pending **Asset Gates** and unanswered operator-directed **Coordination Messages** until the operator acts or dismisses the item.
+_Avoid_: derived alert list, notification feed, automatic decision queue
