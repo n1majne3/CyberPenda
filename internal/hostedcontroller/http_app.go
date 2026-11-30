@@ -58,12 +58,8 @@ type HTTPAppConfig struct {
 	RuntimeBinary     string
 	PollPeriod        time.Duration
 	IdleRecoveryAfter time.Duration
-	// NoProgressAfter is how long a live busy Runtime may go without forward
-	// Transcript progress before the Hosted Controller interrupts it. The
-	// parent Decide loop emits activity about every 90 seconds, so the
-	// default is three minutes.
-	NoProgressAfter time.Duration
-	Diagnostics     io.Writer
+	NoProgressAfter   time.Duration
+	Diagnostics       io.Writer
 }
 
 func NewHTTPApp(config HTTPAppConfig) *HTTPApp {
@@ -237,12 +233,6 @@ func (app *HTTPApp) Wait(ctx context.Context, run HostedEvaluationReference, std
 	var idleSince time.Time
 	var nextRecoveryAttempt time.Time
 	var nextIdleRecoveryAttempt time.Time
-	// The no-progress watchdog measures forward Transcript progress, not
-	// elapsed time. Only Runtime content rows reset it, so Harness Steering
-	// caused by the watchdog itself cannot masquerade as recovered progress.
-	// busySince tracks one continuous live-busy window: a Turn that leaves
-	// and re-enters live-busy earns a fresh threshold before the watchdog
-	// may interrupt it.
 	lastProgress := time.Now()
 	noProgressAttempts := 0
 	noProgressExhaustedLogged := false
@@ -320,9 +310,6 @@ func (app *HTTPApp) Wait(ctx context.Context, run HostedEvaluationReference, std
 		} else {
 			idleSince = time.Time{}
 		}
-		// A live busy Runtime can wedge in flight while keeping its Task
-		// running and its Turn busy. Interrupt-then-replace is the only steer
-		// mode that can reach it; a queued or in-turn steer may never apply.
 		liveBusy := taskState.Status == "running" &&
 			taskState.RuntimeActivity.Liveness == "live" &&
 			taskState.RuntimeActivity.TurnActivity != "" &&
@@ -416,9 +403,6 @@ func (app *HTTPApp) recoveryBackoff() time.Duration {
 	return app.pollPeriod * 8
 }
 
-// hostedSteerOptions carries the Harness Steering controls the daemon /steer
-// contract supports: force_replace selects interrupt-then-replace for a
-// wedged busy Turn, and request_id keeps one recovery attempt idempotent.
 type hostedSteerOptions struct {
 	ForceReplace bool
 	RequestID    string

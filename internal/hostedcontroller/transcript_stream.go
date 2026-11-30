@@ -108,9 +108,7 @@ func (app *HTTPApp) streamInitialTranscript(ctx context.Context, run HostedEvalu
 
 // drainTranscript follows the committed live-tail cursor until one successful
 // page has no entries and cannot advance the cursor. The caller commits a page
-// only after every entry in it reaches stdout. observe, when set, sees each
-// committed page entry so the no-progress watchdog can measure forward
-// progress on the same entries the Hosted Transcript Stream emits.
+// only after every entry in it reaches stdout.
 func (app *HTTPApp) drainTranscript(ctx context.Context, run HostedEvaluationReference, output io.Writer, masker *exactMasker, cursor int, observe func(transcript.Entry)) (int, error) {
 	base := taskTranscriptPath(run)
 	for {
@@ -144,15 +142,6 @@ func (app *HTTPApp) drainTranscript(ctx context.Context, run HostedEvaluationRef
 	}
 }
 
-// transcriptEntryIsProgress reports whether one Hosted Transcript entry is
-// forward Runtime progress for the no-progress watchdog. Only Runtime
-// conversation content counts; control-plane rows never reset the watchdog,
-// so entries caused by the watchdog's own Harness Steering cannot masquerade
-// as recovered progress. The Transcript boundary does not expose the source
-// Event kind, so the conservative distinction runs on entry Kind and Role:
-// Continuation markers, error rows, and non-assistant messages are never
-// progress, and the one lifecycle Runtime Output row (the process marker,
-// projected with a "-process" entry suffix) is excluded with them.
 func transcriptEntryIsProgress(entry transcript.Entry) bool {
 	switch entry.Kind {
 	case transcript.KindToolCall, transcript.KindToolResult,

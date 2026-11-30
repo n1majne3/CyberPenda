@@ -46,8 +46,6 @@ func decodeSteerBody(t *testing.T, request *http.Request) map[string]any {
 	return body
 }
 
-// A live busy Runtime whose Transcript stops moving forward is interrupted
-// and replaced, because a queued or in-turn steer may never reach it.
 func TestHTTPAppWaitInterruptSteersLiveBusyRuntimeWithoutProgress(t *testing.T) {
 	const base = "/api/projects/project-1/tasks/task-1"
 	var steerCalls atomic.Int32
@@ -103,8 +101,6 @@ func TestHTTPAppWaitInterruptSteersLiveBusyRuntimeWithoutProgress(t *testing.T) 
 	}
 }
 
-// Ordinary forward Transcript progress before the threshold keeps the
-// watchdog quiet even though the Turn stays busy.
 func TestHTTPAppWaitForwardProgressPreventsNoProgressSteer(t *testing.T) {
 	const base = "/api/projects/project-1/tasks/task-1"
 	started := time.Now()
@@ -121,8 +117,6 @@ func TestHTTPAppWaitForwardProgressPreventsNoProgressSteer(t *testing.T) {
 			if err != nil {
 				t.Fatalf("delta cursor %q: %v", afterRaw, err)
 			}
-			// Emit one fresh tool result every couple of milliseconds, far
-			// inside the stall threshold, so the stall timer never reaches it.
 			target := int(time.Since(started).Milliseconds() / 2)
 			if after < target {
 				writeStreamPage(t, response, after+1, false,
@@ -154,9 +148,6 @@ func TestHTTPAppWaitForwardProgressPreventsNoProgressSteer(t *testing.T) {
 	}
 }
 
-// Transcript rows caused by Harness Steering — directive echoes, native-steer
-// ladder rows, lifecycle process markers, and error rows — are control noise,
-// not recovered progress, so the watchdog still fires.
 func TestHTTPAppWaitControlNoiseDoesNotCountAsProgress(t *testing.T) {
 	const base = "/api/projects/project-1/tasks/task-1"
 	var steerCalls atomic.Int32
@@ -214,8 +205,6 @@ func TestHTTPAppWaitControlNoiseDoesNotCountAsProgress(t *testing.T) {
 	}
 }
 
-// A Turn that was idle past the threshold earns a fresh full busy window when
-// it becomes busy: the stall clock alone must not interrupt it early.
 func TestHTTPAppWaitNewBusyWindowGetsFullThreshold(t *testing.T) {
 	const base = "/api/projects/project-1/tasks/task-1"
 	started := time.Now()
@@ -247,8 +236,6 @@ func TestHTTPAppWaitNewBusyWindowGetsFullThreshold(t *testing.T) {
 	go func() {
 		done <- newWatchdogHTTPApp(handler, threshold, nil).Wait(ctx, hostedcontroller.HostedEvaluationReference{ProjectID: "project-1", TaskID: "task-1"}, io.Discard, nil)
 	}()
-	// Half a threshold into the new busy window the watchdog must still hold,
-	// even though the transcript has been silent since Wait started.
 	if delay := time.Until(started.Add(idleUntil + threshold/2)); delay > 0 {
 		time.Sleep(delay)
 	}
@@ -265,8 +252,6 @@ func TestHTTPAppWaitNewBusyWindowGetsFullThreshold(t *testing.T) {
 	}
 }
 
-// A stall episode gets at most two recovery attempts, then the watchdog waits
-// for platform termination instead of interrupting forever.
 func TestHTTPAppWaitBoundsNoProgressAttempts(t *testing.T) {
 	const base = "/api/projects/project-1/tasks/task-1"
 	var steerCalls atomic.Int32
@@ -303,8 +288,6 @@ func TestHTTPAppWaitBoundsNoProgressAttempts(t *testing.T) {
 	}
 }
 
-// Genuine forward progress after one interrupt resets the per-episode budget,
-// so a later stall earns its own two attempts. Total calls settle at 3.
 func TestHTTPAppWaitNoProgressBudgetResetsAfterProgress(t *testing.T) {
 	const base = "/api/projects/project-1/tasks/task-1"
 	var steerCalls atomic.Int32
@@ -357,8 +340,6 @@ func TestHTTPAppWaitNoProgressBudgetResetsAfterProgress(t *testing.T) {
 	}
 }
 
-// When the daemon rejects interrupt-then-replace, the watchdog falls back to
-// one steer with a daemon-chosen mode and records the rejection.
 func TestHTTPAppWaitNoProgressInterruptConflictFallsBack(t *testing.T) {
 	const base = "/api/projects/project-1/tasks/task-1"
 	var interruptCalls atomic.Int32
