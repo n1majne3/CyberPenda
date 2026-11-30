@@ -193,6 +193,10 @@ func TestRuntimeMessageQuotaIncludesReplies(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+	insertRuntimeTask(t, db, created.ID, "runtime-task-2")
+	if _, err = service.CreateMessage(ctx, created.ID, MessageInput{Type: "status", Subject: "other", RecipientKind: "operator"}, Actor{Kind: "runtime", ActorID: "runtime", TaskID: "runtime-task-2"}); err != nil {
+		t.Fatalf("other runtime quota err=%v", err)
+	}
 	if _, err = service.ReplyMessage(ctx, created.ID, question.ID, "over quota", runtimeActor); !errors.Is(err, ErrConflict) {
 		t.Fatalf("reply quota err=%v", err)
 	}

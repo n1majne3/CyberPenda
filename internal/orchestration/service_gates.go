@@ -97,11 +97,6 @@ func (s *Service) CreateGate(ctx context.Context, projectID string, input GateIn
 	if scope != asset.ScopeStatusInScope {
 		return Gate{}, ErrOutOfScope
 	}
-	if actor.Kind == "runtime" {
-		if err := s.checkRuntimeAttentionCapacity(ctx, projectID, actor); err != nil {
-			return Gate{}, err
-		}
-	}
 	rows, err := s.db.QueryContext(ctx, `SELECT `+gateCols+` FROM orchestration_gates WHERE project_id=? AND task_id=? AND session_id=? AND asset_id=? AND action=? AND status IN ('pending','approved') ORDER BY created_at DESC LIMIT 1`, projectID, input.TaskID, input.SessionID, input.AssetID, input.Action)
 	if err != nil {
 		return Gate{}, err
@@ -112,6 +107,11 @@ func (s *Service) CreateGate(ctx context.Context, projectID string, input GateIn
 	}
 	if len(existing) > 0 {
 		return s.decorateGate(ctx, existing[0]), nil
+	}
+	if actor.Kind == "runtime" {
+		if err := s.checkRuntimeAttentionCapacity(ctx, projectID, actor); err != nil {
+			return Gate{}, err
+		}
 	}
 	t := now()
 	x := Gate{ID: newID(), ProjectID: projectID, TaskID: input.TaskID, SessionID: input.SessionID, AssetID: input.AssetID, Action: input.Action, Reason: input.Reason, Status: "pending", RequestedByKind: actor.Kind, RequestedByActorID: actor.ActorID, RequestedTaskID: actor.TaskID, RequestedContinuationID: actor.ContinuationID, CreatedAt: t, UpdatedAt: t}
@@ -219,8 +219,14 @@ func validRecipientKind(kind string) bool {
 	return kind == "operator" || kind == "task" || kind == "session"
 }
 func (s *Service) checkRuntimeMessageQuota(ctx context.Context, projectID string, actor Actor) error {
+	ownerColumn := "sender_task_id"
+	ownerID := actor.TaskID
+	if ownerID == "" {
+		ownerColumn = "sender_session_id"
+		ownerID = actor.SessionID
+	}
 	var recent int
-	if err := s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM orchestration_messages WHERE project_id=? AND sender_kind='runtime' AND created_at>=? AND (sender_task_id=? OR sender_session_id=?)`, projectID, time.Now().UTC().Add(-time.Hour).Format(time.RFC3339Nano), actor.TaskID, actor.SessionID).Scan(&recent); err != nil {
+	if err := s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM orchestration_messages WHERE project_id=? AND sender_kind='runtime' AND created_at>=? AND `+ownerColumn+`=?`, projectID, time.Now().UTC().Add(-time.Hour).Format(time.RFC3339Nano), ownerID).Scan(&recent); err != nil {
 		return err
 	}
 	if recent >= 20 {
