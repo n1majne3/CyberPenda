@@ -3,6 +3,7 @@ package orchestration
 import (
 	"context"
 	"strings"
+	"time"
 
 	"pentest/internal/asset"
 )
@@ -211,6 +212,15 @@ func (s *Service) CreateMessage(ctx context.Context, projectID string, input Mes
 			return Message{}, err
 		}
 	}
+	if actor.Kind == "runtime" {
+		var recent int
+		if err := s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM orchestration_messages WHERE project_id=? AND sender_kind='runtime' AND created_at>=?`, projectID, time.Now().UTC().Add(-time.Hour).Format(time.RFC3339Nano)).Scan(&recent); err != nil {
+			return Message{}, err
+		}
+		if recent >= 200 {
+			return Message{}, ErrConflict
+		}
+	}
 	t := now()
 	x := Message{ID: newID(), ProjectID: projectID, RunID: clean(input.RunID), TaskID: clean(input.TaskID), DispatchID: clean(input.DispatchID), Type: input.Type, Subject: input.Subject, Body: input.Body, SenderKind: actor.Kind, SenderActorID: actor.ActorID, SenderTaskID: actor.TaskID, SenderContinuationID: actor.ContinuationID, RecipientKind: input.RecipientKind, RecipientTaskID: clean(input.RecipientTaskID), Status: "unread", InReplyTo: clean(input.InReplyTo), CreatedAt: t}
 	tx, err := s.db.BeginTx(ctx, nil)
@@ -221,7 +231,7 @@ func (s *Service) CreateMessage(ctx context.Context, projectID string, input Mes
 	if _, err = tx.ExecContext(ctx, `INSERT INTO orchestration_messages (`+messageCols+`) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`, x.ID, x.ProjectID, x.RunID, x.TaskID, x.DispatchID, x.Type, x.Subject, x.Body, x.SenderKind, x.SenderActorID, x.SenderTaskID, x.SenderContinuationID, x.RecipientKind, x.RecipientTaskID, x.Status, x.InReplyTo, x.CreatedAt, x.ReadAt, x.AnsweredAt); err != nil {
 		return x, err
 	}
-	if x.RecipientKind == "operator" && x.InReplyTo == "" && attentionMessageType(x.Type) {
+	if x.RecipientKind == "operator" && (x.InReplyTo == "" || x.SenderKind == "runtime") && attentionMessageType(x.Type) {
 		if err = addAttentionTx(ctx, tx, projectID, "message_reply", x.ID, x.Subject, x.Body); err != nil {
 			return x, err
 		}
@@ -273,6 +283,9 @@ func (s *Service) ReplyMessage(ctx context.Context, projectID, id, body string, 
 	if orig.RecipientKind == "operator" && attentionMessageType(orig.Type) && actor.Kind != "operator" {
 		return Message{}, ErrConflict
 	}
+	if orig.RecipientKind == "task" && actor.Kind == "runtime" && orig.RecipientTaskID != "" && orig.RecipientTaskID != actor.TaskID {
+		return Message{}, ErrConflict
+	}
 	body = clean(body)
 	if body == "" {
 		return Message{}, ErrInvalidInput
@@ -306,6 +319,11 @@ func (s *Service) ReplyMessage(ctx context.Context, projectID, id, body string, 
 	}
 	if err = resolveAttentionTx(ctx, tx, "message_reply", orig.ID, "answered"); err != nil {
 		return reply, err
+	}
+	if reply.RecipientKind == "operator" && actor.Kind == "runtime" && attentionMessageType(reply.Type) {
+		if err = addAttentionTx(ctx, tx, projectID, "message_reply", reply.ID, reply.Subject, reply.Body); err != nil {
+			return reply, err
+		}
 	}
 	if err = tx.Commit(); err != nil {
 		return reply, err

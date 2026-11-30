@@ -40,14 +40,14 @@ func (server *Server) orchestrationActor(response http.ResponseWriter, request *
 		writeError(response, http.StatusUnauthorized, err.Error())
 		return orchestration.Actor{}, false
 	}
-	if write && !principal.operator && !principal.grant.Status().IsWriteable() {
+	if write && !principal.operator && !principal.grant.AllowsWrite() {
 		writeError(response, http.StatusForbidden, "continuation interface grant is not writeable")
 		return orchestration.Actor{}, false
 	}
 	if principal.operator {
 		return orchestration.Actor{Kind: "operator", ActorID: principal.actorID}, true
 	}
-	return orchestration.Actor{Kind: "runtime", ActorID: principal.actorID, TaskID: principal.taskID, ContinuationID: principal.continuationID}, true
+	return orchestration.Actor{Kind: "runtime", ActorID: principal.grant.ActorID, TaskID: principal.taskID, ContinuationID: principal.continuationID}, true
 }
 func (server *Server) orchestrationOperator(response http.ResponseWriter, request *http.Request) (orchestration.Actor, bool) {
 	actor, ok := server.orchestrationActor(response, request, true)

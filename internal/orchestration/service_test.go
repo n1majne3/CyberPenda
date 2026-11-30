@@ -231,3 +231,36 @@ func TestOutOfScopeGateCanBeRejected(t *testing.T) {
 		t.Fatalf("reject out-of-scope gate: %#v err=%v", gate, err)
 	}
 }
+
+func TestRuntimeReplyRecipientAndFollowUpAttention(t *testing.T) {
+	ctx := context.Background()
+	service, _, created, _ := newTestService(t)
+	message, err := service.CreateMessage(ctx, created.ID, MessageInput{Type: "question", Subject: "Runtime status?", RecipientKind: "task", RecipientTaskID: "runtime-task-1"}, testActor())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = service.ReplyMessage(ctx, created.ID, message.ID, "wrong runtime", Actor{Kind: "runtime", ActorID: "runtime", TaskID: "runtime-task-2"}); !errors.Is(err, ErrConflict) {
+		t.Fatalf("wrong recipient err=%v", err)
+	}
+	reply, err := service.ReplyMessage(ctx, created.ID, message.ID, "Need another decision", Actor{Kind: "runtime", ActorID: "runtime", TaskID: "runtime-task-1"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	open, err := service.ListAttention(ctx, created.ID, "open")
+	if err != nil || len(open) != 1 || open[0].Message == nil || open[0].Message.ID != reply.ID {
+		t.Fatalf("follow-up attention: %#v err=%v", open, err)
+	}
+}
+
+func TestOpenAttentionItemsAreCapped(t *testing.T) {
+	ctx := context.Background()
+	service, _, created, _ := newTestService(t)
+	for index := 0; index < 100; index++ {
+		if _, err := service.CreateMessage(ctx, created.ID, MessageInput{Type: "question", Subject: "Decision?", RecipientKind: "operator"}, testActor()); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := service.CreateMessage(ctx, created.ID, MessageInput{Type: "question", Subject: "One too many", RecipientKind: "operator"}, testActor()); !errors.Is(err, ErrConflict) {
+		t.Fatalf("cap err=%v", err)
+	}
+}

@@ -6,6 +6,13 @@ import (
 )
 
 func addAttentionTx(ctx context.Context, tx *sql.Tx, projectID, kind, sourceID, title, summary string) error {
+	var open int
+	if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM orchestration_attention_items WHERE project_id=? AND status='open'`, projectID).Scan(&open); err != nil {
+		return err
+	}
+	if open >= 100 {
+		return ErrConflict
+	}
 	t := now()
 	_, err := tx.ExecContext(ctx, `INSERT INTO orchestration_attention_items (`+attentionCols+`) VALUES(?,?,?,?,?,?,?,?,?,?,?)`, newID(), projectID, kind, sourceID, title, summary, "open", t, t, "", "")
 	return err
