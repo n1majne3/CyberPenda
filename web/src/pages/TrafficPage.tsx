@@ -99,6 +99,7 @@ function TrafficProjectPage({ projectId }: { projectId: string }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [refreshIndex, setRefreshIndex] = useState(0);
   const viewVersion = useRef(0);
 
   const load = useCallback(async (shouldApply: () => boolean = () => true) => {
@@ -128,7 +129,7 @@ function TrafficProjectPage({ projectId }: { projectId: string }) {
       }
     })();
     return () => { cancelled = true; };
-  }, [load]);
+  }, [load, refreshIndex]);
 
   const selected = useMemo(() => exchanges.find((item) => item.id === selectedID), [exchanges, selectedID]);
 
@@ -173,12 +174,9 @@ function TrafficProjectPage({ projectId }: { projectId: string }) {
     setBusy(true);
     setError("");
     try {
-      const version = viewVersion.current;
       await apiDelete(`/api/projects/${projectId}/traffic/exchanges/${encodeURIComponent(selected.id)}`);
       setNotice("HTTP traffic exchange deleted.");
-      if (viewVersion.current === version) {
-        await load(() => viewVersion.current === version);
-      }
+      setRefreshIndex((current) => current + 1);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Cannot delete HTTP traffic exchange");
     } finally {

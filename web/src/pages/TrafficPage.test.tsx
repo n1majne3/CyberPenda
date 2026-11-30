@@ -128,6 +128,38 @@ describe("TrafficPage", () => {
     expect(screen.queryByText("stale.example/login")).not.toBeInTheDocument();
   });
 
+  it("refreshes the current filter after a delete finishes late", async () => {
+    const user = userEvent.setup();
+    const filteredRequests: string[] = [];
+    let deleted = false;
+    let resolveDelete!: (response: Response) => void;
+    const deleteResponse = new Promise<Response>((resolve) => { resolveDelete = resolve; });
+    vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      if ((init?.method ?? "GET") === "DELETE") return deleteResponse;
+      if (url.includes("/dashboard")) return jsonResponse({ counts: {} });
+      if (url.includes("/traffic/policy")) return jsonResponse(policy);
+      if (url.includes("/traffic/exchanges") && url.includes("q=filtered")) {
+        filteredRequests.push(url);
+        return jsonResponse({ exchanges: deleted ? [] : [exchange] });
+      }
+      if (url.includes("/traffic/exchanges")) return jsonResponse({ exchanges: deleted ? [] : [exchange] });
+      return jsonResponse(project);
+    }));
+    renderPage();
+    await user.click(await screen.findByRole("button", { name: /delete/i }));
+    fireEvent.change(screen.getByPlaceholderText("Search URL, host, method, task, or continuation"), { target: { value: "filtered" } });
+    expect(await screen.findByText("example.com/login")).toBeInTheDocument();
+    await act(async () => {
+      deleted = true;
+      resolveDelete(new Response(null, { status: 204 }));
+      await deleteResponse;
+    });
+    expect(await screen.findByText("No HTTP traffic recorded")).toBeInTheDocument();
+    expect(screen.queryByText("example.com/login")).not.toBeInTheDocument();
+    expect(filteredRequests.length).toBeGreaterThanOrEqual(2);
+  });
+
   it("does not reload the old filter after a delete finishes late", async () => {
     const user = userEvent.setup();
     const listRequests: string[] = [];
