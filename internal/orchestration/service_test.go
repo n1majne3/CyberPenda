@@ -264,3 +264,21 @@ func TestOpenAttentionItemsAreCapped(t *testing.T) {
 		t.Fatalf("cap err=%v", err)
 	}
 }
+
+func TestRuntimeMessageQuotaIncludesReplies(t *testing.T) {
+	ctx := context.Background()
+	service, _, created, _ := newTestService(t)
+	runtimeActor := Actor{Kind: "runtime", ActorID: "runtime", TaskID: "runtime-task-1"}
+	question, err := service.CreateMessage(ctx, created.ID, MessageInput{Type: "question", Subject: "Runtime status?", RecipientKind: "task", RecipientTaskID: "runtime-task-1"}, testActor())
+	if err != nil {
+		t.Fatal(err)
+	}
+	for index := 0; index < 200; index++ {
+		if _, err = service.CreateMessage(ctx, created.ID, MessageInput{Type: "status", Subject: "status", RecipientKind: "task", RecipientTaskID: "runtime-task-1"}, runtimeActor); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err = service.ReplyMessage(ctx, created.ID, question.ID, "over quota", runtimeActor); !errors.Is(err, ErrConflict) {
+		t.Fatalf("reply quota err=%v", err)
+	}
+}

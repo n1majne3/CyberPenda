@@ -286,6 +286,15 @@ func (s *Service) ReplyMessage(ctx context.Context, projectID, id, body string, 
 	if orig.RecipientKind == "task" && actor.Kind == "runtime" && orig.RecipientTaskID != "" && orig.RecipientTaskID != actor.TaskID {
 		return Message{}, ErrConflict
 	}
+	if actor.Kind == "runtime" {
+		var recent int
+		if err := s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM orchestration_messages WHERE project_id=? AND sender_kind='runtime' AND created_at>=?`, projectID, time.Now().UTC().Add(-time.Hour).Format(time.RFC3339Nano)).Scan(&recent); err != nil {
+			return Message{}, err
+		}
+		if recent >= 200 {
+			return Message{}, ErrConflict
+		}
+	}
 	body = clean(body)
 	if body == "" {
 		return Message{}, ErrInvalidInput
