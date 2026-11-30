@@ -56,7 +56,7 @@ func ensureOrchestrationColumn(db *sql.DB, table, column, definition string) err
 	if err != nil {
 		return err
 	}
-	defer rows.Close()
+	found := false
 	for rows.Next() {
 		var cid int
 		var name, kind string
@@ -64,14 +64,22 @@ func ensureOrchestrationColumn(db *sql.DB, table, column, definition string) err
 		var defaultValue any
 		var pk int
 		if err := rows.Scan(&cid, &name, &kind, &notNull, &defaultValue, &pk); err != nil {
+			_ = rows.Close()
 			return err
 		}
 		if name == column {
-			return rows.Err()
+			found = true
 		}
 	}
 	if err := rows.Err(); err != nil {
+		_ = rows.Close()
 		return err
+	}
+	if err := rows.Close(); err != nil {
+		return err
+	}
+	if found {
+		return nil
 	}
 	_, err = db.Exec(`ALTER TABLE ` + table + ` ADD COLUMN ` + definition)
 	return err
