@@ -156,6 +156,9 @@ func mergeMaskedFields(groups ...[]string) []string {
 }
 
 func (s *Service) maskInput(input ExchangeInput) (ExchangeInput, []string) {
+	if len(strings.TrimSpace(input.URL)) > MaxURLBytes || len(input.Error) > MaxErrorBytes {
+		return input, nil
+	}
 	masked, defaultFields := (defaultLocalMasker{}).MaskExchange(input)
 	if s.hook == nil {
 		return masked, defaultFields

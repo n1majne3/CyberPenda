@@ -39,6 +39,21 @@ func validInput() ExchangeInput {
 	}
 }
 
+func TestInvalidOversizedTrafficIsRejectedBeforeMasking(t *testing.T) {
+	service, projects, _ := newTestService(t)
+	projectID := createProject(t, projects)
+	input := validInput()
+	input.URL = "https://example.com/?" + strings.Repeat("token=a&", 600)
+	input.Error = strings.Repeat("x", MaxErrorBytes+1)
+	masked, fields := service.maskInput(input)
+	if masked.Error != input.Error || len(fields) != 0 {
+		t.Fatalf("invalid oversized input was masked first: fields=%v", fields)
+	}
+	if _, err := service.RecordProject(context.Background(), projectID, input, Origin{Kind: OriginOperator}); err == nil {
+		t.Fatal("oversized input was accepted")
+	}
+}
+
 func TestRecordMasksSecretsAndBoundsBodies(t *testing.T) {
 	service, projects, _ := newTestService(t)
 	projectID := createProject(t, projects)
