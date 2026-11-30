@@ -134,7 +134,7 @@ func TestTransportErrorMasksURLSecretsBeforeEvidenceSnapshot(t *testing.T) {
 	service, projects, _ := newTestService(t)
 	projectID := createProject(t, projects)
 	input := validInput()
-	input.URL = "https://user:pass@example.com/login?token=secret-token&next=%2F"
+	input.URL = "https://user:pass@example.com/login?token=secret-token&service_apikey=query-key&next=%2F"
 	input.Error = `Post "https://user:pass@example.com/login?token=secret-token&next=%2F": token secret-token for user:pass`
 	result, err := service.RecordProject(context.Background(), projectID, input, Origin{Kind: OriginOperator})
 	if err != nil {
@@ -144,9 +144,12 @@ func TestTransportErrorMasksURLSecretsBeforeEvidenceSnapshot(t *testing.T) {
 	if err != nil {
 		t.Fatalf("snapshot: %v", err)
 	}
-	for _, leaked := range []string{"secret-token", "user:pass"} {
+	for _, leaked := range []string{"secret-token", "user:pass", "query-key"} {
 		if strings.Contains(result.Exchange.Error, leaked) || strings.Contains(result.Exchange.URL, leaked) || strings.Contains(snapshot, leaked) {
 			t.Fatalf("secret %q leaked: error=%q url=%q snapshot=%q", leaked, result.Exchange.Error, result.Exchange.URL, snapshot)
 		}
+	}
+	if !strings.Contains(result.Exchange.Error, "for") {
+		t.Fatalf("error diagnostic was lost: %q", result.Exchange.Error)
 	}
 }

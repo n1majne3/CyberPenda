@@ -32,6 +32,7 @@ var assignmentKeyPattern = regexp.MustCompile(`(?i)((?:%[0-9a-f]{2}|[a-z0-9_.-])
 var urlTextPattern = regexp.MustCompile(`(?i)\bhttps?://[^\s"'<>]+`)
 
 var sensitiveNameTokens = map[string]bool{
+	"apikey":        true,
 	"authorization": true,
 	"cookie":        true,
 	"credential":    true,
@@ -154,6 +155,10 @@ func sensitiveValueEnd(value string, start int, greedy bool) int {
 		case '&', ';', '\r', '\n':
 			return index
 		case ',', '{', '}':
+			if !greedy {
+				return index
+			}
+		case '"', '\'':
 			if !greedy {
 				return index
 			}
