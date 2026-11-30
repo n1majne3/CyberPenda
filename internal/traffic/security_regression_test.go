@@ -212,6 +212,37 @@ func TestMaskingKeepsUnmatchedEscapedQuoteInsideJSONString(t *testing.T) {
 	}
 }
 
+func TestMaskingDoesNotTreatQuotedDiagnosticAsKey(t *testing.T) {
+	service, projects, _ := newTestService(t)
+	projectID := createProject(t, projects)
+	input := validInput()
+	input.ResponseBody = `"password=alpha-secret"=irrelevant`
+	result, err := service.RecordProject(context.Background(), projectID, input, Origin{Kind: OriginOperator})
+	if err != nil {
+		t.Fatalf("record: %v", err)
+	}
+	if strings.Contains(result.Exchange.ResponseBody, "alpha-secret") {
+		t.Fatalf("secret leaked: %q", result.Exchange.ResponseBody)
+	}
+}
+
+func TestMaskingKeepsAdjacentFieldsAfterUnquotedJSONValue(t *testing.T) {
+	service, projects, _ := newTestService(t)
+	projectID := createProject(t, projects)
+	input := validInput()
+	input.RequestBody = `{"password":alpha-secret&next=1`
+	result, err := service.RecordProject(context.Background(), projectID, input, Origin{Kind: OriginOperator})
+	if err != nil {
+		t.Fatalf("record: %v", err)
+	}
+	if strings.Contains(result.Exchange.RequestBody, "alpha-secret") {
+		t.Fatalf("secret leaked: %q", result.Exchange.RequestBody)
+	}
+	if !strings.Contains(result.Exchange.RequestBody, "next=1") {
+		t.Fatalf("adjacent field was erased: %q", result.Exchange.RequestBody)
+	}
+}
+
 func TestMaskingCoversQuotedPlaintextSecrets(t *testing.T) {
 	service, projects, _ := newTestService(t)
 	projectID := createProject(t, projects)

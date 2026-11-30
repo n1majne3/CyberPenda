@@ -300,7 +300,7 @@ func jsonValueEnd(value string, start int) int {
 	if value[start] != '{' && value[start] != '[' {
 		for index := start; index < len(value); index++ {
 			switch value[index] {
-			case ',', '}', ']', ' ', '\t', '\r', '\n':
+			case ',', '}', ']', '&', ';', ' ', '\t', '\r', '\n':
 				return index
 			}
 		}
@@ -346,7 +346,7 @@ func maskJSONLikeSecretText(value string) (string, bool) {
 			continue
 		}
 		after := skipJSONSpace(value, end)
-		isKey := after < len(value) && (value[after] == ':' || value[after] == '=')
+		isKey := after < len(value) && value[after] == ':'
 		if isKey && sensitiveName(decoded) {
 			valueStart := skipJSONSpace(value, after+1)
 			valueEnd := jsonValueEnd(value, valueStart)
