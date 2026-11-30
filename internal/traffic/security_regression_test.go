@@ -135,7 +135,7 @@ func TestMaskingCoversJSONStreamsWithoutRewritingUnrelatedEvidence(t *testing.T)
 	projectID := createProject(t, projects)
 	input := validInput()
 	input.RequestBody = "{\"password\":\"ndjson-secret\"}\n{\"note\":\"first\"}\n{\"password\":\"incomplete-secret\""
-	input.RequestBody += "\n{\"payload\":\"{\\\"password\\\":\\\"wrapped-secret\\\"}\"}"
+	input.RequestBody += "\n{\"payload\":\"{\\\"password\\\":\\\"wrapped-secret\\\"}<b>nested</b>\"}"
 	input.ResponseBody = `{"password":"response-secret","html":"<b>keep</b>","duplicate":"first","duplicate":"second"}`
 	result, err := service.RecordProject(context.Background(), projectID, input, Origin{Kind: OriginOperator})
 	if err != nil {
@@ -150,6 +150,9 @@ func TestMaskingCoversJSONStreamsWithoutRewritingUnrelatedEvidence(t *testing.T)
 		if !strings.Contains(result.Exchange.ResponseBody, kept) {
 			t.Fatalf("unrelated evidence %q lost: %q", kept, result.Exchange.ResponseBody)
 		}
+	}
+	if !strings.Contains(result.Exchange.RequestBody, "<b>nested</b>") {
+		t.Fatalf("nested HTML evidence lost: %q", result.Exchange.RequestBody)
 	}
 }
 
@@ -352,12 +355,12 @@ func TestMaskingCoversApostrophesInPlaintextSecrets(t *testing.T) {
 	service, projects, _ := newTestService(t)
 	projectID := createProject(t, projects)
 	input := validInput()
-	input.ResponseBody = `password=alpha'beta`
+	input.ResponseBody = `password=alpha'beta"gamma`
 	result, err := service.RecordProject(context.Background(), projectID, input, Origin{Kind: OriginOperator})
 	if err != nil {
 		t.Fatalf("record: %v", err)
 	}
-	for _, leaked := range []string{"alpha'beta", "beta"} {
+	for _, leaked := range []string{"alpha'beta", "beta", "gamma"} {
 		if strings.Contains(result.Exchange.ResponseBody, leaked) {
 			t.Fatalf("secret fragment %q leaked: %q", leaked, result.Exchange.ResponseBody)
 		}

@@ -1,6 +1,7 @@
 package traffic
 
 import (
+	"bytes"
 	"encoding/json"
 	"net/url"
 	"regexp"
@@ -250,6 +251,16 @@ func maskPlainSecretText(value string, greedy bool) (string, bool) {
 	return masked, masked != value
 }
 
+func marshalJSONString(value string) ([]byte, error) {
+	var output bytes.Buffer
+	encoder := json.NewEncoder(&output)
+	encoder.SetEscapeHTML(false)
+	if err := encoder.Encode(value); err != nil {
+		return nil, err
+	}
+	return bytes.TrimSuffix(output.Bytes(), []byte("\n")), nil
+}
+
 func scanJSONStringToken(value string, start int) (int, string, bool) {
 	if start >= len(value) || value[start] != '"' {
 		return start, "", false
@@ -385,7 +396,7 @@ func maskJSONLikeSecretTextDepth(value string, depth int) (string, bool) {
 			if valueEnd > valueStart {
 				keyWritten := false
 				if maskedKey, keyChanged := maskPlainSecretText(decoded, true); keyChanged {
-					if raw, err := json.Marshal(maskedKey); err == nil {
+					if raw, err := marshalJSONString(maskedKey); err == nil {
 						result.WriteString(value[position:index])
 						result.Write(raw)
 						result.WriteString(value[end:valueStart])
@@ -416,7 +427,7 @@ func maskJSONLikeSecretTextDepth(value string, depth int) (string, bool) {
 				maskChanged = true
 			}
 			if maskChanged {
-				raw, err := json.Marshal(masked)
+				raw, err := marshalJSONString(masked)
 				if err == nil {
 					result.WriteString(value[position:index])
 					result.Write(raw)
@@ -502,6 +513,18 @@ func maskSecretText(value string) (string, bool) {
 	return masked, masked != value
 }
 
+func maskBodySecretText(value string) (string, bool) {
+	if len(value) <= MaxBodyBytes {
+		return maskSecretText(value)
+	}
+	prefix := truncateValidUTF8(value, MaxBodyBytes)
+	masked, changed := maskSecretText(prefix)
+	if !changed {
+		return value, false
+	}
+	return masked + value[len(prefix):], true
+}
+
 func cloneHeaders(headers Headers) Headers {
 	if len(headers) == 0 {
 		return Headers{}
@@ -551,11 +574,11 @@ func (defaultLocalMasker) MaskExchange(input ExchangeInput) (ExchangeInput, []st
 	masked.URL = maskURLSecrets(masked.URL, fields)
 	masked.RequestHeaders = maskHeaders(masked.RequestHeaders, "request_headers", fields)
 	masked.ResponseHeaders = maskHeaders(masked.ResponseHeaders, "response_headers", fields)
-	if value, changed := maskSecretText(masked.RequestBody); changed {
+	if value, changed := maskBodySecretText(masked.RequestBody); changed {
 		masked.RequestBody = value
 		fields["request_body"] = true
 	}
-	if value, changed := maskSecretText(masked.ResponseBody); changed {
+	if value, changed := maskBodySecretText(masked.ResponseBody); changed {
 		masked.ResponseBody = value
 		fields["response_body"] = true
 	}
