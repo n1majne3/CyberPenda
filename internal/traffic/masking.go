@@ -157,6 +157,9 @@ func sensitiveValueEnd(value string, start int, greedy bool) int {
 	}
 	if quote, escaped := escapedQuoteStart(value, start); escaped {
 		for index := start + 2; index+1 < len(value); index++ {
+			if value[index] == quote {
+				return index
+			}
 			if value[index] != '\\' {
 				continue
 			}
