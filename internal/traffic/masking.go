@@ -28,7 +28,7 @@ var bearerPattern = regexp.MustCompile(`(?i)\bBearer\s+[A-Za-z0-9._~+/=-]{8,}`)
 var jwtPattern = regexp.MustCompile(`\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\b`)
 var awsKeyPattern = regexp.MustCompile(`\b(AKIA|ASIA)[A-Z0-9]{16}\b`)
 var privateKeyPattern = regexp.MustCompile(`(?s)-----BEGIN [A-Z ]*PRIVATE KEY-----.*?-----END [A-Z ]*PRIVATE KEY-----`)
-var assignmentKeyPattern = regexp.MustCompile(`(?i)([A-Za-z0-9_.-]{1,160})(\s*[=:]\s*)`)
+var assignmentKeyPattern = regexp.MustCompile(`(?i)((?:%[0-9a-f]{2}|[a-z0-9_.-]){1,160})(\s*[=:]\s*)`)
 var urlTextPattern = regexp.MustCompile(`(?i)\bhttps?://[^\s"'<>]+`)
 
 var sensitiveNameTokens = map[string]bool{
@@ -172,10 +172,16 @@ func maskFormSecretText(value string, greedy bool) string {
 	changed := false
 	for _, match := range matches {
 		key := value[match[2]:match[3]]
+		if unescaped, err := url.QueryUnescape(key); err == nil {
+			key = unescaped
+		}
 		if !sensitiveName(key) {
 			continue
 		}
 		valueStart := match[1]
+		if valueStart < position {
+			continue
+		}
 		valueEnd := sensitiveValueEnd(value, valueStart, greedy)
 		if valueEnd == valueStart {
 			continue
