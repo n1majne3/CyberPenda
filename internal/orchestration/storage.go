@@ -22,7 +22,7 @@ type scanner interface{ Scan(...any) error }
 
 func scanMessage(row scanner) (Message, error) {
 	var x Message
-	err := row.Scan(&x.ID, &x.ProjectID, &x.TaskID, &x.SessionID, &x.Type, &x.Subject, &x.Body, &x.SenderKind, &x.SenderActorID, &x.SenderTaskID, &x.SenderContinuationID, &x.RecipientKind, &x.RecipientTaskID, &x.RecipientSessionID, &x.Status, &x.InReplyTo, &x.CreatedAt, &x.ReadAt, &x.AnsweredAt)
+	err := row.Scan(&x.ID, &x.ProjectID, &x.TaskID, &x.SessionID, &x.Type, &x.Subject, &x.Body, &x.SenderKind, &x.SenderActorID, &x.SenderTaskID, &x.SenderSessionID, &x.SenderContinuationID, &x.RecipientKind, &x.RecipientTaskID, &x.RecipientSessionID, &x.Status, &x.InReplyTo, &x.CreatedAt, &x.ReadAt, &x.AnsweredAt)
 	return x, err
 }
 func scanGate(row scanner) (Gate, error) {
@@ -36,7 +36,7 @@ func scanAttention(row scanner) (AttentionItem, error) {
 	return x, err
 }
 
-const messageCols = `id,project_id,task_id,session_id,type,subject,body,sender_kind,sender_actor_id,sender_task_id,sender_continuation_id,recipient_kind,recipient_task_id,recipient_session_id,status,in_reply_to,created_at,read_at,answered_at`
+const messageCols = `id,project_id,task_id,session_id,type,subject,body,sender_kind,sender_actor_id,sender_task_id,sender_session_id,sender_continuation_id,recipient_kind,recipient_task_id,recipient_session_id,status,in_reply_to,created_at,read_at,answered_at`
 const gateCols = `id,project_id,task_id,session_id,asset_id,action,reason,status,requested_by_kind,requested_by_actor_id,requested_task_id,requested_continuation_id,decision_by_actor_id,decision_note,created_at,updated_at,decided_at`
 const attentionCols = `id,project_id,kind,source_id,title,summary,status,created_at,updated_at,resolved_at,resolution`
 

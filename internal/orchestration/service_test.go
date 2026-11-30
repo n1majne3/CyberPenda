@@ -155,7 +155,8 @@ func TestRuntimeReplyRecipientAndFollowUpAttention(t *testing.T) {
 
 func TestRuntimeCannotAnswerOperatorQuestion(t *testing.T) {
 	ctx := context.Background()
-	service, _, created, _ := newTestService(t)
+	service, _, created, db := newTestService(t)
+	insertRuntimeTask(t, db, created.ID, "runtime-task-1")
 	message, err := service.CreateMessage(ctx, created.ID, MessageInput{Type: "question", Subject: "Decision?", RecipientKind: "operator"}, Actor{Kind: "runtime", ActorID: "runtime", TaskID: "runtime-task-1"})
 	if err != nil {
 		t.Fatal(err)
@@ -194,5 +195,38 @@ func TestRuntimeMessageQuotaIncludesReplies(t *testing.T) {
 	}
 	if _, err = service.ReplyMessage(ctx, created.ID, question.ID, "over quota", runtimeActor); !errors.Is(err, ErrConflict) {
 		t.Fatalf("reply quota err=%v", err)
+	}
+}
+
+func TestSessionDirectedMessageCanBeAnsweredBySession(t *testing.T) {
+	ctx := context.Background()
+	service, _, created, db := newTestService(t)
+	insertSession(t, db, "session-1")
+	insertSession(t, db, "session-2")
+	message, err := service.CreateMessage(ctx, created.ID, MessageInput{Type: "question", Subject: "Session status?", RecipientKind: "session", RecipientSessionID: "session-1"}, testActor())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = service.ReplyMessage(ctx, created.ID, message.ID, "wrong session", Actor{Kind: "runtime", ActorID: "runtime", SessionID: "session-2"}); !errors.Is(err, ErrConflict) {
+		t.Fatalf("wrong session err=%v", err)
+	}
+	reply, err := service.ReplyMessage(ctx, created.ID, message.ID, "Need another decision", Actor{Kind: "runtime", ActorID: "runtime", SessionID: "session-1"})
+	if err != nil || reply.SenderSessionID != "session-1" {
+		t.Fatalf("session reply: %#v err=%v", reply, err)
+	}
+	open, err := service.ListAttention(ctx, created.ID, "open")
+	if err != nil || len(open) != 1 || open[0].Message == nil || open[0].Message.ID != reply.ID {
+		t.Fatalf("session follow-up attention: %#v err=%v", open, err)
+	}
+}
+
+func TestSessionRuntimeGateDefaultsToSessionOwner(t *testing.T) {
+	ctx := context.Background()
+	service, assets, created, db := newTestService(t)
+	item := addAsset(t, assets, created.ID, "example.com")
+	insertSession(t, db, "session-1")
+	gate, err := service.CreateGate(ctx, created.ID, GateInput{AssetID: item.ID, Action: "test"}, Actor{Kind: "runtime", ActorID: "runtime", SessionID: "session-1"})
+	if err != nil || gate.SessionID != "session-1" {
+		t.Fatalf("runtime session gate: %#v err=%v", gate, err)
 	}
 }

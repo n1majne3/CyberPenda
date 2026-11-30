@@ -20,6 +20,12 @@ func (server *Server) registerOrchestrationV2Routes() {
 	server.mux.HandleFunc("POST "+base+"/gates/{gate_id}/decision", server.handleOrchestrationGateDecisionV2)
 	server.mux.HandleFunc("GET "+base+"/attention", server.handleOrchestrationAttentionV2)
 	server.mux.HandleFunc("POST "+base+"/attention/{item_id}/dismiss", server.handleOrchestrationAttentionDismissV2)
+	sessionBase := "/api/v2/sessions/{id}/orchestration"
+	server.mux.HandleFunc("GET "+sessionBase+"/messages", server.handleSessionOrchestrationMessagesV2)
+	server.mux.HandleFunc("POST "+sessionBase+"/messages", server.handleSessionOrchestrationMessagesV2)
+	server.mux.HandleFunc("POST "+sessionBase+"/messages/{message_id}/reply", server.handleSessionOrchestrationMessageReplyV2)
+	server.mux.HandleFunc("GET "+sessionBase+"/gates", server.handleSessionOrchestrationGatesV2)
+	server.mux.HandleFunc("POST "+sessionBase+"/gates", server.handleSessionOrchestrationGatesV2)
 }
 
 func (server *Server) orchestrationActor(response http.ResponseWriter, request *http.Request, write bool) (orchestration.Actor, bool) {
@@ -37,6 +43,30 @@ func (server *Server) orchestrationActor(response http.ResponseWriter, request *
 	}
 	return orchestration.Actor{Kind: "runtime", ActorID: principal.grant.ActorID, TaskID: principal.taskID, ContinuationID: principal.continuationID}, true
 }
+func (server *Server) orchestrationSessionActor(response http.ResponseWriter, request *http.Request, write bool) (orchestration.Actor, bool) {
+	principal, err := server.authenticateSessionBlackboardV2(request)
+	if err != nil {
+		writeError(response, http.StatusUnauthorized, err.Error())
+		return orchestration.Actor{}, false
+	}
+	if write && !principal.operator && !principal.grant.AllowsWrite() {
+		writeError(response, http.StatusForbidden, "continuation interface grant is not writeable")
+		return orchestration.Actor{}, false
+	}
+	if principal.operator {
+		return orchestration.Actor{Kind: "operator", ActorID: principal.actorID}, true
+	}
+	return orchestration.Actor{Kind: "runtime", ActorID: principal.grant.ActorID, SessionID: principal.sessionID, ContinuationID: principal.continuationID}, true
+}
+func sessionOrchestrationProjectID(response http.ResponseWriter, request *http.Request) (string, bool) {
+	projectID := strings.TrimSpace(request.URL.Query().Get("project_id"))
+	if projectID == "" {
+		writeError(response, http.StatusBadRequest, "project_id query parameter is required")
+		return "", false
+	}
+	return projectID, true
+}
+
 func (server *Server) orchestrationOperator(response http.ResponseWriter, request *http.Request) (orchestration.Actor, bool) {
 	actor, ok := server.orchestrationActor(response, request, true)
 	if !ok {
@@ -200,4 +230,92 @@ func (server *Server) handleOrchestrationAttentionDismissV2(response http.Respon
 		return
 	}
 	writeJSON(response, http.StatusOK, item)
+}
+
+func (server *Server) handleSessionOrchestrationMessagesV2(response http.ResponseWriter, request *http.Request) {
+	actor, ok := server.orchestrationSessionActor(response, request, request.Method == http.MethodPost)
+	if !ok {
+		return
+	}
+	projectID, ok := sessionOrchestrationProjectID(response, request)
+	if !ok {
+		return
+	}
+	if request.Method == http.MethodGet {
+		items, err := server.orchestration.ListMessagesForSession(request.Context(), projectID, request.PathValue("id"))
+		if err != nil {
+			orchestrationError(response, err)
+			return
+		}
+		writeJSON(response, http.StatusOK, struct {
+			Messages []orchestration.Message `json:"messages"`
+		}{items})
+		return
+	}
+	var input orchestration.MessageInput
+	if err := decodeOrchestrationBody(response, request, &input); err != nil {
+		writeError(response, http.StatusBadRequest, "invalid JSON body")
+		return
+	}
+	item, err := server.orchestration.CreateMessage(request.Context(), projectID, input, actor)
+	if err != nil {
+		orchestrationError(response, err)
+		return
+	}
+	writeJSON(response, http.StatusCreated, item)
+}
+func (server *Server) handleSessionOrchestrationMessageReplyV2(response http.ResponseWriter, request *http.Request) {
+	actor, ok := server.orchestrationSessionActor(response, request, true)
+	if !ok {
+		return
+	}
+	projectID, ok := sessionOrchestrationProjectID(response, request)
+	if !ok {
+		return
+	}
+	var input struct {
+		Body string `json:"body"`
+	}
+	if err := decodeOrchestrationBody(response, request, &input); err != nil || strings.TrimSpace(input.Body) == "" {
+		writeError(response, http.StatusBadRequest, "invalid JSON body")
+		return
+	}
+	item, err := server.orchestration.ReplyMessage(request.Context(), projectID, request.PathValue("message_id"), input.Body, actor)
+	if err != nil {
+		orchestrationError(response, err)
+		return
+	}
+	writeJSON(response, http.StatusCreated, item)
+}
+func (server *Server) handleSessionOrchestrationGatesV2(response http.ResponseWriter, request *http.Request) {
+	actor, ok := server.orchestrationSessionActor(response, request, request.Method == http.MethodPost)
+	if !ok {
+		return
+	}
+	projectID, ok := sessionOrchestrationProjectID(response, request)
+	if !ok {
+		return
+	}
+	if request.Method == http.MethodGet {
+		items, err := server.orchestration.ListGatesForSession(request.Context(), projectID, request.PathValue("id"))
+		if err != nil {
+			orchestrationError(response, err)
+			return
+		}
+		writeJSON(response, http.StatusOK, struct {
+			Gates []orchestration.Gate `json:"gates"`
+		}{items})
+		return
+	}
+	var input orchestration.GateInput
+	if err := decodeOrchestrationBody(response, request, &input); err != nil {
+		writeError(response, http.StatusBadRequest, "invalid JSON body")
+		return
+	}
+	item, err := server.orchestration.CreateGate(request.Context(), projectID, input, actor)
+	if err != nil {
+		orchestrationError(response, err)
+		return
+	}
+	writeJSON(response, http.StatusCreated, item)
 }

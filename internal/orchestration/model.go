@@ -6,6 +6,7 @@ type Actor struct {
 	Kind           string `json:"kind"`
 	ActorID        string `json:"actor_id"`
 	TaskID         string `json:"task_id,omitempty"`
+	SessionID      string `json:"session_id,omitempty"`
 	ContinuationID string `json:"continuation_id,omitempty"`
 }
 
@@ -20,6 +21,7 @@ type Message struct {
 	SenderKind           string `json:"sender_kind"`
 	SenderActorID        string `json:"sender_actor_id"`
 	SenderTaskID         string `json:"sender_task_id,omitempty"`
+	SenderSessionID      string `json:"sender_session_id,omitempty"`
 	SenderContinuationID string `json:"sender_continuation_id,omitempty"`
 	RecipientKind        string `json:"recipient_kind"`
 	RecipientTaskID      string `json:"recipient_task_id,omitempty"`

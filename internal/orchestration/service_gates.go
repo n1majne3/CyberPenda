@@ -40,6 +40,19 @@ func (s *Service) assetScope(ctx context.Context, projectID, assetID string) (as
 	return asset.Asset{}, "", ErrNotFound
 }
 
+func runtimeOwnerConflict(actor Actor, taskID, sessionID string) bool {
+	if actor.Kind != "runtime" {
+		return false
+	}
+	if actor.TaskID != "" {
+		return sessionID != "" || (taskID != "" && taskID != actor.TaskID)
+	}
+	if actor.SessionID != "" {
+		return taskID != "" || (sessionID != "" && sessionID != actor.SessionID)
+	}
+	return true
+}
+
 func (s *Service) CreateGate(ctx context.Context, projectID string, input GateInput, actor Actor) (Gate, error) {
 	input.TaskID = clean(input.TaskID)
 	input.SessionID = clean(input.SessionID)
@@ -49,7 +62,11 @@ func (s *Service) CreateGate(ctx context.Context, projectID string, input GateIn
 	if input.Action == "" {
 		input.Action = "test"
 	}
-	if input.AssetID == "" || (input.TaskID == "") == (input.SessionID == "") {
+	if actor.Kind == "runtime" && input.TaskID == "" && input.SessionID == "" {
+		input.TaskID = actor.TaskID
+		input.SessionID = actor.SessionID
+	}
+	if input.AssetID == "" || (input.TaskID == "") == (input.SessionID == "") || runtimeOwnerConflict(actor, input.TaskID, input.SessionID) {
 		return Gate{}, ErrInvalidInput
 	}
 	if err := s.project(ctx, projectID); err != nil {
@@ -212,6 +229,24 @@ func (s *Service) CreateMessage(ctx context.Context, projectID string, input Mes
 	if input.RecipientKind == "session" && input.RecipientSessionID == "" {
 		return Message{}, ErrInvalidInput
 	}
+	if actor.Kind == "runtime" && input.TaskID == "" && input.SessionID == "" {
+		input.TaskID = actor.TaskID
+		input.SessionID = actor.SessionID
+	}
+	if input.TaskID != "" && input.SessionID != "" {
+		return Message{}, ErrInvalidInput
+	}
+	if runtimeOwnerConflict(actor, input.TaskID, input.SessionID) {
+		return Message{}, ErrConflict
+	}
+	if actor.Kind == "runtime" {
+		if input.RecipientKind == "task" && input.RecipientTaskID != actor.TaskID {
+			return Message{}, ErrConflict
+		}
+		if input.RecipientKind == "session" && input.RecipientSessionID != actor.SessionID {
+			return Message{}, ErrConflict
+		}
+	}
 	if err := s.project(ctx, projectID); err != nil {
 		return Message{}, err
 	}
@@ -235,13 +270,13 @@ func (s *Service) CreateMessage(ctx context.Context, projectID string, input Mes
 		}
 	}
 	t := now()
-	x := Message{ID: newID(), ProjectID: projectID, TaskID: input.TaskID, SessionID: input.SessionID, Type: input.Type, Subject: input.Subject, Body: input.Body, SenderKind: actor.Kind, SenderActorID: actor.ActorID, SenderTaskID: actor.TaskID, SenderContinuationID: actor.ContinuationID, RecipientKind: input.RecipientKind, RecipientTaskID: input.RecipientTaskID, RecipientSessionID: input.RecipientSessionID, Status: "unread", InReplyTo: clean(input.InReplyTo), CreatedAt: t}
+	x := Message{ID: newID(), ProjectID: projectID, TaskID: input.TaskID, SessionID: input.SessionID, Type: input.Type, Subject: input.Subject, Body: input.Body, SenderKind: actor.Kind, SenderActorID: actor.ActorID, SenderTaskID: actor.TaskID, SenderSessionID: actor.SessionID, SenderContinuationID: actor.ContinuationID, RecipientKind: input.RecipientKind, RecipientTaskID: input.RecipientTaskID, RecipientSessionID: input.RecipientSessionID, Status: "unread", InReplyTo: clean(input.InReplyTo), CreatedAt: t}
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return x, err
 	}
 	defer tx.Rollback()
-	if _, err = tx.ExecContext(ctx, `INSERT INTO orchestration_messages (`+messageCols+`) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`, x.ID, x.ProjectID, x.TaskID, x.SessionID, x.Type, x.Subject, x.Body, x.SenderKind, x.SenderActorID, x.SenderTaskID, x.SenderContinuationID, x.RecipientKind, x.RecipientTaskID, x.RecipientSessionID, x.Status, x.InReplyTo, x.CreatedAt, x.ReadAt, x.AnsweredAt); err != nil {
+	if _, err = tx.ExecContext(ctx, `INSERT INTO orchestration_messages (`+messageCols+`) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`, x.ID, x.ProjectID, x.TaskID, x.SessionID, x.Type, x.Subject, x.Body, x.SenderKind, x.SenderActorID, x.SenderTaskID, x.SenderSessionID, x.SenderContinuationID, x.RecipientKind, x.RecipientTaskID, x.RecipientSessionID, x.Status, x.InReplyTo, x.CreatedAt, x.ReadAt, x.AnsweredAt); err != nil {
 		return x, err
 	}
 	if x.RecipientKind == "operator" && (x.InReplyTo == "" || x.SenderKind == "runtime") && attentionMessageType(x.Type) {
@@ -271,6 +306,24 @@ func (s *Service) ListMessages(ctx context.Context, projectID string) ([]Message
 	}
 	return queryRows(rows, scanMessage)
 }
+func (s *Service) ListMessagesForSession(ctx context.Context, projectID, sessionID string) ([]Message, error) {
+	rows, err := s.db.QueryContext(ctx, `SELECT `+messageCols+` FROM orchestration_messages WHERE project_id=? AND (session_id=? OR recipient_session_id=? OR sender_session_id=?) ORDER BY created_at DESC`, projectID, sessionID, sessionID, sessionID)
+	if err != nil {
+		return nil, err
+	}
+	return queryRows(rows, scanMessage)
+}
+func (s *Service) ListGatesForSession(ctx context.Context, projectID, sessionID string) ([]Gate, error) {
+	rows, err := s.db.QueryContext(ctx, `SELECT `+gateCols+` FROM orchestration_gates WHERE project_id=? AND session_id=? ORDER BY created_at DESC`, projectID, sessionID)
+	if err != nil {
+		return nil, err
+	}
+	gates, err := queryRows(rows, scanGate)
+	for i := range gates {
+		gates[i] = s.decorateGate(ctx, gates[i])
+	}
+	return gates, err
+}
 func (s *Service) ReadMessage(ctx context.Context, projectID, id string) (Message, error) {
 	x, err := s.GetMessage(ctx, projectID, id)
 	if err != nil {
@@ -299,7 +352,7 @@ func (s *Service) ReplyMessage(ctx context.Context, projectID, id, body string, 
 	if orig.RecipientKind == "task" && actor.Kind == "runtime" && orig.RecipientTaskID != actor.TaskID {
 		return Message{}, ErrConflict
 	}
-	if orig.RecipientKind == "session" && actor.Kind == "runtime" {
+	if orig.RecipientKind == "session" && actor.Kind == "runtime" && orig.RecipientSessionID != actor.SessionID {
 		return Message{}, ErrConflict
 	}
 	if actor.Kind == "runtime" {
@@ -315,20 +368,25 @@ func (s *Service) ReplyMessage(ctx context.Context, projectID, id, body string, 
 	recipientTask := ""
 	recipientSession := ""
 	if orig.SenderKind == "runtime" {
-		recipientKind = "task"
-		recipientTask = orig.SenderTaskID
-		if recipientTask == "" {
-			return Message{}, ErrConflict
+		if orig.SenderSessionID != "" {
+			recipientKind = "session"
+			recipientSession = orig.SenderSessionID
+		} else {
+			recipientKind = "task"
+			recipientTask = orig.SenderTaskID
+			if recipientTask == "" {
+				return Message{}, ErrConflict
+			}
 		}
 	}
 	t := now()
-	reply := Message{ID: newID(), ProjectID: projectID, TaskID: orig.TaskID, SessionID: orig.SessionID, Type: orig.Type, Subject: "Re: " + strings.TrimPrefix(orig.Subject, "Re: "), Body: body, SenderKind: actor.Kind, SenderActorID: actor.ActorID, SenderTaskID: actor.TaskID, SenderContinuationID: actor.ContinuationID, RecipientKind: recipientKind, RecipientTaskID: recipientTask, RecipientSessionID: recipientSession, Status: "unread", InReplyTo: orig.ID, CreatedAt: t}
+	reply := Message{ID: newID(), ProjectID: projectID, TaskID: orig.TaskID, SessionID: orig.SessionID, Type: orig.Type, Subject: "Re: " + strings.TrimPrefix(orig.Subject, "Re: "), Body: body, SenderKind: actor.Kind, SenderActorID: actor.ActorID, SenderTaskID: actor.TaskID, SenderSessionID: actor.SessionID, SenderContinuationID: actor.ContinuationID, RecipientKind: recipientKind, RecipientTaskID: recipientTask, RecipientSessionID: recipientSession, Status: "unread", InReplyTo: orig.ID, CreatedAt: t}
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return reply, err
 	}
 	defer tx.Rollback()
-	if _, err = tx.ExecContext(ctx, `INSERT INTO orchestration_messages (`+messageCols+`) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`, reply.ID, reply.ProjectID, reply.TaskID, reply.SessionID, reply.Type, reply.Subject, reply.Body, reply.SenderKind, reply.SenderActorID, reply.SenderTaskID, reply.SenderContinuationID, reply.RecipientKind, reply.RecipientTaskID, reply.RecipientSessionID, reply.Status, reply.InReplyTo, reply.CreatedAt, reply.ReadAt, reply.AnsweredAt); err != nil {
+	if _, err = tx.ExecContext(ctx, `INSERT INTO orchestration_messages (`+messageCols+`) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`, reply.ID, reply.ProjectID, reply.TaskID, reply.SessionID, reply.Type, reply.Subject, reply.Body, reply.SenderKind, reply.SenderActorID, reply.SenderTaskID, reply.SenderSessionID, reply.SenderContinuationID, reply.RecipientKind, reply.RecipientTaskID, reply.RecipientSessionID, reply.Status, reply.InReplyTo, reply.CreatedAt, reply.ReadAt, reply.AnsweredAt); err != nil {
 		return reply, err
 	}
 	result, err := tx.ExecContext(ctx, `UPDATE orchestration_messages SET status='answered',answered_at=? WHERE id=? AND status<>'answered' AND status<>'closed'`, t, orig.ID)
