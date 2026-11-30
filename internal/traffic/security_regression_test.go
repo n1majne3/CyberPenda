@@ -252,13 +252,15 @@ func TestMaskingDoesNotTreatQuotedDiagnosticAsKey(t *testing.T) {
 	service, projects, _ := newTestService(t)
 	projectID := createProject(t, projects)
 	input := validInput()
-	input.ResponseBody = `"password=alpha-secret"=irrelevant`
+	input.ResponseBody = `"password=alpha-secret"=irrelevant\n"password: beta-secret":`
 	result, err := service.RecordProject(context.Background(), projectID, input, Origin{Kind: OriginOperator})
 	if err != nil {
 		t.Fatalf("record: %v", err)
 	}
-	if strings.Contains(result.Exchange.ResponseBody, "alpha-secret") {
-		t.Fatalf("secret leaked: %q", result.Exchange.ResponseBody)
+	for _, leaked := range []string{"alpha-secret", "beta-secret"} {
+		if strings.Contains(result.Exchange.ResponseBody, leaked) {
+			t.Fatalf("secret leaked: %q", result.Exchange.ResponseBody)
+		}
 	}
 	if !strings.Contains(result.Exchange.ResponseBody, "=irrelevant") {
 		t.Fatalf("unrelated value was erased: %q", result.Exchange.ResponseBody)

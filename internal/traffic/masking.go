@@ -396,6 +396,7 @@ func maskJSONLikeSecretTextDepth(value string, depth int) (string, bool) {
 				index = valueEnd
 				continue
 			}
+			isKey = false
 		}
 		if !isKey {
 			masked := decoded
