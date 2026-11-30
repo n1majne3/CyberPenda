@@ -245,6 +245,17 @@ func TestRuntimeCanMessageAnotherProjectTask(t *testing.T) {
 	}
 }
 
+func TestTaskRuntimeCannotAddressSessionDirectly(t *testing.T) {
+	ctx := context.Background()
+	service, _, created, db := newTestService(t)
+	insertRuntimeTask(t, db, created.ID, "runtime-task-1")
+	insertSession(t, db, "session-1")
+	_, err := service.CreateMessage(ctx, created.ID, MessageInput{Type: "handoff", Subject: "Runtime link", RecipientKind: "session", RecipientSessionID: "session-1"}, Actor{Kind: "runtime", ActorID: "runtime", TaskID: "runtime-task-1"})
+	if !errors.Is(err, ErrConflict) {
+		t.Fatalf("task-to-session err=%v", err)
+	}
+}
+
 func TestUnlinkedSessionRuntimeCannotWriteProject(t *testing.T) {
 	ctx := context.Background()
 	service, _, created, db := newTestService(t)

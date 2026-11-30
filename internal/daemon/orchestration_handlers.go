@@ -233,6 +233,11 @@ func (server *Server) handleOrchestrationAttentionDismissV2(response http.Respon
 }
 
 func constrainSessionMessage(input *orchestration.MessageInput, sessionID string) bool {
+	input.TaskID = strings.TrimSpace(input.TaskID)
+	input.SessionID = strings.TrimSpace(input.SessionID)
+	input.RecipientKind = strings.TrimSpace(input.RecipientKind)
+	input.RecipientTaskID = strings.TrimSpace(input.RecipientTaskID)
+	input.RecipientSessionID = strings.TrimSpace(input.RecipientSessionID)
 	if input.SessionID == "" {
 		input.SessionID = sessionID
 	}
@@ -342,6 +347,8 @@ func (server *Server) handleSessionOrchestrationGatesV2(response http.ResponseWr
 			writeError(response, http.StatusBadRequest, "invalid JSON body")
 			return
 		}
+		input.TaskID = strings.TrimSpace(input.TaskID)
+		input.SessionID = strings.TrimSpace(input.SessionID)
 		if input.SessionID == "" && input.TaskID == "" {
 			input.SessionID = sessionID
 		}

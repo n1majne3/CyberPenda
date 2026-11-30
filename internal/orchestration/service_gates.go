@@ -55,7 +55,7 @@ func runtimeOwnerConflict(actor Actor, taskID, sessionID string) bool {
 
 func (s *Service) sessionProjectLinked(ctx context.Context, projectID, sessionID string) error {
 	var count int
-	if err := s.db.QueryRowContext(ctx, `SELECT (SELECT COUNT(*) FROM orchestration_messages WHERE project_id=? AND (session_id=? OR recipient_session_id=? OR sender_session_id=?))+(SELECT COUNT(*) FROM orchestration_gates WHERE project_id=? AND session_id=?)`, projectID, sessionID, sessionID, sessionID, projectID, sessionID).Scan(&count); err != nil {
+	if err := s.db.QueryRowContext(ctx, `SELECT (SELECT COUNT(*) FROM orchestration_messages WHERE project_id=? AND sender_kind='operator' AND (session_id=? OR recipient_session_id=? OR sender_session_id=?))+(SELECT COUNT(*) FROM orchestration_gates WHERE project_id=? AND session_id=? AND requested_by_kind='operator')`, projectID, sessionID, sessionID, sessionID, projectID, sessionID).Scan(&count); err != nil {
 		return err
 	}
 	if count == 0 {
@@ -252,6 +252,9 @@ func (s *Service) CreateMessage(ctx context.Context, projectID string, input Mes
 		return Message{}, ErrInvalidInput
 	}
 	if runtimeOwnerConflict(actor, input.TaskID, input.SessionID) {
+		return Message{}, ErrConflict
+	}
+	if actor.Kind == "runtime" && actor.TaskID != "" && input.RecipientKind == "session" {
 		return Message{}, ErrConflict
 	}
 	if err := s.project(ctx, projectID); err != nil {
