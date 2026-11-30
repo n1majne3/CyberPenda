@@ -486,6 +486,73 @@ func urlSecretValues(raw string) []string {
 	return result
 }
 
+func secretReplacement(secret string) string {
+	if len(secret) >= len(redactedValue) {
+		return redactedValue
+	}
+	return strings.Repeat("*", len(secret))
+}
+
+func secretBoundaryByte(value byte) bool {
+	if value >= 'a' && value <= 'z' || value >= 'A' && value <= 'Z' || value >= '0' && value <= '9' {
+		return false
+	}
+	switch value {
+	case '_', '-', '.':
+		return false
+	}
+	return true
+}
+
+func maskSecretOccurrences(value, secret string) string {
+	if secret == "" {
+		return value
+	}
+	replacement := secretReplacement(secret)
+	var result strings.Builder
+	position := 0
+	search := 0
+	changed := false
+	for search <= len(value) {
+		relative := strings.Index(value[search:], secret)
+		if relative < 0 {
+			break
+		}
+		index := search + relative
+		end := index + len(secret)
+		beforeBoundary := index == 0 || secretBoundaryByte(value[index-1])
+		afterBoundary := end == len(value) || secretBoundaryByte(value[end])
+		if beforeBoundary && afterBoundary {
+			result.WriteString(value[position:index])
+			result.WriteString(replacement)
+			position = end
+			changed = true
+		}
+		search = end
+	}
+	if !changed {
+		return value
+	}
+	result.WriteString(value[position:])
+	return result.String()
+}
+
+func maskSecretOutsideURLText(value, secret string) string {
+	matches := urlTextPattern.FindAllStringIndex(value, -1)
+	if len(matches) == 0 {
+		return maskSecretOccurrences(value, secret)
+	}
+	var result strings.Builder
+	position := 0
+	for _, match := range matches {
+		result.WriteString(maskSecretOccurrences(value[position:match[0]], secret))
+		result.WriteString(value[match[0]:match[1]])
+		position = match[1]
+	}
+	result.WriteString(maskSecretOccurrences(value[position:], secret))
+	return result.String()
+}
+
 func maskErrorText(errorText, originalURL, maskedURL string, fields map[string]bool) string {
 	masked := errorText
 	if originalURL != "" && maskedURL != originalURL {
@@ -500,7 +567,7 @@ func maskErrorText(errorText, originalURL, maskedURL string, fields map[string]b
 		return maskedURLInError
 	})
 	for _, secret := range urlSecretValues(originalURL) {
-		masked = strings.ReplaceAll(masked, secret, redactedValue)
+		masked = maskSecretOutsideURLText(masked, secret)
 	}
 	if value, changed := maskSecretText(masked); changed {
 		masked = value

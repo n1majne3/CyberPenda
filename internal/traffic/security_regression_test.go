@@ -152,6 +152,27 @@ func TestMaskingCoversJSONStreamsWithoutRewritingUnrelatedEvidence(t *testing.T)
 	}
 }
 
+func TestTransportErrorMaskingKeepsHostnamesAndErrorBudget(t *testing.T) {
+	service, projects, _ := newTestService(t)
+	projectID := createProject(t, projects)
+	input := validInput()
+	input.URL = "https://user:pass@example.com/login?token=secret-token"
+	input.Error = strings.Repeat("lookup pass.example; ", 40) + "token secret-token"
+	if len(input.Error) > MaxErrorBytes {
+		t.Fatalf("test error is too large: %d", len(input.Error))
+	}
+	result, err := service.RecordProject(context.Background(), projectID, input, Origin{Kind: OriginOperator})
+	if err != nil {
+		t.Fatalf("record: %v", err)
+	}
+	if strings.Contains(result.Exchange.Error, "secret-token") {
+		t.Fatalf("query secret leaked: %q", result.Exchange.Error)
+	}
+	if strings.Count(result.Exchange.Error, "pass.example") != 40 {
+		t.Fatalf("hostname evidence changed: %q", result.Exchange.Error)
+	}
+}
+
 func TestTransportErrorMasksURLSecretsBeforeEvidenceSnapshot(t *testing.T) {
 	service, projects, _ := newTestService(t)
 	projectID := createProject(t, projects)
