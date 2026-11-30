@@ -47,11 +47,15 @@ var sensitiveNameTokens = map[string]bool{
 var sensitiveCompoundNames = map[string]bool{
 	"accesstoken":  true,
 	"apikey":       true,
+	"authtoken":    true,
 	"clientsecret": true,
+	"csrftoken":    true,
+	"idtoken":      true,
 	"privatekey":   true,
 	"refreshtoken": true,
 	"sessiontoken": true,
 	"xapikey":      true,
+	"xsrftoken":    true,
 }
 
 func lowerNamePart(part []rune) string {
