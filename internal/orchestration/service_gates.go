@@ -97,6 +97,11 @@ func (s *Service) CreateGate(ctx context.Context, projectID string, input GateIn
 	if scope != asset.ScopeStatusInScope {
 		return Gate{}, ErrOutOfScope
 	}
+	if actor.Kind == "runtime" {
+		if err := s.checkRuntimeAttentionCapacity(ctx, projectID, actor); err != nil {
+			return Gate{}, err
+		}
+	}
 	rows, err := s.db.QueryContext(ctx, `SELECT `+gateCols+` FROM orchestration_gates WHERE project_id=? AND task_id=? AND session_id=? AND asset_id=? AND action=? AND status IN ('pending','approved') ORDER BY created_at DESC LIMIT 1`, projectID, input.TaskID, input.SessionID, input.AssetID, input.Action)
 	if err != nil {
 		return Gate{}, err
@@ -213,12 +218,34 @@ func attentionMessageType(kind string) bool {
 func validRecipientKind(kind string) bool {
 	return kind == "operator" || kind == "task" || kind == "session"
 }
-func (s *Service) checkRuntimeMessageQuota(ctx context.Context, projectID string) error {
+func (s *Service) checkRuntimeMessageQuota(ctx context.Context, projectID string, actor Actor) error {
 	var recent int
-	if err := s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM orchestration_messages WHERE project_id=? AND sender_kind='runtime' AND created_at>=?`, projectID, time.Now().UTC().Add(-time.Hour).Format(time.RFC3339Nano)).Scan(&recent); err != nil {
+	if err := s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM orchestration_messages WHERE project_id=? AND sender_kind='runtime' AND created_at>=? AND (sender_task_id=? OR sender_session_id=?)`, projectID, time.Now().UTC().Add(-time.Hour).Format(time.RFC3339Nano), actor.TaskID, actor.SessionID).Scan(&recent); err != nil {
 		return err
 	}
-	if recent >= 200 {
+	if recent >= 20 {
+		return ErrConflict
+	}
+	return nil
+}
+func (s *Service) checkRuntimeAttentionCapacity(ctx context.Context, projectID string, actor Actor) error {
+	ownerID := actor.TaskID
+	ownerColumn := "task_id"
+	senderColumn := "sender_task_id"
+	if ownerID == "" {
+		ownerID = actor.SessionID
+		ownerColumn = "session_id"
+		senderColumn = "sender_session_id"
+	}
+	if ownerID == "" {
+		return ErrInvalidInput
+	}
+	var open int
+	query := `SELECT COUNT(*) FROM orchestration_attention_items a LEFT JOIN orchestration_gates g ON a.kind='gate_decision' AND a.source_id=g.id LEFT JOIN orchestration_messages m ON a.kind='message_reply' AND a.source_id=m.id WHERE a.project_id=? AND a.status='open' AND (g.` + ownerColumn + `=? OR m.` + ownerColumn + `=? OR m.` + senderColumn + `=?)`
+	if err := s.db.QueryRowContext(ctx, query, projectID, ownerID, ownerID, ownerID).Scan(&open); err != nil {
+		return err
+	}
+	if open >= 10 {
 		return ErrConflict
 	}
 	return nil
@@ -254,7 +281,7 @@ func (s *Service) CreateMessage(ctx context.Context, projectID string, input Mes
 	if runtimeOwnerConflict(actor, input.TaskID, input.SessionID) {
 		return Message{}, ErrConflict
 	}
-	if actor.Kind == "runtime" && actor.TaskID != "" && input.RecipientKind == "session" {
+	if actor.Kind == "runtime" && input.RecipientKind != "operator" {
 		return Message{}, ErrConflict
 	}
 	if err := s.project(ctx, projectID); err != nil {
@@ -280,7 +307,12 @@ func (s *Service) CreateMessage(ctx context.Context, projectID string, input Mes
 		}
 	}
 	if actor.Kind == "runtime" {
-		if err := s.checkRuntimeMessageQuota(ctx, projectID); err != nil {
+		if err := s.checkRuntimeMessageQuota(ctx, projectID, actor); err != nil {
+			return Message{}, err
+		}
+	}
+	if actor.Kind == "runtime" && input.RecipientKind == "operator" && attentionMessageType(input.Type) {
+		if err := s.checkRuntimeAttentionCapacity(ctx, projectID, actor); err != nil {
 			return Message{}, err
 		}
 	}
@@ -370,8 +402,16 @@ func (s *Service) ReplyMessage(ctx context.Context, projectID, id, body string, 
 	if orig.RecipientKind == "session" && actor.Kind == "runtime" && orig.RecipientSessionID != actor.SessionID {
 		return Message{}, ErrConflict
 	}
+	if actor.Kind == "runtime" && orig.SenderKind == "runtime" {
+		return Message{}, ErrConflict
+	}
 	if actor.Kind == "runtime" {
-		if err := s.checkRuntimeMessageQuota(ctx, projectID); err != nil {
+		if err := s.checkRuntimeMessageQuota(ctx, projectID, actor); err != nil {
+			return Message{}, err
+		}
+	}
+	if actor.Kind == "runtime" && attentionMessageType(orig.Type) {
+		if err := s.checkRuntimeAttentionCapacity(ctx, projectID, actor); err != nil {
 			return Message{}, err
 		}
 	}

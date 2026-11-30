@@ -188,8 +188,8 @@ func TestRuntimeMessageQuotaIncludesReplies(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for index := 0; index < 200; index++ {
-		if _, err = service.CreateMessage(ctx, created.ID, MessageInput{Type: "status", Subject: "status", RecipientKind: "task", RecipientTaskID: "runtime-task-1"}, runtimeActor); err != nil {
+	for index := 0; index < 20; index++ {
+		if _, err = service.CreateMessage(ctx, created.ID, MessageInput{Type: "status", Subject: "status", RecipientKind: "operator"}, runtimeActor); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -234,14 +234,14 @@ func TestSessionRuntimeGateDefaultsToSessionOwner(t *testing.T) {
 	}
 }
 
-func TestRuntimeCanMessageAnotherProjectTask(t *testing.T) {
+func TestTaskRuntimeCannotMessageAnotherRuntimeOwner(t *testing.T) {
 	ctx := context.Background()
 	service, _, created, db := newTestService(t)
 	insertRuntimeTask(t, db, created.ID, "runtime-task-1")
 	insertRuntimeTask(t, db, created.ID, "runtime-task-2")
-	message, err := service.CreateMessage(ctx, created.ID, MessageInput{Type: "handoff", Subject: "Take over", RecipientKind: "task", RecipientTaskID: "runtime-task-2"}, Actor{Kind: "runtime", ActorID: "runtime", TaskID: "runtime-task-1"})
-	if err != nil || message.TaskID != "runtime-task-1" || message.RecipientTaskID != "runtime-task-2" {
-		t.Fatalf("task coordination: %#v err=%v", message, err)
+	_, err := service.CreateMessage(ctx, created.ID, MessageInput{Type: "handoff", Subject: "Take over", RecipientKind: "task", RecipientTaskID: "runtime-task-2"}, Actor{Kind: "runtime", ActorID: "runtime", TaskID: "runtime-task-1"})
+	if !errors.Is(err, ErrConflict) {
+		t.Fatalf("cross-owner coordination err=%v", err)
 	}
 }
 
@@ -263,5 +263,42 @@ func TestUnlinkedSessionRuntimeCannotWriteProject(t *testing.T) {
 	_, err := service.CreateMessage(ctx, created.ID, MessageInput{Type: "question", Subject: "Unlinked", RecipientKind: "operator"}, Actor{Kind: "runtime", ActorID: "runtime", SessionID: "session-1"})
 	if !errors.Is(err, ErrConflict) {
 		t.Fatalf("unlinked session err=%v", err)
+	}
+}
+
+func TestRuntimeCannotReplyAcrossOwnerKinds(t *testing.T) {
+	ctx := context.Background()
+	service, _, created, db := newTestService(t)
+	insertRuntimeTask(t, db, created.ID, "runtime-task-1")
+	insertSession(t, db, "session-1")
+	if _, err := service.CreateMessage(ctx, created.ID, MessageInput{Type: "question", Subject: "Link", RecipientKind: "session", RecipientSessionID: "session-1"}, testActor()); err != nil {
+		t.Fatal(err)
+	}
+	status, err := service.CreateMessage(ctx, created.ID, MessageInput{Type: "status", Subject: "Session status", RecipientKind: "operator"}, Actor{Kind: "runtime", ActorID: "runtime", SessionID: "session-1"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = service.ReplyMessage(ctx, created.ID, status.ID, "injected instruction", Actor{Kind: "runtime", ActorID: "runtime", TaskID: "runtime-task-1"})
+	if !errors.Is(err, ErrConflict) {
+		t.Fatalf("cross-owner reply err=%v", err)
+	}
+}
+
+func TestAttentionCapacityIsPerRuntimeOwner(t *testing.T) {
+	ctx := context.Background()
+	service, _, created, db := newTestService(t)
+	insertRuntimeTask(t, db, created.ID, "runtime-task-1")
+	insertRuntimeTask(t, db, created.ID, "runtime-task-2")
+	first := Actor{Kind: "runtime", ActorID: "runtime", TaskID: "runtime-task-1"}
+	for index := 0; index < 10; index++ {
+		if _, err := service.CreateMessage(ctx, created.ID, MessageInput{Type: "question", Subject: "Question", RecipientKind: "operator"}, first); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := service.CreateMessage(ctx, created.ID, MessageInput{Type: "question", Subject: "Blocked", RecipientKind: "operator"}, first); !errors.Is(err, ErrConflict) {
+		t.Fatalf("first runtime cap err=%v", err)
+	}
+	if _, err := service.CreateMessage(ctx, created.ID, MessageInput{Type: "question", Subject: "Allowed", RecipientKind: "operator"}, Actor{Kind: "runtime", ActorID: "runtime", TaskID: "runtime-task-2"}); err != nil {
+		t.Fatalf("second runtime should remain writable: %v", err)
 	}
 }
