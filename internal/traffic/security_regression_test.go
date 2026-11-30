@@ -280,6 +280,26 @@ func TestMaskingKeepsAdjacentFieldsAfterUnquotedJSONValue(t *testing.T) {
 	}
 }
 
+func TestMaskingKeepsJavaScriptAndMasksUnpairedQuoteSecrets(t *testing.T) {
+	service, projects, _ := newTestService(t)
+	projectID := createProject(t, projects)
+	input := validInput()
+	input.RequestBody = `{"password":alpha&"beta=1`
+	input.ResponseBody = `switch(x){case "Session & Settings":openSettings();break;}`
+	result, err := service.RecordProject(context.Background(), projectID, input, Origin{Kind: OriginOperator})
+	if err != nil {
+		t.Fatalf("record: %v", err)
+	}
+	for _, leaked := range []string{"alpha", "beta"} {
+		if strings.Contains(result.Exchange.RequestBody, leaked) {
+			t.Fatalf("secret fragment %q leaked: %q", leaked, result.Exchange.RequestBody)
+		}
+	}
+	if !strings.Contains(result.Exchange.ResponseBody, "openSettings()") {
+		t.Fatalf("JavaScript evidence was erased: %q", result.Exchange.ResponseBody)
+	}
+}
+
 func TestMaskingCoversQuotedPlaintextSecrets(t *testing.T) {
 	service, projects, _ := newTestService(t)
 	projectID := createProject(t, projects)
