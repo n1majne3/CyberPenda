@@ -121,9 +121,9 @@ func TestHTTPAppWaitForwardProgressPreventsNoProgressSteer(t *testing.T) {
 			if err != nil {
 				t.Fatalf("delta cursor %q: %v", afterRaw, err)
 			}
-			// Emit one fresh tool result every few milliseconds, far inside
-			// the stall threshold, so the stall timer never reaches it.
-			target := int(time.Since(started).Milliseconds() / 5)
+			// Emit one fresh tool result every couple of milliseconds, far
+			// inside the stall threshold, so the stall timer never reaches it.
+			target := int(time.Since(started).Milliseconds() / 2)
 			if after < target {
 				writeStreamPage(t, response, after+1, false,
 					streamEntry(fmt.Sprintf("progress-%d", after+1), after+1, "tool_result", "tool", "heartbeat", started.UTC().Format(time.RFC3339)))
@@ -142,9 +142,9 @@ func TestHTTPAppWaitForwardProgressPreventsNoProgressSteer(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan error, 1)
 	go func() {
-		done <- newWatchdogHTTPApp(handler, 40*time.Millisecond, nil).Wait(ctx, hostedcontroller.HostedEvaluationReference{ProjectID: "project-1", TaskID: "task-1"}, io.Discard, nil)
+		done <- newWatchdogHTTPApp(handler, 100*time.Millisecond, nil).Wait(ctx, hostedcontroller.HostedEvaluationReference{ProjectID: "project-1", TaskID: "task-1"}, io.Discard, nil)
 	}()
-	time.Sleep(100 * time.Millisecond)
+	time.Sleep(150 * time.Millisecond)
 	cancel()
 	if err := <-done; err != nil {
 		t.Fatalf("Wait after platform end = %v", err)
@@ -211,6 +211,57 @@ func TestHTTPAppWaitControlNoiseDoesNotCountAsProgress(t *testing.T) {
 	}
 	if steerCalls.Load() == 0 {
 		t.Fatal("steering control noise masqueraded as progress; watchdog never fired")
+	}
+}
+
+// A Turn that was idle past the threshold earns a fresh full busy window when
+// it becomes busy: the stall clock alone must not interrupt it early.
+func TestHTTPAppWaitNewBusyWindowGetsFullThreshold(t *testing.T) {
+	const base = "/api/projects/project-1/tasks/task-1"
+	started := time.Now()
+	const threshold = 80 * time.Millisecond
+	const idleUntil = 150 * time.Millisecond
+	var steerCalls atomic.Int32
+	handler := http.HandlerFunc(func(response http.ResponseWriter, request *http.Request) {
+		switch request.URL.Path {
+		case base + "/transcript":
+			writeStreamPage(t, response, 0, false)
+		case base + "/steer":
+			steerCalls.Add(1)
+			response.WriteHeader(http.StatusAccepted)
+		case base:
+			turnActivity := "busy"
+			if time.Since(started) < idleUntil {
+				turnActivity = "idle"
+			}
+			writeStreamJSON(t, response, map[string]any{
+				"status":           "running",
+				"runtime_activity": map[string]any{"liveness": "live", "turn_activity": turnActivity},
+			})
+		default:
+			http.NotFound(response, request)
+		}
+	})
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan error, 1)
+	go func() {
+		done <- newWatchdogHTTPApp(handler, threshold, nil).Wait(ctx, hostedcontroller.HostedEvaluationReference{ProjectID: "project-1", TaskID: "task-1"}, io.Discard, nil)
+	}()
+	// Half a threshold into the new busy window the watchdog must still hold,
+	// even though the transcript has been silent since Wait started.
+	if delay := time.Until(started.Add(idleUntil + threshold/2)); delay > 0 {
+		time.Sleep(delay)
+	}
+	if steerCalls.Load() != 0 {
+		t.Fatal("watchdog interrupted a fresh busy window before its own threshold elapsed")
+	}
+	waitForCount(t, &steerCalls, 1, 500*time.Millisecond)
+	cancel()
+	if err := <-done; err != nil {
+		t.Fatalf("Wait after platform end = %v", err)
+	}
+	if steerCalls.Load() == 0 {
+		t.Fatal("watchdog never fired after a full silent busy window")
 	}
 }
 

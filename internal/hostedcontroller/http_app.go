@@ -240,10 +240,14 @@ func (app *HTTPApp) Wait(ctx context.Context, run HostedEvaluationReference, std
 	// The no-progress watchdog measures forward Transcript progress, not
 	// elapsed time. Only Runtime content rows reset it, so Harness Steering
 	// caused by the watchdog itself cannot masquerade as recovered progress.
+	// busySince tracks one continuous live-busy window: a Turn that leaves
+	// and re-enters live-busy earns a fresh threshold before the watchdog
+	// may interrupt it.
 	lastProgress := time.Now()
 	noProgressAttempts := 0
 	noProgressExhaustedLogged := false
 	watchdogRequestSeq := 0
+	var busySince time.Time
 	var nextNoProgressAttempt time.Time
 	observeProgress := func(entry transcript.Entry) {
 		if !transcriptEntryIsProgress(entry) {
@@ -323,7 +327,14 @@ func (app *HTTPApp) Wait(ctx context.Context, run HostedEvaluationReference, std
 			taskState.RuntimeActivity.Liveness == "live" &&
 			taskState.RuntimeActivity.TurnActivity != "" &&
 			taskState.RuntimeActivity.TurnActivity != "idle"
-		if liveBusy && time.Since(lastProgress) >= app.noProgressAfter {
+		if liveBusy {
+			if busySince.IsZero() {
+				busySince = time.Now()
+			}
+		} else {
+			busySince = time.Time{}
+		}
+		if liveBusy && time.Since(lastProgress) >= app.noProgressAfter && time.Since(busySince) >= app.noProgressAfter {
 			if noProgressAttempts >= hostedRuntimeRecoveryMaxAttempts {
 				if !noProgressExhaustedLogged {
 					app.logOperational("hosted Runtime is live busy without forward progress; recovery budget exhausted, wait for platform termination")
