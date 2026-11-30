@@ -356,8 +356,12 @@ func maskJSONLikeSecretText(value string) (string, bool) {
 			continue
 		}
 		after := skipJSONSpace(value, end)
-		isKey := after < len(value) && (value[after] == ':' || value[after] == '=')
-		if isKey && sensitiveName(decoded) {
+		keyName := decoded
+		if unescaped, err := url.QueryUnescape(keyName); err == nil {
+			keyName = unescaped
+		}
+		isKey := after < len(value) && (value[after] == ':' || value[after] == '=') && !strings.ContainsAny(keyName, "=&;") && sensitiveName(keyName)
+		if isKey {
 			valueStart := skipJSONSpace(value, after+1)
 			valueEnd := jsonValueEnd(value, valueStart)
 			if valueEnd > valueStart {
