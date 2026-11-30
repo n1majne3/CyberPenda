@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useParams } from "react-router-dom";
 import { ArrowUpDown, Eye, Globe2, Search, ShieldAlert, Trash2 } from "lucide-react";
 import { apiDelete, apiGet, apiPut, type Project, type TrafficExchange, type TrafficExchangeList, type TrafficPolicy } from "@/lib/api";
@@ -83,6 +83,10 @@ function BodyBlock({ title, body, bytes, truncated }: { title: string; body: str
 
 export function TrafficPage() {
   const { projectId = "" } = useParams<{ projectId: string }>();
+  return <TrafficProjectPage key={projectId} projectId={projectId} />;
+}
+
+function TrafficProjectPage({ projectId }: { projectId: string }) {
   const [project, setProject] = useState<Project>();
   const [exchanges, setExchanges] = useState<TrafficExchange[]>([]);
   const [policy, setPolicy] = useState<TrafficPolicy>();
@@ -95,6 +99,7 @@ export function TrafficPage() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const viewVersion = useRef(0);
 
   const load = useCallback(async (shouldApply: () => boolean = () => true) => {
     if (!projectId) return false;
@@ -110,15 +115,16 @@ export function TrafficPage() {
 
   useEffect(() => {
     let cancelled = false;
+    const version = viewVersion.current;
     (async () => {
       setLoading(true);
       try {
-        const applied = await load(() => !cancelled);
-        if (!cancelled && applied) setError("");
+        const applied = await load(() => !cancelled && viewVersion.current === version);
+        if (!cancelled && applied && viewVersion.current === version) setError("");
       } catch (err) {
-        if (!cancelled) setError(err instanceof Error ? err.message : "Cannot load HTTP traffic");
+        if (!cancelled && viewVersion.current === version) setError(err instanceof Error ? err.message : "Cannot load HTTP traffic");
       } finally {
-        if (!cancelled) setLoading(false);
+        if (!cancelled && viewVersion.current === version) setLoading(false);
       }
     })();
     return () => { cancelled = true; };
@@ -129,17 +135,19 @@ export function TrafficPage() {
   const loadMore = async () => {
     const oldest = exchanges[exchanges.length - 1];
     if (!oldest) return;
+    const version = viewVersion.current;
     setBusy(true);
     try {
       const filters = trafficFilters(query, method, statusClass);
       filters.set("before_created_at", oldest.created_at);
       filters.set("before_id", oldest.id);
       const result = await apiGet<TrafficExchangeList>(`/api/projects/${projectId}/traffic/exchanges?${filters.toString()}`);
+      if (viewVersion.current !== version) return;
       const next = result.exchanges ?? [];
       setExchanges((current) => [...current, ...next.filter((item) => !current.some((existing) => existing.id === item.id))]);
       setHasMore(next.length === 200);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Cannot load older HTTP traffic");
+      if (viewVersion.current === version) setError(err instanceof Error ? err.message : "Cannot load older HTTP traffic");
     } finally {
       setBusy(false);
     }
@@ -165,9 +173,12 @@ export function TrafficPage() {
     setBusy(true);
     setError("");
     try {
+      const version = viewVersion.current;
       await apiDelete(`/api/projects/${projectId}/traffic/exchanges/${encodeURIComponent(selected.id)}`);
       setNotice("HTTP traffic exchange deleted.");
-      await load();
+      if (viewVersion.current === version) {
+        await load(() => viewVersion.current === version);
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : "Cannot delete HTTP traffic exchange");
     } finally {
@@ -190,13 +201,13 @@ export function TrafficPage() {
       <div className="mb-4 grid gap-3 lg:grid-cols-[1fr_150px_150px]">
         <label className="relative block">
           <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
-          <Input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search URL, host, method, task, or continuation" className="pl-9" />
+          <Input value={query} onChange={(event) => { viewVersion.current += 1; setQuery(event.target.value); }} placeholder="Search URL, host, method, task, or continuation" className="pl-9" />
         </label>
-        <Select value={method} onChange={(event) => setMethod(event.target.value)} aria-label="HTTP method filter">
+        <Select value={method} onChange={(event) => { viewVersion.current += 1; setMethod(event.target.value); }} aria-label="HTTP method filter">
           <option value="all">All methods</option>
           {['GET','POST','PUT','PATCH','DELETE','HEAD','OPTIONS'].map((value) => <option key={value} value={value}>{value}</option>)}
         </Select>
-        <Select value={statusClass} onChange={(event) => setStatusClass(event.target.value)} aria-label="Response status filter">
+        <Select value={statusClass} onChange={(event) => { viewVersion.current += 1; setStatusClass(event.target.value); }} aria-label="Response status filter">
           <option value="all">All responses</option>
           {[2,3,4,5].map((value) => <option key={value} value={String(value)}>{value}xx</option>)}
         </Select>

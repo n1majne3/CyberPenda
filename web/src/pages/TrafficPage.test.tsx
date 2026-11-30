@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -24,6 +24,10 @@ const exchange = {
   created_at: "2026-01-02T03:04:06Z",
 };
 const policy = { owner_kind: "project", owner_id: "project-1", enabled: true, defaulted: true, updated_by_kind: "", updated_by_actor_id: "", updated_at: "" };
+
+function jsonResponse(body: unknown, status = 200) {
+  return new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
+}
 
 function renderPage() {
   return render(
@@ -90,5 +94,68 @@ describe("TrafficPage", () => {
     await user.click(await screen.findByRole("button", { name: /delete/i }));
     expect(await screen.findByText("HTTP traffic exchange deleted.")).toBeInTheDocument();
     expect(calls.some((call) => call === "DELETE /api/projects/project-1/traffic/exchanges/exchange-1")).toBe(true);
+  });
+
+  it("ignores stale loadMore rows after the filters change", async () => {
+    const user = userEvent.setup();
+    const initial = Array.from({ length: 200 }, (_, index) => ({
+      ...exchange,
+      id: `initial-${index}`,
+      host: `initial-${index}.example`,
+      created_at: `2026-01-02T03:04:${String(59 - (index % 50)).padStart(2, "0")}Z`,
+    }));
+    const filtered = { ...exchange, id: "filtered-row", host: "filtered.example" };
+    const stale = { ...exchange, id: "stale-row", host: "stale.example" };
+    let resolveOlder!: (response: Response) => void;
+    const olderResponse = new Promise<Response>((resolve) => { resolveOlder = resolve; });
+    vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.includes("/dashboard")) return jsonResponse({ counts: {} });
+      if (url.includes("/traffic/policy")) return jsonResponse(policy);
+      if (url.includes("/traffic/exchanges") && url.includes("before_created_at")) return olderResponse;
+      if (url.includes("/traffic/exchanges") && url.includes("q=filtered")) return jsonResponse({ exchanges: [filtered] });
+      if (url.includes("/traffic/exchanges")) return jsonResponse({ exchanges: initial });
+      return jsonResponse(project);
+    }));
+    renderPage();
+    await user.click(await screen.findByRole("button", { name: "Load older exchanges" }));
+    fireEvent.change(screen.getByPlaceholderText("Search URL, host, method, task, or continuation"), { target: { value: "filtered" } });
+    expect(await screen.findByText("filtered.example/login")).toBeInTheDocument();
+    await act(async () => {
+      resolveOlder(jsonResponse({ exchanges: [stale] }));
+      await olderResponse;
+    });
+    expect(screen.queryByText("stale.example/login")).not.toBeInTheDocument();
+  });
+
+  it("does not reload the old filter after a delete finishes late", async () => {
+    const user = userEvent.setup();
+    const listRequests: string[] = [];
+    let resolveDelete!: (response: Response) => void;
+    const deleteResponse = new Promise<Response>((resolve) => { resolveDelete = resolve; });
+    vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      if ((init?.method ?? "GET") === "DELETE") return deleteResponse;
+      if (url.includes("/dashboard")) return jsonResponse({ counts: {} });
+      if (url.includes("/traffic/policy")) return jsonResponse(policy);
+      if (url.includes("/traffic/exchanges")) {
+        listRequests.push(url);
+        return jsonResponse({ exchanges: url.includes("q=filtered") ? [] : [exchange] });
+      }
+      return jsonResponse(project);
+    }));
+    renderPage();
+    await user.click(await screen.findByRole("button", { name: /delete/i }));
+    fireEvent.change(screen.getByPlaceholderText("Search URL, host, method, task, or continuation"), { target: { value: "filtered" } });
+    expect(await screen.findByText("No HTTP traffic recorded")).toBeInTheDocument();
+    const filteredRequestIndex = listRequests.findIndex((url) => url.includes("q=filtered"));
+    await act(async () => {
+      resolveDelete(new Response(null, { status: 204 }));
+      await deleteResponse;
+    });
+    await act(async () => { await Promise.resolve(); });
+    const laterRequests = listRequests.slice(filteredRequestIndex + 1);
+    expect(laterRequests.every((url) => url.includes("q=filtered"))).toBe(true);
+    expect(screen.queryByText("example.com/login")).not.toBeInTheDocument();
   });
 });
