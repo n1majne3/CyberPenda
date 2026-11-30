@@ -7,6 +7,7 @@ import (
 	"sort"
 	"strings"
 	"unicode"
+	"unicode/utf8"
 )
 
 const redactedValue = "[redacted]"
@@ -610,6 +611,17 @@ func maskSecretOutsideURLText(value, secret string) string {
 	return result.String()
 }
 
+func truncateValidUTF8(value string, maximum int) string {
+	if len(value) <= maximum {
+		return value
+	}
+	end := maximum
+	for end > 0 && !utf8.ValidString(value[:end]) {
+		end--
+	}
+	return value[:end]
+}
+
 func maskErrorText(errorText, originalURL, maskedURL string, fields map[string]bool) string {
 	masked := errorText
 	if originalURL != "" && maskedURL != originalURL {
@@ -628,6 +640,9 @@ func maskErrorText(errorText, originalURL, maskedURL string, fields map[string]b
 	}
 	if value, changed := maskSecretText(masked); changed {
 		masked = value
+	}
+	if len(errorText) <= MaxErrorBytes && len(masked) > MaxErrorBytes {
+		masked = truncateValidUTF8(masked, MaxErrorBytes)
 	}
 	if masked != errorText {
 		fields["error"] = true

@@ -224,6 +224,26 @@ func TestMaskingCoversApostrophesInPlaintextSecrets(t *testing.T) {
 	}
 }
 
+func TestTransportErrorMaskingDoesNotRejectExpandedRedaction(t *testing.T) {
+	service, projects, _ := newTestService(t)
+	projectID := createProject(t, projects)
+	input := validInput()
+	input.Error = strings.Repeat("token=a;", 100)
+	if len(input.Error) > MaxErrorBytes {
+		t.Fatalf("test error is too large: %d", len(input.Error))
+	}
+	result, err := service.RecordProject(context.Background(), projectID, input, Origin{Kind: OriginOperator})
+	if err != nil {
+		t.Fatalf("record: %v", err)
+	}
+	if len(result.Exchange.Error) > MaxErrorBytes {
+		t.Fatalf("masked error exceeds budget: %d", len(result.Exchange.Error))
+	}
+	if strings.Contains(result.Exchange.Error, "token=a") {
+		t.Fatalf("short token values leaked: %q", result.Exchange.Error)
+	}
+}
+
 func TestTransportErrorMasksRedirectPathsAndSentencePunctuation(t *testing.T) {
 	service, projects, _ := newTestService(t)
 	projectID := createProject(t, projects)
