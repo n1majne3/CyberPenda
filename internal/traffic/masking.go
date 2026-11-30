@@ -347,22 +347,6 @@ func assignmentAhead(value string, start int) bool {
 	return assignmentAheadPattern.MatchString(value[start:])
 }
 
-func quotedKeyContext(value string, quoteIndex int) bool {
-	for index := quoteIndex - 1; index >= 0; index-- {
-		switch value[index] {
-		case ' ', '\t':
-			continue
-		case '\r', '\n':
-			return true
-		case '{', ',', ';', '&':
-			return true
-		default:
-			return false
-		}
-	}
-	return true
-}
-
 func maskJSONLikeSecretText(value string) (string, bool) {
 	return maskJSONLikeSecretTextDepth(value, 0)
 }
@@ -389,7 +373,7 @@ func maskJSONLikeSecretTextDepth(value string, depth int) (string, bool) {
 		if unescaped, err := url.QueryUnescape(keyName); err == nil {
 			keyName = unescaped
 		}
-		isKey := after < len(value) && (value[after] == ':' || value[after] == '=') && quotedKeyContext(value, index) && !strings.Contains(keyName, "=") && sensitiveName(keyName)
+		isKey := after < len(value) && (value[after] == ':' || value[after] == '=') && !strings.Contains(keyName, "=") && sensitiveName(keyName)
 		if isKey {
 			valueStart := skipJSONSpace(value, after+1)
 			valueEnd := jsonValueEnd(value, valueStart)
