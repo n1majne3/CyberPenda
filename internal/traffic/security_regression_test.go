@@ -108,3 +108,45 @@ func TestFormMaskingKeepsJSONValidAndMasksBearerValues(t *testing.T) {
 		t.Fatalf("masked JSON invalid: body=%q err=%v decoded=%#v", result.Exchange.ResponseBody, err, decoded)
 	}
 }
+
+func TestMaskingCoversEscapedAndCompoundBodySecretNames(t *testing.T) {
+	service, projects, _ := newTestService(t)
+	projectID := createProject(t, projects)
+	input := validInput()
+	input.RequestBody = `{"\u0070assword":"hunter2","nested":{"user_password":"nested-secret","secret_key":"key-secret","cookie":"session=abc","userAPIKey":"api-secret"},"note":"accessToken: expired \\\"quoted\\\""}`
+	input.ResponseBody = `user_password=form-secret&secret_key: key-secret&cookie=sessionid%3Dabc`
+	result, err := service.RecordProject(context.Background(), projectID, input, Origin{Kind: OriginOperator})
+	if err != nil {
+		t.Fatalf("record: %v", err)
+	}
+	for _, leaked := range []string{"hunter2", "nested-secret", "key-secret", "session=abc", "api-secret", "expired", "quoted", "form-secret", "sessionid%3Dabc"} {
+		if strings.Contains(result.Exchange.RequestBody, leaked) || strings.Contains(result.Exchange.ResponseBody, leaked) {
+			t.Fatalf("secret %q leaked: request=%q response=%q", leaked, result.Exchange.RequestBody, result.Exchange.ResponseBody)
+		}
+	}
+	var decoded map[string]any
+	if err := json.Unmarshal([]byte(result.Exchange.RequestBody), &decoded); err != nil {
+		t.Fatalf("masked request JSON invalid: body=%q err=%v", result.Exchange.RequestBody, err)
+	}
+}
+
+func TestTransportErrorMasksURLSecretsBeforeEvidenceSnapshot(t *testing.T) {
+	service, projects, _ := newTestService(t)
+	projectID := createProject(t, projects)
+	input := validInput()
+	input.URL = "https://user:pass@example.com/login?token=secret-token&next=%2F"
+	input.Error = `Post "https://user:pass@example.com/login?token=secret-token&next=%2F": token secret-token for user:pass`
+	result, err := service.RecordProject(context.Background(), projectID, input, Origin{Kind: OriginOperator})
+	if err != nil {
+		t.Fatalf("record: %v", err)
+	}
+	snapshot, _, _, err := RenderEvidenceSnapshot(*result.Exchange)
+	if err != nil {
+		t.Fatalf("snapshot: %v", err)
+	}
+	for _, leaked := range []string{"secret-token", "user:pass"} {
+		if strings.Contains(result.Exchange.Error, leaked) || strings.Contains(result.Exchange.URL, leaked) || strings.Contains(snapshot, leaked) {
+			t.Fatalf("secret %q leaked: error=%q url=%q snapshot=%q", leaked, result.Exchange.Error, result.Exchange.URL, snapshot)
+		}
+	}
+}

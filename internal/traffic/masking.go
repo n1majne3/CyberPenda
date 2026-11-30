@@ -1,10 +1,13 @@
 package traffic
 
 import (
+	"encoding/json"
+	"io"
 	"net/url"
 	"regexp"
 	"sort"
 	"strings"
+	"unicode"
 )
 
 const redactedValue = "[redacted]"
@@ -21,25 +24,251 @@ func (fn MaskFunc) MaskExchange(input ExchangeInput) (ExchangeInput, []string) {
 
 type defaultLocalMasker struct{}
 
-var sensitiveNamePattern = regexp.MustCompile(`(?i)(^|[^a-z0-9])(authorization|proxy-authorization|cookie|set-cookie|api[-_]?key|x-api-key|auth[-_]?token|access[-_]?token|refresh[-_]?token|id[-_]?token|session[-_]?token|csrf[-_]?token|xsrf[-_]?token|token|secret|password|passwd|pwd|credential|private[-_]?key|client[-_]?secret)([^a-z0-9]|$)`)
-var jsonSecretPattern = regexp.MustCompile(`(?i)("(password|passwd|pwd|token|access[-_]?token|refresh[-_]?token|id[-_]?token|api[-_]?key|apikey|secret|client[-_]?secret|authorization|credential|session|csrf[-_]?token|xsrf[-_]?token)"\s*:\s*")((\\.|[^"\\])*)(")`)
-var formSecretPattern = regexp.MustCompile(`(?i)\b(password|passwd|pwd|token|access[-_]?token|refresh[-_]?token|id[-_]?token|api[-_]?key|apikey|secret|client[-_]?secret|authorization|credential|session|csrf[-_]?token|xsrf[-_]?token)(\s*[=:]\s*)([^\s&;,"'{}\[\]]+(?:\s+[^\s&;,"'{}\[\]]+)?)`)
 var bearerPattern = regexp.MustCompile(`(?i)\bBearer\s+[A-Za-z0-9._~+/=-]{8,}`)
 var jwtPattern = regexp.MustCompile(`\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\b`)
 var awsKeyPattern = regexp.MustCompile(`\b(AKIA|ASIA)[A-Z0-9]{16}\b`)
 var privateKeyPattern = regexp.MustCompile(`(?s)-----BEGIN [A-Z ]*PRIVATE KEY-----.*?-----END [A-Z ]*PRIVATE KEY-----`)
+var assignmentKeyPattern = regexp.MustCompile(`(?i)([A-Za-z0-9_.-]{1,160})(\s*[=:]\s*)`)
+var urlTextPattern = regexp.MustCompile(`(?i)\bhttps?://[^\s"'<>]+`)
 
-func sensitiveName(name string) bool {
-	return sensitiveNamePattern.MatchString(strings.TrimSpace(name))
+var sensitiveNameTokens = map[string]bool{
+	"authorization": true,
+	"cookie":        true,
+	"credential":    true,
+	"credentials":   true,
+	"passwd":        true,
+	"password":      true,
+	"pwd":           true,
+	"secret":        true,
+	"session":       true,
+	"token":         true,
 }
 
-func maskSecretText(value string) (string, bool) {
+var sensitiveCompoundNames = map[string]bool{
+	"apikey":     true,
+	"privatekey": true,
+	"xapikey":    true,
+}
+
+func lowerNamePart(part []rune) string {
+	for index, r := range part {
+		part[index] = unicode.ToLower(r)
+	}
+	return string(part)
+}
+
+func splitNameCase(part []rune) []string {
+	if len(part) == 0 {
+		return nil
+	}
+	parts := []string{}
+	start := 0
+	for index := 1; index < len(part); index++ {
+		split := false
+		if unicode.IsUpper(part[index]) {
+			previous := part[index-1]
+			nextIsLower := index+1 < len(part) && unicode.IsLower(part[index+1])
+			split = unicode.IsLower(previous) || unicode.IsDigit(previous) || (unicode.IsUpper(previous) && nextIsLower)
+		}
+		if split {
+			parts = append(parts, lowerNamePart(part[start:index]))
+			start = index
+		}
+	}
+	parts = append(parts, lowerNamePart(part[start:]))
+	return parts
+}
+
+func secretNameTokens(name string) []string {
+	tokens := []string{}
+	current := []rune{}
+	flush := func() {
+		for _, part := range splitNameCase(current) {
+			if part != "" {
+				tokens = append(tokens, part)
+			}
+		}
+		current = nil
+	}
+	for _, r := range strings.TrimSpace(name) {
+		if !unicode.IsLetter(r) && !unicode.IsDigit(r) {
+			flush()
+			continue
+		}
+		current = append(current, r)
+	}
+	flush()
+	return tokens
+}
+
+func sensitiveName(name string) bool {
+	tokens := secretNameTokens(name)
+	if len(tokens) == 0 {
+		return false
+	}
+	canonical := strings.Join(tokens, "")
+	if sensitiveCompoundNames[canonical] {
+		return true
+	}
+	for index, token := range tokens {
+		if sensitiveNameTokens[token] {
+			return true
+		}
+		if index+1 < len(tokens) {
+			pair := token + tokens[index+1]
+			if sensitiveCompoundNames[pair] {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+func maskAtomicSecretText(value string) string {
 	masked := privateKeyPattern.ReplaceAllString(value, "[redacted-private-key]")
-	masked = jsonSecretPattern.ReplaceAllString(masked, `${1}`+redactedValue+`${5}`)
-	masked = formSecretPattern.ReplaceAllString(masked, `${1}${2}`+redactedValue)
 	masked = bearerPattern.ReplaceAllString(masked, "Bearer "+redactedValue)
 	masked = jwtPattern.ReplaceAllString(masked, redactedValue)
 	masked = awsKeyPattern.ReplaceAllString(masked, redactedValue)
+	return masked
+}
+
+func sensitiveValueEnd(value string, start int, greedy bool) int {
+	if start >= len(value) {
+		return start
+	}
+	if value[start] == '"' || value[start] == '\'' {
+		quote := value[start]
+		for index := start + 1; index < len(value); index++ {
+			if value[index] == '\\' {
+				index++
+				continue
+			}
+			if value[index] == quote {
+				return index
+			}
+		}
+		return len(value)
+	}
+	for index := start; index < len(value); index++ {
+		switch value[index] {
+		case '&', ';', '\r', '\n':
+			return index
+		case ',', '{', '}':
+			if !greedy {
+				return index
+			}
+		}
+	}
+	return len(value)
+}
+
+func maskFormSecretText(value string, greedy bool) string {
+	matches := assignmentKeyPattern.FindAllStringSubmatchIndex(value, -1)
+	if len(matches) == 0 {
+		return value
+	}
+	var result strings.Builder
+	position := 0
+	changed := false
+	for _, match := range matches {
+		key := value[match[2]:match[3]]
+		if !sensitiveName(key) {
+			continue
+		}
+		valueStart := match[1]
+		valueEnd := sensitiveValueEnd(value, valueStart, greedy)
+		if valueEnd == valueStart {
+			continue
+		}
+		replacementStart := valueStart
+		if value[valueStart] == '"' || value[valueStart] == '\'' {
+			replacementStart++
+		}
+		result.WriteString(value[position:replacementStart])
+		result.WriteString(redactedValue)
+		position = valueEnd
+		changed = true
+	}
+	if !changed {
+		return value
+	}
+	result.WriteString(value[position:])
+	return result.String()
+}
+
+func maskPlainSecretText(value string, greedy bool) (string, bool) {
+	masked := maskAtomicSecretText(value)
+	masked = maskFormSecretText(masked, greedy)
+	return masked, masked != value
+}
+
+func maskJSONValue(value any) (any, bool) {
+	switch typed := value.(type) {
+	case map[string]any:
+		changed := false
+		for key, child := range typed {
+			if sensitiveName(key) {
+				typed[key] = redactedValue
+				changed = true
+				continue
+			}
+			maskedChild, childChanged := maskJSONValue(child)
+			if childChanged {
+				typed[key] = maskedChild
+				changed = true
+			}
+		}
+		return typed, changed
+	case []any:
+		changed := false
+		for index, child := range typed {
+			maskedChild, childChanged := maskJSONValue(child)
+			if childChanged {
+				typed[index] = maskedChild
+				changed = true
+			}
+		}
+		return typed, changed
+	case string:
+		return maskPlainSecretText(typed, true)
+	default:
+		return value, false
+	}
+}
+
+func maskJSONSecretText(value string) (string, bool) {
+	trimmed := strings.TrimSpace(value)
+	if trimmed == "" || (trimmed[0] != '{' && trimmed[0] != '[') {
+		return value, false
+	}
+	decoder := json.NewDecoder(strings.NewReader(value))
+	decoder.UseNumber()
+	var parsed any
+	if err := decoder.Decode(&parsed); err != nil {
+		return value, false
+	}
+	var extra any
+	if err := decoder.Decode(&extra); err != io.EOF {
+		return value, false
+	}
+	masked, changed := maskJSONValue(parsed)
+	if !changed {
+		return value, false
+	}
+	raw, err := json.Marshal(masked)
+	if err != nil {
+		return value, false
+	}
+	return string(raw), true
+}
+
+func maskSecretText(value string) (string, bool) {
+	masked := maskAtomicSecretText(value)
+	if jsonMasked, changed := maskJSONSecretText(masked); changed {
+		masked = jsonMasked
+	} else {
+		masked = maskFormSecretText(masked, false)
+	}
 	return masked, masked != value
 }
 
@@ -137,6 +366,73 @@ func sortedMaskedFields(fields map[string]bool) []string {
 	return items
 }
 
+func appendSecretVariant(values map[string]bool, secret string) {
+	if secret == "" {
+		return
+	}
+	values[secret] = true
+	values[url.QueryEscape(secret)] = true
+	values[url.PathEscape(secret)] = true
+}
+
+func urlSecretValues(raw string) []string {
+	parsed, err := url.Parse(strings.TrimSpace(raw))
+	if err != nil {
+		return nil
+	}
+	values := map[string]bool{}
+	if parsed.User != nil {
+		username := parsed.User.Username()
+		password, hasPassword := parsed.User.Password()
+		if hasPassword {
+			appendSecretVariant(values, username+":"+password)
+			appendSecretVariant(values, password)
+		}
+		appendSecretVariant(values, username)
+	}
+	if query, err := url.ParseQuery(parsed.RawQuery); err == nil {
+		for key, items := range query {
+			if !sensitiveName(key) {
+				continue
+			}
+			for _, item := range items {
+				appendSecretVariant(values, item)
+			}
+		}
+	}
+	result := make([]string, 0, len(values))
+	for value := range values {
+		result = append(result, value)
+	}
+	sort.Slice(result, func(i, j int) bool { return len(result[i]) > len(result[j]) })
+	return result
+}
+
+func maskErrorText(errorText, originalURL, maskedURL string, fields map[string]bool) string {
+	masked := errorText
+	if originalURL != "" && maskedURL != originalURL {
+		masked = strings.ReplaceAll(masked, originalURL, maskedURL)
+	}
+	masked = urlTextPattern.ReplaceAllStringFunc(masked, func(raw string) string {
+		urlFields := map[string]bool{}
+		maskedURLInError := maskURLSecrets(raw, urlFields)
+		if maskedURLInError != raw {
+			fields["error"] = true
+		}
+		return maskedURLInError
+	})
+	for _, secret := range urlSecretValues(originalURL) {
+		masked = strings.ReplaceAll(masked, secret, redactedValue)
+	}
+	if value, changed := maskSecretText(masked); changed {
+		masked = value
+	}
+	if masked != errorText {
+		fields["error"] = true
+	}
+	return masked
+}
+
 func (defaultLocalMasker) MaskExchange(input ExchangeInput) (ExchangeInput, []string) {
 	fields := map[string]bool{}
 	masked := input
@@ -152,11 +448,7 @@ func (defaultLocalMasker) MaskExchange(input ExchangeInput) (ExchangeInput, []st
 		fields["response_body"] = true
 	}
 	if input.Error != "" {
-		errorText := strings.ReplaceAll(input.Error, input.URL, masked.URL)
-		if value, changed := maskSecretText(errorText); changed || errorText != input.Error {
-			masked.Error = value
-			fields["error"] = true
-		}
+		masked.Error = maskErrorText(input.Error, input.URL, masked.URL, fields)
 	}
 	return masked, sortedMaskedFields(fields)
 }
