@@ -162,7 +162,7 @@ func sensitiveValueEnd(value string, start int, greedy bool) int {
 				return index
 			}
 		case '"', '\'':
-			if !greedy {
+			if !greedy && (index+1 == len(value) || !asciiLetterDigit(value[index+1])) {
 				return index
 			}
 		}
@@ -488,6 +488,10 @@ func urlSecretValues(raw string) []string {
 	}
 	sort.Slice(result, func(i, j int) bool { return len(result[i]) > len(result[j]) })
 	return result
+}
+
+func asciiLetterDigit(value byte) bool {
+	return value >= 'a' && value <= 'z' || value >= 'A' && value <= 'Z' || value >= '0' && value <= '9'
 }
 
 func secretReplacement(secret string) string {

@@ -173,6 +173,22 @@ func TestTransportErrorMaskingKeepsHostnamesAndErrorBudget(t *testing.T) {
 	}
 }
 
+func TestMaskingCoversApostrophesInPlaintextSecrets(t *testing.T) {
+	service, projects, _ := newTestService(t)
+	projectID := createProject(t, projects)
+	input := validInput()
+	input.ResponseBody = `password=alpha'beta`
+	result, err := service.RecordProject(context.Background(), projectID, input, Origin{Kind: OriginOperator})
+	if err != nil {
+		t.Fatalf("record: %v", err)
+	}
+	for _, leaked := range []string{"alpha'beta", "beta"} {
+		if strings.Contains(result.Exchange.ResponseBody, leaked) {
+			t.Fatalf("secret fragment %q leaked: %q", leaked, result.Exchange.ResponseBody)
+		}
+	}
+}
+
 func TestTransportErrorMasksURLSecretsBeforeEvidenceSnapshot(t *testing.T) {
 	service, projects, _ := newTestService(t)
 	projectID := createProject(t, projects)
