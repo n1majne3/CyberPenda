@@ -76,7 +76,8 @@ func orchestrationError(response http.ResponseWriter, err error) {
 		writeError(response, http.StatusInternalServerError, err.Error())
 	}
 }
-func decodeOrchestrationBody(request *http.Request, target any) error {
+func decodeOrchestrationBody(response http.ResponseWriter, request *http.Request, target any) error {
+	request.Body = http.MaxBytesReader(response, request.Body, 1<<20)
 	decoder := json.NewDecoder(request.Body)
 	decoder.DisallowUnknownFields()
 	return decoder.Decode(target)
@@ -100,7 +101,7 @@ func (server *Server) handleOrchestrationRunsV2(response http.ResponseWriter, re
 		return
 	}
 	var input orchestration.RunInput
-	if err := decodeOrchestrationBody(request, &input); err != nil {
+	if err := decodeOrchestrationBody(response, request, &input); err != nil {
 		writeError(response, http.StatusBadRequest, "invalid JSON body")
 		return
 	}
@@ -129,7 +130,7 @@ func (server *Server) handleOrchestrationRunStatusV2(response http.ResponseWrite
 	var input struct {
 		Status string `json:"status"`
 	}
-	if err := decodeOrchestrationBody(request, &input); err != nil {
+	if err := decodeOrchestrationBody(response, request, &input); err != nil {
 		writeError(response, http.StatusBadRequest, "invalid JSON body")
 		return
 	}
@@ -160,7 +161,7 @@ func (server *Server) handleOrchestrationTasksV2(response http.ResponseWriter, r
 		return
 	}
 	var input orchestration.TaskInput
-	if err := decodeOrchestrationBody(request, &input); err != nil {
+	if err := decodeOrchestrationBody(response, request, &input); err != nil {
 		writeError(response, http.StatusBadRequest, "invalid JSON body")
 		return
 	}
@@ -189,7 +190,7 @@ func (server *Server) handleOrchestrationTaskStatusV2(response http.ResponseWrit
 	var input struct {
 		Status string `json:"status"`
 	}
-	if err := decodeOrchestrationBody(request, &input); err != nil {
+	if err := decodeOrchestrationBody(response, request, &input); err != nil {
 		writeError(response, http.StatusBadRequest, "invalid JSON body")
 		return
 	}
@@ -206,7 +207,7 @@ func (server *Server) handleOrchestrationTaskDispatchV2(response http.ResponseWr
 		return
 	}
 	var input orchestration.DispatchInput
-	if err := decodeOrchestrationBody(request, &input); err != nil {
+	if err := decodeOrchestrationBody(response, request, &input); err != nil {
 		writeError(response, http.StatusBadRequest, "invalid JSON body")
 		return
 	}
@@ -249,7 +250,7 @@ func (server *Server) handleOrchestrationDispatchSettleV2(response http.Response
 		Outcome string `json:"outcome"`
 		Summary string `json:"summary"`
 	}
-	if err := decodeOrchestrationBody(request, &input); err != nil {
+	if err := decodeOrchestrationBody(response, request, &input); err != nil {
 		writeError(response, http.StatusBadRequest, "invalid JSON body")
 		return
 	}
@@ -277,7 +278,7 @@ func (server *Server) handleOrchestrationMessagesV2(response http.ResponseWriter
 		return
 	}
 	var input orchestration.MessageInput
-	if err := decodeOrchestrationBody(request, &input); err != nil {
+	if err := decodeOrchestrationBody(response, request, &input); err != nil {
 		writeError(response, http.StatusBadRequest, "invalid JSON body")
 		return
 	}
@@ -296,7 +297,7 @@ func (server *Server) handleOrchestrationMessageReplyV2(response http.ResponseWr
 	var input struct {
 		Body string `json:"body"`
 	}
-	if err := decodeOrchestrationBody(request, &input); err != nil || strings.TrimSpace(input.Body) == "" {
+	if err := decodeOrchestrationBody(response, request, &input); err != nil || strings.TrimSpace(input.Body) == "" {
 		writeError(response, http.StatusBadRequest, "invalid JSON body")
 		return
 	}
@@ -335,7 +336,7 @@ func (server *Server) handleOrchestrationGatesV2(response http.ResponseWriter, r
 		return
 	}
 	var input orchestration.GateInput
-	if err := decodeOrchestrationBody(request, &input); err != nil {
+	if err := decodeOrchestrationBody(response, request, &input); err != nil {
 		writeError(response, http.StatusBadRequest, "invalid JSON body")
 		return
 	}
@@ -355,7 +356,7 @@ func (server *Server) handleOrchestrationGateDecisionV2(response http.ResponseWr
 		Decision string `json:"decision"`
 		Note     string `json:"note"`
 	}
-	if err := decodeOrchestrationBody(request, &input); err != nil {
+	if err := decodeOrchestrationBody(response, request, &input); err != nil {
 		writeError(response, http.StatusBadRequest, "invalid JSON body")
 		return
 	}

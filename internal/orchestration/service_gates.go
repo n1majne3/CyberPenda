@@ -152,7 +152,7 @@ func (s *Service) DecideGate(ctx context.Context, projectID, id, decision, note 
 	if x.Status != "pending" {
 		return x, ErrConflict
 	}
-	if x.ScopeStatus != asset.ScopeStatusInScope {
+	if decision == "approved" && x.ScopeStatus != asset.ScopeStatusInScope {
 		return x, ErrOutOfScope
 	}
 	t := now()
@@ -161,8 +161,16 @@ func (s *Service) DecideGate(ctx context.Context, projectID, id, decision, note 
 		return x, err
 	}
 	defer tx.Rollback()
-	if _, err = tx.ExecContext(ctx, `UPDATE orchestration_gates SET status=?,decision_by_actor_id=?,decision_note=?,decided_at=?,updated_at=? WHERE id=?`, decision, actor.ActorID, clean(note), t, t, id); err != nil {
+	result, err := tx.ExecContext(ctx, `UPDATE orchestration_gates SET status=?,decision_by_actor_id=?,decision_note=?,decided_at=?,updated_at=? WHERE id=? AND status='pending'`, decision, actor.ActorID, clean(note), t, t, id)
+	if err != nil {
 		return x, err
+	}
+	changed, err := result.RowsAffected()
+	if err != nil {
+		return x, err
+	}
+	if changed == 0 {
+		return x, ErrConflict
 	}
 	if err = resolveAttentionTx(ctx, tx, "gate_decision", id, decision); err != nil {
 		return x, err
@@ -262,24 +270,39 @@ func (s *Service) ReplyMessage(ctx context.Context, projectID, id, body string, 
 	if orig.Status == "answered" || orig.Status == "closed" {
 		return Message{}, ErrConflict
 	}
+	if orig.RecipientKind == "operator" && attentionMessageType(orig.Type) && actor.Kind != "operator" {
+		return Message{}, ErrConflict
+	}
+	body = clean(body)
+	if body == "" {
+		return Message{}, ErrInvalidInput
+	}
 	recipientKind := "operator"
 	recipientTask := ""
 	if orig.SenderKind == "runtime" {
 		recipientKind = "task"
 		recipientTask = orig.SenderTaskID
 	}
-	reply, err := s.CreateMessage(ctx, projectID, MessageInput{RunID: orig.RunID, TaskID: orig.TaskID, DispatchID: orig.DispatchID, Type: orig.Type, Subject: "Re: " + strings.TrimPrefix(orig.Subject, "Re: "), Body: body, RecipientKind: recipientKind, RecipientTaskID: recipientTask, InReplyTo: orig.ID}, actor)
-	if err != nil {
-		return Message{}, err
-	}
 	t := now()
+	reply := Message{ID: newID(), ProjectID: projectID, RunID: orig.RunID, TaskID: orig.TaskID, DispatchID: orig.DispatchID, Type: orig.Type, Subject: "Re: " + strings.TrimPrefix(orig.Subject, "Re: "), Body: body, SenderKind: actor.Kind, SenderActorID: actor.ActorID, SenderTaskID: actor.TaskID, SenderContinuationID: actor.ContinuationID, RecipientKind: recipientKind, RecipientTaskID: recipientTask, Status: "unread", InReplyTo: orig.ID, CreatedAt: t}
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return reply, err
 	}
 	defer tx.Rollback()
-	if _, err = tx.ExecContext(ctx, `UPDATE orchestration_messages SET status='answered',answered_at=? WHERE id=?`, t, orig.ID); err != nil {
+	if _, err = tx.ExecContext(ctx, `INSERT INTO orchestration_messages (`+messageCols+`) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`, reply.ID, reply.ProjectID, reply.RunID, reply.TaskID, reply.DispatchID, reply.Type, reply.Subject, reply.Body, reply.SenderKind, reply.SenderActorID, reply.SenderTaskID, reply.SenderContinuationID, reply.RecipientKind, reply.RecipientTaskID, reply.Status, reply.InReplyTo, reply.CreatedAt, reply.ReadAt, reply.AnsweredAt); err != nil {
 		return reply, err
+	}
+	result, err := tx.ExecContext(ctx, `UPDATE orchestration_messages SET status='answered',answered_at=? WHERE id=? AND status<>'answered' AND status<>'closed'`, t, orig.ID)
+	if err != nil {
+		return reply, err
+	}
+	changed, err := result.RowsAffected()
+	if err != nil {
+		return reply, err
+	}
+	if changed == 0 {
+		return reply, ErrConflict
 	}
 	if err = resolveAttentionTx(ctx, tx, "message_reply", orig.ID, "answered"); err != nil {
 		return reply, err
@@ -287,5 +310,5 @@ func (s *Service) ReplyMessage(ctx context.Context, projectID, id, body string, 
 	if err = tx.Commit(); err != nil {
 		return reply, err
 	}
-	return reply, nil
+	return s.GetMessage(ctx, projectID, reply.ID)
 }

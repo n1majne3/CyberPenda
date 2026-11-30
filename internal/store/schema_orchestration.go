@@ -27,6 +27,7 @@ func ensureOrchestrationSchema(db *sql.DB) error {
 )`,
 		`CREATE INDEX IF NOT EXISTS idx_orchestration_dispatches_project ON orchestration_dispatches(project_id,updated_at DESC)`,
 		`CREATE INDEX IF NOT EXISTS idx_orchestration_dispatches_task ON orchestration_dispatches(task_id,created_at)`,
+		`CREATE UNIQUE INDEX IF NOT EXISTS idx_orchestration_dispatches_one_active ON orchestration_dispatches(task_id) WHERE status IN ('assigned','in_progress')`,
 		`CREATE TABLE IF NOT EXISTS orchestration_messages (
 	id TEXT PRIMARY KEY, project_id TEXT NOT NULL, run_id TEXT NOT NULL DEFAULT '', task_id TEXT NOT NULL DEFAULT '', dispatch_id TEXT NOT NULL DEFAULT '',
 	type TEXT NOT NULL CHECK(type IN ('status','question','handoff','dispatch','merge_ready','escalation','worker_done')),

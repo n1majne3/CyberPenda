@@ -195,8 +195,20 @@ func (s *Service) SetTaskStatus(ctx context.Context, projectID, id, status strin
 	if status == "succeeded" || status == "failed" || status == "canceled" {
 		done = t
 	}
-	_, err = s.db.ExecContext(ctx, `UPDATE orchestration_tasks SET status=?,updated_at=?,completed_at=? WHERE id=?`, status, t, done, id)
+	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
+		return x, err
+	}
+	defer tx.Rollback()
+	if _, err = tx.ExecContext(ctx, `UPDATE orchestration_tasks SET status=?,updated_at=?,completed_at=? WHERE id=?`, status, t, done, id); err != nil {
+		return x, err
+	}
+	if status == "canceled" {
+		if _, err = tx.ExecContext(ctx, `UPDATE orchestration_dispatches SET status='canceled',settled_at=?,updated_at=? WHERE task_id=? AND status IN ('assigned','in_progress')`, t, t, id); err != nil {
+			return x, err
+		}
+	}
+	if err = tx.Commit(); err != nil {
 		return x, err
 	}
 	return s.GetTask(ctx, projectID, id)
@@ -224,6 +236,22 @@ func (s *Service) CreateDispatch(ctx context.Context, projectID, taskID string, 
 	}
 	if targetProject != projectID {
 		return Dispatch{}, ErrInvalidInput
+	}
+	for _, dependencyID := range ot.DependsOn {
+		dependency, err := oneTask(ctx, s.db, dependencyID)
+		if err != nil {
+			return Dispatch{}, err
+		}
+		if dependency.Status != "succeeded" {
+			return Dispatch{}, ErrConflict
+		}
+	}
+	var active int
+	if err := s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM orchestration_dispatches WHERE task_id=? AND status IN ('assigned','in_progress')`, ot.ID).Scan(&active); err != nil {
+		return Dispatch{}, err
+	}
+	if active != 0 {
+		return Dispatch{}, ErrConflict
 	}
 	if err := s.validateTaskGates(ctx, ot); err != nil {
 		return Dispatch{}, err
@@ -269,14 +297,32 @@ func (s *Service) StartDispatch(ctx context.Context, projectID, id string) (Disp
 	if x.Status != "assigned" {
 		return x, ErrConflict
 	}
+	task, err := s.GetTask(ctx, projectID, x.TaskID)
+	if err != nil {
+		return x, err
+	}
+	if task.Status == "canceled" || task.Status == "failed" || task.Status == "succeeded" {
+		return x, ErrConflict
+	}
+	if err := s.validateTaskGates(ctx, task); err != nil {
+		return x, err
+	}
 	t := now()
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return x, err
 	}
 	defer tx.Rollback()
-	if _, err = tx.ExecContext(ctx, `UPDATE orchestration_dispatches SET status='in_progress',started_at=?,updated_at=? WHERE id=?`, t, t, id); err != nil {
+	result, err := tx.ExecContext(ctx, `UPDATE orchestration_dispatches SET status='in_progress',started_at=?,updated_at=? WHERE id=? AND status='assigned'`, t, t, id)
+	if err != nil {
 		return x, err
+	}
+	changed, err := result.RowsAffected()
+	if err != nil {
+		return x, err
+	}
+	if changed == 0 {
+		return x, ErrConflict
 	}
 	if _, err = tx.ExecContext(ctx, `UPDATE orchestration_tasks SET status='in_progress',updated_at=? WHERE id=?`, t, x.TaskID); err != nil {
 		return x, err
@@ -297,6 +343,13 @@ func (s *Service) SettleDispatch(ctx context.Context, projectID, id, outcome, su
 	if x.Status == "succeeded" || x.Status == "failed" || x.Status == "canceled" {
 		return x, ErrConflict
 	}
+	task, err := s.GetTask(ctx, projectID, x.TaskID)
+	if err != nil {
+		return x, err
+	}
+	if task.Status == "canceled" || task.Status == "failed" || task.Status == "succeeded" {
+		return x, ErrConflict
+	}
 	t := now()
 	taskStatus := "ready"
 	done := ""
@@ -309,8 +362,16 @@ func (s *Service) SettleDispatch(ctx context.Context, projectID, id, outcome, su
 		return x, err
 	}
 	defer tx.Rollback()
-	if _, err = tx.ExecContext(ctx, `UPDATE orchestration_dispatches SET status=?,note=?,settled_at=?,updated_at=? WHERE id=?`, outcome, clean(summary), t, t, id); err != nil {
+	result, err := tx.ExecContext(ctx, `UPDATE orchestration_dispatches SET status=?,note=?,settled_at=?,updated_at=? WHERE id=? AND status IN ('assigned','in_progress')`, outcome, clean(summary), t, t, id)
+	if err != nil {
 		return x, err
+	}
+	changed, err := result.RowsAffected()
+	if err != nil {
+		return x, err
+	}
+	if changed == 0 {
+		return x, ErrConflict
 	}
 	if _, err = tx.ExecContext(ctx, `UPDATE orchestration_tasks SET status=?,result_summary=?,updated_at=?,completed_at=? WHERE id=?`, taskStatus, clean(summary), t, done, x.TaskID); err != nil {
 		return x, err

@@ -163,3 +163,71 @@ func TestReadyTasksRespectDependencies(t *testing.T) {
 		t.Fatalf("ready after dependency: %#v err=%v", ready, err)
 	}
 }
+
+func TestRuntimeCannotAnswerOperatorQuestion(t *testing.T) {
+	ctx := context.Background()
+	service, _, created, _ := newTestService(t)
+	message, err := service.CreateMessage(ctx, created.ID, MessageInput{Type: "question", Subject: "Decision?", RecipientKind: "operator"}, Actor{Kind: "runtime", ActorID: "runtime"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = service.ReplyMessage(ctx, created.ID, message.ID, "self answer", Actor{Kind: "runtime", ActorID: "runtime"}); !errors.Is(err, ErrConflict) {
+		t.Fatalf("runtime reply err=%v", err)
+	}
+}
+
+func TestDispatchRequiresDependenciesAndSingleActiveAssignment(t *testing.T) {
+	ctx := context.Background()
+	service, _, created, db := newTestService(t)
+	insertRuntimeTask(t, db, created.ID, "runtime-task-1")
+	insertRuntimeTask(t, db, created.ID, "runtime-task-2")
+	run, err := service.CreateRun(ctx, created.ID, RunInput{Objective: "chain"}, testActor())
+	if err != nil {
+		t.Fatal(err)
+	}
+	first, err := service.CreateTask(ctx, created.ID, run.ID, TaskInput{Title: "first"}, testActor())
+	if err != nil {
+		t.Fatal(err)
+	}
+	second, err := service.CreateTask(ctx, created.ID, run.ID, TaskInput{Title: "second", DependsOn: []string{first.ID}}, testActor())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = service.CreateDispatch(ctx, created.ID, second.ID, DispatchInput{TargetTaskID: "runtime-task-1"}, testActor()); !errors.Is(err, ErrConflict) {
+		t.Fatalf("dependency dispatch err=%v", err)
+	}
+	dispatch, err := service.CreateDispatch(ctx, created.ID, first.ID, DispatchInput{TargetTaskID: "runtime-task-1"}, testActor())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = service.CreateDispatch(ctx, created.ID, first.ID, DispatchInput{TargetTaskID: "runtime-task-2"}, testActor()); !errors.Is(err, ErrConflict) {
+		t.Fatalf("duplicate dispatch err=%v", err)
+	}
+	if _, err = service.SetTaskStatus(ctx, created.ID, first.ID, "canceled"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = service.StartDispatch(ctx, created.ID, dispatch.ID); !errors.Is(err, ErrConflict) {
+		t.Fatalf("canceled start err=%v", err)
+	}
+	dispatch, err = service.GetDispatch(ctx, created.ID, dispatch.ID)
+	if err != nil || dispatch.Status != "canceled" {
+		t.Fatalf("dispatch after cancel: %#v err=%v", dispatch, err)
+	}
+}
+
+func TestOutOfScopeGateCanBeRejected(t *testing.T) {
+	ctx := context.Background()
+	service, assets, created, db := newTestService(t)
+	item := addAsset(t, assets, created.ID, "example.com")
+	gate, err := service.CreateGate(ctx, created.ID, GateInput{AssetID: item.ID, Action: "test"}, testActor())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = db.Exec(`UPDATE projects SET scope_json='{}' WHERE id=?`, created.ID); err != nil {
+		t.Fatal(err)
+	}
+	gate, err = service.DecideGate(ctx, created.ID, gate.ID, "rejected", "out of scope now", testActor())
+	if err != nil || gate.Status != "rejected" {
+		t.Fatalf("reject out-of-scope gate: %#v err=%v", gate, err)
+	}
+}
