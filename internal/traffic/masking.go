@@ -382,12 +382,42 @@ func maskJSONLikeSecretText(value string) (string, bool) {
 	return result.String(), true
 }
 
+func maskFormSecretTextOutsideQuotedStrings(value string, greedy bool) string {
+	var result strings.Builder
+	position := 0
+	changed := false
+	for index := 0; index < len(value); {
+		if value[index] != '"' {
+			index++
+			continue
+		}
+		end, _, ok := scanJSONStringToken(value, index)
+		if !ok {
+			index++
+			continue
+		}
+		maskedOutside := maskFormSecretText(value[position:index], greedy)
+		result.WriteString(maskedOutside)
+		result.WriteString(value[index:end])
+		changed = changed || maskedOutside != value[position:index]
+		position = end
+		index = end
+	}
+	maskedTail := maskFormSecretText(value[position:], greedy)
+	result.WriteString(maskedTail)
+	changed = changed || maskedTail != value[position:]
+	if !changed {
+		return value
+	}
+	return result.String()
+}
+
 func maskSecretText(value string) (string, bool) {
 	masked := maskAtomicSecretText(value)
 	if jsonMasked, changed := maskJSONLikeSecretText(masked); changed {
 		masked = jsonMasked
 	}
-	masked = maskFormSecretText(masked, false)
+	masked = maskFormSecretTextOutsideQuotedStrings(masked, false)
 	return masked, masked != value
 }
 
