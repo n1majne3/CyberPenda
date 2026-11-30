@@ -30,7 +30,7 @@ var awsKeyPattern = regexp.MustCompile(`\b(AKIA|ASIA)[A-Z0-9]{16}\b`)
 var privateKeyPattern = regexp.MustCompile(`(?s)-----BEGIN [A-Z ]*PRIVATE KEY-----.*?-----END [A-Z ]*PRIVATE KEY-----`)
 var assignmentKeyPattern = regexp.MustCompile(`(?i)((?:%[0-9a-f]{2}|[a-z0-9_.-]){1,160})(\s*[=:]\s*)`)
 var assignmentBeforeQuotePattern = regexp.MustCompile(`(?i)((?:%[0-9a-f]{2}|[a-z0-9_.-]){1,160})\s*[=:]\s*$`)
-var assignmentAheadPattern = regexp.MustCompile(`(?i)^(?:%[0-9a-f]{2}|[a-z0-9_.-]){1,160}\s*[=:]`)
+var assignmentAheadPattern = regexp.MustCompile(`(?i)^"?(?:%[0-9a-f]{2}|[a-z0-9_.-]){1,160}"?\s*[=:]`)
 var urlTextPattern = regexp.MustCompile(`(?i)\bhttps?://[^\s"'<>]+`)
 
 var sensitiveNameTokens = map[string]bool{
@@ -360,7 +360,7 @@ func maskJSONLikeSecretText(value string) (string, bool) {
 		if unescaped, err := url.QueryUnescape(keyName); err == nil {
 			keyName = unescaped
 		}
-		isKey := after < len(value) && (value[after] == ':' || value[after] == '=') && !strings.ContainsAny(keyName, "=&;") && sensitiveName(keyName)
+		isKey := after < len(value) && (value[after] == ':' || value[after] == '=') && !strings.Contains(keyName, "=") && sensitiveName(keyName)
 		if isKey {
 			valueStart := skipJSONSpace(value, after+1)
 			valueEnd := jsonValueEnd(value, valueStart)

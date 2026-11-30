@@ -113,13 +113,13 @@ func TestMaskingCoversEscapedAndCompoundBodySecretNames(t *testing.T) {
 	service, projects, _ := newTestService(t)
 	projectID := createProject(t, projects)
 	input := validInput()
-	input.RequestBody = `{"\u0070assword":"hunter2","nested":{"user_password":"nested-secret","secret_key":"key-secret","cookie":"session=abc","userAPIKey":"api-secret","accesstoken":"access-secret","clientsecret":"client-secret","authtoken":"auth-secret","idtoken":"id-secret"},"note":"accessToken: expired \\\"quoted\\\""}`
+	input.RequestBody = `{"\u0070assword":"hunter2","nested":{"user_password":"nested-secret","secret_key":"key-secret","cookie":"session=abc","userAPIKey":"api-secret","user&password":"amp-secret","accesstoken":"access-secret","clientsecret":"client-secret","authtoken":"auth-secret","idtoken":"id-secret"},"note":"accessToken: expired \\\"quoted\\\""}`
 	input.ResponseBody = `user_password=form-secret&secret_key: key-secret&cookie=sessionid%3Dabc&password=alpha token=beta&user%5Fpassword=encoded-secret&refreshtoken=refresh-secret&sessiontoken=session-secret&csrftoken=csrf-secret&xsrftoken=xsrf-secret`
 	result, err := service.RecordProject(context.Background(), projectID, input, Origin{Kind: OriginOperator})
 	if err != nil {
 		t.Fatalf("record: %v", err)
 	}
-	for _, leaked := range []string{"hunter2", "nested-secret", "key-secret", "session=abc", "api-secret", "expired", "quoted", "form-secret", "sessionid%3Dabc", "alpha", "beta", "encoded-secret", "access-secret", "client-secret", "refresh-secret", "session-secret", "auth-secret", "id-secret", "csrf-secret", "xsrf-secret"} {
+	for _, leaked := range []string{"hunter2", "nested-secret", "key-secret", "session=abc", "api-secret", "amp-secret", "expired", "quoted", "form-secret", "sessionid%3Dabc", "alpha", "beta", "encoded-secret", "access-secret", "client-secret", "refresh-secret", "session-secret", "auth-secret", "id-secret", "csrf-secret", "xsrf-secret"} {
 		if strings.Contains(result.Exchange.RequestBody, leaked) || strings.Contains(result.Exchange.ResponseBody, leaked) {
 			t.Fatalf("secret %q leaked: request=%q response=%q", leaked, result.Exchange.RequestBody, result.Exchange.ResponseBody)
 		}
@@ -265,7 +265,7 @@ func TestMaskingKeepsAdjacentFieldsAfterUnquotedJSONValue(t *testing.T) {
 	service, projects, _ := newTestService(t)
 	projectID := createProject(t, projects)
 	input := validInput()
-	input.RequestBody = `{"password":alpha-secret&next=1`
+	input.RequestBody = `{"password":alpha-secret&"next"=1&next2=2`
 	result, err := service.RecordProject(context.Background(), projectID, input, Origin{Kind: OriginOperator})
 	if err != nil {
 		t.Fatalf("record: %v", err)
@@ -273,8 +273,10 @@ func TestMaskingKeepsAdjacentFieldsAfterUnquotedJSONValue(t *testing.T) {
 	if strings.Contains(result.Exchange.RequestBody, "alpha-secret") {
 		t.Fatalf("secret leaked: %q", result.Exchange.RequestBody)
 	}
-	if !strings.Contains(result.Exchange.RequestBody, "next=1") {
-		t.Fatalf("adjacent field was erased: %q", result.Exchange.RequestBody)
+	for _, kept := range []string{"\"next\"=1", "next2=2"} {
+		if !strings.Contains(result.Exchange.RequestBody, kept) {
+			t.Fatalf("adjacent field %q was erased: %q", kept, result.Exchange.RequestBody)
+		}
 	}
 }
 
