@@ -232,6 +232,21 @@ func (server *Server) handleOrchestrationAttentionDismissV2(response http.Respon
 	writeJSON(response, http.StatusOK, item)
 }
 
+func constrainSessionMessage(input *orchestration.MessageInput, sessionID string) bool {
+	if input.SessionID == "" {
+		input.SessionID = sessionID
+	}
+	if input.SessionID != sessionID {
+		return false
+	}
+	if input.RecipientKind == "session" {
+		if input.RecipientSessionID == "" {
+			input.RecipientSessionID = sessionID
+		}
+		return input.RecipientSessionID == sessionID
+	}
+	return true
+}
 func (server *Server) handleSessionOrchestrationMessagesV2(response http.ResponseWriter, request *http.Request) {
 	actor, ok := server.orchestrationSessionActor(response, request, request.Method == http.MethodPost)
 	if !ok {
@@ -241,8 +256,10 @@ func (server *Server) handleSessionOrchestrationMessagesV2(response http.Respons
 	if !ok {
 		return
 	}
-	if request.Method == http.MethodGet {
-		items, err := server.orchestration.ListMessagesForSession(request.Context(), projectID, request.PathValue("id"))
+	sessionID := request.PathValue("id")
+	switch request.Method {
+	case http.MethodGet:
+		items, err := server.orchestration.ListMessagesForSession(request.Context(), projectID, sessionID)
 		if err != nil {
 			orchestrationError(response, err)
 			return
@@ -250,19 +267,21 @@ func (server *Server) handleSessionOrchestrationMessagesV2(response http.Respons
 		writeJSON(response, http.StatusOK, struct {
 			Messages []orchestration.Message `json:"messages"`
 		}{items})
-		return
+	case http.MethodPost:
+		var input orchestration.MessageInput
+		if err := decodeOrchestrationBody(response, request, &input); err != nil || !constrainSessionMessage(&input, sessionID) {
+			writeError(response, http.StatusBadRequest, "invalid JSON body")
+			return
+		}
+		item, err := server.orchestration.CreateMessage(request.Context(), projectID, input, actor)
+		if err != nil {
+			orchestrationError(response, err)
+			return
+		}
+		writeJSON(response, http.StatusCreated, item)
+	default:
+		writeError(response, http.StatusMethodNotAllowed, "method not allowed")
 	}
-	var input orchestration.MessageInput
-	if err := decodeOrchestrationBody(response, request, &input); err != nil {
-		writeError(response, http.StatusBadRequest, "invalid JSON body")
-		return
-	}
-	item, err := server.orchestration.CreateMessage(request.Context(), projectID, input, actor)
-	if err != nil {
-		orchestrationError(response, err)
-		return
-	}
-	writeJSON(response, http.StatusCreated, item)
 }
 func (server *Server) handleSessionOrchestrationMessageReplyV2(response http.ResponseWriter, request *http.Request) {
 	actor, ok := server.orchestrationSessionActor(response, request, true)
@@ -278,6 +297,16 @@ func (server *Server) handleSessionOrchestrationMessageReplyV2(response http.Res
 	}
 	if err := decodeOrchestrationBody(response, request, &input); err != nil || strings.TrimSpace(input.Body) == "" {
 		writeError(response, http.StatusBadRequest, "invalid JSON body")
+		return
+	}
+	original, err := server.orchestration.GetMessage(request.Context(), projectID, request.PathValue("message_id"))
+	if err != nil {
+		orchestrationError(response, err)
+		return
+	}
+	sessionID := request.PathValue("id")
+	if original.SessionID != sessionID && original.RecipientSessionID != sessionID && original.SenderSessionID != sessionID {
+		writeError(response, http.StatusForbidden, "message does not belong to this Session")
 		return
 	}
 	item, err := server.orchestration.ReplyMessage(request.Context(), projectID, request.PathValue("message_id"), input.Body, actor)
@@ -296,8 +325,10 @@ func (server *Server) handleSessionOrchestrationGatesV2(response http.ResponseWr
 	if !ok {
 		return
 	}
-	if request.Method == http.MethodGet {
-		items, err := server.orchestration.ListGatesForSession(request.Context(), projectID, request.PathValue("id"))
+	sessionID := request.PathValue("id")
+	switch request.Method {
+	case http.MethodGet:
+		items, err := server.orchestration.ListGatesForSession(request.Context(), projectID, sessionID)
 		if err != nil {
 			orchestrationError(response, err)
 			return
@@ -305,17 +336,26 @@ func (server *Server) handleSessionOrchestrationGatesV2(response http.ResponseWr
 		writeJSON(response, http.StatusOK, struct {
 			Gates []orchestration.Gate `json:"gates"`
 		}{items})
-		return
+	case http.MethodPost:
+		var input orchestration.GateInput
+		if err := decodeOrchestrationBody(response, request, &input); err != nil {
+			writeError(response, http.StatusBadRequest, "invalid JSON body")
+			return
+		}
+		if input.SessionID == "" && input.TaskID == "" {
+			input.SessionID = sessionID
+		}
+		if input.SessionID != sessionID || input.TaskID != "" {
+			writeError(response, http.StatusBadRequest, "Asset Gate must use this Session")
+			return
+		}
+		item, err := server.orchestration.CreateGate(request.Context(), projectID, input, actor)
+		if err != nil {
+			orchestrationError(response, err)
+			return
+		}
+		writeJSON(response, http.StatusCreated, item)
+	default:
+		writeError(response, http.StatusMethodNotAllowed, "method not allowed")
 	}
-	var input orchestration.GateInput
-	if err := decodeOrchestrationBody(response, request, &input); err != nil {
-		writeError(response, http.StatusBadRequest, "invalid JSON body")
-		return
-	}
-	item, err := server.orchestration.CreateGate(request.Context(), projectID, input, actor)
-	if err != nil {
-		orchestrationError(response, err)
-		return
-	}
-	writeJSON(response, http.StatusCreated, item)
 }

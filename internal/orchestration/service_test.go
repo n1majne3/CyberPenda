@@ -225,8 +225,32 @@ func TestSessionRuntimeGateDefaultsToSessionOwner(t *testing.T) {
 	service, assets, created, db := newTestService(t)
 	item := addAsset(t, assets, created.ID, "example.com")
 	insertSession(t, db, "session-1")
+	if _, err := service.CreateMessage(ctx, created.ID, MessageInput{Type: "question", Subject: "Link", RecipientKind: "session", RecipientSessionID: "session-1"}, testActor()); err != nil {
+		t.Fatal(err)
+	}
 	gate, err := service.CreateGate(ctx, created.ID, GateInput{AssetID: item.ID, Action: "test"}, Actor{Kind: "runtime", ActorID: "runtime", SessionID: "session-1"})
 	if err != nil || gate.SessionID != "session-1" {
 		t.Fatalf("runtime session gate: %#v err=%v", gate, err)
+	}
+}
+
+func TestRuntimeCanMessageAnotherProjectTask(t *testing.T) {
+	ctx := context.Background()
+	service, _, created, db := newTestService(t)
+	insertRuntimeTask(t, db, created.ID, "runtime-task-1")
+	insertRuntimeTask(t, db, created.ID, "runtime-task-2")
+	message, err := service.CreateMessage(ctx, created.ID, MessageInput{Type: "handoff", Subject: "Take over", RecipientKind: "task", RecipientTaskID: "runtime-task-2"}, Actor{Kind: "runtime", ActorID: "runtime", TaskID: "runtime-task-1"})
+	if err != nil || message.TaskID != "runtime-task-1" || message.RecipientTaskID != "runtime-task-2" {
+		t.Fatalf("task coordination: %#v err=%v", message, err)
+	}
+}
+
+func TestUnlinkedSessionRuntimeCannotWriteProject(t *testing.T) {
+	ctx := context.Background()
+	service, _, created, db := newTestService(t)
+	insertSession(t, db, "session-1")
+	_, err := service.CreateMessage(ctx, created.ID, MessageInput{Type: "question", Subject: "Unlinked", RecipientKind: "operator"}, Actor{Kind: "runtime", ActorID: "runtime", SessionID: "session-1"})
+	if !errors.Is(err, ErrConflict) {
+		t.Fatalf("unlinked session err=%v", err)
 	}
 }

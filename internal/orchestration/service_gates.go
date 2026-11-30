@@ -53,6 +53,16 @@ func runtimeOwnerConflict(actor Actor, taskID, sessionID string) bool {
 	return true
 }
 
+func (s *Service) sessionProjectLinked(ctx context.Context, projectID, sessionID string) error {
+	var count int
+	if err := s.db.QueryRowContext(ctx, `SELECT (SELECT COUNT(*) FROM orchestration_messages WHERE project_id=? AND (session_id=? OR recipient_session_id=? OR sender_session_id=?))+(SELECT COUNT(*) FROM orchestration_gates WHERE project_id=? AND session_id=?)`, projectID, sessionID, sessionID, sessionID, projectID, sessionID).Scan(&count); err != nil {
+		return err
+	}
+	if count == 0 {
+		return ErrConflict
+	}
+	return nil
+}
 func (s *Service) CreateGate(ctx context.Context, projectID string, input GateInput, actor Actor) (Gate, error) {
 	input.TaskID = clean(input.TaskID)
 	input.SessionID = clean(input.SessionID)
@@ -74,6 +84,11 @@ func (s *Service) CreateGate(ctx context.Context, projectID string, input GateIn
 	}
 	if err := s.validateOwner(ctx, projectID, input.TaskID, input.SessionID); err != nil {
 		return Gate{}, err
+	}
+	if actor.Kind == "runtime" && actor.SessionID != "" {
+		if err := s.sessionProjectLinked(ctx, projectID, actor.SessionID); err != nil {
+			return Gate{}, err
+		}
 	}
 	_, scope, err := s.assetScope(ctx, projectID, input.AssetID)
 	if err != nil {
@@ -239,19 +254,16 @@ func (s *Service) CreateMessage(ctx context.Context, projectID string, input Mes
 	if runtimeOwnerConflict(actor, input.TaskID, input.SessionID) {
 		return Message{}, ErrConflict
 	}
-	if actor.Kind == "runtime" {
-		if input.RecipientKind == "task" && input.RecipientTaskID != actor.TaskID {
-			return Message{}, ErrConflict
-		}
-		if input.RecipientKind == "session" && input.RecipientSessionID != actor.SessionID {
-			return Message{}, ErrConflict
-		}
-	}
 	if err := s.project(ctx, projectID); err != nil {
 		return Message{}, err
 	}
 	if err := s.validateOwner(ctx, projectID, input.TaskID, input.SessionID); err != nil {
 		return Message{}, err
+	}
+	if actor.Kind == "runtime" && actor.SessionID != "" {
+		if err := s.sessionProjectLinked(ctx, projectID, actor.SessionID); err != nil {
+			return Message{}, err
+		}
 	}
 	if input.RecipientKind != "operator" {
 		taskID, sessionID := "", ""
