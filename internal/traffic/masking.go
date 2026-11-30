@@ -29,7 +29,6 @@ var jwtPattern = regexp.MustCompile(`\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.
 var awsKeyPattern = regexp.MustCompile(`\b(AKIA|ASIA)[A-Z0-9]{16}\b`)
 var privateKeyPattern = regexp.MustCompile(`(?s)-----BEGIN [A-Z ]*PRIVATE KEY-----.*?-----END [A-Z ]*PRIVATE KEY-----`)
 var assignmentKeyPattern = regexp.MustCompile(`(?i)((?:%[0-9a-f]{2}|[a-z0-9_.-]){1,160})(\s*[=:]\s*)`)
-var assignmentBeforeQuotePattern = regexp.MustCompile(`(?i)((?:%[0-9a-f]{2}|[a-z0-9_.-]){1,160})\s*[=:]\s*$`)
 var assignmentAheadPattern = regexp.MustCompile(`(?i)^(?:"(?:%[0-9a-f]{2}|[a-z0-9_.-]){1,160}"|(?:%[0-9a-f]{2}|[a-z0-9_.-]){1,160})\s*[=:]`)
 
 var sensitiveNameTokens = map[string]bool{
@@ -323,11 +322,12 @@ func jsonValueEnd(value string, start int) int {
 	depth := 0
 	for index := start; index < len(value); index++ {
 		if value[index] == '"' {
-			end, _, ok := scanJSONStringToken(value, index)
-			if ok {
-				index = end - 1
-				continue
+			end, _, _ := scanJSONStringToken(value, index)
+			if end >= len(value) {
+				return len(value)
 			}
+			index = end - 1
+			continue
 		}
 		switch value[index] {
 		case '{', '[':
@@ -451,16 +451,16 @@ func sensitiveAssignmentBeforeQuote(value string, quoteIndex int) bool {
 		start = 0
 	}
 	prefix := value[start:quoteIndex]
-	prefix = strings.TrimSuffix(prefix, "\\")
-	match := assignmentBeforeQuotePattern.FindStringSubmatchIndex(prefix)
+	segment := prefix[strings.LastIndexAny(prefix, "&;\r\n{,")+1:]
+	match := assignmentKeyPattern.FindStringSubmatchIndex(segment)
 	if match == nil {
 		return false
 	}
 	keyStart := match[2]
-	if keyStart > 0 && (prefix[keyStart-1] == '"' || prefix[keyStart-1] == '\'') {
+	if keyStart > 0 && (segment[keyStart-1] == '"' || segment[keyStart-1] == '\'') {
 		return false
 	}
-	key := prefix[keyStart:match[3]]
+	key := segment[keyStart:match[3]]
 	if unescaped, err := url.QueryUnescape(key); err == nil {
 		key = unescaped
 	}

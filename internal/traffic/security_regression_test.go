@@ -355,12 +355,12 @@ func TestMaskingCoversApostrophesInPlaintextSecrets(t *testing.T) {
 	service, projects, _ := newTestService(t)
 	projectID := createProject(t, projects)
 	input := validInput()
-	input.ResponseBody = `password=alpha'beta"gamma`
+	input.ResponseBody = `password=alpha'beta"gamma"delta`
 	result, err := service.RecordProject(context.Background(), projectID, input, Origin{Kind: OriginOperator})
 	if err != nil {
 		t.Fatalf("record: %v", err)
 	}
-	for _, leaked := range []string{"alpha'beta", "beta", "gamma"} {
+	for _, leaked := range []string{"alpha'beta", "beta", "gamma", "delta"} {
 		if strings.Contains(result.Exchange.ResponseBody, leaked) {
 			t.Fatalf("secret fragment %q leaked: %q", leaked, result.Exchange.ResponseBody)
 		}
