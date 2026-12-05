@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { NavLink, useParams } from "react-router-dom";
-import { apiGet, type Project } from "@/lib/api";
+import { apiGet, type OrchestrationAttentionList, type Project } from "@/lib/api";
 import { PROJECT_COUNTS_CHANGED_EVENT } from "@/lib/projectEvents";
 import { cn } from "@/lib/utils";
 
@@ -15,6 +15,7 @@ export function ProjectNav() {
   const [fgs, setFGS] = useState(false);
   const [kind, setKind] = useState<string>("pentest");
   const [counts, setCounts] = useState<Record<string, number>>({});
+  const [attentionCount, setAttentionCount] = useState(0);
   const [refresh, setRefresh] = useState(0);
 
   useEffect(() => {
@@ -28,16 +29,18 @@ export function ProjectNav() {
     let cancelled = false;
     (async () => {
       try {
-        const [project, dashboard] = await Promise.all([
+        const [project, dashboard, attention] = await Promise.all([
           apiGet<Project>(`/api/projects/${projectId}`),
           // Counts are advisory chrome; a dashboard failure must not break nav.
           apiGet<{ counts?: { tasks?: number; findings?: number; evidence?: number; assets?: number } }>(
             `/api/projects/${projectId}/dashboard`,
           ).catch(() => ({ counts: {} as { tasks?: number; findings?: number; evidence?: number; assets?: number } })),
+          apiGet<OrchestrationAttentionList>(`/api/v2/projects/${projectId}/orchestration/attention`).catch(() => ({ items: [] })),
         ]);
         if (cancelled) return;
         setKind(project.kind || "pentest");
 setFGS(project.blackboard_protocol === "fgs");
+        setAttentionCount(attention.items?.length ?? 0);
         setCounts({
           tasks: dashboard.counts?.tasks ?? 0,
           findings: dashboard.counts?.findings ?? 0,
@@ -55,11 +58,13 @@ setFGS(project.blackboard_protocol === "fgs");
 
   const base = `/projects/${projectId}`;
   const isCTF = kind === "ctf_challenge";
-  const links: NavItem[] = fgs ? [{to:"",label:"Overview",end:true},{to:"/tasks",label:"Tasks",count:counts.tasks},{to:"/blackboard",label:"Blackboard"},{to:"/assets",label:"Assets",count:counts.assets},...(isCTF?[]:[{to:"/findings",label:"Findings",count:counts.findings} satisfies NavItem]),{to:"/report",label:"Report"},{to:"/scope",label:"Scope"}] : [
+  const links: NavItem[] = fgs ? [{to:"",label:"Overview",end:true},{to:"/tasks",label:"Tasks",count:counts.tasks},{to:"/blackboard",label:"Blackboard"},{to:"/assets",label:"Assets",count:counts.assets},{to:"/traffic",label:"Traffic"},{to:"/orchestration",label:"Needs you",count:attentionCount},...(isCTF?[]:[{to:"/findings",label:"Findings",count:counts.findings} satisfies NavItem]),{to:"/report",label:"Report"},{to:"/scope",label:"Scope"}] : [
     { to: "", label: "Overview", end: true },
     { to: "/tasks", label: "Tasks", count: counts.tasks },
     { to: "/blackboard", label: "Blackboard" },
     { to: "/assets", label: "Assets", count: counts.assets },
+    { to: "/traffic", label: "Traffic" },
+    { to: "/orchestration", label: "Needs you", count: attentionCount },
     isCTF
       ? { to: "/solution", label: "Solution" }
       : { to: "/findings", label: "Findings", count: counts.findings },

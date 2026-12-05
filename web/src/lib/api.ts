@@ -8,6 +8,8 @@ export type * from "./taskTypes";
 export type * from "./sessionTypes";
 export type * from "./assetTypes";
 export type * from "./findingTypes";
+export type * from "./trafficTypes";
+export type * from "./orchestrationTypes";
 
 const base = "";
 const authTokenParam = "token";

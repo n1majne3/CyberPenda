@@ -20,6 +20,7 @@ import (
 	"pentest/internal/finding"
 	"pentest/internal/finishreadiness"
 	"pentest/internal/modelprovider"
+	"pentest/internal/orchestration"
 	"pentest/internal/preflight"
 	"pentest/internal/project"
 	"pentest/internal/projectinterface"
@@ -34,6 +35,7 @@ import (
 	"pentest/internal/steering"
 	"pentest/internal/store"
 	"pentest/internal/task"
+	"pentest/internal/traffic"
 )
 
 type Config struct {
@@ -92,6 +94,8 @@ type Server struct {
 	scopeExpansions         *scopeexpansion.Service
 	assets                  *asset.Service
 	findings                *finding.Service
+	traffic                 *traffic.Service
+	orchestration           *orchestration.Service
 	runtimePlugins          *runtimeplugin.Registry
 	runtimeExtensions       *runtimeextension.Registry
 	profiles                *runtimeprofile.Service
@@ -358,6 +362,21 @@ func newServer(config Config, openStore func(string) (*store.DB, error)) (*Serve
 	server.blackboardV2 = blackboardv2.NewServiceWithEvidence(db, blackboardv2.EvidenceConfig{ArtifactRoot: artifactRoot, RuntimeRoot: runtimeRoot})
 	server.assets = asset.NewService(db, server.projects)
 	server.findings = finding.NewService(db, server.projects)
+	server.traffic = traffic.NewService(db, server.projects)
+	server.orchestration = orchestration.NewService(db, server.projects, server.assets)
+	providers, err := server.modelProviders.List()
+	if err != nil {
+		_ = server.Close()
+		return nil, fmt.Errorf("list model providers for traffic exclusions: %w", err)
+	}
+	providerURLs := []string{}
+	for _, provider := range providers {
+		providerURLs = append(providerURLs, trafficProviderURLs(provider)...)
+	}
+	if err := server.traffic.RememberProviderEndpoints(context.Background(), providerURLs); err != nil {
+		_ = server.Close()
+		return nil, fmt.Errorf("remember model provider traffic exclusions: %w", err)
+	}
 	server.fgs = fgs.NewService(db)
 	server.challengeWorkflow = challengeworkflow.NewService(db, server.tasks)
 	server.executions = execution.NewService(db, server.containerCLI)

@@ -103,9 +103,11 @@ After a live Runtime has started, Transcript, stdout, observe, and later Task
 status errors stay on standard error. The Controller keeps the Runtime until
 TSecBench terminates the container. If the Runtime stops, the Controller tries
 the native Task Resume operation at most two times. If the Runtime stays live
-but idle, the Controller sends the continue directive at most two times. Read
-standard error for these recovery diagnostics and standard output for the
-JSONL Hosted Transcript Stream.
+but idle, the Controller sends the continue directive at most two times. If a
+live busy Runtime makes no forward Transcript progress for about three
+minutes, the Controller interrupts and replaces the Turn at most two times
+per stall episode. Read standard error for these recovery diagnostics and
+standard output for the JSONL Hosted Transcript Stream.
 
 ## Challenge Platform API behavior changes
 

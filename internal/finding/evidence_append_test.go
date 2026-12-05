@@ -1,0 +1,46 @@
+package finding_test
+
+import (
+	"context"
+	"strings"
+	"sync"
+	"testing"
+
+	"pentest/internal/finding"
+)
+
+func TestAppendEvidenceKeepsConcurrentAppends(t *testing.T) {
+	service, _, _, found, _ := newFindingService(t)
+	created, err := service.Create(context.Background(), found.ID, finding.Input{
+		Title: "Concurrent evidence", Status: finding.StatusDraft, Severity: finding.SeverityInfo,
+	}, finding.Origin{Kind: finding.OriginOperator})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var wait sync.WaitGroup
+	errs := make(chan error, 2)
+	for _, id := range []string{"evidence-one", "evidence-two"} {
+		wait.Add(1)
+		go func(id string) {
+			defer wait.Done()
+			_, err := service.AppendEvidence(context.Background(), found.ID, created.ID, finding.EvidenceInput{
+				ID: id, ArtifactType: "http_traffic_exchange", Summary: id, SHA256: strings.Repeat("a", 64), Snapshot: id,
+			}, finding.Origin{Kind: finding.OriginOperator})
+			errs <- err
+		}(id)
+	}
+	wait.Wait()
+	close(errs)
+	for err := range errs {
+		if err != nil {
+			t.Fatalf("append: %v", err)
+		}
+	}
+	updated, err := service.Get(context.Background(), found.ID, created.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(updated.Evidence) != 2 {
+		t.Fatalf("evidence lost: %#v", updated.Evidence)
+	}
+}

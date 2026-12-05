@@ -5,7 +5,7 @@ import { apiGet, type Project } from "@/lib/api";
 import { ThemeToggle } from "@/components/ThemeProvider";
 
 const pageNames: Record<string, string> = {
-  tasks: "Tasks", scope: "Scope", blackboard: "Blackboard", facts: "Facts",
+  tasks: "Tasks", scope: "Scope", blackboard: "Blackboard", facts: "Facts", orchestration: "Needs you",
   findings: "Findings", evidence: "Evidence", report: "Report", solution: "Solution",
   profiles: "Runtime profiles", "model-providers": "Model providers",
   credentials: "Credentials", skills: "Skills", sessions: "Sessions",

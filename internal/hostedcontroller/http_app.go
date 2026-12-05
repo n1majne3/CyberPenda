@@ -11,6 +11,8 @@ import (
 	"net/http"
 	"strings"
 	"time"
+
+	"pentest/internal/transcript"
 )
 
 const hostedChallengeSkillID = "ctf-orchestrator"
@@ -18,6 +20,8 @@ const hostedChallengeSkillID = "ctf-orchestrator"
 const hostedRuntimeRecoveryMaxAttempts = 2
 
 const hostedIdleRecoveryDirective = "Hosted Runtime is idle while the evaluation is still active. Continue the Hosted Challenge Loop now: refresh machine state with pentest-tsecbench-client state, reconcile ledger.tsv, stop expired agents, abandon or close passes according to protocol, and continue scoring. Do not end the turn while unfinished agents remain."
+
+const hostedNoProgressRecoveryDirective = "Hosted Runtime stayed busy but made no forward progress, so its turn was interrupted and replaced. Refresh machine state with pentest-tsecbench-client state, reconcile ledger.tsv and agent state, stop or abandon expired or stalled agents, and continue scoring. Do not end the turn while unfinished work remains."
 
 type hostedControlConflictError struct {
 	detail string
@@ -47,6 +51,7 @@ type HTTPApp struct {
 	runtimeBinary     string
 	pollPeriod        time.Duration
 	idleRecoveryAfter time.Duration
+	noProgressAfter   time.Duration
 	diagnostics       io.Writer
 }
 
@@ -56,6 +61,7 @@ type HTTPAppConfig struct {
 	RuntimeBinary     string
 	PollPeriod        time.Duration
 	IdleRecoveryAfter time.Duration
+	NoProgressAfter   time.Duration
 	Diagnostics       io.Writer
 }
 
@@ -72,11 +78,15 @@ func NewHTTPApp(config HTTPAppConfig) *HTTPApp {
 	if idleRecoveryAfter <= 0 {
 		idleRecoveryAfter = 2 * time.Minute
 	}
+	noProgressAfter := config.NoProgressAfter
+	if noProgressAfter <= 0 {
+		noProgressAfter = 3 * time.Minute
+	}
 	diagnostics := config.Diagnostics
 	if diagnostics == nil {
 		diagnostics = io.Discard
 	}
-	return &HTTPApp{baseURL: strings.TrimRight(config.BaseURL, "/"), client: client, runtimeBinary: config.RuntimeBinary, pollPeriod: period, idleRecoveryAfter: idleRecoveryAfter, diagnostics: diagnostics}
+	return &HTTPApp{baseURL: strings.TrimRight(config.BaseURL, "/"), client: client, runtimeBinary: config.RuntimeBinary, pollPeriod: period, idleRecoveryAfter: idleRecoveryAfter, noProgressAfter: noProgressAfter, diagnostics: diagnostics}
 }
 
 func (app *HTTPApp) Start(ctx context.Context, evaluation HostedEvaluationBootstrap) (HostedEvaluationReference, error) {
@@ -227,6 +237,20 @@ func (app *HTTPApp) Wait(ctx context.Context, run HostedEvaluationReference, std
 	var idleSince time.Time
 	var nextRecoveryAttempt time.Time
 	var nextIdleRecoveryAttempt time.Time
+	lastProgress := time.Now()
+	noProgressAttempts := 0
+	noProgressExhaustedLogged := false
+	watchdogRequestSeq := 0
+	var busySince time.Time
+	var nextNoProgressAttempt time.Time
+	observeProgress := func(entry transcript.Entry) {
+		if !transcriptEntryIsProgress(entry) {
+			return
+		}
+		lastProgress = time.Now()
+		noProgressAttempts = 0
+		noProgressExhaustedLogged = false
+	}
 	for {
 		var taskState struct {
 			Status          string `json:"status"`
@@ -246,7 +270,7 @@ func (app *HTTPApp) Wait(ctx context.Context, run HostedEvaluationReference, std
 		} else if taskState.Status == "running" {
 			sawRunning = true
 		}
-		next, drainErr := app.drainTranscript(ctx, run, stdout, masker, cursor)
+		next, drainErr := app.drainTranscript(ctx, run, stdout, masker, cursor, observeProgress)
 		if drainErr != nil {
 			if contextEnded(drainErr) {
 				return nil
@@ -271,7 +295,7 @@ func (app *HTTPApp) Wait(ctx context.Context, run HostedEvaluationReference, std
 					}
 				} else if !time.Now().Before(nextIdleRecoveryAttempt) {
 					nextIdleRecoveryAttempt = time.Now().Add(app.recoveryBackoff())
-					if err := app.steerHostedTask(ctx, run, hostedIdleRecoveryDirective); err != nil {
+					if _, err := app.steerHostedTask(ctx, run, hostedIdleRecoveryDirective, hostedSteerOptions{}); err != nil {
 						var conflict hostedControlConflictError
 						if errors.As(err, &conflict) {
 							app.logOperational("hosted Runtime idle recovery deferred: %v", err)
@@ -290,9 +314,54 @@ func (app *HTTPApp) Wait(ctx context.Context, run HostedEvaluationReference, std
 		} else {
 			idleSince = time.Time{}
 		}
+		liveBusy := taskState.Status == "running" &&
+			taskState.RuntimeActivity.Liveness == "live" &&
+			taskState.RuntimeActivity.TurnActivity != "" &&
+			taskState.RuntimeActivity.TurnActivity != "idle"
+		if liveBusy {
+			if busySince.IsZero() {
+				busySince = time.Now()
+			}
+		} else {
+			busySince = time.Time{}
+		}
+		if liveBusy && time.Since(lastProgress) >= app.noProgressAfter && time.Since(busySince) >= app.noProgressAfter {
+			if noProgressAttempts >= hostedRuntimeRecoveryMaxAttempts {
+				if !noProgressExhaustedLogged {
+					app.logOperational("hosted Runtime is live busy without forward progress; recovery budget exhausted, wait for platform termination")
+					noProgressExhaustedLogged = true
+				}
+			} else if !time.Now().Before(nextNoProgressAttempt) {
+				nextNoProgressAttempt = time.Now().Add(app.noProgressAfter)
+				watchdogRequestSeq++
+				requestID := fmt.Sprintf("hosted-watchdog-%d-%d", time.Now().UnixNano(), watchdogRequestSeq)
+				var conflict hostedControlConflictError
+				mode, err := app.steerHostedTask(ctx, run, hostedNoProgressRecoveryDirective, hostedSteerOptions{ForceReplace: true, RequestID: requestID})
+				if err != nil && errors.As(err, &conflict) {
+					app.logOperational("hosted Runtime interrupt-then-replace steer rejected: %v; try daemon-chosen steer mode", err)
+					mode, err = app.steerHostedTask(ctx, run, hostedNoProgressRecoveryDirective, hostedSteerOptions{RequestID: requestID + "-queued"})
+				}
+				if err != nil {
+					if errors.As(err, &conflict) {
+						app.logOperational("hosted Runtime no-progress recovery deferred: %v", err)
+					} else {
+						noProgressAttempts++
+						app.logOperational("hosted Runtime no-progress recovery attempt %d/%d failed: %v", noProgressAttempts, hostedRuntimeRecoveryMaxAttempts, err)
+					}
+				} else {
+					noProgressAttempts++
+					noProgressExhaustedLogged = false
+					if mode == "" {
+						app.logOperational("hosted Runtime no-progress recovery attempt %d/%d accepted", noProgressAttempts, hostedRuntimeRecoveryMaxAttempts)
+					} else {
+						app.logOperational("hosted Runtime no-progress recovery attempt %d/%d accepted (mode %s)", noProgressAttempts, hostedRuntimeRecoveryMaxAttempts, mode)
+					}
+				}
+			}
+		}
 		if hostedRuntimeRecoverable(taskState.Status) {
 			if !sawRunning {
-				if _, drainErr := app.drainTranscript(ctx, run, stdout, masker, cursor); drainErr != nil {
+				if _, drainErr := app.drainTranscript(ctx, run, stdout, masker, cursor, nil); drainErr != nil {
 					if contextEnded(drainErr) {
 						return nil
 					}
@@ -338,20 +407,31 @@ func (app *HTTPApp) recoveryBackoff() time.Duration {
 	return app.pollPeriod * 8
 }
 
-func (app *HTTPApp) steerHostedTask(ctx context.Context, run HostedEvaluationReference, message string) error {
+type hostedSteerOptions struct {
+	ForceReplace bool
+	RequestID    string
+}
+
+func (app *HTTPApp) steerHostedTask(ctx context.Context, run HostedEvaluationReference, message string, options hostedSteerOptions) (string, error) {
 	payload := map[string]any{"message": message, "submitted_by": "hosted-controller"}
+	if options.ForceReplace {
+		payload["force_replace"] = true
+	}
+	if options.RequestID != "" {
+		payload["request_id"] = options.RequestID
+	}
 	bodyBytes, err := json.Marshal(payload)
 	if err != nil {
-		return err
+		return "", err
 	}
 	request, err := http.NewRequestWithContext(ctx, http.MethodPost, app.baseURL+"/api/projects/"+run.ProjectID+"/tasks/"+run.TaskID+"/steer", bytes.NewReader(bodyBytes))
 	if err != nil {
-		return err
+		return "", err
 	}
 	request.Header.Set("Content-Type", "application/json")
 	response, err := app.client.Do(request)
 	if err != nil {
-		return err
+		return "", err
 	}
 	defer response.Body.Close()
 	body, _ := io.ReadAll(io.LimitReader(response.Body, 4096))
@@ -360,15 +440,19 @@ func (app *HTTPApp) steerHostedTask(ctx context.Context, run HostedEvaluationRef
 		if detail == "" {
 			detail = http.StatusText(response.StatusCode)
 		}
-		return hostedControlConflictError{detail: detail}
+		return "", hostedControlConflictError{detail: detail}
 	}
 	if response.StatusCode < 200 || response.StatusCode >= 300 {
 		if detail == "" {
 			detail = http.StatusText(response.StatusCode)
 		}
-		return fmt.Errorf("steer hosted Runtime: daemon returned HTTP %d: %s", response.StatusCode, detail)
+		return "", fmt.Errorf("steer hosted Runtime: daemon returned HTTP %d: %s", response.StatusCode, detail)
 	}
-	return nil
+	var accepted struct {
+		Mode string `json:"mode"`
+	}
+	_ = json.Unmarshal(body, &accepted)
+	return accepted.Mode, nil
 }
 
 func (app *HTTPApp) resumeHostedTask(ctx context.Context, run HostedEvaluationReference) error {

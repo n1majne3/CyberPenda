@@ -1,6 +1,8 @@
 package daemon
 
 import (
+	"context"
+	"database/sql"
 	"encoding/json"
 	"errors"
 	"net/http"
@@ -9,6 +11,7 @@ import (
 
 	"pentest/internal/credential"
 	"pentest/internal/modelprovider"
+	"pentest/internal/traffic"
 )
 
 func (server *Server) handleListModelProviders(response http.ResponseWriter, request *http.Request) {
@@ -37,13 +40,13 @@ func (server *Server) handleCreateModelProvider(response http.ResponseWriter, re
 		writeError(response, http.StatusBadRequest, "invalid JSON body")
 		return
 	}
-	created, err := server.modelProviders.Create(modelprovider.CreateRequest{
+	created, err := server.modelProviders.CreateWithSaveHook(request.Context(), modelprovider.CreateRequest{
 		Name:      input.Name,
 		BaseURL:   input.BaseURL,
 		Protocols: input.Protocols,
 		Endpoints: input.Endpoints,
 		Catalog:   input.Catalog,
-	})
+	}, server.rememberModelProviderTrafficExclusionsTx)
 	if err != nil {
 		writeModelProviderError(response, err)
 		return
@@ -72,13 +75,13 @@ func (server *Server) handleUpdateModelProvider(response http.ResponseWriter, re
 		writeError(response, http.StatusBadRequest, "invalid JSON body")
 		return
 	}
-	updated, err := server.modelProviders.Update(request.PathValue("id"), modelprovider.UpdateRequest{
+	updated, err := server.modelProviders.UpdateWithSaveHook(request.Context(), request.PathValue("id"), modelprovider.UpdateRequest{
 		Name:      input.Name,
 		BaseURL:   input.BaseURL,
 		Protocols: input.Protocols,
 		Endpoints: input.Endpoints,
 		Catalog:   input.Catalog,
-	})
+	}, server.rememberModelProviderTrafficExclusionsTx)
 	if err != nil {
 		writeModelProviderError(response, err)
 		return
@@ -232,4 +235,24 @@ func writeModelProviderError(response http.ResponseWriter, err error) {
 	default:
 		writeError(response, http.StatusInternalServerError, err.Error())
 	}
+}
+
+func trafficProviderURLs(provider modelprovider.Provider) []string {
+	urls := []string{}
+	if strings.TrimSpace(provider.BaseURL) != "" {
+		urls = append(urls, provider.BaseURL)
+	}
+	for _, endpoint := range provider.Endpoints {
+		if strings.TrimSpace(endpoint.BaseURL) != "" {
+			urls = append(urls, endpoint.BaseURL)
+		}
+	}
+	return urls
+}
+
+func (server *Server) rememberModelProviderTrafficExclusionsTx(ctx context.Context, tx *sql.Tx, provider modelprovider.Provider) error {
+	if server.traffic == nil {
+		return nil
+	}
+	return traffic.RememberProviderEndpoints(ctx, tx, trafficProviderURLs(provider))
 }

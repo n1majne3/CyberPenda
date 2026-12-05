@@ -227,6 +227,8 @@ func deleteSessionOwnedRowsTx(tx *sql.Tx, id string) error {
 		label string
 		query string
 	}{
+		{"Session HTTP traffic exchanges", `DELETE FROM traffic_exchanges WHERE session_id=?`},
+		{"Session HTTP traffic policy", `DELETE FROM traffic_recording_policies WHERE owner_kind='session' AND owner_id=?`},
 		{"Session Events", `DELETE FROM session_events WHERE session_id=?`},
 		{"Session continuations", `DELETE FROM session_continuations WHERE session_id=?`},
 		{"Session Runtime configs", `DELETE FROM session_runtime_config_versions WHERE session_id=?`},
