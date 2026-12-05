@@ -11,11 +11,11 @@ description: Orchestrate a timed multi-target offensive/CTF session with a Decid
 
 ## 身份确认（Step 0，任何会话开机必做，先于一切）
 
-1. `WS="$(pwd -P)"; export WS`
-2. 读 `$WS/graph/leader.lock`（`epoch<TAB>owner_nonce` 两字段，schema 见 `references/graph-protocol.md`）：
-   - **锁存在且心跳距今 ≤300 秒** → 主控已在位，**降级为 Execute**：从 `graph/steps.yaml` 认领一个 `open` 且依赖满足的 step（改 `dispatched`、登记 `ledger.tsv`），按 `references/execute-prompt.md` 执行，写完 fact 立即结束。**禁止 spawn、禁止改派发计划、禁止重排 queue/steps。**
-   - **锁缺失，或心跳距今 >300 秒** → **接管**：先读旧值，写入 `当前epoch<TAB>自己的随机 nonce` 成为主控，随即读回确认 nonce 未被他人抢占（CAS）；再核对 `ledger.tsv` 的 `hard_stop`，进开局序列。
-3. 主控每次轮转（≤90 秒）重写 `leader.lock` 心跳；**重写前先读回确认锁仍是自己的 nonce，若已被接管立即降级为 Execute 退出**（CAS 防双主控）。
+1. `WS="$(pwd -P)"; export WS`；定位 helper：`LL="$(ls "$WS"/.agents/skills/ctf-orchestrator/scripts/leader_lock.py "$WS"/.claude/skills/ctf-orchestrator/scripts/leader_lock.py 2>/dev/null | head -1)"`，此后一律用 `python3 "$LL"` 调用。
+2. `python3 "$LL" check --lock "$WS/graph/leader.lock"` 检查 `graph/leader.lock`（schema 与语义见 `references/graph-protocol.md`）：
+   - **`fresh`** → 主控已在位，**降级为 Execute**：从 `graph/steps.yaml` 认领一个 `open` 且依赖满足的 step（改 `dispatched`、登记 `ledger.tsv`），按 `references/execute-prompt.md` 执行，写完 fact 立即结束。**禁止 spawn、禁止改派发计划、禁止重排 queue/steps。**
+   - **`missing` / `stale` / `malformed`** → **接管**：`python3 "$LL" acquire --lock "$WS/graph/leader.lock"`，结果必须 `acquired` 并记下返回的 owner_nonce（`lost` = CAS 被抢，回到 check 分支）；再核对 `ledger.tsv` 的 `hard_stop`，进开局序列。
+3. 主控每次轮转（≤90 秒）刷新心跳：`python3 "$LL" heartbeat --lock "$WS/graph/leader.lock" --nonce <自己的 owner_nonce>`；**结果 `stolen` 即已被接管，立即降级为 Execute 退出**（CAS 防双主控）。
 4. **任务消息缺失 = 投递失败**：醒来没有任务消息时按上述分支处理，**绝不默认自己是主控**。
 
 ## Runtime 派发

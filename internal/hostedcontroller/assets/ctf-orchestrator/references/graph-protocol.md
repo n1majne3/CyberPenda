@@ -25,13 +25,15 @@ $WS/
 
 两字段单行 `epoch<TAB>owner_nonce`：`epoch`（`date +%s`）= 主控最近一次心跳；
 `owner_nonce` = 接管时生成的随机串，用于 compare-and-swap 识别锁的所有者。
+**该文件的全部读写必须经由 helper `scripts/leader_lock.py`（skill 内相对路径，调用方式见 SKILL.md 身份确认）**，它机器化执行 CAS
+（写入后读回校验 owner_nonce）并返回 JSON 决策：`check` 给出
+`fresh` / `stale` / `missing` / `malformed`；`acquire` 给出 `acquired` / `lost`；
+`heartbeat` 给出 `heartbeat-ok` / `stolen` / `missing`。语义分支：
 
-- 主控每次轮转（≤90 秒）重写该文件；**重写前先读回，确认 `owner_nonce` 仍是自己的，
-  若已被他人覆盖立即降级为 Execute 退出**，不得继续当主控（防双主控）。
+- `fresh` → 降级为 Execute，从 steps.yaml 认领 open step。
+- `stale`（心跳距今 >300 秒）/ `missing` / `malformed` → 接管（`acquire`）。
+- 心跳返回 `stolen` → 锁已被他人覆盖，立即降级为 Execute 退出，不得继续当主控（防双主控）。
 - **单次等待不得超过 90 秒**，确保心跳刷新间隔远小于 300 秒接管阈值。
-- 开机会话（含 spawn 子线程与后续唤醒线程）：锁缺失或心跳距今 >300 秒 → 接管
-  （先读旧值，写入 `当前epoch<TAB>自己的 nonce`，再读回确认 nonce 未被抢占）；
-  锁新鲜 → 降级为 Execute，从 steps.yaml 认领 open step。
 - spawn 消息可能投递失败：空白唤醒的线程**没有默认身份**，一切以上述分支为准。
 - 任何会话不得删除或绕过该文件；接管时原样覆盖，不追加历史。
 
