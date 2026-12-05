@@ -131,6 +131,280 @@ Exit code 0 is pass, 1 is a verification failure, and 2 is a git, read, or parse
 - Programmatic auto-follow is distinct from operator scrolling. An upward wheel or pointer input ends follow immediately, even inside the near-bottom threshold, so a live Transcript delta cannot repin. Enabling follow settles again after the end-anchored virtual window grows.
 - The conversation virtual window measures the row wrapper so rendered rows cover the viewport. It slices display rows whose keys match the DOM one-to-one (#202, ADR 0024).
 
+### Workspace Sidebar navigation client
+
+- An unchanged navigation refresh (`changed=false`) keeps the cached projection; the daemon did not reserialize it (#201).
+- A stale or deleted Session route still shows the remaining recent Sessions.
+- The current Project renders inlined Tasks from the navigation projection. Other Projects load their full Task list only when the operator expands them, so the Sidebar never requests every Project on mount or refresh. Collapsing keeps the cached list.
+- The first navigation and Sessions loads run even when the tab is already hidden. Later refreshes use one gated poll that suspends while the tab is hidden and backs off from 2s to 30s when no owner has a live busy runtime.
+- Changing the selected Task (or leaving a Task route) refetches navigation once with the new selection context (#201).
+- The search box filters Sessions and Projects by name before recent/current trimming, so a match is never cut by the cap.
+
+### Task and history type fields
+
+- `runtime_activity` is current process or session health, not durable Task status. Idle-capable UI requires live and idle together.
+- Fixed-at-launch Pi projected Model Provider IDs follow ADR 0015; missing or empty sets fail closed for native cross-provider selection on restart.
+- Independently paged child history uses a stable position. Oversized transcript or timeline rows are bounded previews with an owner-authorized detail reference. Clients poll with `?after=` from the maximum Seq and page older rows with `?before=` (ADR 0024, #202). Several timeline items may share one source Event Seq.
+
+### Model Providers page client
+
+- Deep-link `?selected=<id>` preselects a provider only when nothing is selected yet and the id matches a loaded provider.
+- Capability-cache status is advisory; the form still works without it.
+- Candidate model lists are derived inline. Manual `useMemo` over a later-mutated selected provider would be skipped by the React Compiler.
+- Deleting a provider that runtime profiles still reference offers an explicit detach delete with the profile names.
+- Credential bindings set `destination_env` to the generated env var name so the binding projects under the provider key the runtime expects.
+
+### Owner event merge helpers
+
+- `mergeTranscriptEntries` appends new rows and updates growing stable rows in place. A cumulative reasoning batch or completed provider item replaces the same stable row without changing its visible list position.
+- A rebuilt window slice aggregates only its own event range; the client keeps already-loaded items and unions a rebuilt subagent block by item id ordered by item Seq (ADR 0036).
+- Backward Timeline pages prepend by Seq with a filter against stale overlap. Backward Transcript pages prepend by stable id because several rows can share one Seq; the server keeps same-Seq groups atomic at the page boundary (ADR 0024).
+- Child visual spawn anchors stay separate from source or update sequences.
+
+### Runtime Owner workspace browser fixtures
+
+- Collapsed single-line rows sit below the 72px virtual-window estimate; the window must still cover the viewport content box so the tail spacer is not a large blank band (#202).
+- Mixed-height transcript smoke lives in the browser fixture. The covering/over-covering ping-pong (React error #185) is guarded in `virtualWindow.test.ts` with exact resonant geometry.
+- While rows above the viewport are measured, a fixed row may shift at most by the wheel step plus slack. Scrolling up must keep measuring and shifting instead of pinning on the same tail rows.
+
+### Agent transcript view
+
+- The page receives the scroll container so it can shift the reading position. The row wrapper is measured so rendered rows cover the viewport (#blank band, #202).
+- The latest at-tail callback is mirrored in a ref so effect closures never capture a stale one. The scroll listener attaches once the container mounts into state.
+- The live Timeline/Transcript tail is the newest end of the list: top for newest-first, bottom for chronological. The page preserves reading position on live deltas instead of forcing scroll, and recomputes that state when the displayed list changes.
+- A jump to a row outside the rendered window uses the estimated position so the virtualized window follows.
+
+### Workspace Sidebar activity labels
+
+- Direction A status dots keep the visible state text aligned with the accessible Runtime Activity label. Durable failures stay distinct from an offline Runtime (#268).
+- While an owner's continuation is active, the visible word and row label use durable status from the shared runtimeOwner vocabulary so they cannot drift from the detail header badge. The dot always encodes the Runtime Activity Indicator; owners without an active continuation keep the activity wording.
+- Navigation ordering reads `last_activity_at` from the projection (#193). Sidebar storage is a convenience; navigation remains usable when storage is blocked.
+
+### Virtual window unit fixtures
+
+- A long final transcript entry taller than the estimate must keep the window attached to the tail. Measured offsets replace the estimate grid for rows already observed.
+- Growing a row above the viewport shifts every later row; the container follows so the reading position is held.
+- A tall row near the window end that flips coverage between uncovered and over-covered must converge instead of ping-ponging (React error #185).
+
+### Workspace Sidebar rows
+
+- The current Project renders daemon-bounded inlined Tasks from the navigation projection as-is: busy Runtimes first, then five ordinary recent Tasks, then the selected Task (#201). Other Projects show the on-demand full list, bounded by `takeRecentWithCurrent` for display.
+- Nested Task routes also match `/projects/:id` as a path prefix. When a Task is the primary selection, only the Task row keeps the active wash so the Project header and first Task do not merge into one box. Pass `aria-current={false}` (not `undefined`): NavLink defaults a missing value to `"page"` on path-prefix matches, including nested Task routes.
+- The overflow action is hover-revealed, and stays visible while the menu is open or the button has keyboard focus.
+
+### Project dashboard page
+
+- Task-list failures degrade to an empty list so the rest of the dashboard stays up. Count badges stay on the shared ProjectNav chrome; the dashboard does not render a second nav.
+- Scope readiness is derived from the dashboard scope summary: one required item (at least one named in-scope asset, matching the backend `ready` definition) plus optional hardening items.
+- Durable Task state and live Runtime Activity map to operator-facing text for stat cards, activity feed, and Current work.
+
+### Continuation selection composer
+
+- Seed the composer once from the preceding Runtime Turn Selection. Later submits keep the operator's choice.
+- Candidate models are derived inline; manual `useMemo` over a later-mutated selected provider would be skipped by the React Compiler.
+- Keep `continuationModelOverride` valid for the selected provider by adjusting state during render (not in an effect), resetting only when the provider or option set actually changes. Every Runtime Turn sends the complete resolved selection.
+
+### Conversation decision kernel
+
+- Task and Session owners share one conversation decision kernel so steer, queue, and restart rules cannot drift (ADR 0018).
+- A live provider session cannot change its endpoint or credentials. Persist the message or config first, then restart the Continuation so a failed stop or resume never drops the operator's request. Queue first so a failed resume retains the message for the next successful Continuation.
+- Session steer is blocked when a pending model-provider switch can only be honored on the restart path. Tasks allow the switch through the queue→stop→resume pipeline. Pi native cross-provider selection requires the target in the fixed projected set; a missing or empty projected set fails closed and needs Config Projection restart (ADR 0015).
+
+### Workspace Sidebar test fixtures
+
+- The current Project inlines busy Tasks first, then five ordinary recent Tasks, then the selected Task (#201). When a Task is selected, the Project row must not share the active wash or claim `aria-current="page"`.
+- Sessions and Projects section headers share the same idle color tokens. Search is case-insensitive across both groups; a query with no matches keeps both groups mounted with an explicit status. A fixed-token daemon behind a tunnel cannot re-establish the browser session.
+
+### Credential bindings page
+
+- Literal secrets are redacted to `[configured]`; leaving the field blank keeps the stored value instead of echoing the sentinel. Editing a literal may leave the value blank to keep the stored secret; any other literal save still needs a value.
+- `destination_env` (the runtime env var name) is required for literal sources. For env sources it defaults to the host variable name, so the field is optional. Without a usable destination, projection fails at launch.
+
+### Virtual window measurement
+
+- Keep the rendered window on the final items while the view follows its live tail. The element wrapping exactly the rendered rows is measured so offsets stay exact. Stable per-row identity must match each row's `data-vw-key`.
+- Row heights also change without a scroll event when a rendered row expands or collapses, so the measurement pass re-runs then too.
+- Coverage extends the window end monotonically until rendered rows reach the viewport content-box bottom, not the padding edge (#202).
+
+### Runtime Profile form and page
+
+- Missing Reasoning Effort storage shows high without rewriting storage until the user saves. The form control always holds one of the five values and persists that explicit choice.
+- Codex-only in-turn multi-agent tools: `"inherit"` stores nothing so Codex's feature default applies; `"on"` and `"off"` store the explicit choice. Unknown state also stores nothing so Config Projection writes no multi-agent keys.
+- Authoritative conflict rejection lives in daemon Runtime Profile validation. A 400 leaves the draft, including Custom Args, intact. The Custom Config File is owned by the config editor import flow; a form save carries the stored overlay through so it is never wiped (ADR 0028).
+- A provider switch that would drop a non-empty Custom Config File returns 409; ask the operator once and retry.
+
+### Blackboard page fixtures
+
+- Work and knowledge lists stay in the main column with no fixed side rail. Wide tables scroll inside a containment wrapper instead of expanding the page.
+- Switching record keys while a detail or history request is in flight clears immediately so previous fields do not flash. A late response for the previous record must not overwrite the current entity view or appear under it.
+
+### Runtime launch controls
+
+- The launch hook and its render surface live together so Task and Session launch behavior cannot drift behind a component-only abstraction.
+- Sandbox launches show the container engine (`docker` | `podman`) instead of a bare "sandbox" label, preferring engines the health report marks ready when the daemon rewrites `container_cli`.
+- Every launchable Runtime Profile stays visible; the current Runtime selection does not filter the list.
+
+### Runtime Owner adapter seam
+
+- One adapter per owner kind owns endpoints, payload shapes, and lifecycle writes. The workspace renders and orchestrates; the conversation kernel decides verbs (ADR 0018).
+- Queuing an accepted steering request is the harness delivery path. Session timelines and transcripts use the same daemon pipeline as Tasks, so rendered shapes match.
+- The fake adapter records verbs for kernel tests via `recordedCalls`.
+
+### Shared page presentation helpers
+
+- Small presentational helpers live in `shared.tsx` so page rewrites stay focused on layout. The shell main pane fills on large screens so list and detail scroll independently.
+- Prefer the rich centered empty state (dashed Card, icon avatar, title, optional description and CTA) over bare muted placeholders. Load failures use a destructive-tinted error card. Loading uses a centered card with a visible Loader2 spinner so it reads as working, not frozen.
+- List grouping headings use one shared section heading style across Blackboard, Findings, Report, and Solution pages.
+
+### Task launch page fixtures
+
+- The launch form can render before plugins, providers, profiles, and project data land; an option from that batch is the readiness anchor.
+- The profile list is not filtered by the current Runtime; groups name the Runtime. Provider options may appear from an empty initial state, but the launch-unavailable reason settles only after the runtime field loads—assert the settled text, not the first commit.
+
+### Task detail view helpers
+
+- Block fields render as multi-line code surfaces; other fields render inline. Argument keys that are almost always code or commands always use a monospaced block. `toolCallFields` flattens a tool call's raw JSON input into labeled key/value rows instead of a raw JSON envelope.
+
+### Blackboard v2 client parsers
+
+- Closed relationship tuples parse as structured arrays only (`[from, type, to]` or with reason), never by ad-hoc string splitting. Runtime-blackboard/v2 documents, record detail, and semantic-history/v2 use the dedicated validators. Stable Blackboard v2 errors are extracted from HTTP error bodies.
+
+### Blackboard entry presentation
+
+- Snapshot allowlist fields flatten into Work and Knowledge list rows. The Graph Explorer model is built from the current Snapshot with all types and the closed relationship grammar.
+- Evidence that is missing or degraded is listed separately. Finding and Evidence presentation rows come from the current Snapshot only; grouping never merges identities or overwrites individual Finding severity—each key is one row.
+
+### Web test fetch mock
+
+- `mockApi` maps URL substrings to canned JSON so page smoke tests mount without a daemon. First match wins; callers order specific paths before prefixes (ADR 0039 web fixtures). Blackboard v2 health is required by ordinary Blackboard surfaces. Unconfigured endpoints default to an empty object so the page does not crash.
+
+### Tasks page polling
+
+- The Tasks list uses a gated poll: 2s while work is active, 30s once idle, and off while the tab is hidden. Returning to a visible tab eagerly refreshes before resuming the cadence; the interval restarts when the active flag flips so the period tracks the latest task data.
+
+### Runtime Profile editor model
+
+- The daemon redacts stored API keys to a sentinel in profile payloads. Creating a new profile never defaults to a hidden provider such as the fake harness; `defaultProvider` picks the first selectable non-hidden plugin id, falling back to the first plugin or `"codex"`.
+
+### Theme provider
+
+- The system theme provider follows the OS preference by default, persists an explicit choice to localStorage, and toggles the `.dark` class on `<html>`. Only components are exported from the file so Fast Refresh keeps a stable boundary. React to OS preference changes only while no explicit choice is stored, so a manual pick is never clobbered by the system flipping.
+
+### CSS theme tokens (index.css tests)
+
+- Color and surface tokens must be defined separately per theme (light vs dark). Soft alpha keeps dense list focus from reading as a solid black box. Raised cards use Geist's 2px/2px tonal lift, not a flat 1px drop; menus and modals layer multiple offsets for depth.
+
+### Runtime owner conversation controls
+
+- The Finish gate trusts server `RuntimeControls` only (live+idle already applied). Pi native cross-provider switching requires explicit projected set membership; Codex/Claude and legacy Pi (missing ids) restart, and an empty preceding id is a switch.
+
+### Credential bindings page tests
+
+- Choosing the literal kind requires both the secret value and the env var name. A blank secret keeps the stored value: Save stays enabled and sends the sentinel instead of an empty string. `destination_env` is an independent field and keeps its prefilled value.
+
+### Blackboard record panel
+
+- Bump a mount generation on unmount so in-flight history for a previous mount cannot apply. Surface snapshot failure as degraded state; do not swallow it silently. Invalidate any in-flight history tied to the current mount on cleanup.
+
+### Skills page reload
+
+- Reload skills when the selected profile changes. `loadSkills` is a component closure that also reads `profileId`, so listing it in the effect deps would force a refetch on every render; `profileId` alone is the intended trigger (the matching `eslint-disable-next-line react-hooks/exhaustive-deps` stays).
+
+### Runtime types projection
+
+- Codex-only in-turn multi-agent tools control: unset inherits the Codex default. Custom Config File is provider-bound raw overlay text, deep-merged at projection. Multi-agent tools projection state is `"inherit"` (projects no keys so Codex's own feature default applies), `"on"`, or `"off"` (project the explicit keys).
+
+### Blackboard report parsers
+
+- `report-markdown/v2` deliverable body uses a closed top-level shape; empty markdown is allowed by schema. `pentest-report/v2` and `ctf-solution/v2` are semantic projections that include Blackboard Keys.
+
+### Runtime launch controls
+
+- UI value maps Docker/Podman (container engines) plus Host; the backend still uses `runner=sandbox|host`. `host_proxy_only` drops `NET_ADMIN` after the firewall is installed, so it cannot host an in-container OpenVPN TUN client.
+
+### Launch summary rail
+
+- Shared sticky launch-summary rail so the Task and Session launch surfaces cannot drift: summary rows, primary launch button, and preflight preview. Credential readiness preview is best-effort; on failure, show the env name only.
+
+### App shell drawer a11y
+
+- On mobile, a closed off-canvas drawer must leave the a11y tree; desktop is always open. Restore focus after close so keyboard users return to the opener. Below `md`, the drawer is out of document flow so main uses full viewport width.
+
+### Confirm and prompt dialogs
+
+- Cap confirm-dialog height to the viewport and keep actions pinned so a long Task Goal cannot push Confirm/Cancel off-screen. Application-styled prompt dialog replaces native `window.prompt` for single-field input (e.g. rename): themed, focus-managed, Enter confirms, Escape cancels, and the input is pre-selected for immediate retyping.
+
+### Model provider form path splitting
+
+- A Z.ai-like coding path: Anthropic drops only the last segment, not the whole prefix. This is pure segment splitting, not version detection.
+
+### Task detail virtual window tests
+
+- The virtual window's measured coverage pass needs real row heights, so rows must not carry `content-visibility` size hints.
+
+### Runtime owner transcript / header / composer
+
+- Nested child transcript items use the same row machinery as the main thread: tool calls pair with their results and collapse like every other tool row.
+- Keep the confirm dialog title short; put the long Task Goal only in the body so the confirm actions stay on-screen.
+- When the runtime is offline but resumable and the only admitted send mode is resume, explain the state and its consequence instead of a bare badge.
+
+### Project dashboard tests
+
+- Keep the dashboard request pending so the initial page state is observable. The report route does not exist for CTF projects, so the footer button hides.
+
+### Blackboard validation, types, and health
+
+- `blackboardKey` is closed: printable ASCII, 1..96 code units. Report-markdown schema allows empty markdown; only type is enforced.
+- Snapshot field allowlists are lists only — detail may add bodies/proof fields. Forbidden ordinary-Blackboard surfaces follow the v1/audit-first set.
+- `blackboard-health/v2` uses a closed schema with typed field rules. Attention budget labels shown in the ordinary UI are human-readable.
+
+### Project navigation
+
+- Project navigation order from the operator IA (read contract §19.1): Overview → Tasks → Blackboard → Assets → Findings|Solution → Evidence → Report? → Scope. Counts are advisory chrome; a dashboard failure must not break nav.
+
+### Agent transcript virtual window tests
+
+- Rows outside the window are not in the DOM while the loaded history stays available in state.
+
+### Profile config import e2e
+
+- Once imported, the editor seed re-opens on the merged file: the structured projection plus the Custom Config File remainder.
+
+### Vite / Vitest / test setup
+
+- Vite preserves the browser Host so the daemon can verify its Origin. Vitest processes Tailwind/CSS so component styles are applied in jsdom. Test setup unmounts React trees between tests so the DOM does not leak state.
+
+### Deliverable and evidence pages
+
+- CTF Solution is over `GET /api/v2/.../reports/ctf-solution`; solved state comes only from current verified flag Solutions; structured v2 JSON supplies Blackboard Keys for detail/history navigation.
+- Pentest Report is deterministic over `GET /api/v2/.../reports/pentest`; structured v2 JSON supplies Blackboard Keys; markdown remains the downloadable deliverable.
+- Evidence is a focused view over the current Blackboard v2 Snapshot, bookmark-compatible with `/evidence`; detail loads by Blackboard Key.
+- Non-Project Sessions intentionally use the same runtime workspace as Project Tasks; the shared page owns layout and interaction; the Session route only selects the Session owner adapter.
+
+### Runtime profiles / project list / migration / health / visibility / status
+
+- The removed promote endpoint must never be called from Runtime Profiles tests. Keep Project List requests pending so the initial page state is observable. Migration panel uses a compact host-only label for a provider endpoint so the native select does not overflow on narrow widths. Blackboard Health prefers `subject_key`, then `related_keys`, so dangling subjects still surface surviving links. `useDocumentVisibility` returns false when `document.visibilityState === "hidden"` so polling consumers can suspend network traffic. Runtime-owner status words for an active continuation (e.g. `"Running"`) are undefined otherwise.
+
+### Runtime owner ids and API auth tests
+
+- Operator-visible idempotency ids for owner writes live in `runtimeOwner/ids`. When the daemon rejects the stored token, the sign-in form starts empty.
+
+### Demo fixture and sidebar styles
+
+- `fgsFixture` is generated from an accepted FGS Blackboard run (VulnCastle lab) with all credentials redacted. Dense sidebar rows keep a visible focus target without the outer black focus ring filling the row.
+
+### Theme context and transcript helpers
+
+- Theme context is split from ThemeProvider so the component file only exports components (Fast Refresh). Subagent history keeps the user's page intact; returning to latest performs a fresh read. Timeline utils keep the provider visible so operators can tell where the child ran.
+
+### Settings / project shell / logo / dialog / App tests
+
+- Settings detail panel has optional sticky header/footer and an independent scroll body for fill-height layouts. Project page shell keeps section tabs in the same place on every route: sticky "All projects" + ProjectNav, then optional page header, then body. Logo keeps a stable API (`className`/`bordered`/`spin`) while using the real CyberPenda panda asset. Confirm-dialog actions stay outside the scroll body so they remain clickable. App shell is off-canvas below `md` so main can use the full narrow viewport; desktop keeps `w-64` in flow.
+
+### local/no-comments suppressions cleared
+
+- Web `local/no-comments` debt tracked in `eslint-suppressions.json` is cleared to zero. The file remains as an empty object and `eslint-suppressions-baseline.tsv` stays an empty baseline so any new path or raised count still fails the per-file ratchet. Do not reintroduce suppressions; delete comments or encode the constraint elsewhere.
+
 ## Consequences
 
 - Code has no comments that record decisions. Read this ADR and the linked ADRs instead.

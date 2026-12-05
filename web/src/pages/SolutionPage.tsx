@@ -16,11 +16,6 @@ import { Badge, Button, Card, CardHeader, CardTitle } from "@/components/ui";
 import { ErrorState, LoadingState, SectionHeading } from "@/components/shared";
 import { downloadMarkdown } from "@/lib/download";
 
-/**
- * CTF Solution deliverable over GET /api/v2/.../reports/ctf-solution.
- * Solved state comes only from current verified flag Solutions. Structured v2
- * JSON supplies Blackboard Keys for detail/history navigation.
- */
 export function SolutionPage() { return <ProjectReportProtocol legacy={<LegacySolutionPage />} />; }
 
 function LegacySolutionPage() {

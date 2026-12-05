@@ -26,7 +26,6 @@ export function sortedKeys(map: Record<string, unknown> | undefined): string[] {
   return Object.keys(map ?? {}).sort((a, b) => a.localeCompare(b));
 }
 
-/** Flatten snapshot allowlist fields into list rows for Work + Knowledge. */
 export function listSnapshotEntries(
   snapshot: RuntimeSnapshot,
   projectKind?: string,
@@ -199,7 +198,6 @@ export function knowledgeEntry(
   }
 }
 
-/** Build Graph Explorer model from current Snapshot (all types + closed grammar). */
 export function buildGraphExplorer(snapshot: RuntimeSnapshot): GraphExplorerModel {
   const nodes: GraphNode[] = [];
   const pushMap = (
@@ -253,17 +251,12 @@ export function buildGraphExplorer(snapshot: RuntimeSnapshot): GraphExplorerMode
   return { nodes, edges: [...snapshot.relations] };
 }
 
-/** Evidence rows that are not available (missing / degraded proof). */
 export function missingEvidenceEntries(snapshot: RuntimeSnapshot): SnapshotListEntry[] {
   return listSnapshotEntries(snapshot).filter(
     (entry) => entry.type === "evidence" && entry.status !== "available",
   );
 }
 
-/**
- * Presentation-only Finding rows from the current Snapshot. Grouping never
- * merges identities or overwrites individual severity — each key is one row.
- */
 export function listFindingEntries(snapshot: RuntimeSnapshot): SnapshotListEntry[] {
   return listSnapshotEntries(snapshot)
     .filter((entry) => entry.type === "finding")
@@ -294,7 +287,6 @@ export function listFindingEntries(snapshot: RuntimeSnapshot): SnapshotListEntry
     });
 }
 
-/** Presentation-only Evidence rows from the current Snapshot. */
 export function listEvidenceEntries(snapshot: RuntimeSnapshot): SnapshotListEntry[] {
   return listSnapshotEntries(snapshot)
     .filter((entry) => entry.type === "evidence")

@@ -28,11 +28,6 @@ function severityVariant(severity: string): "destructive" | "warning" | "info" |
   return SEVERITY_VARIANT[severity?.toLowerCase()] ?? "outline";
 }
 
-/**
- * Deterministic Pentest report surface over GET /api/v2/.../reports/pentest.
- * Structured v2 JSON supplies Blackboard Keys for detail/history navigation;
- * markdown remains the downloadable deliverable.
- */
 export function ReportPage() { return <ProjectReportProtocol legacy={<LegacyReportPage />} />; }
 
 function LegacyReportPage() {

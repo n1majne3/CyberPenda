@@ -158,8 +158,6 @@ describe("canSubmitModelProvider", () => {
     );
 
     it("removes only the final non-empty path segment for deeper paths", () => {
-      // A Z.ai-like coding path: Anthropic drops only the last segment, not the
-      // whole prefix. This is pure segment splitting, not version detection.
       const form = quickSetupForm("https://api.example.test/api/coding/paas/v4", ["anthropic_messages"]);
       expect(endpointBaseURLForProtocol(form, "anthropic_messages")).toBe("https://api.example.test/api/coding/paas");
     });

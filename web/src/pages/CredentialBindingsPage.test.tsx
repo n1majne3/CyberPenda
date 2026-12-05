@@ -219,7 +219,6 @@ describe("CredentialBindingsPage", () => {
     const newBindingButtons = await screen.findAllByRole("button", { name: /New binding/i });
     await userEvent.click(newBindingButtons[0]!);
 
-    // Choose literal kind and fill both the secret value and the env var name.
     await userEvent.selectOptions(screen.getByLabelText("Source kind"), "literal");
     await userEvent.type(screen.getByLabelText("Credential reference"), "NSSCTF_AGENT_TOKEN");
     await userEvent.type(screen.getByLabelText("Secret value"), "nss_agent_secret");
@@ -265,8 +264,6 @@ describe("CredentialBindingsPage", () => {
       "NSSCTF_AGENT_TOKEN",
     );
 
-    // Blank secret keeps the stored value: Save stays enabled and sends the
-    // sentinel instead of an empty string.
     const saveButton = screen.getByRole("button", { name: "Save changes" });
     expect(saveButton).toBeEnabled();
     await userEvent.click(saveButton);
@@ -318,7 +315,6 @@ describe("CredentialBindingsPage", () => {
     expect(body.credential_ref).toBe("OPENAI_API_KEY");
     expect(body.source.kind).toBe("env");
     expect(body.source.value).toBe("OPENAI_KEY_V2");
-    // destination_env is an independent field; it keeps its prefilled value.
     expect(body.source.destination_env).toBe("OPENAI_API_KEY");
   });
 

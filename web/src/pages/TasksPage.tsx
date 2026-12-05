@@ -76,10 +76,6 @@ export function TasksPage() {
     };
   }, [projectId]);
 
-  // Gated poll: fast (2s) while work is active, slow (30s) once idle, and off
-  // entirely while the tab is hidden. Returning to a visible tab eagerly
-  // refreshes before resuming the cadence; the interval restarts when the active
-  // flag flips so the period tracks the latest task data.
   useEffect(() => {
     if (!projectId || !isVisible) return;
     void loadTasksRef.current?.();

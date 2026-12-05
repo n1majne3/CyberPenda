@@ -1,11 +1,5 @@
 import { createContext, useContext } from "react";
 
-/*
- * Theme context, split from ThemeProvider.tsx so the component file only
- * exports components (Fast Refresh requires this). Holds the runtime theme
- * value plus the React context and the useTheme hook consumers call.
- */
-
 export type Theme = "light" | "dark";
 
 export const THEME_STORAGE_KEY = "theme";

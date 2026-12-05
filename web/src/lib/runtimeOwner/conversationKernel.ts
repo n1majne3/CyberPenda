@@ -3,12 +3,6 @@ import type { ConversationSelection, ConversationSendMode, RuntimeOwnerView } fr
 
 export { newSteerRequestID } from "./ids";
 
-/**
- * The conversation decision kernel: from owner-neutral runtime controls it
- * decides which adapter verb sequence one operator message takes. Both owner
- * kinds share the decision so steer/queue/restart rules cannot drift between
- * Task and Session. Pure and unit-testable through a fake adapter.
- */
 export type ConversationKernelState = {
   running: boolean;
   nativeSteerAvailable: boolean;
@@ -82,9 +76,6 @@ export function resolveConversationAction(
     if (!state.queueSteerAvailable) {
       throw new Error("Model provider switching is unavailable for this Task");
     }
-    // A live provider session cannot change its endpoint or credentials.
-    // Persist the message/config first, then restart the Continuation so a
-    // failed stop or resume never drops the operator's request.
     return {
       run: async (message, selection, adapter, _attachments, isCurrent = () => true, onAdmitted) => {
         await adapter.queueSteer(message, selection, []);
@@ -121,8 +112,6 @@ export function resolveConversationAction(
   if (!state.running && state.queueSteerAvailable && state.resumeAvailable) {
     return {
       run: async (message, selection, adapter, _attachments, isCurrent = () => true, onAdmitted) => {
-        // Queue first so a failed resume retains the operator's message for the
-        // next successful Continuation instead of silently dropping it.
         await adapter.queueSteer(message, selection, []);
         onAdmitted?.();
         if (!isCurrent()) return;
@@ -181,9 +170,6 @@ export function conversationModeText(mode: ConversationSendMode): string {
   }
 }
 
-/** Reports whether queueing a Session steer is blocked by a pending
- * model-provider switch that only the restart path can honor. Tasks allow the
- * switch through the queue→stop→resume pipeline. */
 export function conversationQueueUnavailable(owner: RuntimeOwnerView, selectedProviderID: string): boolean {
   return (
     owner.kind === "session" &&
@@ -193,7 +179,6 @@ export function conversationQueueUnavailable(owner: RuntimeOwnerView, selectedPr
   );
 }
 
-/** Pi native cross-provider only when target is in the fixed projected set. */
 export function canPiNativeCrossProvider(input: {
   runtimeProvider: string;
   nativeSteerAvailable: boolean;
@@ -210,7 +195,6 @@ export function canPiNativeCrossProvider(input: {
   const projected = (input.projectedModelProviderIDs ?? [])
     .map((id) => id.trim())
     .filter(Boolean);
-  // Fail closed: missing/empty projected set requires Config Projection restart.
   if (projected.length === 0) {
     return false;
   }

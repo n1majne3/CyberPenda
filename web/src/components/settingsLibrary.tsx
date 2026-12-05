@@ -132,10 +132,6 @@ export type SettingsDetailPaneProps = {
   "data-testid"?: string;
 };
 
-/**
- * Detail panel with optional sticky header/footer and independent scroll body
- * for fill-height settings layouts.
- */
 export function SettingsDetailPane({
   header,
   footer,

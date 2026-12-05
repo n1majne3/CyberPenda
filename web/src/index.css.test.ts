@@ -6,7 +6,6 @@ import { fileURLToPath } from "node:url";
 const cssPath = resolve(dirname(fileURLToPath(import.meta.url)), "index.css");
 const css = readFileSync(cssPath, "utf8");
 
-// Color/surface tokens that must be defined separately per theme (light vs dark).
 const THEME_TOKENS = [
   "--background",
   "--foreground",
@@ -92,7 +91,6 @@ describe("index.css design tokens", () => {
 
   it("sets global focus, touch, and overflow interaction defaults", () => {
     expect(css).toContain(":focus-visible");
-    // Soft alpha keeps dense list focus from reading as a solid black box.
     expect(css).toContain("outline: 2px solid hsl(var(--ring) / 0.7)");
     expect(css).toContain("touch-action: manipulation");
     expect(css).toContain("-webkit-tap-highlight-color");
@@ -108,9 +106,7 @@ describe("index.css design tokens", () => {
 
   it("defines the Geist layered elevation scale", () => {
     const light = tokenBlock(":root");
-    // Raised cards use Geist's 2px/2px tonal lift, not a flat 1px drop.
     expect(light).toMatch(/--shadow-card:\s*0 2px 2px/);
-    // Menus and modals layer multiple offsets for depth.
     expect(light).toContain("--shadow-md");
     expect(light).toContain("--shadow-lg");
     expect(tokenBlock(":root").match(/--shadow-md:[^;]*,/)).not.toBeNull();

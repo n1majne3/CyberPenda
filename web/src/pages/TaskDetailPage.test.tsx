@@ -10,7 +10,6 @@ describe("TaskDetailPage", () => {
     Object.defineProperty(document, "visibilityState", { value: "visible", configurable: true });
   });
 
-
   it("opens on the interactive conversation by default", async () => {
     stubTaskDetailApi();
 
@@ -38,7 +37,6 @@ describe("TaskDetailPage", () => {
     expect(screen.queryByText("Timeline opened first")).not.toBeInTheDocument();
   });
 
-
   it("uses a document heading and open conversation layout", async () => {
     stubTaskDetailApi();
     renderPage();
@@ -48,7 +46,6 @@ describe("TaskDetailPage", () => {
     expect(screen.getByTestId("task-workspace")).not.toHaveClass("border", "rounded-b-xl");
     expect(screen.getByTestId("task-composer")).not.toHaveClass("border-t");
   });
-
 
   it("shows pending Working Graph settlement state in the Task header", async () => {
     stubTaskDetailApi({
@@ -65,7 +62,6 @@ describe("TaskDetailPage", () => {
     expect(badge).toHaveTextContent("Blackboard · Working Graph · pending");
     expect(badge).toHaveAttribute("title", expect.stringContaining("turn-7"));
   });
-
 
   it("shows Disabled mode and hides Task Blackboard surfaces", async () => {
     stubTaskDetailApi({
@@ -87,7 +83,6 @@ describe("TaskDetailPage", () => {
     expect(screen.getByRole("button", { name: "Timeline" })).toBeInTheDocument();
     expect(screen.getByRole("textbox", { name: "Task message" })).toBeInTheDocument();
   });
-
 
   it("shows every Finish Readiness blocker and its related surface on Task Detail", async () => {
 	stubTaskDetailApi({}, undefined, undefined, undefined, {
@@ -119,7 +114,6 @@ describe("TaskDetailPage", () => {
 	expect(within(readiness).getByRole("link", { name: "Open unfinalized_challenge_attempts" })).toHaveAttribute("href", "/projects/project-1/tasks/task-1/challenges");
   });
 
-
   it("shows Working Graph settlement in the Task header", async () => {
 	stubTaskDetailApi({
 	  blackboard_conclusion: {
@@ -133,7 +127,6 @@ describe("TaskDetailPage", () => {
 	expect(await screen.findByTestId("blackboard-conclusion-state")).toHaveTextContent("Blackboard · Working Graph · concluding");
   });
 
-
   it("shows the applied Blackboard revision in the Task header", async () => {
 	stubTaskDetailApi({
 	  blackboard_conclusion: { mode: "working_graph", state: "clean", source_turn_id: "turn-7", applied_revision: 9 },
@@ -143,7 +136,6 @@ describe("TaskDetailPage", () => {
 	expect(badge).toHaveTextContent("applied revision 9");
 	expect(badge).toHaveAttribute("title", expect.stringContaining("revision 9"));
   });
-
 
   it("surfaces action-required Blackboard recovery without blocking manual conversation", async () => {
     const { fetchMock } = stubTaskDetailApi({
@@ -166,7 +158,6 @@ describe("TaskDetailPage", () => {
     expect(fetchMock.mock.calls.some(([input]) => String(input).includes("blackboard-conclusion/retry"))).toBe(false);
   });
 
-
   it("deep-links and updates the task view tab", async () => {
     const searches: string[] = [];
     const user = userEvent.setup();
@@ -176,14 +167,11 @@ describe("TaskDetailPage", () => {
 
     expect(await screen.findByText("Conversation should be hidden by default")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Conversation" })).toHaveAttribute("aria-pressed", "true");
-    // The virtual window's measured coverage pass needs real row heights, so
-    // rows must not carry content-visibility size hints.
     expect(screen.getByTestId("transcript-row")).not.toHaveClass("[content-visibility:auto]");
 
     await user.click(screen.getByRole("button", { name: "Timeline" }));
     expect(searches.at(-1)).toBe("?view=timeline");
   });
-
 
   it("switches into a compact focus view without project chrome", async () => {
     const searches: string[] = [];
@@ -204,7 +192,6 @@ describe("TaskDetailPage", () => {
     expect(screen.getByTestId("task-detail-shell")).toHaveClass("h-full", "p-0");
   });
 
-
   it("gives task tabs focus rings and names the auto-follow state", async () => {
     stubTaskDetailApi();
 
@@ -220,7 +207,6 @@ describe("TaskDetailPage", () => {
     );
   });
 
-
   it("shows the compact continuation summary when present", async () => {
     stubTaskDetailApi();
 
@@ -235,7 +221,6 @@ describe("TaskDetailPage", () => {
     expect(summary).toHaveAttribute("title", expect.stringContaining("status: completed"));
     expect(summary).toHaveAttribute("title", expect.stringContaining("native session: captured"));
   });
-
 
   it("shows the prior terminal continuation next to the current writable one", async () => {
     stubTaskDetailApi({
@@ -268,7 +253,6 @@ describe("TaskDetailPage", () => {
     expect(summary).toHaveAttribute("title", expect.stringContaining("prior terminal: #2 (completed)"));
   });
 
-
   it("does not repeat the same continuation as its own prior terminal", async () => {
     stubTaskDetailApi({
       status: "running",
@@ -300,7 +284,6 @@ describe("TaskDetailPage", () => {
     expect(summary).toHaveAttribute("title", expect.not.stringContaining("prior terminal"));
   });
 
-
   it("keeps the compact continuation summary bounded below the title row", async () => {
     stubTaskDetailApi();
 
@@ -312,7 +295,6 @@ describe("TaskDetailPage", () => {
     const blackboardChip = screen.getByTestId("blackboard-conclusion-state");
     expect(blackboardChip).toHaveClass("min-w-0", "shrink");
   });
-
 
   it("shows Runtime Activity separately from Task lifecycle", async () => {
     stubTaskDetailApi({

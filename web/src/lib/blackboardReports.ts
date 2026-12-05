@@ -230,10 +230,6 @@ export function parseReportSolution(raw: unknown, path: string): ReportSolutionD
   };
 }
 
-/**
- * Parse report-markdown/v2 deliverable body with a closed top-level shape.
- * Empty markdown is allowed by schema.
- */
 export function parseReportMarkdown(raw: unknown): ReportMarkdown {
   if (!isPlainObject(raw)) throw new Error("report markdown must be an object");
   assertAllowlist(raw, REPORT_MARKDOWN_FIELDS, "report-markdown");
@@ -247,7 +243,6 @@ export function parseReportMarkdown(raw: unknown): ReportMarkdown {
   };
 }
 
-/** Parse pentest-report/v2 semantic projection (includes Blackboard Keys). */
 export function parsePentestReport(raw: unknown): PentestReportProjection {
   if (!isPlainObject(raw)) throw new Error("pentest report must be an object");
   assertAllowlist(raw, PENTEST_REPORT_FIELDS, "pentest-report");
@@ -283,7 +278,6 @@ export function parsePentestReport(raw: unknown): PentestReportProjection {
   };
 }
 
-/** Parse ctf-solution/v2 semantic projection (includes Blackboard Keys). */
 export function parseCTFSolution(raw: unknown): CTFSolutionProjection {
   if (!isPlainObject(raw)) throw new Error("ctf solution must be an object");
   assertAllowlist(raw, CTF_SOLUTION_FIELDS, "ctf-solution");

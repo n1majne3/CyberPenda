@@ -22,7 +22,6 @@ describe("ProjectListPage", () => {
       vi.fn(
         () =>
           new Promise<Response>(() => {
-            // Keep the request pending so the initial page state is observable.
           }),
       ),
     );

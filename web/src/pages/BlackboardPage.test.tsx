@@ -597,7 +597,6 @@ describe("Blackboard UI v2 workflows", () => {
     await screen.findByRole("region", { name: /Current Work/i });
 
     const work = screen.getByRole("region", { name: /Current Work/i });
-    // Work/knowledge lists stay in the main column (no fixed side rail).
     expect(work).toHaveClass("min-w-0");
     expect(work.closest("[data-testid='blackboard-page']")).toHaveClass("min-w-0", "w-full");
 
@@ -607,7 +606,6 @@ describe("Blackboard UI v2 workflows", () => {
 
     const recordsTable = screen.getByRole("table", { name: /Graph Explorer records/i });
     const relationsTable = screen.getByRole("table", { name: /Graph Explorer relationships/i });
-    // Wide tables scroll inside a containment wrapper instead of expanding the page.
     expect(recordsTable.parentElement).toHaveClass("overflow-x-auto", "min-w-0");
     expect(relationsTable.parentElement).toHaveClass("overflow-x-auto", "min-w-0");
     expect(recordsTable).toHaveClass("min-w-[36rem]");
@@ -669,12 +667,10 @@ describe("Blackboard UI v2 workflows", () => {
 
     expect(await screen.findByRole("status")).toHaveTextContent(/Loading record/i);
 
-    // Switch keys while the first detail is still in flight (same mounted RecordPanel).
     await act(async () => {
       await router.navigate("/projects/project-1/blackboard/records/entity%3Aadmin");
     });
 
-    // Immediate clear — previous finding fields must not flash.
     expect(screen.queryByText(/HTTP 200 without session cookie/i)).not.toBeInTheDocument();
     expect(screen.queryByRole("region", { name: /Semantic History/i })).not.toBeInTheDocument();
 
@@ -683,7 +679,6 @@ describe("Blackboard UI v2 workflows", () => {
     expect(within(detail).getAllByText("entity:admin").length).toBeGreaterThan(0);
     expect(within(detail).getAllByText("Admin endpoint").length).toBeGreaterThan(0);
 
-    // Late admin detail must not overwrite the entity view.
     await act(async () => {
       resolveAdmin?.(findingDetail);
     });
@@ -755,7 +750,6 @@ describe("Blackboard UI v2 workflows", () => {
     await user.click(screen.getByRole("button", { name: /Semantic History/i }));
     expect(requested.some((u) => u.includes("/history"))).toBe(true);
 
-    // History request is in flight; switch record before it resolves.
     await act(async () => {
       await router.navigate("/projects/project-1/blackboard/records/entity%3Aadmin");
     });
@@ -772,7 +766,6 @@ describe("Blackboard UI v2 workflows", () => {
       await Promise.resolve();
     });
 
-    // Stale finding history must not appear under the entity record.
     expect(screen.queryByRole("region", { name: /Semantic History/i })).not.toBeInTheDocument();
     expect(screen.queryByText(/Initial finding draft/i)).not.toBeInTheDocument();
     expect(within(screen.getByRole("region", { name: /Record detail/i })).getByText("entity")).toBeInTheDocument();

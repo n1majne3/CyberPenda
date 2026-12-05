@@ -110,7 +110,6 @@ export function HealthAnomalyRow({
   );
 }
 
-/** Prefer subject_key, then related_keys, so dangling subjects still surface surviving links. */
 function anomalyLinkKeys(anomaly: HealthAnomaly): string[] {
   const keys: string[] = [];
   if (anomaly.subject_key) keys.push(anomaly.subject_key);

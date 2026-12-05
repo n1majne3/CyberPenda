@@ -1,6 +1,5 @@
 import { cn } from "@/lib/utils";
 
-// Dense sidebar rows: keep a visible focus target without the outer black
 export const sidebarFocusClass =
   "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-signal/40";
 

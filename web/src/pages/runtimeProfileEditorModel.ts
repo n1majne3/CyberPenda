@@ -20,7 +20,6 @@ export const DEFAULT_API_KEY_ENV: Record<string, string> = {
   pi: "ANTHROPIC_API_KEY",
 };
 
-// The daemon redacts stored API keys to this sentinel in profile payloads;
 export const API_KEY_CONFIGURED = "[configured]";
 
 export type RuntimeProfileFields = RuntimeProfile["fields"];
@@ -154,9 +153,6 @@ export function modelProviderModels(provider: ModelProvider) {
   return Array.from(new Set([...(provider.catalog?.manual ?? []), ...(provider.catalog?.refreshed ?? [])])).sort();
 }
 
-// defaultProvider returns the first selectable (non-hidden) plugin id, so that
-// creating a new profile never defaults to a hidden provider like the fake
-// harness. Falls back to the first plugin or "codex" when none qualify.
 export function defaultProvider(plugins: RuntimePlugin[]): string {
   const first = plugins.find((plugin) => !HIDDEN_PROVIDER_IDS.has(plugin.id));
   return first?.id ?? plugins[0]?.id ?? "codex";

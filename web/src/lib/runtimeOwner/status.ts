@@ -10,7 +10,6 @@ export function statusWord(status: string) {
   return status[0]!.toUpperCase() + status.slice(1);
 }
 
-/** The status word for an active continuation, e.g. "Running"; undefined otherwise. */
 export function activeStatusWord(status: string | undefined) {
   return isActiveStatus(status) ? statusWord(status) : undefined;
 }

@@ -98,7 +98,6 @@ function ChildHistoryWindow({ history, renderItems }: Props) {
           });
         } else {
           if (delta.entries.length) setUnseen(true);
-          // Keep the user's page intact. Returning to latest performs a fresh read.
           setPage((old) => old ? { ...old, cursor: delta.cursor, has_newer: delta.has_newer } : old);
         }
         setError("");

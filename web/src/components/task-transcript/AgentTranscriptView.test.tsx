@@ -221,8 +221,6 @@ describe("AgentTranscriptView history window (#202)", () => {
       const rendered = screen.getAllByTestId("transcript-event-row");
       expect(rendered.length).toBeLessThan(500);
       expect(rendered.length).toBeGreaterThan(0);
-      // Rows outside the window are not in the DOM while the loaded history
-      // stays available in state.
       expect(screen.queryByText("event-250")).not.toBeInTheDocument();
     } finally {
       delete (HTMLElement.prototype as unknown as { clientHeight?: number }).clientHeight;

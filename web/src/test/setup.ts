@@ -38,7 +38,6 @@ if (typeof globalThis.matchMedia === "undefined") {
   Object.defineProperty(window, "matchMedia", { value: matchMedia, configurable: true, writable: true });
 }
 
-// Unmount React trees between tests so the DOM does not leak state.
 afterEach(() => {
   cleanup();
 });

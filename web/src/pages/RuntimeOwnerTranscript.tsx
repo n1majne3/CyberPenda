@@ -242,8 +242,6 @@ export function SubagentBlockRow({ entry }: { entry: TaskTranscriptEntry }) {
   const [open, setOpen] = useState(false);
   const history = typeof entry.details?.history === "string" ? entry.details.history : "";
   const items = Array.isArray(entry.details?.items) ? (entry.details?.items as TaskTranscriptEntry[]) : [];
-  // The child's items render with the same row machinery as the main thread:
-  // tool calls pair with their results and collapse like every other tool row.
   const rows = buildTranscriptRows(items);
   return (
     <details data-testid="transcript-subagent-row" className="group" onToggle={(event) => setOpen(event.currentTarget.open)}>

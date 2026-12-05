@@ -82,7 +82,6 @@ describe("api client auth", () => {
     vi.stubGlobal("fetch",fetchMock);
     await expect(apiGet("/api/v2/projects/p/fgs")).rejects.toThrow("original denial");
     expect(fetchMock).toHaveBeenCalledTimes(2);
-    // The daemon rejected the stored token, so the sign-in form starts empty.
     expect(window.sessionStorage.getItem("pentest.authToken")).toBeNull();
   });
   it("opens a direct Blackboard link and replaces a stale tab token with the browser session", async () => {

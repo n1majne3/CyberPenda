@@ -17,7 +17,6 @@ interface AgentTranscriptViewProps {
   items: TimelineItem[];
   profileName?: string;
   isLive?: boolean;
-  /** Forwarded scroll container so the page can shift the reading position. */
   scrollRef?: RefObject<HTMLDivElement | null>;
   onAtTailChange?: (atTail: boolean) => void;
   onSortDirectionChange?: (direction: TranscriptSortDirection) => void;
@@ -41,14 +40,12 @@ export function AgentTranscriptView({ owner, items, profileName, isLive = false,
   const [sortDirection, setSortDirection] = useState<TranscriptSortDirection>("newest_first");
   const [filterOpen, setFilterOpen] = useState(false);
   const [scrollContainer, setScrollContainer] = useState<HTMLDivElement | null>(null);
-  // measures it so the rows always cover the viewport (#blank band).
   const [rowsElement, setRowsElement] = useState<HTMLDivElement | null>(null);
   const eventRefs = useRef<Map<number, HTMLDivElement>>(new Map());
   const filterRef = useRef<HTMLDivElement>(null);
   const atTailRef = useRef(true);
   const sortRef = useRef<TranscriptSortDirection>("newest_first");
   const onAtTailChangeRef = useRef(onAtTailChange);
-  // Mirror the latest callback so effect closures never capture a stale one.
   useEffect(() => {
     onAtTailChangeRef.current = onAtTailChange;
   });
@@ -65,7 +62,6 @@ export function AgentTranscriptView({ owner, items, profileName, isLive = false,
     [filteredItems, sortDirection],
   );
 
-  // state so the scroll listener attaches once the container mounts.
   const displayWindow = useVirtualWindow({
     itemCount: displayItems.length,
     viewport: scrollContainer,
@@ -80,10 +76,6 @@ export function AgentTranscriptView({ owner, items, profileName, isLive = false,
     ? displayItems.slice(displayWindow.startIndex, displayWindow.endIndex)
     : displayItems;
 
-  // The live tail is the newest end of the list: the top in the default
-  // newest-first sort, the bottom in chronological sort. Report whether the
-  // operator is there so the page can preserve the reading position on live
-  // deltas instead of forcing scroll.
   const computeAtTail = useCallback((): boolean => {
     if (!scrollContainer) return true;
     if (sortRef.current === "newest_first") {
@@ -106,8 +98,6 @@ export function AgentTranscriptView({ owner, items, profileName, isLive = false,
     return () => scrollContainer.removeEventListener("scroll", update);
   }, [computeAtTail, scrollContainer]);
 
-  // Content changes can move the tail (appended rows at the tail end), so
-  // recompute the reported state whenever the displayed list changes.
   useEffect(() => {
     const tail = computeAtTail();
     if (tail !== atTailRef.current) {
@@ -116,7 +106,6 @@ export function AgentTranscriptView({ owner, items, profileName, isLive = false,
     }
   }, [computeAtTail, displayItems.length]);
 
-  // Forward the internal scroll container to the page for anchor shifts.
   useEffect(() => {
     if (scrollRef) {
       scrollRef.current = scrollContainer;
@@ -164,8 +153,6 @@ export function AgentTranscriptView({ owner, items, profileName, isLive = false,
       });
       return;
     }
-    // The target row is outside the rendered window: jump to its estimated
-    // position so the virtualized window follows.
     const index = displayItems.findIndex((item) => item.seq === seq);
     if (scrollContainer && index >= 0) {
       scrollContainer.scrollTo({

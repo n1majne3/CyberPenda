@@ -209,11 +209,6 @@ export function RuntimeProfilesPage() {
     setError(null);
     setSavedNotice(false);
     try {
-      // Authoritative conflict rejection lives in daemon Runtime Profile
-      // validation. A 400 leaves the draft (including Custom Args) intact.
-      // The Custom Config File is owned by the config editor's import flow,
-      // not this form; carry the stored overlay through so a form save never
-      // wipes it.
       await apiPatch(`/api/runtime-profiles/${encodeURIComponent(selected.id)}`, {
         name: draft.name,
         provider: draft.provider,
@@ -227,8 +222,6 @@ export function RuntimeProfilesPage() {
       showSavedNotice();
     } catch (e) {
       const error = e as { message?: string; status?: number };
-      // The daemon answers a provider switch that would drop a non-empty
-      // Custom Config File with 409; ask the operator once and retry.
       if (!confirmProviderSwitch && error.status === 409) {
         setConfirmSwitchProviderId(selected.id);
         return;

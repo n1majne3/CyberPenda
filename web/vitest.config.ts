@@ -15,7 +15,6 @@ export default defineConfig({
     setupFiles: ["./src/test/setup.ts"],
     exclude: ["**/node_modules/**", "**/dist/**", "**/e2e/**"],
     css: {
-      // Process Tailwind/CSS so component styles are applied in jsdom.
       include: ["**/*.css"],
     },
   },

@@ -1,4 +1,3 @@
-// Generated from an accepted FGS Blackboard run (VulnCastle lab). All credentials redacted.
 import type { FGSGraph, FGSStatus, FGSReport, FGSNode } from "./fgsTypes";
 
 export const fgsGraph: FGSGraph = {

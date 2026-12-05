@@ -25,11 +25,8 @@ export function useVirtualWindow(options: {
   itemCount: number;
   viewport: HTMLElement | null;
   estimateHeight: number;
-  /** Keep the rendered window on the final items while the view follows its live tail. */
   anchorEnd?: boolean;
-  /** Element wrapping exactly the rendered rows, measured to keep offsets exact. */
   windowElement?: HTMLElement | null;
-  /** Stable per-row identity; must match the rows' data-vw-key attribute. */
   rowKey?: (index: number) => string;
 }): VirtualWindow {
   const { itemCount, viewport, estimateHeight, anchorEnd = false, windowElement, rowKey } = options;
@@ -67,8 +64,6 @@ export function useVirtualWindow(options: {
     return () => viewport.removeEventListener("scroll", handleScroll);
   }, [viewport]);
 
-  // Row heights also change without a scroll event whenever a rendered row
-  // expands or collapses, so the measurement pass below re-runs then too.
   useEffect(() => {
     if (!windowElement || typeof ResizeObserver === "undefined") return;
     const observer = new ResizeObserver(() => setContentVersion((version) => version + 1));
@@ -154,9 +149,6 @@ export function useVirtualWindow(options: {
       }
     }
 
-    // 4) Coverage: extend the window end, monotonically, until the rendered
-    // rows reach the content-box bottom of the viewport. Rows can never cover
-    // the container's bottom padding, so the target is not the padding edge.
     if (!anchorTail && endIndex < itemCount) {
       const paddingBottom = parseFloat(getComputedStyle(viewport).paddingBottom) || 0;
       const viewportBottom = viewport.scrollTop + viewport.clientHeight - paddingBottom;

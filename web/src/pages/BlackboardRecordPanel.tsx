@@ -14,7 +14,6 @@ export function RecordPanel({ projectId, recordKey }: { projectId: string; recor
   const [historyLoading, setHistoryLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [historyError, setHistoryError] = useState<string | null>(null);
-  // Bumped on unmount so in-flight history for a previous mount cannot apply.
   const mountedGenRef = useRef(0);
 
   useEffect(() => {
@@ -33,7 +32,6 @@ export function RecordPanel({ projectId, recordKey }: { projectId: string; recor
           revision = snapshot.revision;
         } catch (e) {
           if (cancelled || gen !== mountedGenRef.current) return;
-          // Surface snapshot failure as degraded state; do not swallow silently.
           snapErr = formatBlackboardV2Error(e);
         }
 
@@ -49,7 +47,6 @@ export function RecordPanel({ projectId, recordKey }: { projectId: string; recor
     })();
     return () => {
       cancelled = true;
-      // Invalidate any in-flight history tied to this mount.
       mountedGenRef.current += 1;
     };
   }, [projectId, recordKey]);

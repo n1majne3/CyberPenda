@@ -47,7 +47,6 @@ export function ModelProvidersPage() {
   const canSubmit = canSubmitModelProvider(form, creating);
   const endpointErrors = endpointValidationErrors(form);
 
-  // comparing against a stored previous value, which avoids a setState-in-effect.
   const formSelectionKey = selected && !creating
     ? `${selected.id}:${selected.updated_at ?? ""}:${selectedBinding?.updated_at ?? ""}`
     : "";
@@ -77,9 +76,6 @@ export function ModelProvidersPage() {
       const loaded = data.providers ?? [];
       setBindings(credentialData.bindings ?? []);
       setProviders(loaded);
-      // Deep links (e.g. from the credential library) preselect a provider via
-      // ?selected=<id>; it only wins when nothing is selected yet and the id
-      // matches a loaded provider.
       const requestedId = searchParams.get("selected") ?? "";
       setSelectedId((current) => {
         if (current && loaded.some((p) => p.id === current)) return current;
@@ -99,12 +95,10 @@ export function ModelProvidersPage() {
       const status = await apiGet<{ refreshed_at?: string }>("/api/model-capability-cache");
       setCacheRefreshedAt(status.refreshed_at ?? "");
     } catch {
-      // Cache status is advisory; the form still works without it.
+      void 0
     }
   }, []);
 
-  // Initial load. Both async loaders dispatch state updates only after an await;
-  // the rule cannot prove that for this canonical fetch-on-mount pattern.
   useEffect(() => {
     /* eslint-disable react-hooks/set-state-in-effect */
     void load();
@@ -131,9 +125,6 @@ export function ModelProvidersPage() {
     setSavedNotice(false);
   }
 
-  // Compute the candidate model list inline. It's a cheap derivation and the
-  // React Compiler cannot preserve a useMemo over the selected provider (which
-  // may be mutated later), so manual memoization would be skipped anyway.
   const baseModels = selected ? catalogModels(selected) : [];
   const manualModels = splitLines(form.manual_models);
   const extraModels = form.default_model ? [form.default_model] : [];
@@ -264,8 +255,6 @@ export function ModelProvidersPage() {
     } catch (e) {
       const err = e as ApiError;
       if (err.status === 409) {
-        // The daemon blocks deletion while runtime profiles reference the
-        // provider; offer an explicit detach delete with the profile names.
         const body = err.body as { profiles?: string[] } | undefined;
         setConfirmDetach({ provider, profiles: body?.profiles ?? [] });
         return;
@@ -450,8 +439,6 @@ async function saveCredentialSource(provider: ModelProvider, form: Form) {
   if (!value || value === "[configured]") return;
   await apiPut("/api/credential-bindings", {
     credential_ref: provider.api_key_env,
-    // destination_env equals the generated env var name so the binding
-    // projects under the provider key the runtime expects.
     source: { kind: "literal", value, destination_env: provider.api_key_env },
   });
 }

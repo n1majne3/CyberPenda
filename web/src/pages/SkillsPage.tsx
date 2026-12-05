@@ -96,9 +96,6 @@ export function SkillsPage() {
         setError((e as Error).message);
       }
     })();
-    // Reload skills when the selected profile changes. loadSkills is a component
-    // closure that also reads profileId, so listing it would force a refetch on
-    // every render; profileId alone is the intended trigger.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [profileId]);
 
@@ -388,7 +385,6 @@ export function SkillsPage() {
             setConfirmDisableAllTarget={setConfirmDisableAllTarget}
           />
 
-
         </div>
       </details>
       <SkillsLibraryToolbar skillsCount={skills.length} enabledCount={enabledCount} optedOutCount={optedOutCount}
@@ -477,7 +473,6 @@ export function SkillsPage() {
     </SettingsPageShell>
   );
 }
-
 
 function parseExtraFiles(value: string): Record<string, string> {
   const trimmed = value.trim();

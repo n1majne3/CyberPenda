@@ -6,9 +6,6 @@ import {
 } from "@/lib/api";
 import { activeStatusWord, isActiveStatus, sessionContinuationStatus } from "@/lib/runtimeOwner/status";
 
-// Direction A status dots keep the visible state text aligned with the
-// accessible Runtime Activity label. Durable failures remain distinct from an
-// offline Runtime so operators never mistake failure for a normal stop.
 export function runtimeActivityState(activity?: RuntimeActivity, failed = false) {
   if (failed) return { label: "Runtime failure", text: "Failed", dot: "bg-destructive", busy: false };
   if (activity?.liveness === "live" && activity.turn_activity === "busy") {
@@ -23,12 +20,6 @@ export function runtimeActivityState(activity?: RuntimeActivity, failed = false)
   return { label: "Runtime activity unavailable", text: "Stopped", dot: "bg-muted-foreground/40", busy: false };
 }
 
-// Sidebar rows are durable-first (#268): while the owner's continuation is
-// active, the visible word and row label are the durable status (from the
-// shared runtimeOwner status vocabulary, so they cannot drift from the detail
-// header's primary badge) instead of contradicting it with turn activity. The
-// dot always encodes the Runtime Activity Indicator, and owners without an
-// active continuation keep the activity wording above.
 export function durableFirstRowState(activityState: ReturnType<typeof runtimeActivityState>, durableStatus: string | undefined) {
   const word = activeStatusWord(durableStatus);
   return word ? { ...activityState, label: word, text: word } : activityState;
@@ -62,8 +53,6 @@ export function taskActivity(task: Task) {
   return activityTime(task.updated_at, task.created_at);
 }
 
-// The navigation projection (#193) carries last_activity_at precomputed by the
-// daemon (max of Project and Task activity), so ordering is a single read.
 export function navigationActivity(summary: WorkspaceProjectSummary) {
   return activityTime(summary.last_activity_at, summary.updated_at, summary.created_at);
 }
@@ -121,6 +110,6 @@ export function writeDisclosure(key: string, value: boolean) {
   try {
     window.sessionStorage.setItem(key, String(value));
   } catch {
-    // Storage is a convenience; navigation remains usable when it is blocked.
+    void 0
   }
 }

@@ -5,10 +5,6 @@ type RuntimeProfileFields = RuntimeProfile["fields"];
 export const REASONING_EFFORT_VALUES = ["low", "medium", "high", "xhigh", "max"] as const;
 export type ReasoningEffortValue = (typeof REASONING_EFFORT_VALUES)[number];
 
-/**
- * Display value for a stored or inherited Reasoning Effort.
- * Missing storage shows high without rewriting storage until the user saves.
- */
 export function displayReasoningEffort(stored?: string | null): ReasoningEffortValue {
   const trimmed = stored?.trim() ?? "";
   if ((REASONING_EFFORT_VALUES as readonly string[]).includes(trimmed)) {
@@ -36,11 +32,6 @@ export type RuntimeProfileFormInput = {
   default_runner: string;
   sandbox_image: string;
   credential_refs: string;
-  /**
-   * Codex-only in-turn multi-agent tools state. "inherit" stores nothing so
-   * Codex's own feature default applies; "on" and "off" store the explicit
-   * choice.
-   */
   codex_multi_agent_state: "inherit" | "on" | "off";
   codex_multi_agent_max_threads: string;
   codex_multi_agent_max_depth: string;
@@ -174,7 +165,6 @@ export function buildProfileFields(form: RuntimeProfileFormInput, plugins: Runti
   if (modelProviderID) fields.model_provider_id = modelProviderID;
   if (modelProviderProtocol) fields.model_provider_protocol = modelProviderProtocol;
   if (modelOverride) fields.model_override = modelOverride;
-  // Form control always holds one of the five values; persist that explicit choice.
   fields.reasoning_effort = displayReasoningEffort(form.reasoning_effort);
   if (customArgs.length > 0) fields.custom_args = customArgs;
   if (Object.keys(env).length > 0) fields.env = env;
@@ -184,9 +174,6 @@ export function buildProfileFields(form: RuntimeProfileFormInput, plugins: Runti
   if (sandboxImage) fields.sandbox_image = sandboxImage;
   const credentialRefs = splitLines(form.credential_refs);
   if (credentialRefs.length > 0) fields.credential_refs = credentialRefs;
-  // The multi-agent control stores only an explicit choice. "inherit" (or any
-  // unknown state) stores nothing so Config Projection writes no multi-agent
-  // keys and Codex's own feature default applies.
   const multiAgentState = form.codex_multi_agent_state;
   if (form.provider === "codex" && (multiAgentState === "on" || multiAgentState === "off")) {
     const multiAgent: NonNullable<RuntimeProfileFields["codex_multi_agent"]> = {
@@ -261,7 +248,7 @@ function parseEnv(value: string): Record<string, string> {
         );
       }
     } catch {
-      // Fall through to line-based parsing.
+      void 0
     }
   }
 

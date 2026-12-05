@@ -50,8 +50,6 @@ async function routeProfileConfigImport(page: Page) {
     if (path === "/api/runtime-profiles") {
       body = JSON.stringify({ profiles: [imported ? importedProfile : claudeProfile] });
     } else if (path === `/api/runtime-profiles/${claudeProfile.id}/projected-config`) {
-      // Once imported, the editor seed re-opens on the merged file: the
-      // structured projection plus the Custom Config File remainder.
       body = JSON.stringify({
         provider: "claude_code",
         format: "json",

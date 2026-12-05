@@ -1,13 +1,9 @@
 import type { BlackboardMode, BlackboardConclusionView } from "./runtimeTypes";
 import type { Scope, ProjectKind } from "./api";
 
-/** Current Runtime health, independent of durable Task lifecycle. */
 export interface RuntimeActivity {
-  /** live | offline | orphaned | unknown */
   liveness: string;
-  /** busy | idle while live */
   turn_activity?: string;
-  /** Explains unknown without inventing failure */
   warning?: string;
 }
 
@@ -35,7 +31,6 @@ export interface Task {
   blackboard_conclusion?: BlackboardConclusionView;
   scope_snapshot: Scope;
   runtime_controls?: RuntimeControls;
-  /** Current process/session health — not Task status. */
   runtime_activity?: RuntimeActivity;
   active_continuation?: TaskContinuation;
   latest_continuation?: TaskContinuation;
@@ -69,7 +64,6 @@ export interface RuntimeControls {
   native_steer_error?: string;
   native_steer_reason?: string;
   resume_available: boolean;
-  /** True only when Runtime Activity is live and idle. */
   finish_available?: boolean;
   queue_steer_available: boolean;
   interrupt_steer_available: boolean;
@@ -77,12 +71,7 @@ export interface RuntimeControls {
   native_session_captured: boolean;
   same_runtime_provider_only: boolean;
   runtime_provider?: string;
-  /**
-   * Fixed-at-launch Pi projected Model Provider IDs (ADR 0015).
-   * Missing/empty → fail closed for native cross-provider (restart path).
-   */
   projected_model_provider_ids?: string[];
-  /** Preceding Runtime Turn Selection retained for the conversation composer. */
   turn_selection?: RuntimeTurnSelection;
   provider_permissions?: ProviderPermissionRequest[];
   recovery_state?: string;
@@ -127,7 +116,6 @@ export interface RuntimeConfigurationSummary {
 }
 
 export interface TaskTranscriptEntry {
-  /** Stable position inside independently paged child history. */
   position?: number;
   id: string;
   seq: number;
@@ -142,25 +130,19 @@ export interface TaskTranscriptEntry {
   status?: string;
   incremental?: boolean;
   created_at: string;
-  /** True when this row is a bounded preview of an oversized entry. */
   truncated?: boolean;
-  /** Owner-authorized reference to the complete retained entry. */
   detail?: string;
 }
 
 export interface TaskTranscript {
-  /** Source-window boundary for backward paging, independent of block updates. */
   before?: number;
   task_id: string;
   entries: TaskTranscriptEntry[];
-  /** Maximum entry Seq; the client sends it back as ?after= for the next poll. */
   cursor?: number;
-  /** True when older entries are reachable through ?before= paging. */
   has_older?: boolean;
 }
 
 export interface TaskTimelineItem {
-  /** Stable item identity. Several items can share one source Event Seq. */
   id?: string;
   seq: number;
   type: "tool_use" | "tool_result" | "reasoning" | "text" | "error" | "lifecycle" | "steering" | "harness" | "subagent_activity";
@@ -171,17 +153,13 @@ export interface TaskTimelineItem {
   status?: string;
   incremental?: boolean;
   created_at?: string;
-  /** True when this item is a bounded preview of an oversized item. */
   truncated?: boolean;
-  /** Owner-authorized reference to the complete retained item. */
   detail?: string;
 }
 
 export interface TaskTimeline {
   task_id: string;
   items: TaskTimelineItem[];
-  /** Maximum item Seq; the client sends it back as ?after= for the next poll. */
   cursor?: number;
-  /** True when older items are reachable through ?before= paging. */
   has_older?: boolean;
 }

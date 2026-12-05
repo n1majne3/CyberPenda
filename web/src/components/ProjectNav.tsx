@@ -6,10 +6,6 @@ import { cn } from "@/lib/utils";
 
 type NavItem = { to: string; label: string; end?: boolean; count?: number };
 
-/**
- * Project navigation order from the operator IA (read contract §19.1):
- * Overview → Tasks → Blackboard → Assets → Findings|Solution → Evidence → Report? → Scope.
- */
 export function ProjectNav() {
   const { projectId } = useParams<{ projectId: string }>();
   const [fgs, setFGS] = useState(false);
@@ -31,7 +27,6 @@ export function ProjectNav() {
       try {
         const [project, dashboard, attention] = await Promise.all([
           apiGet<Project>(`/api/projects/${projectId}`),
-          // Counts are advisory chrome; a dashboard failure must not break nav.
           apiGet<{ counts?: { tasks?: number; findings?: number; evidence?: number; assets?: number } }>(
             `/api/projects/${projectId}/dashboard`,
           ).catch(() => ({ counts: {} as { tasks?: number; findings?: number; evidence?: number; assets?: number } })),
