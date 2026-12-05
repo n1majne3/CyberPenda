@@ -36,14 +36,20 @@ list_tests() {
   fi
 }
 
-mapfile -t tests < <(list_tests | grep '^Test' | LC_ALL=C sort)
+tests=()
+while IFS= read -r line; do
+  tests+=("$line")
+done < <(list_tests | grep '^Test' | LC_ALL=C sort)
 if [ "${#tests[@]}" -eq 0 ]; then
   echo "no Test* names listed for ./internal/daemon" >&2
   exit 1
 fi
 
 # Deterministic LPT packing: every shard computes the same assignment.
-mapfile -t selected < <(
+selected=()
+while IFS= read -r line; do
+  selected+=("$line")
+done < <(
   printf '%s\n' "${tests[@]}" | awk -v times="$times_file" -v def="$default_weight" \
     -v n="$shard_count" -v want="$shard_index" '
     BEGIN {
