@@ -37,7 +37,6 @@ function attachRows(wrapper: HTMLElement, viewport: HTMLElement, offsets: number
       configurable: true,
     });
     wrapper.appendChild(row);
-    // Handle for tests to grow a row's measured height like real layout.
     (row as unknown as { vwHeight: (heightPx: number) => void }).vwHeight = (heightPx: number) => {
       height = heightPx;
     };
@@ -70,9 +69,6 @@ describe("useVirtualWindow", () => {
     const { result } = renderHook(() =>
       useVirtualWindow({ itemCount: 100, viewport, estimateHeight: 72 }),
     );
-    // A long final transcript entry is far taller than the 72px estimate, so
-    // the real bottom scrollTop exceeds the estimated total height
-    // (100*72=7200). The window must not detach from the tail.
     act(() => scrollViewportTo(viewport, 10328));
     const window = result.current;
     expect(window.startIndex).toBeLessThan(100);
@@ -110,7 +106,6 @@ describe("useVirtualWindow", () => {
     );
     act(() => scrollViewportTo(viewport, 1200));
 
-    // offsets[42] = 42 * 24 measured, not the 42 * 72 estimate grid.
     expect(result.current.startIndex).toBe(42);
     expect(result.current.spacerBefore).toBe(42 * 24);
     expect(result.current.spacerAfter).toBe((100 - result.current.endIndex) * 24);
@@ -134,15 +129,12 @@ describe("useVirtualWindow", () => {
     act(() => scrollViewportTo(viewport, 3672));
     expect(viewport.scrollTop).toBe(3672);
 
-    // Row 45 sits above the viewport top (row 51 at scrollTop 3672). It grows
-    // by 128px, so every row at or below it shifts down 128px in real layout.
     (rowsWrapper.children[45] as HTMLElement & { vwHeight: (h: number) => void }).vwHeight(200);
     for (let i = 45; i < 100; i += 1) {
       offsets[i] += 128;
     }
     act(() => scrollViewportTo(viewport, 3680));
 
-    // The reading position is held: the container follows the +128px shift.
     expect(viewport.scrollTop).toBe(3680 + 128);
     expect(result.current.startIndex).toBeGreaterThan(0);
   });
@@ -175,9 +167,6 @@ describe("useVirtualWindow", () => {
     expect(result.current.endIndex).toBe(100);
   });
 
-  // A tall row near the window end makes the measured coverage flip between
-  // "uncovered without it" and "over-covered with it". The extension must
-  // converge instead of ping-ponging between the two states (React #185).
   it("does not oscillate when covering the viewport repeatedly swallows a tall row", () => {
     const viewport = fakeViewport(700);
     const rowsWrapper = document.createElement("div");

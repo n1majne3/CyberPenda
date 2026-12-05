@@ -79,11 +79,6 @@
       "count": 2
     }
   },
-  "src/components/task-transcript/AgentTranscriptView.tsx": {
-    "local/no-comments": {
-      "count": 13
-    }
-  },
   "src/components/task-transcript/SubagentHistory.tsx": {
     "local/no-comments": {
       "count": 1
@@ -102,11 +97,6 @@
   "src/components/useRuntimeLaunchControls.ts": {
     "local/no-comments": {
       "count": 7
-    }
-  },
-  "src/components/workspaceSidebarActivity.ts": {
-    "local/no-comments": {
-      "count": 12
     }
   },
   "src/components/workspaceSidebarStyles.ts": {
@@ -187,11 +177,6 @@
   "src/lib/useDocumentVisibility.ts": {
     "local/no-comments": {
       "count": 1
-    }
-  },
-  "src/lib/virtualWindow.test.ts": {
-    "local/no-comments": {
-      "count": 11
     }
   },
   "src/lib/virtualWindow.ts": {

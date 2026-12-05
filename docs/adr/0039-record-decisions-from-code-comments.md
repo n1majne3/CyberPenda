@@ -167,6 +167,25 @@ Exit code 0 is pass, 1 is a verification failure, and 2 is a git, read, or parse
 - Mixed-height transcript smoke lives in the browser fixture. The covering/over-covering ping-pong (React error #185) is guarded in `virtualWindow.test.ts` with exact resonant geometry.
 - While rows above the viewport are measured, a fixed row may shift at most by the wheel step plus slack. Scrolling up must keep measuring and shifting instead of pinning on the same tail rows.
 
+### Agent transcript view
+
+- The page receives the scroll container so it can shift the reading position. The row wrapper is measured so rendered rows cover the viewport (#blank band, #202).
+- The latest at-tail callback is mirrored in a ref so effect closures never capture a stale one. The scroll listener attaches once the container mounts into state.
+- The live Timeline/Transcript tail is the newest end of the list: top for newest-first, bottom for chronological. The page preserves reading position on live deltas instead of forcing scroll, and recomputes that state when the displayed list changes.
+- A jump to a row outside the rendered window uses the estimated position so the virtualized window follows.
+
+### Workspace Sidebar activity labels
+
+- Direction A status dots keep the visible state text aligned with the accessible Runtime Activity label. Durable failures stay distinct from an offline Runtime (#268).
+- While an owner's continuation is active, the visible word and row label use durable status from the shared runtimeOwner vocabulary so they cannot drift from the detail header badge. The dot always encodes the Runtime Activity Indicator; owners without an active continuation keep the activity wording.
+- Navigation ordering reads `last_activity_at` from the projection (#193). Sidebar storage is a convenience; navigation remains usable when storage is blocked.
+
+### Virtual window unit fixtures
+
+- A long final transcript entry taller than the estimate must keep the window attached to the tail. Measured offsets replace the estimate grid for rows already observed.
+- Growing a row above the viewport shifts every later row; the container follows so the reading position is held.
+- A tall row near the window end that flips coverage between uncovered and over-covered must converge instead of ping-ponging (React error #185).
+
 ## Consequences
 
 - Code has no comments that record decisions. Read this ADR and the linked ADRs instead.
