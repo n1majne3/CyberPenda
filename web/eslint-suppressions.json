@@ -64,11 +64,6 @@
       "count": 9
     }
   },
-  "src/components/WorkspaceSidebar.tsx": {
-    "local/no-comments": {
-      "count": 20
-    }
-  },
   "src/components/WorkspaceSidebarRows.tsx": {
     "local/no-comments": {
       "count": 11
@@ -197,11 +192,6 @@
   "src/lib/runtimeTypes.ts": {
     "local/no-comments": {
       "count": 3
-    }
-  },
-  "src/lib/taskTypes.ts": {
-    "local/no-comments": {
-      "count": 19
     }
   },
   "src/lib/useDocumentVisibility.ts": {

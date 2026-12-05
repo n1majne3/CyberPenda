@@ -131,6 +131,21 @@ Exit code 0 is pass, 1 is a verification failure, and 2 is a git, read, or parse
 - Programmatic auto-follow is distinct from operator scrolling. An upward wheel or pointer input ends follow immediately, even inside the near-bottom threshold, so a live Transcript delta cannot repin. Enabling follow settles again after the end-anchored virtual window grows.
 - The conversation virtual window measures the row wrapper so rendered rows cover the viewport. It slices display rows whose keys match the DOM one-to-one (#202, ADR 0024).
 
+### Workspace Sidebar navigation client
+
+- An unchanged navigation refresh (`changed=false`) keeps the cached projection; the daemon did not reserialize it (#201).
+- A stale or deleted Session route still shows the remaining recent Sessions.
+- The current Project renders inlined Tasks from the navigation projection. Other Projects load their full Task list only when the operator expands them, so the Sidebar never requests every Project on mount or refresh. Collapsing keeps the cached list.
+- The first navigation and Sessions loads run even when the tab is already hidden. Later refreshes use one gated poll that suspends while the tab is hidden and backs off from 2s to 30s when no owner has a live busy runtime.
+- Changing the selected Task (or leaving a Task route) refetches navigation once with the new selection context (#201).
+- The search box filters Sessions and Projects by name before recent/current trimming, so a match is never cut by the cap.
+
+### Task and history type fields
+
+- `runtime_activity` is current process or session health, not durable Task status. Idle-capable UI requires live and idle together.
+- Fixed-at-launch Pi projected Model Provider IDs follow ADR 0015; missing or empty sets fail closed for native cross-provider selection on restart.
+- Independently paged child history uses a stable position. Oversized transcript or timeline rows are bounded previews with an owner-authorized detail reference. Clients poll with `?after=` from the maximum Seq and page older rows with `?before=` (ADR 0024, #202). Several timeline items may share one source Event Seq.
+
 ## Consequences
 
 - Code has no comments that record decisions. Read this ADR and the linked ADRs instead.

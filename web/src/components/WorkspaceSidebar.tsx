@@ -102,8 +102,6 @@ export function WorkspaceSidebar({ onNavigate }: WorkspaceSidebarProps) {
       const data = await apiGet<WorkspaceNavigation>(`/api/workspace/navigation${suffix}`);
       navigationRevisionRef.current = data.revision ?? undefined;
       if (data.changed === false) {
-        // Unchanged refresh: the daemon kept the cached revision, so the
-        // current projection is still current and was not reserialized.
         setProjectError(null);
       } else {
         setNavigation(data.projects ?? []);
@@ -126,7 +124,7 @@ export function WorkspaceSidebar({ onNavigate }: WorkspaceSidebarProps) {
           const current = await getSession(currentSessionId);
           if (current.lifecycle === "open") loaded.push(current);
         } catch {
-          // A stale/deleted route should not hide the remaining recent Sessions.
+          void 0
         }
       }
       setSessions(loaded);
@@ -138,10 +136,6 @@ export function WorkspaceSidebar({ onNavigate }: WorkspaceSidebarProps) {
     }
   }, [currentSessionId]);
 
-  // On-demand full Task list: called only when the operator expands a Project.
-  // The current Project renders its inlined Tasks from the navigation
-  // projection; other Projects fetch their complete list lazily so the Sidebar
-  // never sends one request per Project on mount or refresh.
   const loadTasks = useCallback(async (projectId: string, showLoading = true) => {
     setExpandedTasks((previous) => ({
       ...previous,
@@ -169,9 +163,6 @@ export function WorkspaceSidebar({ onNavigate }: WorkspaceSidebarProps) {
     }
   }, []);
 
-  // Eager initial loads: fill the sidebar on first mount even when the tab is
-  // already hidden. Navigation and sessions each load once; subsequent
-  // refreshes are driven by the gated poll below.
   useEffect(() => {
     void loadNavigation();
   }, [loadNavigation]);
@@ -186,18 +177,12 @@ export function WorkspaceSidebar({ onNavigate }: WorkspaceSidebarProps) {
     return () => window.removeEventListener(WORKSPACE_NAVIGATION_CHANGED_EVENT, refresh);
   }, [loadNavigation]);
 
-  // The navigation projection is keyed to the selected Task, so moving to a
-  // different Task (or leaving a Task route) refetches once with the new
-  // selection context instead of waiting for the next poll (#201).
   useEffect(() => {
     if (currentTaskIdRef.current === currentTaskId) return;
     currentTaskIdRef.current = currentTaskId;
     void loadNavigation(false);
   }, [currentTaskId, loadNavigation]);
 
-  // Single gated poll replacing the former fixed 2s intervals. It suspends
-  // entirely while the tab is hidden and backs off from 2s → 30s once no owner
-  // has a live busy runtime. `hasActive` lags by one tick, which is acceptable.
   useEffect(() => {
     if (!isVisible) return;
     const period = hasActive ? 2000 : 30000;
@@ -218,8 +203,6 @@ export function WorkspaceSidebar({ onNavigate }: WorkspaceSidebarProps) {
     [navigation],
   );
 
-  // The search box filters Sessions and Projects by name (case-insensitive)
-  // before the recent/current trimming so a match is never cut by the cap.
   const filteredSessions = useMemo(
     () =>
       normalizedQuery
@@ -245,8 +228,6 @@ export function WorkspaceSidebar({ onNavigate }: WorkspaceSidebarProps) {
     setProjectDisclosure((previous) => {
       const next = !(previous[projectId] ?? defaultOpen);
       writeDisclosure(projectDisclosureKey(projectId), next);
-      // Expanding a non-current Project loads its full Task list on demand;
-      // collapsing keeps the cached list for the next expansion.
       if (next && projectId !== currentProjectId) {
         void loadTasks(projectId);
       }
