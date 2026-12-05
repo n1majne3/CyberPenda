@@ -9,8 +9,6 @@ export type RuntimeLaunchControlsOptions = {
   defaultBlackboardMode?: BlackboardMode;
 };
 
-// The hook and its render surface intentionally live together so Task and
-// Session launch behavior cannot drift behind a component-only abstraction.
 export function useRuntimeLaunchControls({ projectId, defaultBlackboardMode = "disabled" }: RuntimeLaunchControlsOptions = {}) {
   const [plugins, setPlugins] = useState<RuntimePlugin[]>([]);
   const [modelProviders, setModelProviders] = useState<ModelProvider[]>([]);
@@ -33,7 +31,6 @@ export function useRuntimeLaunchControls({ projectId, defaultBlackboardMode = "d
   }
   const hostBrowserEnabled = hostBrowserChoice.projectId === projectId && hostBrowserChoice.enabled;
   const setHostBrowserEnabled = (enabled: boolean) => setHostBrowserChoice({ projectId, enabled });
-  // Container engine for sandbox launches: docker | podman (shown instead of bare "sandbox").
   const [containerCLI, setContainerCLI] = useState<"docker" | "podman">("docker");
   const [sandboxNetwork, setSandboxNetwork] = useState("");
   const [sandboxVPNTun, setSandboxVPNTun] = useState(false);
@@ -74,8 +71,6 @@ export function useRuntimeLaunchControls({ projectId, defaultBlackboardMode = "d
         setForm(state.form);
         setPresetId(state.presetId);
         setPresetOpen(state.presetOpen);
-        // Prefer the engine health reports as ready (daemon may rewrite
-        // container_cli when only Podman is installed).
         const cli = health?.runner?.container_cli?.toLowerCase();
         const kind = health?.runner?.engine_kind?.toLowerCase();
         if (cli === "podman" || kind === "podman") {
@@ -100,8 +95,6 @@ export function useRuntimeLaunchControls({ projectId, defaultBlackboardMode = "d
     [skillsPreview],
   );
   const launchRuntimePlugins = useMemo(() => launchRuntimes(plugins), [plugins]);
-  // Every launchable Runtime Profile stays visible; the current Runtime
-  // selection does not filter the list.
   const launchProfiles = useMemo(() => launchableProfiles(profiles), [profiles]);
   const selectedPlugin = useMemo(
     () => plugins.find((plugin) => plugin.id === form.runtime),

@@ -84,11 +84,6 @@
       "count": 1
     }
   },
-  "src/components/useRuntimeLaunchControls.ts": {
-    "local/no-comments": {
-      "count": 7
-    }
-  },
   "src/components/workspaceSidebarStyles.ts": {
     "local/no-comments": {
       "count": 1
@@ -139,11 +134,6 @@
       "count": 5
     }
   },
-  "src/lib/runtimeOwner/adapter.ts": {
-    "local/no-comments": {
-      "count": 7
-    }
-  },
   "src/lib/runtimeOwner/ids.ts": {
     "local/no-comments": {
       "count": 1
@@ -167,11 +157,6 @@
   "src/pages/BlackboardHealthPanel.tsx": {
     "local/no-comments": {
       "count": 1
-    }
-  },
-  "src/pages/BlackboardPage.test.tsx": {
-    "local/no-comments": {
-      "count": 7
     }
   },
   "src/pages/BlackboardRecordPanel.tsx": {

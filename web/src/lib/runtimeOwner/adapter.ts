@@ -20,12 +20,6 @@ import type {
   RuntimeWorkspaceLoad,
 } from "./types";
 
-/**
- * RuntimeOwnerAdapter is the behavioral seam of the Runtime Owner Workspace.
- * One adapter per owner kind owns the endpoints, payload shapes, and
- * lifecycle writes; the workspace renders and orchestrates, and the
- * conversation kernel decides which verb sequence one operator message takes.
- */
 export type RuntimeOwnerAdapter = {
   readonly kind: RuntimeOwnerKind;
   readonly base: string;
@@ -34,7 +28,6 @@ export type RuntimeOwnerAdapter = {
   loadOlderTimeline(before: number): Promise<TaskTimeline>;
   sendMessage(text: string, selection: ConversationSelection, attachments: File[]): Promise<RuntimeOwnerView>;
   steer(input: { text: string; selection: ConversationSelection; requestID: string; native: boolean; forceReplace?: boolean; attachments?: File[] }): Promise<unknown>;
-  /** Queues an accepted steering request for the harness to deliver in order. */
   queueSteer(text: string, selection: ConversationSelection, attachments: File[]): Promise<unknown>;
   stop(): Promise<unknown>;
   finish(): Promise<unknown>;
@@ -138,8 +131,6 @@ export function sessionRuntimeOwnerAdapter(base: string): RuntimeOwnerAdapter {
       ]);
       return {
         owner: sessionAsRuntimeOwner(session),
-        // Session timelines and transcripts are built by the same daemon pipeline
-        // as task ones, so the rendered shapes are identical.
         ...ownerHistory(timeline, transcript, current),
       };
     },
@@ -305,18 +296,14 @@ function sessionContinuationAsRuntimeOwner(continuation: NonNullable<Session["ac
   };
 }
 
-// ---- Test double ---------------------------------------------------------
-
 export type RecordedOwnerCall = { op: string } & Record<string, unknown>;
 
 export type RecordingOwnerAdapter = RuntimeOwnerAdapter & { __recorded: RecordedOwnerCall[] };
 
-/** recordedCalls returns the verb sequence a fake adapter has run. */
 export function recordedCalls(adapter: RuntimeOwnerAdapter): RecordedOwnerCall[] {
   return (adapter as RecordingOwnerAdapter).__recorded ?? [];
 }
 
-/** fakeRuntimeOwnerAdapter is the kernel's test surface: it records verbs. */
 export function fakeRuntimeOwnerAdapter(options: { kind: RuntimeOwnerKind }): RuntimeOwnerAdapter {
   const adapter: RecordingOwnerAdapter = {
     kind: options.kind,

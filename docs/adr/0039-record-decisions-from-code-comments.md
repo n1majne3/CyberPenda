@@ -233,6 +233,23 @@ Exit code 0 is pass, 1 is a verification failure, and 2 is a git, read, or parse
 - Authoritative conflict rejection lives in daemon Runtime Profile validation. A 400 leaves the draft, including Custom Args, intact. The Custom Config File is owned by the config editor import flow; a form save carries the stored overlay through so it is never wiped (ADR 0028).
 - A provider switch that would drop a non-empty Custom Config File returns 409; ask the operator once and retry.
 
+### Blackboard page fixtures
+
+- Work and knowledge lists stay in the main column with no fixed side rail. Wide tables scroll inside a containment wrapper instead of expanding the page.
+- Switching record keys while a detail or history request is in flight clears immediately so previous fields do not flash. A late response for the previous record must not overwrite the current entity view or appear under it.
+
+### Runtime launch controls
+
+- The launch hook and its render surface live together so Task and Session launch behavior cannot drift behind a component-only abstraction.
+- Sandbox launches show the container engine (`docker` | `podman`) instead of a bare "sandbox" label, preferring engines the health report marks ready when the daemon rewrites `container_cli`.
+- Every launchable Runtime Profile stays visible; the current Runtime selection does not filter the list.
+
+### Runtime Owner adapter seam
+
+- One adapter per owner kind owns endpoints, payload shapes, and lifecycle writes. The workspace renders and orchestrates; the conversation kernel decides verbs (ADR 0018).
+- Queuing an accepted steering request is the harness delivery path. Session timelines and transcripts use the same daemon pipeline as Tasks, so rendered shapes match.
+- The fake adapter records verbs for kernel tests via `recordedCalls`.
+
 ## Consequences
 
 - Code has no comments that record decisions. Read this ADR and the linked ADRs instead.
