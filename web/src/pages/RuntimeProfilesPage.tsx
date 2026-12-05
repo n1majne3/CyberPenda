@@ -141,7 +141,6 @@ export function RuntimeProfilesPage() {
 
   /* eslint-disable react-hooks/set-state-in-effect, react-hooks/exhaustive-deps */
   useEffect(() => {
-    // intentional synchronous derivation, not a cascading render.
     if (!selected) {
       setDraft(null);
       return;

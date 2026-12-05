@@ -279,11 +279,6 @@
       "count": 1
     }
   },
-  "src/pages/ProjectListPage.tsx": {
-    "local/no-comments": {
-      "count": 3
-    }
-  },
   "src/pages/ReportPage.tsx": {
     "local/no-comments": {
       "count": 1
@@ -311,15 +306,10 @@
   },
   "src/pages/RuntimeProfilesPage.tsx": {
     "local/no-comments": {
-      "count": 8
+      "count": 7
     }
   },
   "src/pages/SessionDetailPage.tsx": {
-    "local/no-comments": {
-      "count": 1
-    }
-  },
-  "src/pages/SessionHomePage.tsx": {
     "local/no-comments": {
       "count": 1
     }
@@ -337,11 +327,6 @@
   "src/pages/TaskDetailPage.test.tsx": {
     "local/no-comments": {
       "count": 2
-    }
-  },
-  "src/pages/TaskDetailPage.tsx": {
-    "local/no-comments": {
-      "count": 9
     }
   },
   "src/pages/TaskLaunchPage.test.tsx": {
