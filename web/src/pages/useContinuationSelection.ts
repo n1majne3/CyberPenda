@@ -20,8 +20,6 @@ export function useContinuationSelection({
   const [continuationReasoningEffort, setContinuationReasoningEffort] = useState("high");
   const [turnSelectionSeeded, setTurnSelectionSeeded] = useState(false);
 
-  // Seed the composer once from the preceding Runtime Turn Selection. Later
-  // submits retain the operator's choice instead of resetting.
   /* eslint-disable react-hooks/set-state-in-effect */
   useEffect(() => {
     if (turnSelectionSeeded || !owner) return;
@@ -52,14 +50,8 @@ export function useContinuationSelection({
   const selectedContinuationModelProvider =
     continuationModelProviders.find((provider) => provider.id === continuationModelProvider) ??
     modelProviders.find((provider) => provider.id === continuationModelProvider);
-  // Compute inline instead of useMemo: the compiler cannot preserve memoization
-  // over selectedContinuationModelProvider (it may be mutated later), and the
-  // derivation is a cheap filter.
   const continuationModelOptions = modelsForProvider(selectedContinuationModelProvider);
 
-  // Keep continuationModelOverride valid for the selected provider by adjusting
-  // state during render (not in an effect), comparing against the previous
-  // provider/option set so we only reset when the selection actually changes.
   const overrideKey = `${continuationModelProvider}:${continuationModelOptions.join(",")}`;
   const [lastOverrideKey, setLastOverrideKey] = useState("");
   if (lastOverrideKey !== overrideKey) {
@@ -75,7 +67,6 @@ export function useContinuationSelection({
     const providerID = continuationModelProvider.trim();
     const model = continuationModelOverride.trim();
     const effort = displayReasoningEffort(continuationReasoningEffort);
-    // Every Runtime Turn sends the complete resolved selection.
     const payload: {
       model_provider_id?: string;
       model?: string;

@@ -46,14 +46,7 @@ export function ProjectRow({
   onNavigate?: () => void;
 }) {
   const taskPanelId = `project-tasks-${project.id}`;
-  // The current Project renders its daemon-bounded inlined Tasks from the
-  // navigation projection as-is: busy Runtimes first, then the five ordinary
-  // recent Tasks, then the selected Task (#201). Other Projects show their
-  // on-demand full list, which is bounded by takeRecentWithCurrent for display.
   const visibleTasks = useOnDemandTasks ? takeRecentWithCurrent(onDemandTasks, currentTaskId, isTaskBusy, taskActivity) : tasks;
-  // Nested Task routes also match /projects/:id as a path prefix. When a Task
-  // is the primary selection, only the Task row keeps the active wash so the
-  // Project header and first Task do not merge into one box.
   const projectSelected = currentProject && !currentTaskId;
 
   return (
@@ -63,8 +56,6 @@ export function ProjectRow({
           id={`project-name-${project.id}`}
           to={`/projects/${encodeURIComponent(project.id)}`}
           aria-label={`Open ${project.name} project dashboard`}
-          // Pass false (not undefined): NavLink defaults missing aria-current to
-          // "page" whenever the path prefix matches, including nested Task routes.
           aria-current={projectSelected ? "page" : false}
           onClick={onNavigate}
           className={navItemClasses(projectSelected, "min-w-0 flex-1")}
@@ -234,8 +225,6 @@ export function SessionOverflowMenu({
         onClick={() => setOpen((previous) => !previous)}
         className={cn(
           "inline-flex size-8 items-center justify-center rounded-md border border-transparent text-muted-foreground transition-colors hover:border-sidebar-border hover:bg-sidebar-accent/70 hover:text-sidebar-accent-foreground",
-          // Mockup parity: the overflow action is hover-revealed, but stays
-          // visible while the menu is open or the button has keyboard focus.
           open ? "opacity-100" : "opacity-0 group-hover:opacity-100 focus-visible:opacity-100",
           sidebarFocusClass,
         )}

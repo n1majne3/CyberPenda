@@ -186,6 +186,24 @@ Exit code 0 is pass, 1 is a verification failure, and 2 is a git, read, or parse
 - Growing a row above the viewport shifts every later row; the container follows so the reading position is held.
 - A tall row near the window end that flips coverage between uncovered and over-covered must converge instead of ping-ponging (React error #185).
 
+### Workspace Sidebar rows
+
+- The current Project renders daemon-bounded inlined Tasks from the navigation projection as-is: busy Runtimes first, then five ordinary recent Tasks, then the selected Task (#201). Other Projects show the on-demand full list, bounded by `takeRecentWithCurrent` for display.
+- Nested Task routes also match `/projects/:id` as a path prefix. When a Task is the primary selection, only the Task row keeps the active wash so the Project header and first Task do not merge into one box. Pass `aria-current={false}` (not `undefined`): NavLink defaults a missing value to `"page"` on path-prefix matches, including nested Task routes.
+- The overflow action is hover-revealed, and stays visible while the menu is open or the button has keyboard focus.
+
+### Project dashboard page
+
+- Task-list failures degrade to an empty list so the rest of the dashboard stays up. Count badges stay on the shared ProjectNav chrome; the dashboard does not render a second nav.
+- Scope readiness is derived from the dashboard scope summary: one required item (at least one named in-scope asset, matching the backend `ready` definition) plus optional hardening items.
+- Durable Task state and live Runtime Activity map to operator-facing text for stat cards, activity feed, and Current work.
+
+### Continuation selection composer
+
+- Seed the composer once from the preceding Runtime Turn Selection. Later submits keep the operator's choice.
+- Candidate models are derived inline; manual `useMemo` over a later-mutated selected provider would be skipped by the React Compiler.
+- Keep `continuationModelOverride` valid for the selected provider by adjusting state during render (not in an effect), resetting only when the provider or option set actually changes. Every Runtime Turn sends the complete resolved selection.
+
 ## Consequences
 
 - Code has no comments that record decisions. Read this ADR and the linked ADRs instead.

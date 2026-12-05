@@ -37,9 +37,6 @@ export function ProjectDashboardPage() {
         const [d, p, t] = await Promise.all([
           apiGet<Dashboard>(`/api/projects/${projectId}/dashboard`),
           apiGet<Project>(`/api/projects/${projectId}`),
-          // The existing task-list endpoint (same one TasksPage polls) powers the
-          // stat breakdowns and the Recent activity feed. A failure here must not
-          // take down the whole dashboard, so degrade to an empty list.
           apiGet<{ tasks: Task[] }>(`/api/projects/${projectId}/tasks`).catch(() => ({ tasks: [] as Task[] })),
         ]);
         if (cancelled) return;
@@ -96,14 +93,9 @@ export function ProjectDashboardPage() {
   const scopeReady = dash.scope.ready;
   const projectKindLabel = project.kind === "ctf_challenge" ? "CTF Challenge Project" : "Pentest Project";
 
-  // Count badges on the section tabs come from the shared ProjectNav chrome,
-  // so the dashboard renders no second nav (keeps every tab on one plane).
   const isCTF = project.kind === "ctf_challenge";
   const usesSolution = isCTF && project.blackboard_protocol !== "fgs";
 
-  // Scope readiness checklist derived from the scope summary the dashboard
-  // already loads: one required item (at least one named in-scope asset — the
-  // backend's own `ready` definition) plus optional hardening items.
   const namedAssets =
     dash.scope.domains + dash.scope.ips + dash.scope.cidrs + dash.scope.urls + dash.scope.ports;
   const checklistItems: {
@@ -134,7 +126,6 @@ export function ProjectDashboardPage() {
   ];
   const completedCount = checklistItems.filter((item) => item.done).length;
 
-  // Task-derived breakdowns for the stat cards, activity feed, and Current work.
   const recentTasks = [...tasks]
     .sort((a, b) => Date.parse(b.updated_at) - Date.parse(a.updated_at))
     .slice(0, 4);
@@ -293,7 +284,6 @@ function statusDotClass(status: string): string {
   }
 }
 
-/** Maps durable Task state and live Runtime Activity to operator-facing text. */
 function activityStatusText(task: Task): string {
   const activity = task.runtime_activity;
   if (activity?.liveness === "live") {
