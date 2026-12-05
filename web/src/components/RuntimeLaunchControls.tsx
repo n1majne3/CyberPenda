@@ -70,7 +70,6 @@ export function RuntimeLaunchControls({
     compatibleProviderCount: compatibleProviders.length,
     hostBlocked,
   });
-  // UI value maps Docker/Podman (container engines) + Host; backend still uses runner=sandbox|host.
   const runnerSelectValue = form.runner === "host" ? "host" : containerCLI;
   const engineLabel = form.runner === "host" ? "host" : containerCLI;
   const runnerSummary = form.runner === "host"
@@ -212,8 +211,6 @@ export function RuntimeLaunchControls({
                     onChange={(event) => {
                       const next = event.target.value;
                       setSandboxNetwork(next);
-                      // host_proxy_only drops NET_ADMIN after the firewall is installed,
-                      // so it cannot host an in-container OpenVPN TUN client.
                       if (next === "host_proxy_only") setSandboxVPNTun(false);
                       setPreflight(null);
                     }}

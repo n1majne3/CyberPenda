@@ -310,6 +310,18 @@ Exit code 0 is pass, 1 is a verification failure, and 2 is a git, read, or parse
 
 - Reload skills when the selected profile changes. `loadSkills` is a component closure that also reads `profileId`, so listing it in the effect deps would force a refetch on every render; `profileId` alone is the intended trigger (the matching `eslint-disable-next-line react-hooks/exhaustive-deps` stays).
 
+### Runtime types projection
+
+- Codex-only in-turn multi-agent tools control: unset inherits the Codex default. Custom Config File is provider-bound raw overlay text, deep-merged at projection. Multi-agent tools projection state is `"inherit"` (projects no keys so Codex's own feature default applies), `"on"`, or `"off"` (project the explicit keys).
+
+### Blackboard report parsers
+
+- `report-markdown/v2` deliverable body uses a closed top-level shape; empty markdown is allowed by schema. `pentest-report/v2` and `ctf-solution/v2` are semantic projections that include Blackboard Keys.
+
+### Runtime launch controls
+
+- UI value maps Docker/Podman (container engines) plus Host; the backend still uses `runner=sandbox|host`. `host_proxy_only` drops `NET_ADMIN` after the firewall is installed, so it cannot host an in-container OpenVPN TUN client.
+
 ## Consequences
 
 - Code has no comments that record decisions. Read this ADR and the linked ADRs instead.
