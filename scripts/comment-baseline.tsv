@@ -264,6 +264,7 @@ internal/runner/blackboard_v2.go	10
 internal/runner/blackboard_v2_layout.go	11
 internal/runner/engine.go	16
 internal/runner/fgs.go	4
+internal/runner/fgs_instructions_test.go	4
 internal/runner/fgs_projection_test.go	2
 internal/runner/hostpath.go	12
 internal/runner/mcp.go	6

@@ -38,6 +38,7 @@ internal/execution/service_test.go	1
 internal/hostedcontroller/hosted_acceptance_e2e_test.go	1
 internal/hostedcontroller/hosted_real_codex_acceptance_test.go	2
 internal/hostedcontroller/hosted_real_pi_acceptance_test.go	2
+internal/hostedcontroller/no_progress_watchdog_test.go	5
 internal/hostedcontroller/pi_additional_models_e2e_test.go	1
 internal/hostedcontroller/runtime_recovery_test.go	5
 internal/hostedcontroller/transcript_stream_test.go	2
@@ -54,3 +55,4 @@ internal/runtime/runtime_docker_discovery_test.go	1
 internal/runtime/runtime_lifecycle_test.go	1
 internal/runtime/runtime_test.go	1
 internal/runtime/session_runtime_test.go	1
+scripts/async_sleep_ratchet_test.go	1
