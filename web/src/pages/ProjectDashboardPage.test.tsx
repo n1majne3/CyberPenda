@@ -230,7 +230,6 @@ describe("ProjectDashboardPage", () => {
       vi.fn(
         () =>
           new Promise<Response>(() => {
-            // Keep the request pending so the initial page state is observable.
           }),
       ),
     );
@@ -347,7 +346,6 @@ describe("ProjectDashboardPage", () => {
     await user.click(screen.getByRole("button", { name: /confirm conversion to CTF Challenge/i }));
     expect(await screen.findByText("CTF Challenge Project")).toBeInTheDocument();
     expect(screen.getByRole("status")).toHaveTextContent("Project Kind changed to CTF Challenge.");
-    // The report route does not exist for CTF projects, so the footer button hides.
     expect(screen.queryByRole("link", { name: /open report/i })).not.toBeInTheDocument();
   });
 

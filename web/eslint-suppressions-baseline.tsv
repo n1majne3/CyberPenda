@@ -21,17 +21,11 @@ src/lib/useDocumentVisibility.ts	1
 src/pages/BlackboardHealthPanel.tsx	1
 src/pages/EvidencePage.tsx	1
 src/pages/ModelProviderMigrationPanel.tsx	1
-src/pages/ProjectDashboardPage.test.tsx	2
 src/pages/ProjectListPage.test.tsx	1
 src/pages/ReportPage.tsx	1
-src/pages/RuntimeOwnerComposer.tsx	2
-src/pages/RuntimeOwnerHeader.tsx	2
-src/pages/RuntimeOwnerTranscript.tsx	2
 src/pages/RuntimeProfilesPage.test.tsx	1
 src/pages/SessionDetailPage.tsx	1
 src/pages/SolutionPage.tsx	1
-src/pages/TaskDetailPage.test.tsx	2
-src/pages/modelProviderForm.test.ts	2
 src/test/setup.ts	1
 vite.config.ts	1
 vitest.config.ts	1

@@ -127,8 +127,6 @@ export function RuntimeOwnerComposer({
   useEffect(() => {
     if (!attachments?.length && attachmentInputRef.current) attachmentInputRef.current.value = "";
   }, [attachments]);
-  // The runtime is offline but resumable when the only admitted send mode is
-  // resume: explain the state and its consequence instead of a bare badge.
   const runtimeOffline = sendMode === "resume";
   const turnPhase = conversationState.runtime.turn;
   const steeringPhase = conversationState.runtime.steering;

@@ -334,6 +334,24 @@ Exit code 0 is pass, 1 is a verification failure, and 2 is a git, read, or parse
 
 - Cap confirm-dialog height to the viewport and keep actions pinned so a long Task Goal cannot push Confirm/Cancel off-screen. Application-styled prompt dialog replaces native `window.prompt` for single-field input (e.g. rename): themed, focus-managed, Enter confirms, Escape cancels, and the input is pre-selected for immediate retyping.
 
+### Model provider form path splitting
+
+- A Z.ai-like coding path: Anthropic drops only the last segment, not the whole prefix. This is pure segment splitting, not version detection.
+
+### Task detail virtual window tests
+
+- The virtual window's measured coverage pass needs real row heights, so rows must not carry `content-visibility` size hints.
+
+### Runtime owner transcript / header / composer
+
+- Nested child transcript items use the same row machinery as the main thread: tool calls pair with their results and collapse like every other tool row.
+- Keep the confirm dialog title short; put the long Task Goal only in the body so the confirm actions stay on-screen.
+- When the runtime is offline but resumable and the only admitted send mode is resume, explain the state and its consequence instead of a bare badge.
+
+### Project dashboard tests
+
+- Keep the dashboard request pending so the initial page state is observable. The report route does not exist for CTF projects, so the footer button hides.
+
 ## Consequences
 
 - Code has no comments that record decisions. Read this ADR and the linked ADRs instead.

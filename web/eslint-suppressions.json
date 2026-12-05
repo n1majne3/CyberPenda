@@ -114,11 +114,6 @@
       "count": 1
     }
   },
-  "src/pages/ProjectDashboardPage.test.tsx": {
-    "local/no-comments": {
-      "count": 2
-    }
-  },
   "src/pages/ProjectListPage.test.tsx": {
     "local/no-comments": {
       "count": 1
@@ -127,21 +122,6 @@
   "src/pages/ReportPage.tsx": {
     "local/no-comments": {
       "count": 1
-    }
-  },
-  "src/pages/RuntimeOwnerComposer.tsx": {
-    "local/no-comments": {
-      "count": 2
-    }
-  },
-  "src/pages/RuntimeOwnerHeader.tsx": {
-    "local/no-comments": {
-      "count": 2
-    }
-  },
-  "src/pages/RuntimeOwnerTranscript.tsx": {
-    "local/no-comments": {
-      "count": 2
     }
   },
   "src/pages/RuntimeProfilesPage.test.tsx": {
@@ -157,16 +137,6 @@
   "src/pages/SolutionPage.tsx": {
     "local/no-comments": {
       "count": 1
-    }
-  },
-  "src/pages/TaskDetailPage.test.tsx": {
-    "local/no-comments": {
-      "count": 2
-    }
-  },
-  "src/pages/modelProviderForm.test.ts": {
-    "local/no-comments": {
-      "count": 2
     }
   },
   "src/test/setup.ts": {

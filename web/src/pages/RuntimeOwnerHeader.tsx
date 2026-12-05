@@ -254,8 +254,6 @@ export function RuntimeOwnerConfirmDialogs({
     <>
       <ConfirmDialog
         open={confirmAction === "stop"}
-        // Keep the dialog title short; put the long Task Goal only in the
-        // body so the confirm actions stay on-screen.
         title={owner ? `Stop ${owner.kind}?` : "Stop?"}
         description={
           owner
