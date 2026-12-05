@@ -1,4 +1,3 @@
-/** Operator-visible idempotency ids for owner writes. */
 
 export function newSteerRequestID() {
   if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {

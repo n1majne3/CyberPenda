@@ -14,10 +14,6 @@ export type ProjectPageShellProps = {
   hideChrome?: boolean;
 } & Omit<HTMLAttributes<HTMLDivElement>, "title">;
 
-/**
- * Shared project page shell so section tabs sit in the same place on every route:
- * sticky "All projects" + ProjectNav, then optional page header, then body.
- */
 export const ProjectPageShell = forwardRef<HTMLDivElement, ProjectPageShellProps>(
   (
     {

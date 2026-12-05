@@ -385,6 +385,26 @@ Exit code 0 is pass, 1 is a verification failure, and 2 is a git, read, or parse
 
 - The removed promote endpoint must never be called from Runtime Profiles tests. Keep Project List requests pending so the initial page state is observable. Migration panel uses a compact host-only label for a provider endpoint so the native select does not overflow on narrow widths. Blackboard Health prefers `subject_key`, then `related_keys`, so dangling subjects still surface surviving links. `useDocumentVisibility` returns false when `document.visibilityState === "hidden"` so polling consumers can suspend network traffic. Runtime-owner status words for an active continuation (e.g. `"Running"`) are undefined otherwise.
 
+### Runtime owner ids and API auth tests
+
+- Operator-visible idempotency ids for owner writes live in `runtimeOwner/ids`. When the daemon rejects the stored token, the sign-in form starts empty.
+
+### Demo fixture and sidebar styles
+
+- `fgsFixture` is generated from an accepted FGS Blackboard run (VulnCastle lab) with all credentials redacted. Dense sidebar rows keep a visible focus target without the outer black focus ring filling the row.
+
+### Theme context and transcript helpers
+
+- Theme context is split from ThemeProvider so the component file only exports components (Fast Refresh). Subagent history keeps the user's page intact; returning to latest performs a fresh read. Timeline utils keep the provider visible so operators can tell where the child ran.
+
+### Settings / project shell / logo / dialog / App tests
+
+- Settings detail panel has optional sticky header/footer and an independent scroll body for fill-height layouts. Project page shell keeps section tabs in the same place on every route: sticky "All projects" + ProjectNav, then optional page header, then body. Logo keeps a stable API (`className`/`bordered`/`spin`) while using the real CyberPenda panda asset. Confirm-dialog actions stay outside the scroll body so they remain clickable. App shell is off-canvas below `md` so main can use the full narrow viewport; desktop keeps `w-64` in flow.
+
+### local/no-comments suppressions cleared
+
+- Web `local/no-comments` debt tracked in `eslint-suppressions.json` is cleared to zero. The file remains as an empty object and `eslint-suppressions-baseline.tsv` stays an empty baseline so any new path or raised count still fails the per-file ratchet. Do not reintroduce suppressions; delete comments or encode the constraint elsewhere.
+
 ## Consequences
 
 - Code has no comments that record decisions. Read this ADR and the linked ADRs instead.

@@ -46,7 +46,6 @@ describe("timeline-utils", () => {
     };
     expect(getEventLabel(item)).toBe("Subagent");
     expect(getEventSummary(item)).toBe("security/recon");
-    // Provider stays visible so operators can tell where the child ran.
     expect(itemFilterKey(item)).toBe("subagent:codex");
   });
 

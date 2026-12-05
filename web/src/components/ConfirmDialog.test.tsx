@@ -89,7 +89,6 @@ describe("ConfirmDialog", () => {
     const dialog = screen.getByRole("alertdialog");
     expect(dialog).toHaveClass("max-h-[min(32rem,calc(100dvh-2rem))]", "overflow-hidden");
     expect(screen.getByRole("heading", { name: longTitle })).toHaveClass("break-words");
-    // Actions stay outside the scroll body so they remain clickable.
     expect(screen.getByRole("button", { name: "Stop" })).toBeVisible();
     expect(screen.getByRole("button", { name: "Cancel" })).toBeVisible();
   });
