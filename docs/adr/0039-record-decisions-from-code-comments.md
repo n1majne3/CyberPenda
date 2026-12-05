@@ -278,6 +278,18 @@ Exit code 0 is pass, 1 is a verification failure, and 2 is a git, read, or parse
 
 - `mockApi` maps URL substrings to canned JSON so page smoke tests mount without a daemon. First match wins; callers order specific paths before prefixes (ADR 0039 web fixtures). Blackboard v2 health is required by ordinary Blackboard surfaces. Unconfigured endpoints default to an empty object so the page does not crash.
 
+### Tasks page polling
+
+- The Tasks list uses a gated poll: 2s while work is active, 30s once idle, and off while the tab is hidden. Returning to a visible tab eagerly refreshes before resuming the cadence; the interval restarts when the active flag flips so the period tracks the latest task data.
+
+### Runtime Profile editor model
+
+- The daemon redacts stored API keys to a sentinel in profile payloads. Creating a new profile never defaults to a hidden provider such as the fake harness; `defaultProvider` picks the first selectable non-hidden plugin id, falling back to the first plugin or `"codex"`.
+
+### Theme provider
+
+- The system theme provider follows the OS preference by default, persists an explicit choice to localStorage, and toggles the `.dark` class on `<html>`. Only components are exported from the file so Fast Refresh keeps a stable boundary. React to OS preference changes only while no explicit choice is stored, so a manual pick is never clobbered by the system flipping.
+
 ## Consequences
 
 - Code has no comments that record decisions. Read this ADR and the linked ADRs instead.

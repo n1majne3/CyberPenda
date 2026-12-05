@@ -49,11 +49,6 @@
       "count": 3
     }
   },
-  "src/components/ThemeProvider.tsx": {
-    "local/no-comments": {
-      "count": 4
-    }
-  },
   "src/components/settingsLibrary.tsx": {
     "local/no-comments": {
       "count": 1
@@ -219,11 +214,6 @@
       "count": 2
     }
   },
-  "src/pages/TasksPage.tsx": {
-    "local/no-comments": {
-      "count": 4
-    }
-  },
   "src/pages/modelProviderForm.test.ts": {
     "local/no-comments": {
       "count": 2
@@ -232,11 +222,6 @@
   "src/pages/runtimeOwnerConversationControls.ts": {
     "local/no-comments": {
       "count": 3
-    }
-  },
-  "src/pages/runtimeProfileEditorModel.ts": {
-    "local/no-comments": {
-      "count": 4
     }
   },
   "src/test/setup.ts": {

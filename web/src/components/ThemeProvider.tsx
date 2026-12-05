@@ -16,23 +16,13 @@ import {
   type ThemeContextValue,
 } from "@/components/theme-context";
 
-/*
- * Dependency-free system theme provider: follows the OS preference by default,
- * persists an explicit choice to localStorage, and toggles the `.dark` class on
- * <html>. Only components are exported from this file so Fast Refresh keeps a
- * stable HMR boundary; useTheme and the context live in ./theme-context.
- */
-
 export function ThemeProvider({ children }: { children: ReactNode }) {
   const [theme, setThemeState] = useState<Theme>(() => resolveTheme());
 
-  // Apply the class whenever the theme changes.
   useEffect(() => {
     applyTheme(theme);
   }, [theme]);
 
-  // React to OS preference changes only while no explicit choice is stored,
-  // so a user's manual pick is never clobbered by the system flipping.
   useEffect(() => {
     if (!window.matchMedia) return;
     const mq = window.matchMedia("(prefers-color-scheme: dark)");
