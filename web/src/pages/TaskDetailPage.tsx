@@ -85,8 +85,6 @@ function RuntimeOwnerWorkspace({ ownerKind }: { ownerKind: RuntimeOwnerKind }) {
   const [attachments, setAttachments] = useState<File[]>([]);
   const [confirmAction, setConfirmAction] = useState<"stop" | "finish" | "delete" | null>(null);
   const base = isSession ? `/api/sessions/${sessionId}` : `/api/projects/${projectId}/tasks/${taskId}`;
-  // The behavioral owner adapter owns every endpoint and payload shape; the
-  // workspace keeps only rendering and orchestration.
   const ownerAdapter: RuntimeOwnerAdapter = isSession ? sessionRuntimeOwnerAdapter(base) : taskRuntimeOwnerAdapter(base);
 
   const {
@@ -119,10 +117,6 @@ function RuntimeOwnerWorkspace({ ownerKind }: { ownerKind: RuntimeOwnerKind }) {
 
   /* eslint-disable react-hooks/exhaustive-deps */
   useEffect(() => {
-    // Initial load on mount/owner change. A route change aborts old requests
-    // and atomically replaces owner-local history with an empty record before
-    // any merge, so Timeline and Transcript content from the prior owner can
-    // never appear on the new route (#202).
     setTurnSelectionSeeded(false);
     resetConversationFollow();
     resetTimelineTail();
@@ -140,8 +134,6 @@ function RuntimeOwnerWorkspace({ ownerKind }: { ownerKind: RuntimeOwnerKind }) {
   }, [isSession, ownerID, projectId]);
   /* eslint-enable react-hooks/exhaustive-deps */
 
-  // Keep recovery and late Steering receipts live after a Runtime stops.
-  // The interval follows status and visibility, not each history update.
   /* eslint-disable react-hooks/exhaustive-deps */
   useEffect(() => {
     if (!isVisible || !ownerID) return;
@@ -192,7 +184,6 @@ function RuntimeOwnerWorkspace({ ownerKind }: { ownerKind: RuntimeOwnerKind }) {
     const next = new URLSearchParams(searchParams);
     next.set("view", view);
     setSearchParams(next, { replace: true });
-    // Unseen counts belong to the visible view only; switching resets them.
     if (historyRef.current.timelineUnseen > 0 || historyRef.current.transcriptUnseen > 0) {
       commitHistory({ ...historyRef.current, timelineUnseen: 0, transcriptUnseen: 0 });
     }

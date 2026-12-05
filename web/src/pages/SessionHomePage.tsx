@@ -50,7 +50,6 @@ export function SessionHomePage({ view = "open" }: { view?: "open" | "archived" 
 
   /* eslint-disable react-hooks/set-state-in-effect */
   useEffect(() => {
-    // The initial fetch is intentionally shared with the mutation refresh path.
     loadSessions();
   }, [loadSessions]);
   /* eslint-enable react-hooks/set-state-in-effect */
