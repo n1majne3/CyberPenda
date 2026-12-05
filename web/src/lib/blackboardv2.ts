@@ -10,10 +10,6 @@ export * from "./blackboardEntries";
 
 const RELATIONSHIP_SET = new Set<string>(RELATIONSHIP_TYPES);
 
-/**
- * Parse a closed relationship tuple: [from, type, to] or [from, type, to, reason].
- * Structured array parsing only — never ad-hoc string splitting.
- */
 export function parseRelationship(raw: unknown, path = "relation"): RelationshipEdge {
   if (!Array.isArray(raw)) {
     throw new Error(`${path} must be an array tuple`);
@@ -142,7 +138,6 @@ function parseEvidence(raw: unknown, path: string): SnapshotEvidence {
   };
 }
 
-/** Parse and validate a runtime-blackboard/v2 document with structured field rules. */
 export function parseRuntimeSnapshot(raw: unknown): RuntimeSnapshot {
   if (!isPlainObject(raw)) {
     throw new Error("snapshot must be an object");
@@ -252,7 +247,6 @@ function parseSemanticRecord(raw: unknown, path: string): SemanticRecord {
   return record;
 }
 
-/** Parse blackboard-record/v2 current detail. */
 export function parseCurrentDetail(raw: unknown): CurrentDetail {
   if (!isPlainObject(raw)) throw new Error("detail must be an object");
   const schema = requireString(raw.schema, "schema");
@@ -275,7 +269,6 @@ export function parseCurrentDetail(raw: unknown): CurrentDetail {
   };
 }
 
-/** Parse semantic-history/v2. */
 export function parseSemanticHistory(raw: unknown): SemanticHistory {
   if (!isPlainObject(raw)) throw new Error("history must be an object");
   const schema = requireString(raw.schema, "schema");
@@ -313,7 +306,6 @@ export function parseSemanticHistory(raw: unknown): SemanticHistory {
   };
 }
 
-/** Extract stable Blackboard v2 error from HTTP error body. */
 export function parseBlackboardV2Error(body: unknown): BlackboardV2Error | null {
   if (!isPlainObject(body)) return null;
   const error = body.error;

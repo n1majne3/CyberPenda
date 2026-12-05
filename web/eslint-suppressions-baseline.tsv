@@ -18,12 +18,10 @@ src/components/workspaceSidebarStyles.ts	1
 src/demo/fgsFixture.ts	1
 src/index.css.test.ts	4
 src/lib/api.test.ts	1
-src/lib/blackboardEntries.ts	5
 src/lib/blackboardHealth.ts	2
 src/lib/blackboardReports.ts	3
 src/lib/blackboardTypes.ts	2
 src/lib/blackboardValidation.ts	2
-src/lib/blackboardv2.ts	5
 src/lib/runtimeOwner/ids.ts	1
 src/lib/runtimeOwner/status.ts	1
 src/lib/runtimeTypes.ts	3
@@ -48,7 +46,6 @@ src/pages/TasksPage.tsx	4
 src/pages/modelProviderForm.test.ts	2
 src/pages/runtimeOwnerConversationControls.ts	3
 src/pages/runtimeProfileEditorModel.ts	4
-src/test/mockApi.ts	4
 src/test/setup.ts	1
 vite.config.ts	1
 vitest.config.ts	1

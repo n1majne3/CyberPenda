@@ -265,6 +265,19 @@ Exit code 0 is pass, 1 is a verification failure, and 2 is a git, read, or parse
 
 - Block fields render as multi-line code surfaces; other fields render inline. Argument keys that are almost always code or commands always use a monospaced block. `toolCallFields` flattens a tool call's raw JSON input into labeled key/value rows instead of a raw JSON envelope.
 
+### Blackboard v2 client parsers
+
+- Closed relationship tuples parse as structured arrays only (`[from, type, to]` or with reason), never by ad-hoc string splitting. Runtime-blackboard/v2 documents, record detail, and semantic-history/v2 use the dedicated validators. Stable Blackboard v2 errors are extracted from HTTP error bodies.
+
+### Blackboard entry presentation
+
+- Snapshot allowlist fields flatten into Work and Knowledge list rows. The Graph Explorer model is built from the current Snapshot with all types and the closed relationship grammar.
+- Evidence that is missing or degraded is listed separately. Finding and Evidence presentation rows come from the current Snapshot only; grouping never merges identities or overwrites individual Finding severity—each key is one row.
+
+### Web test fetch mock
+
+- `mockApi` maps URL substrings to canned JSON so page smoke tests mount without a daemon. First match wins; callers order specific paths before prefixes (ADR 0039 web fixtures). Blackboard v2 health is required by ordinary Blackboard surfaces. Unconfigured endpoints default to an empty object so the page does not crash.
+
 ## Consequences
 
 - Code has no comments that record decisions. Read this ADR and the linked ADRs instead.

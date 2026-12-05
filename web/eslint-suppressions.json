@@ -99,11 +99,6 @@
       "count": 1
     }
   },
-  "src/lib/blackboardEntries.ts": {
-    "local/no-comments": {
-      "count": 5
-    }
-  },
   "src/lib/blackboardHealth.ts": {
     "local/no-comments": {
       "count": 2
@@ -122,11 +117,6 @@
   "src/lib/blackboardValidation.ts": {
     "local/no-comments": {
       "count": 2
-    }
-  },
-  "src/lib/blackboardv2.ts": {
-    "local/no-comments": {
-      "count": 5
     }
   },
   "src/lib/runtimeOwner/ids.ts": {
@@ -245,11 +235,6 @@
     }
   },
   "src/pages/runtimeProfileEditorModel.ts": {
-    "local/no-comments": {
-      "count": 4
-    }
-  },
-  "src/test/mockApi.ts": {
     "local/no-comments": {
       "count": 4
     }
