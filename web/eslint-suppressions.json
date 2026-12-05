@@ -164,11 +164,6 @@
       "count": 1
     }
   },
-  "src/lib/virtualWindow.ts": {
-    "local/no-comments": {
-      "count": 8
-    }
-  },
   "src/pages/BlackboardHealthPanel.tsx": {
     "local/no-comments": {
       "count": 1
@@ -234,11 +229,6 @@
       "count": 1
     }
   },
-  "src/pages/RuntimeProfilesPage.tsx": {
-    "local/no-comments": {
-      "count": 7
-    }
-  },
   "src/pages/SessionDetailPage.tsx": {
     "local/no-comments": {
       "count": 1
@@ -282,11 +272,6 @@
   "src/pages/runtimeProfileEditorModel.ts": {
     "local/no-comments": {
       "count": 4
-    }
-  },
-  "src/pages/runtimeProfileForm.ts": {
-    "local/no-comments": {
-      "count": 7
     }
   },
   "src/pages/taskDetailView.ts": {

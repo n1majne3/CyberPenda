@@ -220,6 +220,19 @@ Exit code 0 is pass, 1 is a verification failure, and 2 is a git, read, or parse
 - Literal secrets are redacted to `[configured]`; leaving the field blank keeps the stored value instead of echoing the sentinel. Editing a literal may leave the value blank to keep the stored secret; any other literal save still needs a value.
 - `destination_env` (the runtime env var name) is required for literal sources. For env sources it defaults to the host variable name, so the field is optional. Without a usable destination, projection fails at launch.
 
+### Virtual window measurement
+
+- Keep the rendered window on the final items while the view follows its live tail. The element wrapping exactly the rendered rows is measured so offsets stay exact. Stable per-row identity must match each row's `data-vw-key`.
+- Row heights also change without a scroll event when a rendered row expands or collapses, so the measurement pass re-runs then too.
+- Coverage extends the window end monotonically until rendered rows reach the viewport content-box bottom, not the padding edge (#202).
+
+### Runtime Profile form and page
+
+- Missing Reasoning Effort storage shows high without rewriting storage until the user saves. The form control always holds one of the five values and persists that explicit choice.
+- Codex-only in-turn multi-agent tools: `"inherit"` stores nothing so Codex's feature default applies; `"on"` and `"off"` store the explicit choice. Unknown state also stores nothing so Config Projection writes no multi-agent keys.
+- Authoritative conflict rejection lives in daemon Runtime Profile validation. A 400 leaves the draft, including Custom Args, intact. The Custom Config File is owned by the config editor import flow; a form save carries the stored overlay through so it is never wiped (ADR 0028).
+- A provider switch that would drop a non-empty Custom Config File returns 409; ask the operator once and retry.
+
 ## Consequences
 
 - Code has no comments that record decisions. Read this ADR and the linked ADRs instead.

@@ -31,7 +31,6 @@ src/lib/runtimeOwner/ids.ts	1
 src/lib/runtimeOwner/status.ts	1
 src/lib/runtimeTypes.ts	3
 src/lib/useDocumentVisibility.ts	1
-src/lib/virtualWindow.ts	8
 src/pages/BlackboardHealthPanel.tsx	1
 src/pages/BlackboardPage.test.tsx	7
 src/pages/BlackboardRecordPanel.tsx	3
@@ -45,7 +44,6 @@ src/pages/RuntimeOwnerComposer.tsx	2
 src/pages/RuntimeOwnerHeader.tsx	2
 src/pages/RuntimeOwnerTranscript.tsx	2
 src/pages/RuntimeProfilesPage.test.tsx	1
-src/pages/RuntimeProfilesPage.tsx	7
 src/pages/SessionDetailPage.tsx	1
 src/pages/SkillsPage.tsx	3
 src/pages/SolutionPage.tsx	1
@@ -55,7 +53,6 @@ src/pages/TasksPage.tsx	4
 src/pages/modelProviderForm.test.ts	2
 src/pages/runtimeOwnerConversationControls.ts	3
 src/pages/runtimeProfileEditorModel.ts	4
-src/pages/runtimeProfileForm.ts	7
 src/pages/taskDetailView.ts	5
 src/test/mockApi.ts	4
 src/test/setup.ts	1
