@@ -1,0 +1,13 @@
+Implement a provider interrupt settlement race fix in internal/runtime.
+
+Problem: Pi interrupt and interrupt-then-replace control operations can read the active provider turn and the settlement baseline at different times. A terminal provider event can arrive after the active turn is read but before the operation waits for settlement. The operation can then miss that settlement or send an abort for a turn that is already terminal.
+
+Required behavior:
+- Capture the provider session ID, target turn ID, active turn fallback, and settlement sequence atomically when the control operation begins.
+- Use that same snapshot consistently for abort, replacement, and settlement waiting.
+- If the target turn is already recorded terminal before an interrupt-then-replace abort would be sent, skip the abort and send only the replacement prompt.
+- Preserve request conflict, idempotency, closed-session, unsupported-capability, and settlement correlation behavior.
+- Add regression tests through the ProviderSession public interface. Do not test private state as the primary behavior seam.
+- Do not use fixed sleeps as synchronization in new tests.
+
+Work in the repository in the current directory. Do not commit. Leave the implementation and tests as uncommitted working-tree changes. Run focused Go tests before finishing.

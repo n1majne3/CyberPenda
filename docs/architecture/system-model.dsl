@@ -1,4 +1,4 @@
-workspace "CyberPenda" "Current-state container and component model of the CyberPenda local-first pentest agent and the TSecBench Hosted Image. Evidence index: system-model.evidence.md." {
+workspace "CyberPenda" "Current-state container and component model of the CyberPenda local-first pentest agent and the TSecBench Hosted Image." {
     !identifiers hierarchical
 
     model {

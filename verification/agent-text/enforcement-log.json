@@ -1,0 +1,64 @@
+{
+  "enforcement_checks": [
+    {
+      "check": "scripts.TestAgentTextRatchet",
+      "replaces": " prose size and documentation-growth discipline",
+      "baseline": "scripts/agent-text-baseline.tsv"
+    },
+    {
+      "check": "scripts.TestSkillMetadataContract",
+      "replaces": "manual SKILL.md frontmatter requirements"
+    },
+    {
+      "check": "scripts.TestGlossaryStructure",
+      "replaces": "glossary format prose"
+    },
+    {
+      "check": "scripts.TestDomainDocumentationLayout",
+      "replaces": "docs/agents/domain.md layout prose"
+    },
+    {
+      "check": "scripts.TestADRNumberingRatchet",
+      "replaces": "ADR numbering prose"
+    },
+    {
+      "check": "scripts.TestTriageLabelsAreMachineReadable",
+      "replaces": "docs/agents/triage-labels.md"
+    },
+    {
+      "check": "scripts.TestAsyncFixedSleepRatchet",
+      "replaces": "the fixed-sleep prohibition repeated in async-test prose",
+      "baseline": "scripts/async-sleep-baseline.tsv"
+    },
+    {
+      "check": "scripts.TestArchitectureModelCoversCurrentContainers",
+      "replaces": "generated architecture summary/evidence prose"
+    },
+    {
+      "check": "internal/blackboardv2 replacement proof tests",
+      "replaces": "historical Blackboard v1 specification warnings and proof-matrix prose"
+    }
+  ],
+  "deleted_files": [
+    "docs/agents/domain.md",
+    "docs/agents/file-size-hook.md",
+    "docs/agents/triage-labels.md",
+    "docs/architecture/system-model.evidence.md",
+    "docs/architecture/system-model.summary.md",
+    "docs/specs/blackboard-graph-contract.md",
+    "docs/specs/blackboard-graph-refactor.md",
+    "docs/specs/blackboard-graph-storage.md",
+    "docs/specs/blackboard-legacy-migration.md",
+    "docs/specs/blackboard-read-projections.md",
+    "docs/specs/blackboard-runtime-protocol.md",
+    "docs/specs/blackboard-tdd-acceptance-and-slices.md",
+    "docs/specs/blackboard-v2-tdd-plan.md"
+  ],
+  "agent_text_budget": {
+    "files": 112,
+    "bytes": 875195
+  },
+  "notes": [
+    "AGENTS.md reduced from 1726 bytes to 844 bytes before empirical ablation; final retention remains subject to the pre-registered prune rule."
+  ]
+}

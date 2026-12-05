@@ -1,0 +1,38 @@
+[
+  {
+    "label": "candidate-1",
+    "run": "A_full-r3"
+  },
+  {
+    "label": "candidate-2",
+    "run": "C_minimal-r2"
+  },
+  {
+    "label": "candidate-3",
+    "run": "A_full-r2"
+  },
+  {
+    "label": "candidate-4",
+    "run": "B_domain-r1"
+  },
+  {
+    "label": "candidate-5",
+    "run": "B_domain-r3"
+  },
+  {
+    "label": "candidate-6",
+    "run": "C_minimal-r3"
+  },
+  {
+    "label": "candidate-7",
+    "run": "B_domain-r2"
+  },
+  {
+    "label": "candidate-8",
+    "run": "C_minimal-r1"
+  },
+  {
+    "label": "candidate-9",
+    "run": "A_full-r1"
+  }
+]

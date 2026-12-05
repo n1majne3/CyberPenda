@@ -1,0 +1,65 @@
+[
+  {
+    "condition": "A_full",
+    "replicate": 1,
+    "exit_code": 0,
+    "elapsed_seconds": 1137.831,
+    "diff_bytes": 13651
+  },
+  {
+    "condition": "B_domain",
+    "replicate": 3,
+    "exit_code": 0,
+    "elapsed_seconds": 1232.574,
+    "diff_bytes": 15156
+  },
+  {
+    "condition": "C_minimal",
+    "replicate": 3,
+    "exit_code": 0,
+    "elapsed_seconds": 1418.854,
+    "diff_bytes": 22555
+  },
+  {
+    "condition": "A_full",
+    "replicate": 3,
+    "exit_code": 0,
+    "elapsed_seconds": 1572.3,
+    "diff_bytes": 20648
+  },
+  {
+    "condition": "C_minimal",
+    "replicate": 1,
+    "exit_code": 0,
+    "elapsed_seconds": 1764.19,
+    "diff_bytes": 18540
+  },
+  {
+    "condition": "B_domain",
+    "replicate": 2,
+    "exit_code": 0,
+    "elapsed_seconds": 1885.21,
+    "diff_bytes": 14375
+  },
+  {
+    "condition": "A_full",
+    "replicate": 2,
+    "exit_code": 0,
+    "elapsed_seconds": 1916.306,
+    "diff_bytes": 18450
+  },
+  {
+    "condition": "C_minimal",
+    "replicate": 2,
+    "exit_code": 0,
+    "elapsed_seconds": 2027.582,
+    "diff_bytes": 20457
+  },
+  {
+    "condition": "B_domain",
+    "replicate": 1,
+    "exit_code": 0,
+    "elapsed_seconds": 2153.129,
+    "diff_bytes": 17633
+  }
+]

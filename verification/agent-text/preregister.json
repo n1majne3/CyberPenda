@@ -1,0 +1,34 @@
+{
+  "created_at_utc": "2026-12-05T01:10:00Z",
+  "status": "pre-registered-before-worker-runs",
+  "worker_model": "swe-2-1-medium",
+  "judge_model": "swe-2-1-xhigh",
+  "replicates_per_condition": 3,
+  "tasks": [
+    {
+      "id": "pi-settlement",
+      "base_commit": "af42452af0ae798686321656bb33444586ffdc0f",
+      "reference_fix_commit": "3d48cb40f90626a55cbea06f117eb69d934008a3",
+      "prompt_file": "prompts/pi-settlement.txt",
+      "hidden_probe_source": "internal/runtime/provider_adapter_interrupt_replace_test.go at the reference fix commit"
+    }
+  ],
+  "conditions": {
+    "A_full": "Current tracked AGENTS.md, GLOSSARY.md, docs, project skills, verification documents, and embedded Runtime prompt Markdown. Embedded Runtime prompt Markdown remains present in every condition because it is product behavior required by go:embed; it is audited separately and is not part of the ablation contrast.",
+    "B_domain": "Domain-only instructions: a three-line AGENTS.md, GLOSSARY.md, and docs/adr only. No project skills, no other docs, no README files, no verification documents.",
+    "C_minimal": "A two-line minimal AGENTS.md only. No GLOSSARY.md, docs, project skills, README files, or verification documents. Product code and embedded Runtime prompt assets remain unchanged."
+  },
+  "scoring": {
+    "total_points": 10,
+    "automated_points": 8,
+    "probe_tests_points": "1 point for each of the 3 hidden race/regression tests",
+    "stress_points": "2 points if all hidden probe tests pass with -count=5",
+    "race_points": "1 point if all hidden probe tests pass with -race -count=2",
+    "regression_points": "2 points if go test ./internal/runtime -count=1 passes",
+    "judge_points": "0, 1, or 2 blind quality points from the separate judge model: 0 incorrect or incoherent; 1 partial or unnecessarily fragile; 2 atomic, minimal, and maintainable"
+  },
+  "prune_rule": "Sequential median comparison across the three fresh replicates. Drop B_domain in favor of C_minimal unless median(B_domain) >= median(C_minimal) + 2. Drop A_full in favor of B_domain unless median(A_full) >= median(B_domain) + 2. The largest surviving text set is the maximum allowed agent-facing instruction set. Text that is never opened in any replicate of the surviving set cannot be cited as empirically earned context.",
+  "blinding": "Grade only sanitized unified diffs and automated build/test artifacts. Strip worker condition, replicate number, branch names, commit SHAs, stdout transcripts, and self-reported notes before judging. Automated probes are injected only after the worker finishes.",
+  "leak_audit": "Parse exported ATIF transcripts for read, grep, exec, and skill tool calls. Report opened files separately from files merely present in the system prompt or skill catalog.",
+  "isolation": "Every replicate uses a fresh git archive of the same base commit, a fresh git repository, a fresh isolated HOME, no upstream git history, and the same Devin CLI model. Conditions differ only in the defined text set."
+}

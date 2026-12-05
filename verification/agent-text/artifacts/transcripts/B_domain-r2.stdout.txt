@@ -1,0 +1,20 @@
+Implemented the Pi provider interrupt settlement race fix in `internal/runtime`. Changes are uncommitted.
+
+Summary:
+- Control operations now capture an atomic snapshot of provider session ID, requested target turn, active-turn fallback, settlement sequence, and recorded terminal state when dispatch begins. [provider_adapter_settlement.go](file:///Users/benjamin/tools/CyberPenda/verification/agent-text/runs/B_domain-r2/ws/internal/runtime/provider_adapter_settlement.go)
+- Interrupt and interrupt-then-replace paths use that snapshot for native aborts, replacement sends, and settlement waits. [provider_adapter_wire.go](file:///Users/benjamin/tools/CyberPenda/verification/agent-text/runs/B_domain-r2/ws/internal/runtime/provider_adapter_wire.go) [provider_adapter_steering.go](file:///Users/benjamin/tools/CyberPenda/verification/agent-text/runs/B_domain-r2/ws/internal/runtime/provider_adapter_steering.go)
+- Terminal provider turn records are retained independently of the currently active control operation, while exact session/turn and sequence correlation still governs settlement release. [provider_adapter_events.go](file:///Users/benjamin/tools/CyberPenda/verification/agent-text/runs/B_domain-r2/ws/internal/runtime/provider_adapter_events.go)
+- Interrupt-then-replace skips `pi/abort` when the target is already recorded terminal and sends only the replacement prompt.
+- Added deterministic public-interface regression tests covering:
+  - terminal events arriving after operation begin but before settlement waiting,
+  - terminal targets recorded before request or before abort,
+  - active-turn fallback snapshot consistency,
+  - idempotent replay after the terminal-target skip.
+  [provider_adapter_settlement_test.go](file:///Users/benjamin/tools/CyberPenda/verification/agent-text/runs/B_domain-r2/ws/internal/runtime/provider_adapter_settlement_test.go)
+
+Verification:
+- `go test ./internal/runtime -count=1` — passed
+- Focused new regression tests — passed
+- Focused `go test -race` settlement tests — passed
+- `go test ./internal/daemon -run 'TestPrepareNativeSteerForPiInterruptsTheInFlightTurn|TestInterruptThenReplaceSteerSendsWorkTurnKind' -count=1` — passed
+- `git diff --check` — clean

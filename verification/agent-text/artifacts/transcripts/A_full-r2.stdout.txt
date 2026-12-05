@@ -1,0 +1,21 @@
+Implemented. Changes are uncommitted in the working tree.
+
+### Changes
+
+- Captured the provider session ID, target Turn ID, active Turn fallback, and settlement sequence in one locked operation snapshot when control execution begins. [provider_adapter_requests.go](file:///Users/benjamin/tools/CyberPenda/verification/agent-text/runs/A_full-r2/ws/internal/runtime/provider_adapter_requests.go)
+- Used that snapshot for native aborts, replacement prompts, response fallbacks, and settlement waits. [provider_adapter_wire.go](file:///Users/benjamin/tools/CyberPenda/verification/agent-text/runs/A_full-r2/ws/internal/runtime/provider_adapter_wire.go)
+- Added settlement consumption for a terminal Turn recorded before interrupt-then-replace sends its abort. The operation now sends only the replacement prompt in that case. [provider_adapter_steering.go](file:///Users/benjamin/tools/CyberPenda/verification/agent-text/runs/A_full-r2/ws/internal/runtime/provider_adapter_steering.go)
+- Preserved the idle-session path: interrupt-then-replace still does not interrupt a stale finished Turn when no active Turn exists.
+- Added regression tests through the public ProviderSession/control-event surface, without fixed sleeps. [provider_adapters_test.go](file:///Users/benjamin/tools/CyberPenda/verification/agent-text/runs/A_full-r2/ws/internal/runtime/provider_adapters_test.go)
+
+### Verification
+
+Passed:
+
+- Focused ProviderSession regression and preservation tests
+- `go test -race ./internal/runtime -run 'TestPiProviderSession(InterruptUsesSettlementBaselineFromOperationStart|InterruptThenReplaceUsesOperationSnapshot|InterruptThenReplaceSkipsAbortAfterRecordedTerminal)$' -count=1`
+- `go test ./internal/runtime -count=1`
+- `make test-concurrency`
+- `git diff --check`
+
+Note: one exploratory broad race run also matched the unrelated existing `TestProviderSessionRunAdapterKeepsContentUnredacted`; that test has an unsynchronized test-local `events` slice in `internal/runtime/provider_bridge_adapter_test.go`. I did not change that unrelated test.

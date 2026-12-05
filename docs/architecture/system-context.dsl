@@ -1,4 +1,4 @@
-workspace "CyberPenda System Context" "Current-state system context of the CyberPenda local-first pentest agent. Evidence index: system-model.evidence.md." {
+workspace "CyberPenda System Context" "Current-state system context of the CyberPenda local-first pentest agent." {
 
     model {
         operator = person "Operator" "Security tester running authorized engagements from their own machine."

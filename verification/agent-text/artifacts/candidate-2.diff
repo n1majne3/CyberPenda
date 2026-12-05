@@ -1,0 +1,404 @@
+diff --git a/internal/runtime/provider_adapter_events.go b/internal/runtime/provider_adapter_events.go
+--- a/internal/runtime/provider_adapter_events.go
++++ b/internal/runtime/provider_adapter_events.go
+@@ -105,6 +105,9 @@ func (s *providerSessionAdapter) recordProviderTurnEvent(sessionID, turnID strin
+ 	matchingSession := currentSession == "" || currentSession == sessionID
+ 	matchingTurn := currentTurn == "" || currentTurn == turnID
+ 
++	if terminal && matchingSession && sessionID != "" && turnID != "" {
++		s.terminalTurns[providerSettlementKey(sessionID, turnID)] = struct{}{}
++	}
+ 	if terminal && interruptActive && matchingSession && matchingTurn && sessionID != "" && turnID != "" {
+ 		s.settlementSeq++
+ 		s.settlements[providerSettlementKey(sessionID, turnID)] = providerSettlement{seq: s.settlementSeq}
+diff --git a/internal/runtime/provider_adapter_requests.go b/internal/runtime/provider_adapter_requests.go
+--- a/internal/runtime/provider_adapter_requests.go
++++ b/internal/runtime/provider_adapter_requests.go
+@@ -21,23 +21,45 @@ func (s *providerSessionAdapter) require(capability ProviderSessionCapability) e
+ 	return nil
+ }
+ 
+-func (s *providerSessionAdapter) begin(requestID string, mode ProviderSessionMode, fingerprint string) error {
++type providerControlSnapshot struct {
++	sessionID     string
++	targetTurnID  string
++	activeTurnID  string
++	settlementSeq uint64
++}
++
++func (snapshot providerControlSnapshot) turnID() string {
++	if snapshot.targetTurnID != "" {
++		return snapshot.targetTurnID
++	}
++	return snapshot.activeTurnID
++}
++
++func (s *providerSessionAdapter) begin(request ProviderSessionRequest, mode ProviderSessionMode, fingerprint string) (providerControlSnapshot, error) {
++	requestID := request.RequestID
+ 	s.mu.Lock()
+ 	defer s.mu.Unlock()
+ 	if s.closed {
+-		return ErrProviderSessionClosed
++		return providerControlSnapshot{}, ErrProviderSessionClosed
+ 	}
+ 	if s.active {
+ 		if s.activeRequestID == requestID && s.activeMode == mode && s.activeFingerprint != fingerprint {
+-			return &ProviderSessionRequestConflictError{RequestID: requestID}
++			return providerControlSnapshot{}, &ProviderSessionRequestConflictError{RequestID: requestID}
+ 		}
+-		return ErrProviderSessionControlConflict
++		return providerControlSnapshot{}, ErrProviderSessionControlConflict
+ 	}
+ 	s.active = true
+ 	s.activeRequestID = requestID
+ 	s.activeMode = mode
+ 	s.activeFingerprint = fingerprint
+-	return nil
++
++	snapshot := providerControlSnapshot{
++		sessionID:     strings.TrimSpace(s.sessionID),
++		targetTurnID:  strings.TrimSpace(request.ProviderTurnID),
++		activeTurnID:  strings.TrimSpace(s.activeTurnID),
++		settlementSeq: s.settlementSeq,
++	}
++	return snapshot, nil
+ }
+ 
+ func (s *providerSessionAdapter) bindRequest(requestID string, mode ProviderSessionMode, fingerprint string) error {
+diff --git a/internal/runtime/provider_adapter_settlement.go b/internal/runtime/provider_adapter_settlement.go
+--- a/internal/runtime/provider_adapter_settlement.go
++++ b/internal/runtime/provider_adapter_settlement.go
+@@ -6,6 +6,8 @@ import (
+ 	"strings"
+ )
+ 
++var errProviderTurnAlreadyTerminal = errors.New("provider turn is already terminal")
++
+ func providerTurnSettled(metadata map[string]any) bool {
+ 	status := strings.ToLower(providerJSONValue(metadata, "status", "turn_status", "turnStatus"))
+ 	if status == "" {
+@@ -21,15 +23,15 @@ func providerTurnSettled(metadata map[string]any) bool {
+ 	}
+ }
+ 
+-func (s *providerSessionAdapter) settlementTarget(request ProviderSessionRequest) (sessionID, turnID string, baseline uint64) {
++func (s *providerSessionAdapter) providerTurnTerminal(sessionID, turnID string) bool {
++	sessionID, turnID = strings.TrimSpace(sessionID), strings.TrimSpace(turnID)
++	if sessionID == "" || turnID == "" {
++		return false
++	}
+ 	s.mu.Lock()
+ 	defer s.mu.Unlock()
+-	sessionID, turnID = s.sessionID, strings.TrimSpace(request.ProviderTurnID)
+-	if turnID == "" {
+-		turnID = s.activeTurnID
+-	}
+-	baseline = s.settlementSeq
+-	return
++	_, terminal := s.terminalTurns[providerSettlementKey(sessionID, turnID)]
++	return terminal
+ }
+ 
+ func providerSettlementKey(sessionID, turnID string) string {
+diff --git a/internal/runtime/provider_adapter_steering.go b/internal/runtime/provider_adapter_steering.go
+--- a/internal/runtime/provider_adapter_steering.go
++++ b/internal/runtime/provider_adapter_steering.go
+@@ -29,44 +29,52 @@ func (s *providerSessionAdapter) InterruptThenReplace(ctx context.Context, reque
+ 	} else if ok {
+ 		return cached.result, cached.err
+ 	}
+-	if err := s.begin(request.RequestID, ProviderSessionModeInterruptThenReplace, fingerprint); err != nil {
++	snapshot, err := s.begin(request, ProviderSessionModeInterruptThenReplace, fingerprint)
++	if err != nil {
+ 		return ProviderSessionResult{}, err
+ 	}
+ 	s.recordProviderSessionTurnKind(request.RequestID, "", request.TurnKind)
+ 	s.recordProviderSessionTurnLineage(request, "")
+ 	defer s.end(request.RequestID, ProviderSessionModeInterruptThenReplace)
+ 
+-	s.emit(emit, ProviderSessionModeInterruptThenReplace, "requested", request.RequestID, s.currentTurn())
++	s.emit(emit, ProviderSessionModeInterruptThenReplace, "requested", request.RequestID, snapshot.turnID())
++	settlementSession, settlementTurn, baseline := snapshot.sessionID, snapshot.turnID(), snapshot.settlementSeq
+ 	// When the session is idle (no active provider turn), there is nothing to
+ 	// interrupt. Claude Code completes turns and clears the active turn; a later
+ 	// operator message must SendTurn on the same Query, not call interrupt with a
+ 	// stale finished turn id ("Claude active turn identity mismatch").
+-	if activeTurn := strings.TrimSpace(s.currentTurn()); activeTurn != "" {
+-		settlementSession, settlementTurn, baseline := s.settlementTarget(request)
+-		interruptResult, err := s.native(ctx, ProviderSessionModeInterruptThenReplace, request, s.methods.interrupt, request.RequestID+":interrupt")
+-		if err != nil {
+-			s.storeFailure(request.RequestID, ProviderSessionModeInterruptThenReplace, fingerprint, err)
+-			s.emit(emit, ProviderSessionModeInterruptThenReplace, "failed", request.RequestID, s.currentTurn())
+-			return ProviderSessionResult{}, err
+-		}
+-		s.emit(emit, ProviderSessionModeInterruptThenReplace, "acknowledged", request.RequestID, interruptResult.ProviderTurnID)
+-		if settlementSession == "" {
+-			settlementSession = interruptResult.SessionID
+-		}
+-		if settlementTurn == "" {
+-			settlementTurn = interruptResult.ProviderTurnID
+-		}
+-		if err := s.waitForSettlement(ctx, ProviderSessionModeInterruptThenReplace, settlementSession, settlementTurn, baseline); err != nil {
+-			s.storeFailure(request.RequestID, ProviderSessionModeInterruptThenReplace, fingerprint, err)
+-			s.emit(emit, ProviderSessionModeInterruptThenReplace, "failed", request.RequestID, settlementTurn)
+-			return ProviderSessionResult{}, err
++	if snapshot.activeTurnID != "" {
++		if s.providerTurnTerminal(settlementSession, settlementTurn) {
++			s.emit(emit, ProviderSessionModeInterruptThenReplace, "settled", request.RequestID, settlementTurn)
++		} else {
++			interruptResult, err := s.nativeWithSnapshot(ctx, ProviderSessionModeInterruptThenReplace, request, s.methods.interrupt, request.RequestID+":interrupt", &snapshot)
++			if errors.Is(err, errProviderTurnAlreadyTerminal) {
++				s.emit(emit, ProviderSessionModeInterruptThenReplace, "settled", request.RequestID, settlementTurn)
++			} else if err != nil {
++				s.storeFailure(request.RequestID, ProviderSessionModeInterruptThenReplace, fingerprint, err)
++				s.emit(emit, ProviderSessionModeInterruptThenReplace, "failed", request.RequestID, s.currentTurn())
++				return ProviderSessionResult{}, err
++			} else {
++				s.emit(emit, ProviderSessionModeInterruptThenReplace, "acknowledged", request.RequestID, interruptResult.ProviderTurnID)
++				if settlementSession == "" {
++					settlementSession = interruptResult.SessionID
++				}
++				if settlementTurn == "" {
++					settlementTurn = interruptResult.ProviderTurnID
++				}
++				if err := s.waitForSettlement(ctx, ProviderSessionModeInterruptThenReplace, settlementSession, settlementTurn, baseline); err != nil {
++					s.storeFailure(request.RequestID, ProviderSessionModeInterruptThenReplace, fingerprint, err)
++					s.emit(emit, ProviderSessionModeInterruptThenReplace, "failed", request.RequestID, settlementTurn)
++					return ProviderSessionResult{}, err
++				}
++				s.emit(emit, ProviderSessionModeInterruptThenReplace, "settled", request.RequestID, settlementTurn)
++			}
+ 		}
+-		s.emit(emit, ProviderSessionModeInterruptThenReplace, "settled", request.RequestID, settlementTurn)
+ 	} else {
+ 		s.emit(emit, ProviderSessionModeInterruptThenReplace, "settled", request.RequestID, "")
+ 	}
+ 
+-	replacement, err := s.native(ctx, ProviderSessionModeInterruptThenReplace, request, s.methods.send, request.RequestID+":replace")
++	replacement, err := s.nativeWithSnapshot(ctx, ProviderSessionModeInterruptThenReplace, request, s.methods.send, request.RequestID+":replace", &snapshot)
+ 	if err != nil {
+ 		s.storeFailure(request.RequestID, ProviderSessionModeInterruptThenReplace, fingerprint, err)
+ 		s.emit(emit, ProviderSessionModeInterruptThenReplace, "failed", request.RequestID, s.currentTurn())
+diff --git a/internal/runtime/provider_adapter_wire.go b/internal/runtime/provider_adapter_wire.go
+--- a/internal/runtime/provider_adapter_wire.go
++++ b/internal/runtime/provider_adapter_wire.go
+@@ -26,15 +26,26 @@ func (s *providerSessionAdapter) run(ctx context.Context, mode ProviderSessionMo
+ 	} else if ok {
+ 		return cached.result, cached.err
+ 	}
+-	if err := s.begin(request.RequestID, mode, fingerprint); err != nil {
++	snapshot, err := s.begin(request, mode, fingerprint)
++	if err != nil {
+ 		return ProviderSessionResult{}, err
+ 	}
+ 	s.recordProviderSessionTurnKind(request.RequestID, "", request.TurnKind)
+ 	s.recordProviderSessionTurnLineage(request, "")
+ 	defer s.end(request.RequestID, mode)
+-	s.emit(emit, mode, "requested", request.RequestID, s.currentTurn())
+-	settlementSession, settlementTurn, baseline := s.settlementTarget(request)
+-	result, err := s.native(ctx, mode, request, method, request.RequestID)
++	useSnapshot := mode == ProviderSessionModeInterruptTurn
++	requestedTurn := snapshot.turnID()
++	if !useSnapshot {
++		requestedTurn = s.currentTurn()
++	}
++	s.emit(emit, mode, "requested", request.RequestID, requestedTurn)
++	settlementSession, settlementTurn, baseline := snapshot.sessionID, snapshot.turnID(), snapshot.settlementSeq
++	var result ProviderSessionResult
++	if useSnapshot {
++		result, err = s.nativeWithSnapshot(ctx, mode, request, method, request.RequestID, &snapshot)
++	} else {
++		result, err = s.native(ctx, mode, request, method, request.RequestID)
++	}
+ 	if err != nil {
+ 		s.storeFailure(request.RequestID, mode, fingerprint, err)
+ 		s.emit(emit, mode, "failed", request.RequestID, s.currentTurn())
+@@ -74,11 +85,21 @@ func (s *providerSessionAdapter) run(ctx context.Context, mode ProviderSessionMo
+ }
+ 
+ func (s *providerSessionAdapter) native(ctx context.Context, mode ProviderSessionMode, request ProviderSessionRequest, method, wireID string) (ProviderSessionResult, error) {
++	return s.nativeWithSnapshot(ctx, mode, request, method, wireID, nil)
++}
++
++func (s *providerSessionAdapter) nativeWithSnapshot(ctx context.Context, mode ProviderSessionMode, request ProviderSessionRequest, method, wireID string, snapshot *providerControlSnapshot) (ProviderSessionResult, error) {
+ 	if strings.TrimSpace(method) == "" {
+ 		return ProviderSessionResult{}, &UnsupportedProviderSessionCapabilityError{Capability: ProviderSessionCapabilityInTurnSteer}
+ 	}
+ 	s.mu.Lock()
+-	transport, sessionID, activeTurnID := s.transport, s.sessionID, s.activeTurnID
++	transport := s.transport
++	var sessionID, activeTurnID string
++	if snapshot != nil {
++		sessionID, activeTurnID = snapshot.sessionID, snapshot.activeTurnID
++	} else {
++		sessionID, activeTurnID = s.sessionID, s.activeTurnID
++	}
+ 	s.mu.Unlock()
+ 	if transport == nil {
+ 		return ProviderSessionResult{}, &ProviderSessionOperationError{Mode: mode, Cause: errors.New("provider session transport is required")}
+@@ -95,10 +116,10 @@ func (s *providerSessionAdapter) native(ctx context.Context, mode ProviderSessio
+ 		paramsBuilder = s.methods.steerParams
+ 	}
+ 	params := paramsBuilder(sessionID, activeTurnID, request)
+-	if mode == ProviderSessionModeInterruptTurn || mode == ProviderSessionModeInterruptThenReplace && strings.HasSuffix(wireID, ":interrupt") {
+-		if request.ProviderTurnID != "" {
+-			params["turnId"] = request.ProviderTurnID
+-			params["turn_id"] = request.ProviderTurnID
++	if mode == ProviderSessionModeInterruptTurn || (mode == ProviderSessionModeInterruptThenReplace && strings.HasSuffix(wireID, ":interrupt")) {
++		if targetTurnID := strings.TrimSpace(request.ProviderTurnID); targetTurnID != "" {
++			params["turnId"] = targetTurnID
++			params["turn_id"] = targetTurnID
+ 		}
+ 	}
+ 	encoded, err := json.Marshal(params)
+@@ -126,6 +147,10 @@ func (s *providerSessionAdapter) native(ctx context.Context, mode ProviderSessio
+ 		s.mu.Unlock()
+ 	}
+ 	wireRequest := SandboxBridgeRequest{ID: wireID, Method: method, Params: encoded}
++	if snapshot != nil && mode == ProviderSessionModeInterruptThenReplace && strings.HasSuffix(wireID, ":interrupt") &&
++		s.providerTurnTerminal(snapshot.sessionID, snapshot.turnID()) {
++		return ProviderSessionResult{}, errProviderTurnAlreadyTerminal
++	}
+ 
+ 	response, err := transport.Send(ctx, wireRequest)
+ 	if err != nil {
+@@ -170,6 +195,9 @@ func (s *providerSessionAdapter) native(ctx context.Context, mode ProviderSessio
+ 	s.sessionID = newSessionID
+ 	if mode != ProviderSessionModeInTurnSteer {
+ 		_, terminal := s.pendingStartTerminalTurns[providerSettlementKey(newSessionID, turnID)]
++		if !terminal {
++			_, terminal = s.terminalTurns[providerSettlementKey(newSessionID, turnID)]
++		}
+ 		if s.pendingStartGeneration == startGeneration {
+ 			s.pendingStartGeneration = 0
+ 			s.pendingStartTerminalTurns = nil
+diff --git a/internal/runtime/provider_adapters.go b/internal/runtime/provider_adapters.go
+--- a/internal/runtime/provider_adapters.go
++++ b/internal/runtime/provider_adapters.go
+@@ -87,6 +87,7 @@ type providerSessionAdapter struct {
+ 	requestLineage            map[string]ProviderSessionTurnLineage
+ 	providerLineage           map[string]ProviderSessionTurnLineage
+ 	settlements               map[string]providerSettlement
++	terminalTurns             map[string]struct{}
+ 	startGeneration           uint64
+ 	pendingStartGeneration    uint64
+ 	pendingStartTerminalTurns map[string]struct{}
+@@ -102,7 +103,7 @@ func newProviderSessionAdapter(provider string, transport ProviderSessionTranspo
+ 		transport: transport, provider: provider, methods: methods,
+ 		capabilities: capabilities, sessionID: strings.TrimSpace(sessionID),
+ 		activeTurnID: strings.TrimSpace(activeTurnID), calls: map[string]providerSessionCallResult{},
+-		requests: map[string]providerSessionRequestIdentity{}, settlements: map[string]providerSettlement{},
++		requests: map[string]providerSessionRequestIdentity{}, settlements: map[string]providerSettlement{}, terminalTurns: map[string]struct{}{},
+ 		requestTurnKind: map[string]RuntimeTurnKind{}, providerTurnKind: map[string]RuntimeTurnKind{},
+ 		requestLineage: map[string]ProviderSessionTurnLineage{}, providerLineage: map[string]ProviderSessionTurnLineage{},
+ 		settlementChanged: make(chan struct{}),
+diff --git a/internal/runtime/provider_adapters_test.go b/internal/runtime/provider_adapters_test.go
+--- a/internal/runtime/provider_adapters_test.go
++++ b/internal/runtime/provider_adapters_test.go
+@@ -985,6 +985,106 @@ func TestPiProviderSessionMapsPromptAbortAndReplacement(t *testing.T) {
+ 	}
+ }
+ 
++func TestPiProviderSessionInterruptTurnUsesAtomicTurnAndSettlementSnapshot(t *testing.T) {
++	transport := &fakeProviderTransport{responses: map[string]SandboxBridgeResponse{
++		"pi/abort": {Result: json.RawMessage(`{"session_id":"pi-1","turn_id":"turn-old"}`)},
++	}}
++	session := NewPiProviderSession(PiProviderSessionConfig{Transport: transport, SessionID: "pi-1", ActiveTurnID: "turn-old"})
++	var providerSession ProviderSession = session
++	var eventHandler ProviderSessionEventHandler = session
++	emit := func(_ task.EventKind, payload task.EventPayload) {
++		if payload["outcome"] == "requested" {
++			eventHandler.HandleEvent(SandboxBridgeEvent{
++				Method: "pi/turn/aborted",
++				Params: json.RawMessage(`{"session_id":"pi-1","turn_id":"turn-old","status":"aborted"}`),
++			}, nil)
++		}
++	}
++
++	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
++	defer cancel()
++	result, err := providerSession.InterruptTurn(ctx, ProviderSessionRequest{RequestID: "interrupt-race"}, emit)
++	if err != nil {
++		t.Fatalf("interrupt with terminal notification during control start: %v", err)
++	}
++	if result.Outcome != "settled" || result.ProviderTurnID != "turn-old" {
++		t.Fatalf("interrupt result = %#v", result)
++	}
++	if turnBusy := ProviderSessionTurnBusyReporter(session); turnBusy.TurnBusy() {
++		t.Fatal("terminal interrupt response resurrected the completed provider turn")
++	}
++	requests := transport.snapshot()
++	if len(requests) != 1 || requests[0].Method != "pi/abort" {
++		t.Fatalf("requests = %#v", requests)
++	}
++	var params map[string]any
++	if err := json.Unmarshal(requests[0].Params, &params); err != nil {
++		t.Fatal(err)
++	}
++	if params["turn_id"] != "turn-old" {
++		t.Fatalf("abort target = %#v, want atomic active Turn fallback", params)
++	}
++}
++
++func TestPiProviderSessionInterruptThenReplaceSkipsAbortAfterTerminalIsRecorded(t *testing.T) {
++	transport := &fakeProviderTransport{send: func(_ context.Context, request SandboxBridgeRequest) (SandboxBridgeResponse, error) {
++		switch request.Method {
++		case "pi/prompt":
++			return SandboxBridgeResponse{Result: json.RawMessage(`{"session_id":"pi-1","turn_id":"turn-new"}`)}, nil
++		case "pi/abort":
++			return SandboxBridgeResponse{}, errors.New("abort sent for terminal turn")
++		default:
++			return SandboxBridgeResponse{}, errors.New("unexpected method " + request.Method)
++		}
++	}}
++	session := NewPiProviderSession(PiProviderSessionConfig{Transport: transport, SessionID: "pi-1", ActiveTurnID: "turn-old"})
++	var providerSession ProviderSession = session
++	var eventHandler ProviderSessionEventHandler = session
++	emit := func(_ task.EventKind, payload task.EventPayload) {
++		if payload["outcome"] == "requested" {
++			eventHandler.HandleEvent(SandboxBridgeEvent{
++				Method: "pi/turn/aborted",
++				Params: json.RawMessage(`{"session_id":"pi-1","turn_id":"turn-old","status":"aborted"}`),
++			}, nil)
++		}
++	}
++
++	result, err := providerSession.InterruptThenReplace(context.Background(), ProviderSessionRequest{
++		RequestID:      "replace-terminal-race",
++		Message:        "continue with the replacement",
++		ProviderTurnID: "turn-old",
++	}, emit)
++	if err != nil {
++		t.Fatalf("replace after terminal notification: %v", err)
++	}
++	if result.ProviderTurnID != "turn-new" || result.Outcome != "started" {
++		t.Fatalf("replacement result = %#v", result)
++	}
++	requests := transport.snapshot()
++	if len(requests) != 1 || requests[0].Method != "pi/prompt" {
++		t.Fatalf("terminal replacement must send only the prompt: %#v", requests)
++	}
++	var params map[string]any
++	if err := json.Unmarshal(requests[0].Params, &params); err != nil {
++		t.Fatal(err)
++	}
++	if params["session_id"] != "pi-1" || params["turn_id"] != "turn-old" {
++		t.Fatalf("replacement did not use the control snapshot: %#v", params)
++	}
++
++	replayed, err := providerSession.InterruptThenReplace(context.Background(), ProviderSessionRequest{
++		RequestID:      "replace-terminal-race",
++		Message:        "continue with the replacement",
++		ProviderTurnID: "turn-old",
++	}, nil)
++	if err != nil || replayed != result {
++		t.Fatalf("terminal replacement replay = %#v, %v; want %#v", replayed, err, result)
++	}
++	if requests := transport.snapshot(); len(requests) != 1 {
++		t.Fatalf("terminal replacement replay wrote another frame: %#v", requests)
++	}
++}
++
+ // TestPiProviderSessionAppliesModelThenEffortThenPrompt proves Pi native
+ // controls are issued in mandatory order: set_model → set_thinking_level → prompt.
+ func TestPiProviderSessionAppliesModelThenEffortThenPrompt(t *testing.T) {

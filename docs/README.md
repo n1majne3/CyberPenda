@@ -36,7 +36,7 @@ launch instructions.
 
 - [Retired Challenge Project Workflow](./specs/challenge-project-workflow/design.md).
 - [Original PRD](./product/prd.md), [MVP scope](./product/mvp.md), and [implementation plan](./product/implementation-plan.md).
-- [Legacy Blackboard v2 specification](./specs/blackboard-v2-spec.md) and [replacement plan](./specs/blackboard-v2-tdd-plan.md).
+- [Legacy Blackboard v2 specification](./specs/blackboard-v2-spec.md).
 - [Original design](./superpowers/specs/2026-06-17-pentest-agent-design.md).
 - [Architecture decisions](./adr/): check each document's status and later decisions.
 

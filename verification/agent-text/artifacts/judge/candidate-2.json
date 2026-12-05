@@ -1,0 +1,1 @@
+{"points":1,"reason":"Coherent atomic-snapshot direction with regression and idempotency coverage, but the solution is fragile and overcomplicated: terminal checking remains a non-atomic check-then-send, snapshot use is selective/inconsistent, and the unbounded terminalTurns side map duplicates settlement state, so it is not a minimal maintainable fix."}

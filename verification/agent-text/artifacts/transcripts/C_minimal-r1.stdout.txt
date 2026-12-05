@@ -1,0 +1,18 @@
+Implemented the provider interrupt settlement race fix in `internal/runtime`. Changes are uncommitted.
+
+Summary:
+- Control operations now capture session ID, explicit target turn, active-turn fallback, and settlement sequence atomically while beginning the operation [provider_adapter_requests.go](file:///Users/benjamin/tools/CyberPenda/verification/agent-text/runs/C_minimal-r1/ws/internal/runtime/provider_adapter_requests.go)
+- Interrupt and interrupt-then-replace paths use that immutable snapshot for abort targeting, replacement requests, and settlement correlation [provider_adapter_wire.go](file:///Users/benjamin/tools/CyberPenda/verification/agent-text/runs/C_minimal-r1/ws/internal/runtime/provider_adapter_wire.go)
+- Interrupt-then-replace skips the abort when the target turn already has a recorded terminal settlement and proceeds directly to replacement [provider_adapter_steering.go](file:///Users/benjamin/tools/CyberPenda/verification/agent-text/runs/C_minimal-r1/ws/internal/runtime/provider_adapter_steering.go)
+- Terminal responses no longer resurrect a provider turn whose settlement was already recorded.
+- Added public-interface Pi regression coverage for:
+  - terminal events racing an interrupt;
+  - terminal events racing replacement before abort;
+  - replacement retaining the operation snapshot despite conflicting abort response identity. [provider_adapters_test.go](file:///Users/benjamin/tools/CyberPenda/verification/agent-text/runs/C_minimal-r1/ws/internal/runtime/provider_adapters_test.go)
+
+Verification passed:
+- `go test ./internal/runtime -count=1`
+- `go test -race ./internal/runtime -run 'TestPiProviderSessionInterrupt|TestProviderSessionInterruptThenReplaceWaits|TestProviderSessionAdapterRejectTimeoutAndDuplicateAreTruthful' -count=1`
+- `git diff --check`
+
+Working tree contains only the intended uncommitted modifications; no commit was created.

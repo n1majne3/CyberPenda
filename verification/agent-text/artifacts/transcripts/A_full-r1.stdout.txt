@@ -1,0 +1,38 @@
+I will inspect the runtime control path, the glossary, and the asynchronous test rules first. Then I will add regression coverage, implement the atomic snapshot, and run focused Go tests.
+
+The race boundary is clear: the public emit callback can deliver a terminal provider notification after control acquisition and before the first native abort. I will add deterministic regression tests at that boundary before changing the implementation.
+
+The new regression tests now pass. I will run the existing ProviderSession and Pi lifecycle tests next because the settlement map now retains terminal records and the replacement wire correlation changed.
+
+The full `internal/runtime` suite passes. I also checked the race detector on the focused interrupt tests. I will now run the repository concurrency target required for lifecycle changes, then review the final diff.
+
+Implemented. The changes are uncommitted in the working tree.
+
+### Changes
+
+- Control acquisition now captures one atomic snapshot:
+  - provider session ID
+  - requested target Provider Turn ID
+  - active Provider Turn fallback
+  - settlement sequence  
+  [provider_adapter_requests.go](file:///Users/benjamin/tools/CyberPenda/verification/agent-text/runs/A_full-r1/ws/internal/runtime/provider_adapter_requests.go)
+
+- Interrupt uses that snapshot for the native abort correlation and settlement wait. [provider_adapter_wire.go](file:///Users/benjamin/tools/CyberPenda/verification/agent-text/runs/A_full-r1/ws/internal/runtime/provider_adapter_wire.go)
+
+- Interrupt-then-replace uses that snapshot for abort, replacement, and settlement waiting. If the target Provider Turn already has a terminal record, the adapter skips the abort and sends only the replacement prompt. [provider_adapter_steering.go](file:///Users/benjamin/tools/CyberPenda/verification/agent-text/runs/A_full-r1/ws/internal/runtime/provider_adapter_steering.go)
+
+- Terminal provider events now retain exact session/turn settlement records. Settlement waits still require a terminal record newer than the operation baseline, preserving settlement correlation. [provider_adapter_events.go](file:///Users/benjamin/tools/CyberPenda/verification/agent-text/runs/A_full-r1/ws/internal/runtime/provider_adapter_events.go) [provider_adapter_settlement.go](file:///Users/benjamin/tools/CyberPenda/verification/agent-text/runs/A_full-r1/ws/internal/runtime/provider_adapter_settlement.go)
+
+- Added public-interface regression tests in an external test package. They synchronize through the public emit/event path and use no fixed sleeps. One test covers the interrupt settlement race; one covers abort skipping before replacement. [provider_adapter_interrupt_race_test.go](file:///Users/benjamin/tools/CyberPenda/verification/agent-text/runs/A_full-r1/ws/internal/runtime/provider_adapter_interrupt_race_test.go)
+
+The interrupt regression test failed before the fix with the expected settlement timeout.
+
+### Verification
+
+All passed:
+
+- `go test ./internal/runtime -run 'TestPiInterrupt' -count=1`
+- `go test -race ./internal/runtime -run 'Test(PiInterrupt|ProviderSessionInterruptThenReplaceWaitsForMatchingTerminalNotification|ProviderSessionAdapterRejectTimeoutAndDuplicateAreTruthful)' -count=1`
+- `go test ./internal/runtime -count=1`
+- `make test-concurrency`
+- `git diff --check`

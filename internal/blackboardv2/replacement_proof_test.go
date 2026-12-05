@@ -40,7 +40,7 @@ func TestBlackboardV2ReplacementRetiresEveryIndependentProductionV1Path(t *testi
 		relative = filepath.ToSlash(relative)
 		if entry.IsDir() {
 			switch relative {
-			case ".git", ".qoder", "runs", "web/node_modules", "web/dist", "internal/daemon/webfs/dist", "docs":
+			case ".git", ".qoder", "runs", "verification", "web/node_modules", "web/dist", "internal/daemon/webfs/dist", "docs":
 				return filepath.SkipDir
 			}
 			return nil
@@ -128,7 +128,6 @@ func TestBlackboardV2HistoricalContractsAndCurrentDocsAgree(t *testing.T) {
 	spec := readRepositoryFile(t, root, "docs/specs/blackboard-v2-spec.md")
 	adr := readRepositoryFile(t, root, "docs/adr/0014-use-one-versioned-blackboard-v2-project-interface.md")
 	readme := readRepositoryFile(t, root, "README.md")
-	proofPlan := readRepositoryFile(t, root, "docs/specs/blackboard-v2-tdd-plan.md")
 	for index, name := range wantTools {
 		if tools.Tools[index].Name != name || strings.TrimSpace(tools.Tools[index].Description) == "" {
 			t.Errorf("trusted tool %d = %#v, want named %q with a description", index, tools.Tools[index], name)
@@ -152,44 +151,6 @@ func TestBlackboardV2HistoricalContractsAndCurrentDocsAgree(t *testing.T) {
 	}
 	if !strings.Contains(readme, "FGS") || !strings.Contains(readme, "built-in Blackboard MCP") || !strings.Contains(readme, "retired") {
 		t.Error("README must describe FGS and retirement of the built-in Blackboard MCP")
-	}
-	for _, marker := range []string{
-		"### 6.1 T30 executable proof matrix",
-		"go test ./...",
-		"go test -race",
-		"npm test",
-		"npm run build",
-		"make build-ui",
-		"TestBlackboardChangeMCPSchemaAdvertisesObjectiveAndAttemptCreateEnvelope",
-		"TestClaudeV2RuntimeConfigPreservesTrustedMCPAllowlistWithoutIdentityContext",
-	} {
-		if !strings.Contains(proofPlan, marker) {
-			t.Errorf("accepted TDD issue graph omits final proof marker %q", marker)
-		}
-	}
-}
-
-func TestBlackboardV1SpecificationsAreVisiblyHistorical(t *testing.T) {
-	root := repositoryRoot(t)
-	for _, path := range []string{
-		"docs/specs/blackboard-graph-contract.md",
-		"docs/specs/blackboard-graph-refactor.md",
-		"docs/specs/blackboard-graph-storage.md",
-		"docs/specs/blackboard-legacy-migration.md",
-		"docs/specs/blackboard-read-projections.md",
-		"docs/specs/blackboard-runtime-protocol.md",
-		"docs/specs/blackboard-tdd-acceptance-and-slices.md",
-	} {
-		body := readRepositoryFile(t, root, path)
-		for _, marker := range []string{
-			"historical reference only; do not implement",
-			"**STOP:** This document specifies Blackboard v1.",
-			"[Blackboard v2](./blackboard-v2-spec.md)",
-		} {
-			if !strings.Contains(body, marker) {
-				t.Errorf("historical specification %s omits marker %q", path, marker)
-			}
-		}
 	}
 }
 

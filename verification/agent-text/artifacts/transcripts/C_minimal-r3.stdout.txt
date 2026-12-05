@@ -1,0 +1,36 @@
+Implemented the provider interrupt settlement race fix in `internal/runtime`. Changes are uncommitted.
+
+### Implementation
+
+- Control operations now capture an atomic snapshot containing:
+  - provider session ID
+  - effective target turn ID
+  - active-turn fallback
+  - settlement sequence baseline  
+  See [provider_adapter_settlement.go](file:///Users/benjamin/tools/CyberPenda/verification/agent-text/runs/C_minimal-r3/ws/internal/runtime/provider_adapter_settlement.go) and [provider_adapter_requests.go](file:///Users/benjamin/tools/CyberPenda/verification/agent-text/runs/C_minimal-r3/ws/internal/runtime/provider_adapter_requests.go).
+
+- Interrupt, replacement, wire-parameter construction, response fallback, and settlement waiting now consistently use that snapshot. See [provider_adapter_wire.go](file:///Users/benjamin/tools/CyberPenda/verification/agent-text/runs/C_minimal-r3/ws/internal/runtime/provider_adapter_wire.go) and [provider_adapter_steering.go](file:///Users/benjamin/tools/CyberPenda/verification/agent-text/runs/C_minimal-r3/ws/internal/runtime/provider_adapter_steering.go).
+
+- Terminal provider turns are recorded with settlement ordering. Settlement correlation uses the operation’s captured target rather than rereading mutable active-turn state. Terminal responses cannot resurrect an already-terminal active turn. See [provider_adapter_events.go](file:///Users/benjamin/tools/CyberPenda/verification/agent-text/runs/C_minimal-r3/ws/internal/runtime/provider_adapter_events.go).
+
+- `InterruptThenReplace` checks immediately before dispatching the abort; if the target is already recorded terminal, it skips the abort and sends only the replacement prompt.
+
+### Regression coverage
+
+Added public-interface Pi regression tests in [provider_adapters_test.go](file:///Users/benjamin/tools/CyberPenda/verification/agent-text/runs/C_minimal-r3/ws/internal/runtime/provider_adapters_test.go):
+
+- terminal event between operation start and settlement wait still settles `InterruptTurn`
+- terminal target before replacement abort sends only `pi/prompt`
+- synchronization is event/channel/context based; no fixed sleeps were added
+
+### Verification
+
+Passed:
+
+```text
+go test ./internal/runtime -run 'TestPiProviderSession(InterruptSettlementSnapshotSurvivesTerminalBeforeWait|InterruptThenReplaceSkipsAbortForRecordedTerminal|MapsPromptAbortAndReplacement|InterruptThenReplaceAppliesSelectionBeforePrompt)$' -count=1
+go test ./internal/runtime -count=1
+go test -race ./internal/runtime -run 'TestPiProviderSession(InterruptSettlementSnapshotSurvivesTerminalBeforeWait|InterruptThenReplaceSkipsAbortForRecordedTerminal)$' -count=1
+go test ./internal/daemon -run 'Pi|ProviderSession|Steer' -count=1
+git diff --check
+```

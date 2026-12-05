@@ -1,0 +1,19 @@
+Implemented the provider interrupt settlement race fix as uncommitted working-tree changes.
+
+Key changes:
+- Added an atomic `providerControlSnapshot` capturing provider session ID, requested target turn, active-turn fallback, and settlement sequence while holding the adapter mutex. [provider_adapter_requests.go](file:///Users/benjamin/tools/CyberPenda/verification/agent-text/runs/C_minimal-r2/ws/internal/runtime/provider_adapter_requests.go)
+- Interrupt and interrupt-then-replace now consistently use that snapshot for request emission, abort targeting, replacement sending, and settlement correlation. [provider_adapter_steering.go](file:///Users/benjamin/tools/CyberPenda/verification/agent-text/runs/C_minimal-r2/ws/internal/runtime/provider_adapter_steering.go)
+- Terminal provider events are tracked per session/turn even when they arrive outside an active settlement wait. [provider_adapter_events.go](file:///Users/benjamin/tools/CyberPenda/verification/agent-text/runs/C_minimal-r2/ws/internal/runtime/provider_adapter_events.go)
+- Interrupt-then-replace rechecks terminal state immediately before acquiring the outbound send gate and skips only the abort when the target has become terminal. [provider_adapter_wire.go](file:///Users/benjamin/tools/CyberPenda/verification/agent-text/runs/C_minimal-r2/ws/internal/runtime/provider_adapter_wire.go)
+- Preserved request idempotency, active-request conflict behavior, unsupported capabilities, closed-session handling, and session/turn settlement matching.
+- Added event-driven regression tests through the public `ProviderSession` interfaces without fixed sleeps:
+  - `TestPiProviderSessionInterruptTurnUsesAtomicTurnAndSettlementSnapshot`
+  - `TestPiProviderSessionInterruptThenReplaceSkipsAbortAfterTerminalIsRecorded`
+  [provider_adapters_test.go](file:///Users/benjamin/tools/CyberPenda/verification/agent-text/runs/C_minimal-r2/ws/internal/runtime/provider_adapters_test.go)
+
+Verification:
+- Focused regression tests: passed
+- `go test ./internal/runtime -count=1`: passed
+- `git diff --check`: clean
+
+No commit was created.

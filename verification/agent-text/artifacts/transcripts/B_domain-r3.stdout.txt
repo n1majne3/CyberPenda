@@ -1,0 +1,27 @@
+Implemented as uncommitted working-tree changes.
+
+### Changes
+
+- Captured provider session ID, explicit target turn, active-turn fallback, and settlement sequence atomically when the control operation starts. [provider_adapter_requests.go](file:///Users/benjamin/tools/CyberPenda/verification/agent-text/runs/B_domain-r3/ws/internal/runtime/provider_adapter_requests.go)
+- Passed that snapshot through abort, replacement, and settlement correlation instead of rereading mutable session/turn state. [provider_adapter_wire.go](file:///Users/benjamin/tools/CyberPenda/verification/agent-text/runs/B_domain-r3/ws/internal/runtime/provider_adapter_wire.go) [provider_adapter_steering.go](file:///Users/benjamin/tools/CyberPenda/verification/agent-text/runs/B_domain-r3/ws/internal/runtime/provider_adapter_steering.go)
+- Tracked terminal provider turns and skipped interrupt-then-replace aborts when the resolved target was already terminal, while still sending the replacement prompt. [provider_adapter_events.go](file:///Users/benjamin/tools/CyberPenda/verification/agent-text/runs/B_domain-r3/ws/internal/runtime/provider_adapter_events.go) [provider_adapter_settlement.go](file:///Users/benjamin/tools/CyberPenda/verification/agent-text/runs/B_domain-r3/ws/internal/runtime/provider_adapter_settlement.go)
+- Prevented an interrupt acknowledgement from resurrecting a turn whose terminal notification had already arrived.
+- Preserved existing request-conflict, idempotency, closed-session, unsupported-capability, and exact session/turn settlement correlation behavior.
+
+### Regression tests
+
+Added public-interface regression coverage in [provider_adapter_settlement_test.go](file:///Users/benjamin/tools/CyberPenda/verification/agent-text/runs/B_domain-r3/ws/internal/runtime/provider_adapter_settlement_test.go) for:
+
+- terminal notification racing interrupt’s requested event;
+- consistent interrupt-then-replace snapshot use and abort skipping;
+- replacement when the target was already recorded terminal.
+
+No fixed sleeps are used for synchronization.
+
+### Verification
+
+- `go test ./internal/runtime -count=1` — passed
+- Focused `go test -race ./internal/runtime -run 'TestPiProviderSession(InterruptSnapshotSurvivesTerminalRequestedRace|InterruptThenReplaceUsesSnapshotWhenTerminalRacesRequestedEvent|InterruptThenReplaceSkipsAbortForRecordedTerminalTarget)$' -count=1` — passed
+- `git diff --check` — passed
+
+No commit was created.

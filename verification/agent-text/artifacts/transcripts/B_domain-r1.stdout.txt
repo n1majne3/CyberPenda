@@ -1,0 +1,29 @@
+Implemented the provider interrupt settlement race fix in `internal/runtime`. Changes are uncommitted.
+
+### Implementation
+
+- Control operations now capture session ID, target turn, active-turn fallback, and settlement sequence atomically while marking the operation active. [provider_adapter_requests.go](file:///Users/benjamin/tools/CyberPenda/verification/agent-text/runs/B_domain-r1/ws/internal/runtime/provider_adapter_requests.go)
+- Interrupt and interrupt-then-replace now use that snapshot for native aborts, replacement sends, and settlement waits instead of rereading mutable session state. [provider_adapter_wire.go](file:///Users/benjamin/tools/CyberPenda/verification/agent-text/runs/B_domain-r1/ws/internal/runtime/provider_adapter_wire.go)
+- Interrupt-then-replace skips `pi/abort` when the target turn’s terminal settlement is already recorded, then sends only the replacement prompt. [provider_adapter_steering.go](file:///Users/benjamin/tools/CyberPenda/verification/agent-text/runs/B_domain-r1/ws/internal/runtime/provider_adapter_steering.go)
+- Interrupt responses no longer resurrect a terminal turn as active after a terminal notification raced ahead of the abort response.
+- Existing conflict, idempotency, closed-session, unsupported-capability, and settlement-correction behavior is preserved.
+
+### Regression coverage
+
+Added deterministic public-interface Pi regression tests without fixed sleeps:
+
+- terminal settlement racing the start of `InterruptTurn`
+- already-terminal target skipping abort during `InterruptThenReplace`
+- snapshot-based abort/replacement correlation
+- terminal turn not remaining busy
+
+Tests are in [provider_adapters_test.go](file:///Users/benjamin/tools/CyberPenda/verification/agent-text/runs/B_domain-r1/ws/internal/runtime/provider_adapters_test.go).
+
+### Verification
+
+Passed:
+
+- `go test ./internal/runtime -count=1`
+- `go test -race ./internal/runtime -run 'TestPiProviderSession(InterruptTurnSettlesWhenTerminalEventRacesRequestStart|InterruptThenReplaceSkipsAbortForRecordedTerminalTurn|MapsPromptAbortAndReplacement)|TestProviderSessionInterruptThenReplaceWaitsForMatchingTerminalNotification' -count=1`
+- `go test ./internal/daemon -run 'Test.*(ProviderSession|Steer|Steering)' -count=1`
+- `git diff --check`

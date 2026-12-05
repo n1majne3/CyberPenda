@@ -1,0 +1,37 @@
+Implemented the Provider interrupt settlement race fix. Changes are uncommitted in the working tree.
+
+### Changes
+
+- Added an atomic control-operation snapshot in `begin`:
+  - Provider Session ID
+  - target Provider Turn ID
+  - active Provider Turn fallback
+  - settlement sequence  
+  [provider_adapter_requests.go](file:///Users/benjamin/tools/CyberPenda/verification/agent-text/runs/A_full-r3/ws/internal/runtime/provider_adapter_requests.go)
+
+- Interrupt and interrupt-then-replace now use that snapshot for native aborts, replacement sends, and settlement waits.  
+  [provider_adapter_wire.go](file:///Users/benjamin/tools/CyberPenda/verification/agent-text/runs/A_full-r3/ws/internal/runtime/provider_adapter_wire.go)
+  [provider_adapter_steering.go](file:///Users/benjamin/tools/CyberPenda/verification/agent-text/runs/A_full-r3/ws/internal/runtime/provider_adapter_steering.go)
+
+- Terminal Provider Turn records are retained independent of the active control operation. A terminal Turn does not become active again when a late native response arrives.  
+  [provider_adapter_events.go](file:///Users/benjamin/tools/CyberPenda/verification/agent-text/runs/A_full-r3/ws/internal/runtime/provider_adapter_events.go)
+  [provider_adapter_settlement.go](file:///Users/benjamin/tools/CyberPenda/verification/agent-text/runs/A_full-r3/ws/internal/runtime/provider_adapter_settlement.go)
+
+- Interrupt-then-replace skips the abort when the target Provider Turn is already terminal and sends only the replacement prompt.
+
+- Added regression tests through the public ProviderSession control and event interfaces. The tests use channels, callbacks, and a context deadline bound; they do not use fixed sleeps.  
+  [provider_adapters_test.go](file:///Users/benjamin/tools/CyberPenda/verification/agent-text/runs/A_full-r3/ws/internal/runtime/provider_adapters_test.go)
+
+### Verification
+
+Passed:
+
+```text
+go test ./internal/runtime -count=1
+go test -race ./internal/runtime -run 'TestPiProviderSession(InterruptUsesOperationSnapshotForSettlement|InterruptThenReplaceSkipsAbort)|TestProviderSessionInterruptThenReplaceWaitsForMatchingTerminalNotification|TestProviderSessionAdapterRejectTimeoutAndDuplicateAreTruthful' -count=1
+make test-concurrency
+go test ./scripts -run TestGoCommentRatchet -count=1
+git diff --check
+```
+
+No commit was created.

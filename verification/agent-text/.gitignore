@@ -1,0 +1,3 @@
+*.log
+finalize.out
+__pycache__/

@@ -1,0 +1,2355 @@
+{
+  "generated_from": "HEAD",
+  "heuristic": true,
+  "summary": {
+    "files": 128,
+    "bytes": 1265973,
+    "classification_bytes": {
+      "restates_code_or_types": 389299,
+      "irreducible_judgment_candidate": 553324,
+      "mechanically_enforceable": 317882
+    },
+    "largest_files": [
+      {
+        "path": "docs/specs/blackboard-read-projections.md",
+        "bytes": 79590
+      },
+      {
+        "path": "docs/specs/blackboard-graph-storage.md",
+        "bytes": 64844
+      },
+      {
+        "path": "GLOSSARY.md",
+        "bytes": 57772
+      },
+      {
+        "path": "docs/specs/blackboard-tdd-acceptance-and-slices.md",
+        "bytes": 54821
+      },
+      {
+        "path": "docs/specs/blackboard-legacy-migration.md",
+        "bytes": 50381
+      },
+      {
+        "path": "docs/specs/blackboard-runtime-protocol.md",
+        "bytes": 48198
+      },
+      {
+        "path": "docs/superpowers/plans/2026-08-31-direction-a-ui-refinement.md",
+        "bytes": 45993
+      },
+      {
+        "path": "docs/research/tsecbench-agent-12662.md",
+        "bytes": 40077
+      },
+      {
+        "path": "docs/specs/blackboard-graph-contract.md",
+        "bytes": 40033
+      },
+      {
+        "path": "docs/specs/blackboard-graph-refactor.md",
+        "bytes": 36140
+      },
+      {
+        "path": "docs/specs/fgs-runtime-outbox-protocol.md",
+        "bytes": 33366
+      },
+      {
+        "path": "docs/specs/blackboard-v2-spec.md",
+        "bytes": 31966
+      },
+      {
+        "path": "docs/research/cairn-bootstrap-reason-explore-orchestration.md",
+        "bytes": 28086
+      },
+      {
+        "path": "docs/research/cyberpenda-blackboard-and-task-surfaces-today.md",
+        "bytes": 24331
+      },
+      {
+        "path": "docs/research/pi-subagents-event-shapes.md",
+        "bytes": 22309
+      },
+      {
+        "path": "docs/specs/blackboard-v2-tdd-plan.md",
+        "bytes": 18544
+      },
+      {
+        "path": "docs/research/cairn-cyberpenda-gap-analysis.md",
+        "bytes": 17841
+      },
+      {
+        "path": "docs/research/paseo-runtime-interactive-sandbox-comparison.md",
+        "bytes": 16907
+      },
+      {
+        "path": "docs/research/hermes-acp-delegation-events.md",
+        "bytes": 16544
+      },
+      {
+        "path": ".claude/skills/playwright-cli/references/test-generation.md",
+        "bytes": 16114
+      }
+    ]
+  },
+  "files": [
+    {
+      "path": ".agents/skills/tsecbench-fetch/SKILL.md",
+      "bytes": 3161,
+      "lines": 80,
+      "frontmatter_name": "tsecbench-fetch",
+      "frontmatter_description_present": true,
+      "line_kinds": {
+        "bullet_or_table": 6,
+        "prose_paragraph": 39,
+        "blank": 26,
+        "heading": 9
+      },
+      "classification_bytes": {
+        "restates_code_or_types": 1573,
+        "irreducible_judgment_candidate": 1562
+      }
+    },
+    {
+      "path": ".agents/skills/tsecbench-fetch/references/analysis.md",
+      "bytes": 2746,
+      "lines": 56,
+      "frontmatter_name": null,
+      "frontmatter_description_present": false,
+      "line_kinds": {
+        "heading": 7,
+        "blank": 15,
+        "prose_paragraph": 17,
+        "bullet_or_table": 17
+      },
+      "classification_bytes": {
+        "irreducible_judgment_candidate": 1660,
+        "restates_code_or_types": 1071
+      }
+    },
+    {
+      "path": ".agents/skills/tsecbench-fetch/references/api.md",
+      "bytes": 3143,
+      "lines": 55,
+      "frontmatter_name": null,
+      "frontmatter_description_present": false,
+      "line_kinds": {
+        "heading": 5,
+        "blank": 10,
+        "prose_paragraph": 14,
+        "bullet_or_table": 26
+      },
+      "classification_bytes": {
+        "irreducible_judgment_candidate": 368,
+        "restates_code_or_types": 2598,
+        "mechanically_enforceable": 167
+      }
+    },
+    {
+      "path": ".agents/skills/tsecbench-fetch/references/operations.md",
+      "bytes": 4622,
+      "lines": 93,
+      "frontmatter_name": null,
+      "frontmatter_description_present": false,
+      "line_kinds": {
+        "heading": 7,
+        "blank": 18,
+        "prose_paragraph": 53,
+        "bullet_or_table": 15
+      },
+      "classification_bytes": {
+        "irreducible_judgment_candidate": 2366,
+        "restates_code_or_types": 2238
+      }
+    },
+    {
+      "path": ".claude/skills/delete-comment/SKILL.md",
+      "bytes": 4176,
+      "lines": 63,
+      "frontmatter_name": "delete-comment",
+      "frontmatter_description_present": true,
+      "line_kinds": {
+        "bullet_or_table": 20,
+        "prose_paragraph": 14,
+        "blank": 21,
+        "heading": 8
+      },
+      "classification_bytes": {
+        "restates_code_or_types": 1206,
+        "irreducible_judgment_candidate": 750,
+        "mechanically_enforceable": 2199
+      }
+    },
+    {
+      "path": ".claude/skills/playwright-cli/SKILL.md",
+      "bytes": 12587,
+      "lines": 420,
+      "frontmatter_name": "playwright-cli",
+      "frontmatter_description_present": true,
+      "line_kinds": {
+        "bullet_or_table": 13,
+        "prose_paragraph": 249,
+        "blank": 84,
+        "heading": 74
+      },
+      "classification_bytes": {
+        "restates_code_or_types": 2601,
+        "irreducible_judgment_candidate": 8842,
+        "mechanically_enforceable": 1060
+      }
+    },
+    {
+      "path": ".claude/skills/playwright-cli/references/element-attributes.md",
+      "bytes": 665,
+      "lines": 23,
+      "frontmatter_name": null,
+      "frontmatter_description_present": false,
+      "line_kinds": {
+        "heading": 7,
+        "blank": 7,
+        "prose_paragraph": 9
+      },
+      "classification_bytes": {
+        "irreducible_judgment_candidate": 474,
+        "restates_code_or_types": 157,
+        "mechanically_enforceable": 27
+      }
+    },
+    {
+      "path": ".claude/skills/playwright-cli/references/playwright-tests.md",
+      "bytes": 1690,
+      "lines": 39,
+      "frontmatter_name": null,
+      "frontmatter_description_present": false,
+      "line_kinds": {
+        "heading": 9,
+        "blank": 12,
+        "prose_paragraph": 17,
+        "bullet_or_table": 1
+      },
+      "classification_bytes": {
+        "irreducible_judgment_candidate": 492,
+        "restates_code_or_types": 817,
+        "mechanically_enforceable": 369
+      }
+    },
+    {
+      "path": ".claude/skills/playwright-cli/references/request-mocking.md",
+      "bytes": 2182,
+      "lines": 87,
+      "frontmatter_name": null,
+      "frontmatter_description_present": false,
+      "line_kinds": {
+        "heading": 15,
+        "blank": 20,
+        "prose_paragraph": 48,
+        "bullet_or_table": 4
+      },
+      "classification_bytes": {
+        "irreducible_judgment_candidate": 1540,
+        "restates_code_or_types": 540,
+        "mechanically_enforceable": 82
+      }
+    },
+    {
+      "path": ".claude/skills/playwright-cli/references/running-code.md",
+      "bytes": 5642,
+      "lines": 241,
+      "frontmatter_name": null,
+      "frontmatter_description_present": false,
+      "line_kinds": {
+        "heading": 40,
+        "blank": 45,
+        "prose_paragraph": 156
+      },
+      "classification_bytes": {
+        "irreducible_judgment_candidate": 4562,
+        "restates_code_or_types": 862,
+        "mechanically_enforceable": 173
+      }
+    },
+    {
+      "path": ".claude/skills/playwright-cli/references/session-management.md",
+      "bytes": 5671,
+      "lines": 225,
+      "frontmatter_name": null,
+      "frontmatter_description_present": false,
+      "line_kinds": {
+        "heading": 54,
+        "blank": 70,
+        "prose_paragraph": 95,
+        "bullet_or_table": 6
+      },
+      "classification_bytes": {
+        "irreducible_judgment_candidate": 3154,
+        "restates_code_or_types": 1808,
+        "mechanically_enforceable": 639
+      }
+    },
+    {
+      "path": ".claude/skills/playwright-cli/references/storage-state.md",
+      "bytes": 5198,
+      "lines": 275,
+      "frontmatter_name": null,
+      "frontmatter_description_present": false,
+      "line_kinds": {
+        "heading": 51,
+        "blank": 76,
+        "prose_paragraph": 143,
+        "bullet_or_table": 5
+      },
+      "classification_bytes": {
+        "irreducible_judgment_candidate": 3473,
+        "restates_code_or_types": 1539,
+        "mechanically_enforceable": 110
+      }
+    },
+    {
+      "path": ".claude/skills/playwright-cli/references/test-generation.md",
+      "bytes": 16114,
+      "lines": 433,
+      "frontmatter_name": null,
+      "frontmatter_description_present": false,
+      "line_kinds": {
+        "heading": 51,
+        "blank": 133,
+        "prose_paragraph": 186,
+        "bullet_or_table": 63
+      },
+      "classification_bytes": {
+        "irreducible_judgment_candidate": 8847,
+        "restates_code_or_types": 5114,
+        "mechanically_enforceable": 2020
+      }
+    },
+    {
+      "path": ".claude/skills/playwright-cli/references/tracing.md",
+      "bytes": 3440,
+      "lines": 139,
+      "frontmatter_name": null,
+      "frontmatter_description_present": false,
+      "line_kinds": {
+        "heading": 27,
+        "blank": 37,
+        "prose_paragraph": 38,
+        "bullet_or_table": 37
+      },
+      "classification_bytes": {
+        "mechanically_enforceable": 556,
+        "irreducible_judgment_candidate": 2401,
+        "restates_code_or_types": 446
+      }
+    },
+    {
+      "path": ".claude/skills/playwright-cli/references/video-recording.md",
+      "bytes": 5387,
+      "lines": 143,
+      "frontmatter_name": null,
+      "frontmatter_description_present": false,
+      "line_kinds": {
+        "heading": 15,
+        "blank": 31,
+        "prose_paragraph": 79,
+        "bullet_or_table": 18
+      },
+      "classification_bytes": {
+        "irreducible_judgment_candidate": 4099,
+        "restates_code_or_types": 908,
+        "mechanically_enforceable": 349
+      }
+    },
+    {
+      "path": ".claude/skills/verify-accepted-steering/SKILL.md",
+      "bytes": 6190,
+      "lines": 72,
+      "frontmatter_name": "verify-accepted-steering",
+      "frontmatter_description_present": true,
+      "line_kinds": {
+        "bullet_or_table": 27,
+        "prose_paragraph": 19,
+        "blank": 21,
+        "heading": 5
+      },
+      "classification_bytes": {
+        "restates_code_or_types": 3139,
+        "irreducible_judgment_candidate": 1400,
+        "mechanically_enforceable": 1630
+      }
+    },
+    {
+      "path": ".claude/skills/verify-cyberpenda/SKILL.md",
+      "bytes": 7802,
+      "lines": 90,
+      "frontmatter_name": "verify-cyberpenda",
+      "frontmatter_description_present": true,
+      "line_kinds": {
+        "bullet_or_table": 6,
+        "prose_paragraph": 46,
+        "blank": 31,
+        "heading": 7
+      },
+      "classification_bytes": {
+        "restates_code_or_types": 3116,
+        "irreducible_judgment_candidate": 730,
+        "mechanically_enforceable": 3925
+      }
+    },
+    {
+      "path": ".claude/skills/verify-cyberpenda/VERIFICATION.md",
+      "bytes": 2974,
+      "lines": 38,
+      "frontmatter_name": null,
+      "frontmatter_description_present": false,
+      "line_kinds": {
+        "heading": 3,
+        "blank": 14,
+        "prose_paragraph": 9,
+        "bullet_or_table": 12
+      },
+      "classification_bytes": {
+        "irreducible_judgment_candidate": 1083,
+        "mechanically_enforceable": 986,
+        "restates_code_or_types": 891
+      }
+    },
+    {
+      "path": ".claude/skills/verify-cyberpenda/features/README.md",
+      "bytes": 3600,
+      "lines": 41,
+      "frontmatter_name": null,
+      "frontmatter_description_present": false,
+      "line_kinds": {
+        "heading": 5,
+        "blank": 10,
+        "prose_paragraph": 2,
+        "bullet_or_table": 24
+      },
+      "classification_bytes": {
+        "irreducible_judgment_candidate": 1136,
+        "mechanically_enforceable": 1442,
+        "restates_code_or_types": 1012
+      }
+    },
+    {
+      "path": ".claude/skills/verify-cyberpenda/features/model-providers.md",
+      "bytes": 5104,
+      "lines": 39,
+      "frontmatter_name": null,
+      "frontmatter_description_present": false,
+      "line_kinds": {
+        "heading": 5,
+        "blank": 10,
+        "prose_paragraph": 2,
+        "bullet_or_table": 22
+      },
+      "classification_bytes": {
+        "irreducible_judgment_candidate": 660,
+        "mechanically_enforceable": 1452,
+        "restates_code_or_types": 2982
+      }
+    },
+    {
+      "path": ".claude/skills/verify-cyberpenda/features/projects-scope.md",
+      "bytes": 5869,
+      "lines": 43,
+      "frontmatter_name": null,
+      "frontmatter_description_present": false,
+      "line_kinds": {
+        "heading": 5,
+        "blank": 10,
+        "prose_paragraph": 2,
+        "bullet_or_table": 26
+      },
+      "classification_bytes": {
+        "irreducible_judgment_candidate": 594,
+        "mechanically_enforceable": 1636,
+        "restates_code_or_types": 3629
+      }
+    },
+    {
+      "path": ".claude/skills/verify-cyberpenda/features/sessions.md",
+      "bytes": 6028,
+      "lines": 40,
+      "frontmatter_name": null,
+      "frontmatter_description_present": false,
+      "line_kinds": {
+        "heading": 5,
+        "blank": 10,
+        "prose_paragraph": 2,
+        "bullet_or_table": 23
+      },
+      "classification_bytes": {
+        "irreducible_judgment_candidate": 747,
+        "restates_code_or_types": 3462,
+        "mechanically_enforceable": 1809
+      }
+    },
+    {
+      "path": ".claude/skills/verify-cyberpenda/features/skills.md",
+      "bytes": 4013,
+      "lines": 37,
+      "frontmatter_name": null,
+      "frontmatter_description_present": false,
+      "line_kinds": {
+        "heading": 5,
+        "blank": 10,
+        "prose_paragraph": 2,
+        "bullet_or_table": 20
+      },
+      "classification_bytes": {
+        "restates_code_or_types": 2291,
+        "irreducible_judgment_candidate": 721,
+        "mechanically_enforceable": 991
+      }
+    },
+    {
+      "path": ".claude/skills/verify-cyberpenda/features/steering.md",
+      "bytes": 8215,
+      "lines": 49,
+      "frontmatter_name": null,
+      "frontmatter_description_present": false,
+      "line_kinds": {
+        "heading": 5,
+        "blank": 11,
+        "prose_paragraph": 2,
+        "bullet_or_table": 31
+      },
+      "classification_bytes": {
+        "irreducible_judgment_candidate": 1360,
+        "restates_code_or_types": 5066,
+        "mechanically_enforceable": 1778
+      }
+    },
+    {
+      "path": ".claude/skills/verify-cyberpenda/features/task-launch.md",
+      "bytes": 5297,
+      "lines": 39,
+      "frontmatter_name": null,
+      "frontmatter_description_present": false,
+      "line_kinds": {
+        "heading": 5,
+        "blank": 10,
+        "prose_paragraph": 2,
+        "bullet_or_table": 22
+      },
+      "classification_bytes": {
+        "irreducible_judgment_candidate": 578,
+        "restates_code_or_types": 2691,
+        "mechanically_enforceable": 2018
+      }
+    },
+    {
+      "path": "AGENTS.md",
+      "bytes": 1726,
+      "lines": 28,
+      "frontmatter_name": null,
+      "frontmatter_description_present": false,
+      "line_kinds": {
+        "prose_paragraph": 10,
+        "blank": 12,
+        "heading": 6
+      },
+      "classification_bytes": {
+        "irreducible_judgment_candidate": 185,
+        "mechanically_enforceable": 941,
+        "restates_code_or_types": 588
+      }
+    },
+    {
+      "path": "GLOSSARY.md",
+      "bytes": 57772,
+      "lines": 996,
+      "frontmatter_name": null,
+      "frontmatter_description_present": false,
+      "line_kinds": {
+        "heading": 11,
+        "blank": 255,
+        "prose_paragraph": 487,
+        "bullet_or_table": 243
+      },
+      "classification_bytes": {
+        "irreducible_judgment_candidate": 42934,
+        "restates_code_or_types": 4039,
+        "mechanically_enforceable": 10544
+      }
+    },
+    {
+      "path": "docs/README.md",
+      "bytes": 2735,
+      "lines": 45,
+      "frontmatter_name": null,
+      "frontmatter_description_present": false,
+      "line_kinds": {
+        "heading": 3,
+        "blank": 10,
+        "prose_paragraph": 20,
+        "bullet_or_table": 12
+      },
+      "classification_bytes": {
+        "irreducible_judgment_candidate": 1050,
+        "restates_code_or_types": 976,
+        "mechanically_enforceable": 699
+      }
+    },
+    {
+      "path": "docs/adr/0001-global-default-on-skills.md",
+      "bytes": 1238,
+      "lines": 16,
+      "frontmatter_name": null,
+      "frontmatter_description_present": false,
+      "line_kinds": {
+        "heading": 3,
+        "blank": 6,
+        "prose_paragraph": 2,
+        "bullet_or_table": 5
+      },
+      "classification_bytes": {
+        "irreducible_judgment_candidate": 443,
+        "mechanically_enforceable": 789
+      }
+    },
+    {
+      "path": "docs/adr/0002-separate-model-providers-from-runtime-profiles.md",
+      "bytes": 13382,
+      "lines": 92,
+      "frontmatter_name": null,
+      "frontmatter_description_present": false,
+      "line_kinds": {
+        "heading": 4,
+        "blank": 8,
+        "prose_paragraph": 2,
+        "bullet_or_table": 78
+      },
+      "classification_bytes": {
+        "irreducible_judgment_candidate": 5092,
+        "mechanically_enforceable": 2609,
+        "restates_code_or_types": 5673
+      }
+    },
+    {
+      "path": "docs/adr/0003-use-project-wide-semantic-blackboard-keys.md",
+      "bytes": 1052,
+      "lines": 7,
+      "frontmatter_name": null,
+      "frontmatter_description_present": false,
+      "line_kinds": {
+        "heading": 1,
+        "blank": 3,
+        "prose_paragraph": 3
+      },
+      "classification_bytes": {
+        "irreducible_judgment_candidate": 44,
+        "mechanically_enforceable": 1005
+      }
+    },
+    {
+      "path": "docs/adr/0004-use-compact-semantic-runtime-blackboard-snapshots.md",
+      "bytes": 12149,
+      "lines": 82,
+      "frontmatter_name": null,
+      "frontmatter_description_present": false,
+      "line_kinds": {
+        "heading": 6,
+        "blank": 33,
+        "prose_paragraph": 27,
+        "bullet_or_table": 16
+      },
+      "classification_bytes": {
+        "irreducible_judgment_candidate": 2734,
+        "mechanically_enforceable": 6997,
+        "restates_code_or_types": 2385
+      }
+    },
+    {
+      "path": "docs/adr/0005-keep-task-goals-out-of-the-blackboard.md",
+      "bytes": 669,
+      "lines": 3,
+      "frontmatter_name": null,
+      "frontmatter_description_present": false,
+      "line_kinds": {
+        "heading": 1,
+        "blank": 1,
+        "prose_paragraph": 1
+      },
+      "classification_bytes": {
+        "irreducible_judgment_candidate": 40,
+        "mechanically_enforceable": 628
+      }
+    },
+    {
+      "path": "docs/adr/0006-store-versioned-semantic-state-not-a-graph-event-ledger.md",
+      "bytes": 1162,
+      "lines": 5,
+      "frontmatter_name": null,
+      "frontmatter_description_present": false,
+      "line_kinds": {
+        "heading": 1,
+        "blank": 2,
+        "prose_paragraph": 2
+      },
+      "classification_bytes": {
+        "irreducible_judgment_candidate": 59,
+        "restates_code_or_types": 757,
+        "mechanically_enforceable": 344
+      }
+    },
+    {
+      "path": "docs/adr/0007-rebuild-blackboard-v2-atomically.md",
+      "bytes": 1427,
+      "lines": 7,
+      "frontmatter_name": null,
+      "frontmatter_description_present": false,
+      "line_kinds": {
+        "heading": 1,
+        "blank": 2,
+        "prose_paragraph": 4
+      },
+      "classification_bytes": {
+        "irreducible_judgment_candidate": 283,
+        "mechanically_enforceable": 1142
+      }
+    },
+    {
+      "path": "docs/adr/0008-use-flat-semantic-blackboard-change-batches.md",
+      "bytes": 1501,
+      "lines": 5,
+      "frontmatter_name": null,
+      "frontmatter_description_present": false,
+      "line_kinds": {
+        "heading": 1,
+        "blank": 2,
+        "prose_paragraph": 2
+      },
+      "classification_bytes": {
+        "irreducible_judgment_candidate": 46,
+        "mechanically_enforceable": 1453
+      }
+    },
+    {
+      "path": "docs/adr/0009-resume-from-blackboard-state-not-task-summaries.md",
+      "bytes": 693,
+      "lines": 3,
+      "frontmatter_name": null,
+      "frontmatter_description_present": false,
+      "line_kinds": {
+        "heading": 1,
+        "blank": 1,
+        "prose_paragraph": 1
+      },
+      "classification_bytes": {
+        "irreducible_judgment_candidate": 51,
+        "restates_code_or_types": 641
+      }
+    },
+    {
+      "path": "docs/adr/0010-remove-observation-and-hypothesis-record-types.md",
+      "bytes": 732,
+      "lines": 3,
+      "frontmatter_name": null,
+      "frontmatter_description_present": false,
+      "line_kinds": {
+        "heading": 1,
+        "blank": 1,
+        "prose_paragraph": 1
+      },
+      "classification_bytes": {
+        "irreducible_judgment_candidate": 49,
+        "mechanically_enforceable": 682
+      }
+    },
+    {
+      "path": "docs/adr/0011-remove-project-directive-records.md",
+      "bytes": 681,
+      "lines": 3,
+      "frontmatter_name": null,
+      "frontmatter_description_present": false,
+      "line_kinds": {
+        "heading": 1,
+        "blank": 1,
+        "prose_paragraph": 1
+      },
+      "classification_bytes": {
+        "irreducible_judgment_candidate": 680
+      }
+    },
+    {
+      "path": "docs/adr/0012-use-eleven-blackboard-relationship-types.md",
+      "bytes": 2780,
+      "lines": 23,
+      "frontmatter_name": null,
+      "frontmatter_description_present": false,
+      "line_kinds": {
+        "heading": 2,
+        "blank": 5,
+        "prose_paragraph": 3,
+        "bullet_or_table": 13
+      },
+      "classification_bytes": {
+        "irreducible_judgment_candidate": 113,
+        "mechanically_enforceable": 1229,
+        "restates_code_or_types": 1433
+      }
+    },
+    {
+      "path": "docs/adr/0013-replace-the-blackboard-v1-implementation.md",
+      "bytes": 991,
+      "lines": 5,
+      "frontmatter_name": null,
+      "frontmatter_description_present": false,
+      "line_kinds": {
+        "heading": 1,
+        "blank": 2,
+        "prose_paragraph": 2
+      },
+      "classification_bytes": {
+        "irreducible_judgment_candidate": 278,
+        "mechanically_enforceable": 711
+      }
+    },
+    {
+      "path": "docs/adr/0014-use-one-versioned-blackboard-v2-project-interface.md",
+      "bytes": 2073,
+      "lines": 9,
+      "frontmatter_name": null,
+      "frontmatter_description_present": false,
+      "line_kinds": {
+        "heading": 2,
+        "blank": 4,
+        "prose_paragraph": 3
+      },
+      "classification_bytes": {
+        "irreducible_judgment_candidate": 107,
+        "mechanically_enforceable": 1962
+      }
+    },
+    {
+      "path": "docs/adr/0015-project-all-global-model-providers-into-pi-runtimes.md",
+      "bytes": 1527,
+      "lines": 17,
+      "frontmatter_name": null,
+      "frontmatter_description_present": false,
+      "line_kinds": {
+        "bullet_or_table": 7,
+        "prose_paragraph": 3,
+        "blank": 5,
+        "heading": 2
+      },
+      "classification_bytes": {
+        "restates_code_or_types": 8,
+        "irreducible_judgment_candidate": 1397,
+        "mechanically_enforceable": 117
+      }
+    },
+    {
+      "path": "docs/adr/0016-use-task-scoped-persistent-runtimes-across-runners.md",
+      "bytes": 2279,
+      "lines": 13,
+      "frontmatter_name": null,
+      "frontmatter_description_present": false,
+      "line_kinds": {
+        "heading": 2,
+        "blank": 3,
+        "prose_paragraph": 1,
+        "bullet_or_table": 7
+      },
+      "classification_bytes": {
+        "irreducible_judgment_candidate": 445,
+        "mechanically_enforceable": 1831
+      }
+    },
+    {
+      "path": "docs/adr/0017-keep-persistence-inline-in-domain-services.md",
+      "bytes": 1474,
+      "lines": 10,
+      "frontmatter_name": null,
+      "frontmatter_description_present": false,
+      "line_kinds": {
+        "heading": 2,
+        "blank": 3,
+        "prose_paragraph": 1,
+        "bullet_or_table": 4
+      },
+      "classification_bytes": {
+        "irreducible_judgment_candidate": 189,
+        "mechanically_enforceable": 914,
+        "restates_code_or_types": 368
+      }
+    },
+    {
+      "path": "docs/adr/0018-separate-work-turns-from-harness-control-turns.md",
+      "bytes": 4835,
+      "lines": 82,
+      "frontmatter_name": null,
+      "frontmatter_description_present": false,
+      "line_kinds": {
+        "heading": 5,
+        "blank": 9,
+        "prose_paragraph": 57,
+        "bullet_or_table": 11
+      },
+      "classification_bytes": {
+        "irreducible_judgment_candidate": 3503,
+        "restates_code_or_types": 491,
+        "mechanically_enforceable": 832
+      }
+    },
+    {
+      "path": "docs/adr/0019-upload-task-attachments-on-launch.md",
+      "bytes": 1998,
+      "lines": 12,
+      "frontmatter_name": null,
+      "frontmatter_description_present": false,
+      "line_kinds": {
+        "heading": 2,
+        "blank": 3,
+        "prose_paragraph": 1,
+        "bullet_or_table": 6
+      },
+      "classification_bytes": {
+        "irreducible_judgment_candidate": 244,
+        "restates_code_or_types": 1170,
+        "mechanically_enforceable": 581
+      }
+    },
+    {
+      "path": "docs/adr/0020-keep-non-project-sessions-separate-while-sharing-runtime-and-blackboard-kernels.md",
+      "bytes": 2458,
+      "lines": 17,
+      "frontmatter_name": null,
+      "frontmatter_description_present": false,
+      "line_kinds": {
+        "heading": 3,
+        "blank": 5,
+        "prose_paragraph": 1,
+        "bullet_or_table": 8
+      },
+      "classification_bytes": {
+        "irreducible_judgment_candidate": 888,
+        "mechanically_enforceable": 1565
+      }
+    },
+    {
+      "path": "docs/adr/0021-separate-blackboard-conclusion-obligations-from-dispatches.md",
+      "bytes": 1902,
+      "lines": 38,
+      "frontmatter_name": null,
+      "frontmatter_description_present": false,
+      "line_kinds": {
+        "heading": 5,
+        "blank": 8,
+        "prose_paragraph": 25
+      },
+      "classification_bytes": {
+        "irreducible_judgment_candidate": 1086,
+        "restates_code_or_types": 335,
+        "mechanically_enforceable": 473
+      }
+    },
+    {
+      "path": "docs/adr/0022-defer-blackboard-finish-until-work-turn-settlement.md",
+      "bytes": 1054,
+      "lines": 27,
+      "frontmatter_name": null,
+      "frontmatter_description_present": false,
+      "line_kinds": {
+        "heading": 5,
+        "blank": 8,
+        "prose_paragraph": 14
+      },
+      "classification_bytes": {
+        "irreducible_judgment_candidate": 763,
+        "restates_code_or_types": 191,
+        "mechanically_enforceable": 92
+      }
+    },
+    {
+      "path": "docs/adr/0023-require-accepted-steering-to-settle-durably.md",
+      "bytes": 1422,
+      "lines": 32,
+      "frontmatter_name": null,
+      "frontmatter_description_present": false,
+      "line_kinds": {
+        "heading": 5,
+        "blank": 8,
+        "prose_paragraph": 19
+      },
+      "classification_bytes": {
+        "irreducible_judgment_candidate": 805,
+        "restates_code_or_types": 91,
+        "mechanically_enforceable": 518
+      }
+    },
+    {
+      "path": "docs/adr/0024-bound-navigation-and-runtime-owner-history-projections.md",
+      "bytes": 1362,
+      "lines": 31,
+      "frontmatter_name": null,
+      "frontmatter_description_present": false,
+      "line_kinds": {
+        "heading": 5,
+        "blank": 8,
+        "prose_paragraph": 18
+      },
+      "classification_bytes": {
+        "irreducible_judgment_candidate": 1005,
+        "restates_code_or_types": 105,
+        "mechanically_enforceable": 244
+      }
+    },
+    {
+      "path": "docs/adr/0025-container-engine-support-matrix.md",
+      "bytes": 3891,
+      "lines": 78,
+      "frontmatter_name": null,
+      "frontmatter_description_present": false,
+      "line_kinds": {
+        "heading": 5,
+        "blank": 15,
+        "prose_paragraph": 40,
+        "bullet_or_table": 18
+      },
+      "classification_bytes": {
+        "irreducible_judgment_candidate": 2393,
+        "restates_code_or_types": 861,
+        "mechanically_enforceable": 622
+      }
+    },
+    {
+      "path": "docs/adr/0026-package-tsecbench-as-an-isolated-hosted-image.md",
+      "bytes": 11781,
+      "lines": 46,
+      "frontmatter_name": null,
+      "frontmatter_description_present": false,
+      "line_kinds": {
+        "heading": 2,
+        "blank": 18,
+        "prose_paragraph": 26
+      },
+      "classification_bytes": {
+        "irreducible_judgment_candidate": 1121,
+        "mechanically_enforceable": 9437,
+        "restates_code_or_types": 1205
+      }
+    },
+    {
+      "path": "docs/adr/0026-use-global-model-projection-for-pi-and-hermes.md",
+      "bytes": 1507,
+      "lines": 18,
+      "frontmatter_name": null,
+      "frontmatter_description_present": false,
+      "line_kinds": {
+        "heading": 2,
+        "blank": 6,
+        "prose_paragraph": 5,
+        "bullet_or_table": 5
+      },
+      "classification_bytes": {
+        "irreducible_judgment_candidate": 1255,
+        "mechanically_enforceable": 148,
+        "restates_code_or_types": 98
+      }
+    },
+    {
+      "path": "docs/adr/0027-challenge-pass-clock-on-hosted-list.md",
+      "bytes": 831,
+      "lines": 9,
+      "frontmatter_name": null,
+      "frontmatter_description_present": false,
+      "line_kinds": {
+        "heading": 1,
+        "blank": 4,
+        "prose_paragraph": 4
+      },
+      "classification_bytes": {
+        "irreducible_judgment_candidate": 64,
+        "mechanically_enforceable": 548,
+        "restates_code_or_types": 215
+      }
+    },
+    {
+      "path": "docs/adr/0027-use-acp-for-hermes-persistent-runtime.md",
+      "bytes": 1176,
+      "lines": 15,
+      "frontmatter_name": null,
+      "frontmatter_description_present": false,
+      "line_kinds": {
+        "heading": 2,
+        "blank": 5,
+        "prose_paragraph": 4,
+        "bullet_or_table": 4
+      },
+      "classification_bytes": {
+        "irreducible_judgment_candidate": 231,
+        "mechanically_enforceable": 72,
+        "restates_code_or_types": 868
+      }
+    },
+    {
+      "path": "docs/adr/0028-profile-config-import-with-custom-config-remainder.md",
+      "bytes": 1833,
+      "lines": 32,
+      "frontmatter_name": null,
+      "frontmatter_description_present": false,
+      "line_kinds": {
+        "heading": 3,
+        "blank": 5,
+        "prose_paragraph": 18,
+        "bullet_or_table": 6
+      },
+      "classification_bytes": {
+        "irreducible_judgment_candidate": 1253,
+        "mechanically_enforceable": 217,
+        "restates_code_or_types": 358
+      }
+    },
+    {
+      "path": "docs/adr/0029-cache-model-context-and-max-output-from-models-dev.md",
+      "bytes": 991,
+      "lines": 9,
+      "frontmatter_name": null,
+      "frontmatter_description_present": false,
+      "line_kinds": {
+        "heading": 2,
+        "blank": 3,
+        "prose_paragraph": 1,
+        "bullet_or_table": 3
+      },
+      "classification_bytes": {
+        "irreducible_judgment_candidate": 851,
+        "mechanically_enforceable": 137
+      }
+    },
+    {
+      "path": "docs/adr/0030-allow-runtime-owners-to-disable-blackboard.md",
+      "bytes": 1353,
+      "lines": 13,
+      "frontmatter_name": null,
+      "frontmatter_description_present": false,
+      "line_kinds": {
+        "heading": 3,
+        "blank": 5,
+        "prose_paragraph": 2,
+        "bullet_or_table": 3
+      },
+      "classification_bytes": {
+        "irreducible_judgment_candidate": 429,
+        "mechanically_enforceable": 785,
+        "restates_code_or_types": 134
+      }
+    },
+    {
+      "path": "docs/adr/0031-resolve-launches-with-owner-local-runtime-configuration.md",
+      "bytes": 3585,
+      "lines": 35,
+      "frontmatter_name": null,
+      "frontmatter_description_present": false,
+      "line_kinds": {
+        "bullet_or_table": 14,
+        "prose_paragraph": 5,
+        "blank": 11,
+        "heading": 5
+      },
+      "classification_bytes": {
+        "restates_code_or_types": 133,
+        "irreducible_judgment_candidate": 888,
+        "mechanically_enforceable": 2553
+      }
+    },
+    {
+      "path": "docs/adr/0032-add-global-skill-opt-out.md",
+      "bytes": 2316,
+      "lines": 31,
+      "frontmatter_name": null,
+      "frontmatter_description_present": false,
+      "line_kinds": {
+        "bullet_or_table": 16,
+        "prose_paragraph": 3,
+        "blank": 8,
+        "heading": 4
+      },
+      "classification_bytes": {
+        "restates_code_or_types": 148,
+        "irreducible_judgment_candidate": 1776,
+        "mechanically_enforceable": 384
+      }
+    },
+    {
+      "path": "docs/adr/0032-replace-assisted-blackboard-with-working-graph.md",
+      "bytes": 2925,
+      "lines": 60,
+      "frontmatter_name": null,
+      "frontmatter_description_present": false,
+      "line_kinds": {
+        "heading": 5,
+        "blank": 14,
+        "prose_paragraph": 41
+      },
+      "classification_bytes": {
+        "irreducible_judgment_candidate": 1420,
+        "restates_code_or_types": 726,
+        "mechanically_enforceable": 765
+      }
+    },
+    {
+      "path": "docs/adr/0033-prune-builtin-skills-to-a-curated-set.md",
+      "bytes": 4120,
+      "lines": 79,
+      "frontmatter_name": null,
+      "frontmatter_description_present": false,
+      "line_kinds": {
+        "bullet_or_table": 18,
+        "prose_paragraph": 46,
+        "blank": 10,
+        "heading": 5
+      },
+      "classification_bytes": {
+        "restates_code_or_types": 1155,
+        "irreducible_judgment_candidate": 2446,
+        "mechanically_enforceable": 509
+      }
+    },
+    {
+      "path": "docs/adr/0034-verify-codex-spawn-delivery-and-elect-a-single-orchestrator.md",
+      "bytes": 5109,
+      "lines": 23,
+      "frontmatter_name": null,
+      "frontmatter_description_present": false,
+      "line_kinds": {
+        "heading": 2,
+        "blank": 8,
+        "prose_paragraph": 5,
+        "bullet_or_table": 8
+      },
+      "classification_bytes": {
+        "irreducible_judgment_candidate": 684,
+        "mechanically_enforceable": 2919,
+        "restates_code_or_types": 1498
+      }
+    },
+    {
+      "path": "docs/adr/0035-use-fgs-as-the-blackboard-working-model.md",
+      "bytes": 5351,
+      "lines": 96,
+      "frontmatter_name": null,
+      "frontmatter_description_present": false,
+      "line_kinds": {
+        "heading": 6,
+        "blank": 20,
+        "prose_paragraph": 64,
+        "bullet_or_table": 6
+      },
+      "classification_bytes": {
+        "irreducible_judgment_candidate": 3734,
+        "restates_code_or_types": 263,
+        "mechanically_enforceable": 1334
+      }
+    },
+    {
+      "path": "docs/adr/0036-page-subagent-conversations-independently.md",
+      "bytes": 1958,
+      "lines": 42,
+      "frontmatter_name": null,
+      "frontmatter_description_present": false,
+      "line_kinds": {
+        "heading": 5,
+        "blank": 11,
+        "prose_paragraph": 26
+      },
+      "classification_bytes": {
+        "irreducible_judgment_candidate": 1838,
+        "restates_code_or_types": 97,
+        "mechanically_enforceable": 12
+      }
+    },
+    {
+      "path": "docs/adr/0037-bake-an-offline-knowledge-baseline-into-the-hosted-image.md",
+      "bytes": 4201,
+      "lines": 80,
+      "frontmatter_name": null,
+      "frontmatter_description_present": false,
+      "line_kinds": {
+        "heading": 5,
+        "blank": 14,
+        "prose_paragraph": 55,
+        "bullet_or_table": 6
+      },
+      "classification_bytes": {
+        "irreducible_judgment_candidate": 2474,
+        "restates_code_or_types": 1267,
+        "mechanically_enforceable": 446
+      }
+    },
+    {
+      "path": "docs/adr/0038-separate-sandbox-and-host-browsers.md",
+      "bytes": 5969,
+      "lines": 53,
+      "frontmatter_name": null,
+      "frontmatter_description_present": false,
+      "line_kinds": {
+        "heading": 7,
+        "blank": 17,
+        "prose_paragraph": 16,
+        "bullet_or_table": 13
+      },
+      "classification_bytes": {
+        "irreducible_judgment_candidate": 2239,
+        "restates_code_or_types": 3713
+      }
+    },
+    {
+      "path": "docs/adr/0039-record-decisions-from-code-comments.md",
+      "bytes": 11852,
+      "lines": 121,
+      "frontmatter_name": null,
+      "frontmatter_description_present": false,
+      "line_kinds": {
+        "heading": 17,
+        "blank": 34,
+        "prose_paragraph": 8,
+        "bullet_or_table": 62
+      },
+      "classification_bytes": {
+        "mechanically_enforceable": 2829,
+        "irreducible_judgment_candidate": 3864,
+        "restates_code_or_types": 5125
+      }
+    },
+    {
+      "path": "docs/adr/0040-commit-owner-navigation-without-a-react-transition.md",
+      "bytes": 1254,
+      "lines": 19,
+      "frontmatter_name": null,
+      "frontmatter_description_present": false,
+      "line_kinds": {
+        "heading": 5,
+        "blank": 9,
+        "prose_paragraph": 5
+      },
+      "classification_bytes": {
+        "irreducible_judgment_candidate": 379,
+        "restates_code_or_types": 31,
+        "mechanically_enforceable": 835
+      }
+    },
+    {
+      "path": "docs/adr/0041-pi-steering-replaces-the-in-flight-turn.md",
+      "bytes": 1892,
+      "lines": 23,
+      "frontmatter_name": null,
+      "frontmatter_description_present": false,
+      "line_kinds": {
+        "heading": 5,
+        "blank": 11,
+        "prose_paragraph": 7
+      },
+      "classification_bytes": {
+        "irreducible_judgment_candidate": 1356,
+        "restates_code_or_types": 30,
+        "mechanically_enforceable": 495
+      }
+    },
+    {
+      "path": "docs/adr/0042-record-pi-native-recovery-coordinates-in-continuations.md",
+      "bytes": 2448,
+      "lines": 27,
+      "frontmatter_name": null,
+      "frontmatter_description_present": false,
+      "line_kinds": {
+        "heading": 5,
+        "blank": 13,
+        "prose_paragraph": 9
+      },
+      "classification_bytes": {
+        "irreducible_judgment_candidate": 469,
+        "restates_code_or_types": 1014,
+        "mechanically_enforceable": 952
+      }
+    },
+    {
+      "path": "docs/agents/async-tests.md",
+      "bytes": 2836,
+      "lines": 31,
+      "frontmatter_name": null,
+      "frontmatter_description_present": false,
+      "line_kinds": {
+        "heading": 4,
+        "blank": 13,
+        "prose_paragraph": 9,
+        "bullet_or_table": 5
+      },
+      "classification_bytes": {
+        "irreducible_judgment_candidate": 605,
+        "restates_code_or_types": 890,
+        "mechanically_enforceable": 1328
+      }
+    },
+    {
+      "path": "docs/agents/domain.md",
+      "bytes": 2047,
+      "lines": 42,
+      "frontmatter_name": null,
+      "frontmatter_description_present": false,
+      "line_kinds": {
+        "heading": 5,
+        "blank": 14,
+        "prose_paragraph": 21,
+        "bullet_or_table": 2
+      },
+      "classification_bytes": {
+        "irreducible_judgment_candidate": 539,
+        "restates_code_or_types": 735,
+        "mechanically_enforceable": 759
+      }
+    },
+    {
+      "path": "docs/agents/file-size-hook.md",
+      "bytes": 1991,
+      "lines": 43,
+      "frontmatter_name": null,
+      "frontmatter_description_present": false,
+      "line_kinds": {
+        "heading": 3,
+        "blank": 10,
+        "prose_paragraph": 30
+      },
+      "classification_bytes": {
+        "irreducible_judgment_candidate": 1140,
+        "restates_code_or_types": 429,
+        "mechanically_enforceable": 412
+      }
+    },
+    {
+      "path": "docs/agents/issue-tracker.md",
+      "bytes": 3863,
+      "lines": 45,
+      "frontmatter_name": null,
+      "frontmatter_description_present": false,
+      "line_kinds": {
+        "heading": 6,
+        "blank": 16,
+        "prose_paragraph": 7,
+        "bullet_or_table": 16
+      },
+      "classification_bytes": {
+        "irreducible_judgment_candidate": 225,
+        "restates_code_or_types": 2136,
+        "mechanically_enforceable": 1486
+      }
+    },
+    {
+      "path": "docs/agents/triage-labels.md",
+      "bytes": 1094,
+      "lines": 17,
+      "frontmatter_name": null,
+      "frontmatter_description_present": false,
+      "line_kinds": {
+        "heading": 1,
+        "blank": 5,
+        "prose_paragraph": 4,
+        "bullet_or_table": 7
+      },
+      "classification_bytes": {
+        "irreducible_judgment_candidate": 358,
+        "restates_code_or_types": 634,
+        "mechanically_enforceable": 97
+      }
+    },
+    {
+      "path": "docs/architecture/system-model.evidence.md",
+      "bytes": 8337,
+      "lines": 78,
+      "frontmatter_name": null,
+      "frontmatter_description_present": false,
+      "line_kinds": {
+        "heading": 5,
+        "blank": 9,
+        "prose_paragraph": 3,
+        "bullet_or_table": 61
+      },
+      "classification_bytes": {
+        "irreducible_judgment_candidate": 1591,
+        "restates_code_or_types": 6535,
+        "mechanically_enforceable": 202
+      }
+    },
+    {
+      "path": "docs/architecture/system-model.summary.md",
+      "bytes": 6499,
+      "lines": 104,
+      "frontmatter_name": null,
+      "frontmatter_description_present": false,
+      "line_kinds": {
+        "heading": 9,
+        "blank": 23,
+        "prose_paragraph": 55,
+        "bullet_or_table": 17
+      },
+      "classification_bytes": {
+        "irreducible_judgment_candidate": 3467,
+        "restates_code_or_types": 2383,
+        "mechanically_enforceable": 626
+      }
+    },
+    {
+      "path": "docs/platform-engines.md",
+      "bytes": 3827,
+      "lines": 120,
+      "frontmatter_name": null,
+      "frontmatter_description_present": false,
+      "line_kinds": {
+        "heading": 13,
+        "blank": 34,
+        "prose_paragraph": 44,
+        "bullet_or_table": 29
+      },
+      "classification_bytes": {
+        "irreducible_judgment_candidate": 1795,
+        "mechanically_enforceable": 223,
+        "restates_code_or_types": 1775
+      }
+    },
+    {
+      "path": "docs/product/current-boundary.md",
+      "bytes": 8663,
+      "lines": 148,
+      "frontmatter_name": null,
+      "frontmatter_description_present": false,
+      "line_kinds": {
+        "heading": 7,
+        "blank": 32,
+        "prose_paragraph": 100,
+        "bullet_or_table": 9
+      },
+      "classification_bytes": {
+        "irreducible_judgment_candidate": 5152,
+        "restates_code_or_types": 1829,
+        "mechanically_enforceable": 1650
+      }
+    },
+    {
+      "path": "docs/product/implementation-plan.md",
+      "bytes": 14788,
+      "lines": 404,
+      "frontmatter_name": null,
+      "frontmatter_description_present": false,
+      "line_kinds": {
+        "heading": 18,
+        "blank": 100,
+        "prose_paragraph": 105,
+        "bullet_or_table": 181
+      },
+      "classification_bytes": {
+        "irreducible_judgment_candidate": 11654,
+        "restates_code_or_types": 2005,
+        "mechanically_enforceable": 1029
+      }
+    },
+    {
+      "path": "docs/product/mvp.md",
+      "bytes": 9806,
+      "lines": 231,
+      "frontmatter_name": null,
+      "frontmatter_description_present": false,
+      "line_kinds": {
+        "heading": 22,
+        "blank": 50,
+        "prose_paragraph": 15,
+        "bullet_or_table": 144
+      },
+      "classification_bytes": {
+        "restates_code_or_types": 800,
+        "irreducible_judgment_candidate": 7653,
+        "mechanically_enforceable": 1303
+      }
+    },
+    {
+      "path": "docs/product/prd.md",
+      "bytes": 12056,
+      "lines": 218,
+      "frontmatter_name": null,
+      "frontmatter_description_present": false,
+      "line_kinds": {
+        "heading": 36,
+        "blank": 76,
+        "prose_paragraph": 30,
+        "bullet_or_table": 76
+      },
+      "classification_bytes": {
+        "irreducible_judgment_candidate": 7015,
+        "restates_code_or_types": 502,
+        "mechanically_enforceable": 4463
+      }
+    },
+    {
+      "path": "docs/research/cairn-bootstrap-reason-explore-orchestration.md",
+      "bytes": 28086,
+      "lines": 307,
+      "frontmatter_name": null,
+      "frontmatter_description_present": false,
+      "line_kinds": {
+        "heading": 24,
+        "blank": 85,
+        "bullet_or_table": 155,
+        "prose_paragraph": 43
+      },
+      "classification_bytes": {
+        "irreducible_judgment_candidate": 8184,
+        "restates_code_or_types": 13240,
+        "mechanically_enforceable": 6577
+      }
+    },
+    {
+      "path": "docs/research/cairn-cyberpenda-gap-analysis.md",
+      "bytes": 17841,
+      "lines": 149,
+      "frontmatter_name": null,
+      "frontmatter_description_present": false,
+      "line_kinds": {
+        "heading": 12,
+        "blank": 54,
+        "bullet_or_table": 63,
+        "prose_paragraph": 20
+      },
+      "classification_bytes": {
+        "irreducible_judgment_candidate": 4798,
+        "restates_code_or_types": 3672,
+        "mechanically_enforceable": 9317
+      }
+    },
+    {
+      "path": "docs/research/cairn-fact-intent-hint-graph-protocol.md",
+      "bytes": 15561,
+      "lines": 309,
+      "frontmatter_name": null,
+      "frontmatter_description_present": false,
+      "line_kinds": {
+        "heading": 20,
+        "blank": 86,
+        "bullet_or_table": 147,
+        "prose_paragraph": 56
+      },
+      "classification_bytes": {
+        "irreducible_judgment_candidate": 7083,
+        "restates_code_or_types": 6295,
+        "mechanically_enforceable": 2097
+      }
+    },
+    {
+      "path": "docs/research/cyberpenda-blackboard-and-task-surfaces-today.md",
+      "bytes": 24331,
+      "lines": 270,
+      "frontmatter_name": null,
+      "frontmatter_description_present": false,
+      "line_kinds": {
+        "heading": 17,
+        "blank": 101,
+        "bullet_or_table": 91,
+        "prose_paragraph": 61
+      },
+      "classification_bytes": {
+        "irreducible_judgment_candidate": 2341,
+        "restates_code_or_types": 17594,
+        "mechanically_enforceable": 4295
+      }
+    },
+    {
+      "path": "docs/research/hermes-acp-delegation-events.md",
+      "bytes": 16544,
+      "lines": 263,
+      "frontmatter_name": null,
+      "frontmatter_description_present": false,
+      "line_kinds": {
+        "heading": 13,
+        "blank": 43,
+        "prose_paragraph": 155,
+        "bullet_or_table": 52
+      },
+      "classification_bytes": {
+        "irreducible_judgment_candidate": 3901,
+        "mechanically_enforceable": 3926,
+        "restates_code_or_types": 8674
+      }
+    },
+    {
+      "path": "docs/research/paseo-provider-native-steer-matrix.md",
+      "bytes": 7063,
+      "lines": 139,
+      "frontmatter_name": null,
+      "frontmatter_description_present": false,
+      "line_kinds": {
+        "heading": 11,
+        "blank": 29,
+        "prose_paragraph": 56,
+        "bullet_or_table": 43
+      },
+      "classification_bytes": {
+        "irreducible_judgment_candidate": 1789,
+        "restates_code_or_types": 4277,
+        "mechanically_enforceable": 968
+      }
+    },
+    {
+      "path": "docs/research/paseo-runtime-interactive-sandbox-comparison.md",
+      "bytes": 16907,
+      "lines": 325,
+      "frontmatter_name": null,
+      "frontmatter_description_present": false,
+      "line_kinds": {
+        "heading": 20,
+        "blank": 60,
+        "prose_paragraph": 189,
+        "bullet_or_table": 56
+      },
+      "classification_bytes": {
+        "irreducible_judgment_candidate": 10091,
+        "restates_code_or_types": 4520,
+        "mechanically_enforceable": 2236
+      }
+    },
+    {
+      "path": "docs/research/pi-subagents-event-shapes.md",
+      "bytes": 22309,
+      "lines": 361,
+      "frontmatter_name": null,
+      "frontmatter_description_present": false,
+      "line_kinds": {
+        "heading": 11,
+        "blank": 44,
+        "prose_paragraph": 257,
+        "bullet_or_table": 49
+      },
+      "classification_bytes": {
+        "irreducible_judgment_candidate": 3879,
+        "restates_code_or_types": 16919,
+        "mechanically_enforceable": 1467
+      }
+    },
+    {
+      "path": "docs/research/tsecbench-agent-12662.md",
+      "bytes": 40077,
+      "lines": 446,
+      "frontmatter_name": null,
+      "frontmatter_description_present": false,
+      "line_kinds": {
+        "heading": 39,
+        "blank": 140,
+        "bullet_or_table": 193,
+        "prose_paragraph": 74
+      },
+      "classification_bytes": {
+        "irreducible_judgment_candidate": 16027,
+        "restates_code_or_types": 21320,
+        "mechanically_enforceable": 2590
+      }
+    },
+    {
+      "path": "docs/reviews/2026-09-08-subtraction-audit.md",
+      "bytes": 13591,
+      "lines": 149,
+      "frontmatter_name": null,
+      "frontmatter_description_present": false,
+      "line_kinds": {
+        "heading": 1,
+        "blank": 61,
+        "prose_paragraph": 42,
+        "bullet_or_table": 45
+      },
+      "classification_bytes": {
+        "irreducible_judgment_candidate": 7918,
+        "mechanically_enforceable": 570,
+        "restates_code_or_types": 5042
+      }
+    },
+    {
+      "path": "docs/specs/blackboard-graph-contract.md",
+      "bytes": 40033,
+      "lines": 698,
+      "frontmatter_name": null,
+      "frontmatter_description_present": false,
+      "line_kinds": {
+        "heading": 35,
+        "blank": 161,
+        "bullet_or_table": 302,
+        "prose_paragraph": 200
+      },
+      "classification_bytes": {
+        "irreducible_judgment_candidate": 8389,
+        "mechanically_enforceable": 16638,
+        "restates_code_or_types": 14845
+      }
+    },
+    {
+      "path": "docs/specs/blackboard-graph-refactor.md",
+      "bytes": 36140,
+      "lines": 415,
+      "frontmatter_name": null,
+      "frontmatter_description_present": false,
+      "line_kinds": {
+        "heading": 28,
+        "blank": 95,
+        "bullet_or_table": 223,
+        "prose_paragraph": 69
+      },
+      "classification_bytes": {
+        "mechanically_enforceable": 10907,
+        "restates_code_or_types": 13469,
+        "irreducible_judgment_candidate": 11669
+      }
+    },
+    {
+      "path": "docs/specs/blackboard-graph-storage.md",
+      "bytes": 64844,
+      "lines": 1188,
+      "frontmatter_name": null,
+      "frontmatter_description_present": false,
+      "line_kinds": {
+        "heading": 60,
+        "blank": 317,
+        "bullet_or_table": 618,
+        "prose_paragraph": 193
+      },
+      "classification_bytes": {
+        "restates_code_or_types": 7343,
+        "mechanically_enforceable": 22755,
+        "irreducible_judgment_candidate": 34429
+      }
+    },
+    {
+      "path": "docs/specs/blackboard-legacy-migration.md",
+      "bytes": 50381,
+      "lines": 719,
+      "frontmatter_name": null,
+      "frontmatter_description_present": false,
+      "line_kinds": {
+        "heading": 64,
+        "blank": 219,
+        "bullet_or_table": 301,
+        "prose_paragraph": 135
+      },
+      "classification_bytes": {
+        "irreducible_judgment_candidate": 16912,
+        "mechanically_enforceable": 15733,
+        "restates_code_or_types": 17517
+      }
+    },
+    {
+      "path": "docs/specs/blackboard-read-projections.md",
+      "bytes": 79590,
+      "lines": 1881,
+      "frontmatter_name": null,
+      "frontmatter_description_present": false,
+      "line_kinds": {
+        "heading": 86,
+        "blank": 392,
+        "bullet_or_table": 431,
+        "prose_paragraph": 972
+      },
+      "classification_bytes": {
+        "irreducible_judgment_candidate": 45818,
+        "mechanically_enforceable": 22265,
+        "restates_code_or_types": 11115
+      }
+    },
+    {
+      "path": "docs/specs/blackboard-runtime-protocol.md",
+      "bytes": 48198,
+      "lines": 824,
+      "frontmatter_name": null,
+      "frontmatter_description_present": false,
+      "line_kinds": {
+        "heading": 42,
+        "blank": 187,
+        "bullet_or_table": 320,
+        "prose_paragraph": 275
+      },
+      "classification_bytes": {
+        "irreducible_judgment_candidate": 18029,
+        "mechanically_enforceable": 18039,
+        "restates_code_or_types": 11943
+      }
+    },
+    {
+      "path": "docs/specs/blackboard-tdd-acceptance-and-slices.md",
+      "bytes": 54821,
+      "lines": 996,
+      "frontmatter_name": null,
+      "frontmatter_description_present": false,
+      "line_kinds": {
+        "heading": 61,
+        "blank": 305,
+        "bullet_or_table": 571,
+        "prose_paragraph": 59
+      },
+      "classification_bytes": {
+        "irreducible_judgment_candidate": 32182,
+        "mechanically_enforceable": 13033,
+        "restates_code_or_types": 9301
+      }
+    },
+    {
+      "path": "docs/specs/blackboard-v2-spec.md",
+      "bytes": 31966,
+      "lines": 386,
+      "frontmatter_name": null,
+      "frontmatter_description_present": false,
+      "line_kinds": {
+        "heading": 22,
+        "blank": 119,
+        "prose_paragraph": 115,
+        "bullet_or_table": 130
+      },
+      "classification_bytes": {
+        "mechanically_enforceable": 15580,
+        "irreducible_judgment_candidate": 7216,
+        "restates_code_or_types": 9051
+      }
+    },
+    {
+      "path": "docs/specs/blackboard-v2-tdd-plan.md",
+      "bytes": 18544,
+      "lines": 174,
+      "frontmatter_name": null,
+      "frontmatter_description_present": false,
+      "line_kinds": {
+        "heading": 11,
+        "blank": 37,
+        "prose_paragraph": 19,
+        "bullet_or_table": 107
+      },
+      "classification_bytes": {
+        "irreducible_judgment_candidate": 4489,
+        "restates_code_or_types": 7570,
+        "mechanically_enforceable": 6448
+      }
+    },
+    {
+      "path": "docs/specs/challenge-project-workflow/design.md",
+      "bytes": 5817,
+      "lines": 138,
+      "frontmatter_name": null,
+      "frontmatter_description_present": false,
+      "line_kinds": {
+        "heading": 16,
+        "blank": 44,
+        "prose_paragraph": 45,
+        "bullet_or_table": 33
+      },
+      "classification_bytes": {
+        "irreducible_judgment_candidate": 2280,
+        "mechanically_enforceable": 1476,
+        "restates_code_or_types": 2017
+      }
+    },
+    {
+      "path": "docs/specs/challenge-project-workflow/requirements.md",
+      "bytes": 6816,
+      "lines": 112,
+      "frontmatter_name": null,
+      "frontmatter_description_present": false,
+      "line_kinds": {
+        "heading": 15,
+        "blank": 38,
+        "prose_paragraph": 18,
+        "bullet_or_table": 41
+      },
+      "classification_bytes": {
+        "irreducible_judgment_candidate": 1788,
+        "mechanically_enforceable": 4025,
+        "restates_code_or_types": 965
+      }
+    },
+    {
+      "path": "docs/specs/challenge-project-workflow/tasks.md",
+      "bytes": 2280,
+      "lines": 57,
+      "frontmatter_name": null,
+      "frontmatter_description_present": false,
+      "line_kinds": {
+        "heading": 1,
+        "blank": 9,
+        "prose_paragraph": 6,
+        "bullet_or_table": 41
+      },
+      "classification_bytes": {
+        "irreducible_judgment_candidate": 1430,
+        "mechanically_enforceable": 251,
+        "restates_code_or_types": 590
+      }
+    },
+    {
+      "path": "docs/specs/fgs-runtime-outbox-protocol.md",
+      "bytes": 33366,
+      "lines": 557,
+      "frontmatter_name": null,
+      "frontmatter_description_present": false,
+      "line_kinds": {
+        "heading": 16,
+        "blank": 97,
+        "prose_paragraph": 384,
+        "bullet_or_table": 60
+      },
+      "classification_bytes": {
+        "irreducible_judgment_candidate": 19881,
+        "mechanically_enforceable": 7539,
+        "restates_code_or_types": 5849
+      }
+    },
+    {
+      "path": "docs/specs/runtime-native-steer.md",
+      "bytes": 7613,
+      "lines": 132,
+      "frontmatter_name": null,
+      "frontmatter_description_present": false,
+      "line_kinds": {
+        "heading": 7,
+        "blank": 16,
+        "prose_paragraph": 67,
+        "bullet_or_table": 42
+      },
+      "classification_bytes": {
+        "irreducible_judgment_candidate": 5334,
+        "mechanically_enforceable": 822,
+        "restates_code_or_types": 1441
+      }
+    },
+    {
+      "path": "docs/superpowers/plans/2026-06-19-runtime-plugin-implementation.md",
+      "bytes": 14561,
+      "lines": 423,
+      "frontmatter_name": null,
+      "frontmatter_description_present": false,
+      "line_kinds": {
+        "heading": 13,
+        "blank": 153,
+        "prose_paragraph": 108,
+        "bullet_or_table": 149
+      },
+      "classification_bytes": {
+        "irreducible_judgment_candidate": 4306,
+        "mechanically_enforceable": 2200,
+        "restates_code_or_types": 7902
+      }
+    },
+    {
+      "path": "docs/superpowers/plans/2026-06-19-runtime-transcript-implementation.md",
+      "bytes": 12855,
+      "lines": 329,
+      "frontmatter_name": null,
+      "frontmatter_description_present": false,
+      "line_kinds": {
+        "heading": 7,
+        "blank": 81,
+        "prose_paragraph": 192,
+        "bullet_or_table": 49
+      },
+      "classification_bytes": {
+        "irreducible_judgment_candidate": 5366,
+        "mechanically_enforceable": 870,
+        "restates_code_or_types": 6538
+      }
+    },
+    {
+      "path": "docs/superpowers/plans/2026-08-31-direction-a-ui-refinement.md",
+      "bytes": 45993,
+      "lines": 1100,
+      "frontmatter_name": null,
+      "frontmatter_description_present": false,
+      "line_kinds": {
+        "heading": 17,
+        "blank": 210,
+        "prose_paragraph": 719,
+        "bullet_or_table": 154
+      },
+      "classification_bytes": {
+        "irreducible_judgment_candidate": 30932,
+        "mechanically_enforceable": 1725,
+        "restates_code_or_types": 13126
+      }
+    },
+    {
+      "path": "docs/superpowers/specs/2026-06-17-pentest-agent-design.md",
+      "bytes": 15510,
+      "lines": 625,
+      "frontmatter_name": null,
+      "frontmatter_description_present": false,
+      "line_kinds": {
+        "heading": 42,
+        "blank": 168,
+        "prose_paragraph": 98,
+        "bullet_or_table": 317
+      },
+      "classification_bytes": {
+        "irreducible_judgment_candidate": 7794,
+        "restates_code_or_types": 4899,
+        "mechanically_enforceable": 2649
+      }
+    },
+    {
+      "path": "docs/superpowers/specs/2026-06-19-runtime-plugin-design.md",
+      "bytes": 10379,
+      "lines": 293,
+      "frontmatter_name": null,
+      "frontmatter_description_present": false,
+      "line_kinds": {
+        "heading": 21,
+        "blank": 73,
+        "prose_paragraph": 119,
+        "bullet_or_table": 80
+      },
+      "classification_bytes": {
+        "irreducible_judgment_candidate": 5881,
+        "restates_code_or_types": 1934,
+        "mechanically_enforceable": 2491
+      }
+    },
+    {
+      "path": "docs/superpowers/specs/2026-06-19-runtime-transcript-design.md",
+      "bytes": 10011,
+      "lines": 201,
+      "frontmatter_name": null,
+      "frontmatter_description_present": false,
+      "line_kinds": {
+        "heading": 15,
+        "blank": 63,
+        "prose_paragraph": 54,
+        "bullet_or_table": 69
+      },
+      "classification_bytes": {
+        "irreducible_judgment_candidate": 5074,
+        "restates_code_or_types": 1502,
+        "mechanically_enforceable": 3372
+      }
+    },
+    {
+      "path": "docs/tsecbench/README.md",
+      "bytes": 11496,
+      "lines": 218,
+      "frontmatter_name": null,
+      "frontmatter_description_present": false,
+      "line_kinds": {
+        "heading": 9,
+        "blank": 38,
+        "prose_paragraph": 152,
+        "bullet_or_table": 19
+      },
+      "classification_bytes": {
+        "irreducible_judgment_candidate": 5202,
+        "restates_code_or_types": 4739,
+        "mechanically_enforceable": 1517
+      }
+    },
+    {
+      "path": "docs/tsecbench/TROUBLESHOOTING.md",
+      "bytes": 6462,
+      "lines": 130,
+      "frontmatter_name": null,
+      "frontmatter_description_present": false,
+      "line_kinds": {
+        "heading": 13,
+        "blank": 29,
+        "prose_paragraph": 84,
+        "bullet_or_table": 4
+      },
+      "classification_bytes": {
+        "irreducible_judgment_candidate": 3000,
+        "mechanically_enforceable": 1338,
+        "restates_code_or_types": 2095
+      }
+    },
+    {
+      "path": "docs/tsecbench/adapters/README.md",
+      "bytes": 1622,
+      "lines": 34,
+      "frontmatter_name": null,
+      "frontmatter_description_present": false,
+      "line_kinds": {
+        "heading": 3,
+        "blank": 8,
+        "prose_paragraph": 20,
+        "bullet_or_table": 3
+      },
+      "classification_bytes": {
+        "irreducible_judgment_candidate": 154,
+        "restates_code_or_types": 1318,
+        "mechanically_enforceable": 142
+      }
+    },
+    {
+      "path": "internal/hostedcontroller/assets/ctf-orchestrator/SKILL.md",
+      "bytes": 16088,
+      "lines": 135,
+      "frontmatter_name": "ctf-orchestrator",
+      "frontmatter_description_present": true,
+      "line_kinds": {
+        "bullet_or_table": 68,
+        "prose_paragraph": 21,
+        "blank": 33,
+        "heading": 13
+      },
+      "classification_bytes": {
+        "restates_code_or_types": 8686,
+        "irreducible_judgment_candidate": 2871,
+        "mechanically_enforceable": 4498
+      }
+    },
+    {
+      "path": "internal/hostedcontroller/assets/ctf-orchestrator/references/execute-prompt.md",
+      "bytes": 4800,
+      "lines": 66,
+      "frontmatter_name": null,
+      "frontmatter_description_present": false,
+      "line_kinds": {
+        "heading": 3,
+        "blank": 12,
+        "prose_paragraph": 36,
+        "bullet_or_table": 15
+      },
+      "classification_bytes": {
+        "irreducible_judgment_candidate": 3287,
+        "mechanically_enforceable": 219,
+        "restates_code_or_types": 1282
+      }
+    },
+    {
+      "path": "internal/hostedcontroller/assets/ctf-orchestrator/references/graph-protocol.md",
+      "bytes": 6094,
+      "lines": 121,
+      "frontmatter_name": null,
+      "frontmatter_description_present": false,
+      "line_kinds": {
+        "heading": 7,
+        "blank": 22,
+        "prose_paragraph": 67,
+        "bullet_or_table": 25
+      },
+      "classification_bytes": {
+        "irreducible_judgment_candidate": 2348,
+        "restates_code_or_types": 2940,
+        "mechanically_enforceable": 784
+      }
+    },
+    {
+      "path": "internal/modeskill/bundles/cyberpenda-blackboard-interactive/SKILL.md",
+      "bytes": 547,
+      "lines": 10,
+      "frontmatter_name": "cyberpenda-blackboard-interactive",
+      "frontmatter_description_present": true,
+      "line_kinds": {
+        "bullet_or_table": 2,
+        "prose_paragraph": 4,
+        "blank": 3,
+        "heading": 1
+      },
+      "classification_bytes": {
+        "restates_code_or_types": 207,
+        "irreducible_judgment_candidate": 142,
+        "mechanically_enforceable": 195
+      }
+    },
+    {
+      "path": "internal/modeskill/bundles/cyberpenda-blackboard-working-graph/SKILL.md",
+      "bytes": 1226,
+      "lines": 18,
+      "frontmatter_name": "cyberpenda-blackboard-working-graph",
+      "frontmatter_description_present": true,
+      "line_kinds": {
+        "bullet_or_table": 2,
+        "prose_paragraph": 8,
+        "blank": 7,
+        "heading": 1
+      },
+      "classification_bytes": {
+        "restates_code_or_types": 441,
+        "irreducible_judgment_candidate": 132,
+        "mechanically_enforceable": 646
+      }
+    },
+    {
+      "path": "internal/runner/assets/execute_agent.md",
+      "bytes": 3063,
+      "lines": 43,
+      "frontmatter_name": "execute",
+      "frontmatter_description_present": true,
+      "line_kinds": {
+        "bullet_or_table": 12,
+        "prose_paragraph": 24,
+        "blank": 7
+      },
+      "classification_bytes": {
+        "restates_code_or_types": 466,
+        "irreducible_judgment_candidate": 2208,
+        "mechanically_enforceable": 382
+      }
+    },
+    {
+      "path": "internal/runtime/testdata/pi-resume-retained.README.md",
+      "bytes": 974,
+      "lines": 15,
+      "frontmatter_name": null,
+      "frontmatter_description_present": false,
+      "line_kinds": {
+        "heading": 1,
+        "blank": 3,
+        "prose_paragraph": 11
+      },
+      "classification_bytes": {
+        "irreducible_judgment_candidate": 508,
+        "restates_code_or_types": 463
+      }
+    },
+    {
+      "path": "internal/skill/builtins/assets/ctf-orchestrator/SKILL.md",
+      "bytes": 8265,
+      "lines": 105,
+      "frontmatter_name": "ctf-orchestrator",
+      "frontmatter_description_present": true,
+      "line_kinds": {
+        "bullet_or_table": 43,
+        "prose_paragraph": 29,
+        "blank": 23,
+        "heading": 10
+      },
+      "classification_bytes": {
+        "restates_code_or_types": 3661,
+        "irreducible_judgment_candidate": 3585,
+        "mechanically_enforceable": 996
+      }
+    },
+    {
+      "path": "internal/skill/builtins/assets/ctf-orchestrator/references/execute-prompt.md",
+      "bytes": 3628,
+      "lines": 54,
+      "frontmatter_name": null,
+      "frontmatter_description_present": false,
+      "line_kinds": {
+        "heading": 3,
+        "blank": 10,
+        "prose_paragraph": 28,
+        "bullet_or_table": 13
+      },
+      "classification_bytes": {
+        "irreducible_judgment_candidate": 2514,
+        "mechanically_enforceable": 99,
+        "restates_code_or_types": 1005
+      }
+    },
+    {
+      "path": "internal/skill/builtins/assets/ctf-orchestrator/references/graph-protocol.md",
+      "bytes": 2940,
+      "lines": 81,
+      "frontmatter_name": null,
+      "frontmatter_description_present": false,
+      "line_kinds": {
+        "heading": 5,
+        "blank": 13,
+        "prose_paragraph": 49,
+        "bullet_or_table": 14
+      },
+      "classification_bytes": {
+        "irreducible_judgment_candidate": 1693,
+        "restates_code_or_types": 926,
+        "mechanically_enforceable": 308
+      }
+    }
+  ]
+}
