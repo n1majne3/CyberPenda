@@ -61,7 +61,6 @@ export function countEslintDisables(srcRoot = defaultSrcRoot) {
   return counts
 }
 
-/** Failures when current exceeds or drifts from baseline (exact match required). */
 export function ratchetFailures(current, baseline) {
   const failures = []
   for (const [path, count] of current) {
