@@ -14,7 +14,6 @@ describe("RuntimeProfilesPage", () => {
     vi.unstubAllGlobals();
   });
 
-
   it("shows runtime profiles without fetching a remote extension catalog", async () => {
     vi.stubGlobal(
       "fetch",
@@ -88,7 +87,6 @@ describe("RuntimeProfilesPage", () => {
     });
   });
 
-
   it("shows the published sandbox image in the sandbox profile guidance", async () => {
     vi.stubGlobal(
       "fetch",
@@ -129,7 +127,6 @@ describe("RuntimeProfilesPage", () => {
     expect(screen.getByPlaceholderText("ghcr.io/n1majne3/cyberpenda-sandbox:latest...")).toBeInTheDocument();
     expect(screen.getByText("ghcr.io/n1majne3/cyberpenda-sandbox:latest")).toBeInTheDocument();
   });
-
 
   it("uses the shared Geist settings layout for profile selection and details", async () => {
     vi.stubGlobal(
@@ -211,7 +208,6 @@ describe("RuntimeProfilesPage", () => {
     expect(profileButton).toHaveClass("rounded-md", "focus-visible:ring-2");
   });
 
-
   it("shows every returned user-created Runtime Profile without kind grouping", async () => {
     vi.stubGlobal(
       "fetch",
@@ -277,7 +273,6 @@ expect(screen.getByText("Codex · MiMo")).toBeInTheDocument();
     expect(screen.queryByText("Presets")).not.toBeInTheDocument();
   });
 
-
   it("does not expose the removed promote operation", async () => {
     const fetchMock = vi.fn((input: RequestInfo | URL) => {
       const url = typeof input === "string" ? input : input.toString();
@@ -328,14 +323,12 @@ expect(screen.getByText("Codex · MiMo")).toBeInTheDocument();
     renderPage();
     await userEvent.click((await screen.findAllByRole("button", { name: /Codex · MiMo/i }))[0]);
     expect(screen.queryByRole("button", { name: "Promote to preset" })).not.toBeInTheDocument();
-    // The removed promote endpoint must never be called.
     expect(
       fetchMock.mock.calls.some(([input, init]) =>
         String(input).includes("/promote") && (init?.method ?? "GET") === "POST",
       ),
     ).toBe(false);
   });
-
 
   it("reflects the selected profile in the URL", async () => {
     const searches: string[] = [];
@@ -384,7 +377,6 @@ expect(screen.getByText("Codex · MiMo")).toBeInTheDocument();
     await userEvent.click(await screen.findByRole("button", { name: /Codex URL/i }));
     await waitFor(() => expect(searches.at(-1)).toBe("?profile=profile-1"));
   });
-
 
   it("associates profile editor labels with named controls", async () => {
     vi.stubGlobal(

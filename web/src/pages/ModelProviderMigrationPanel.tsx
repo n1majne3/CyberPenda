@@ -192,7 +192,6 @@ export function ModelProviderMigrationPanel({ profileId, profileUpdatedAt, onMig
   );
 }
 
-/** Compact host-only label for a provider endpoint so the native select does not overflow on narrow widths. */
 function providerHost(baseUrl?: string): string {
   if (!baseUrl) return "no base URL";
   try {

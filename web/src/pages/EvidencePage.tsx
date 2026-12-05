@@ -14,10 +14,6 @@ import { ProjectPageShell } from "@/components/ProjectPageShell";
 import { Badge } from "@/components/ui";
 import { ErrorState, LoadingState, RichEmptyState } from "@/components/shared";
 
-/**
- * Focused Evidence view over the current Blackboard v2 Snapshot.
- * Bookmark-compatible with /evidence; detail loads by Blackboard Key.
- */
 export function EvidencePage() {return <ProjectReportProtocol legacy={<LegacyEvidencePage />} fgs={<BlackboardPage />} />;}
 function LegacyEvidencePage() {
   const { projectId = "" } = useParams<{ projectId: string }>();

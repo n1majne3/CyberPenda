@@ -370,6 +370,21 @@ Exit code 0 is pass, 1 is a verification failure, and 2 is a git, read, or parse
 
 - Once imported, the editor seed re-opens on the merged file: the structured projection plus the Custom Config File remainder.
 
+### Vite / Vitest / test setup
+
+- Vite preserves the browser Host so the daemon can verify its Origin. Vitest processes Tailwind/CSS so component styles are applied in jsdom. Test setup unmounts React trees between tests so the DOM does not leak state.
+
+### Deliverable and evidence pages
+
+- CTF Solution is over `GET /api/v2/.../reports/ctf-solution`; solved state comes only from current verified flag Solutions; structured v2 JSON supplies Blackboard Keys for detail/history navigation.
+- Pentest Report is deterministic over `GET /api/v2/.../reports/pentest`; structured v2 JSON supplies Blackboard Keys; markdown remains the downloadable deliverable.
+- Evidence is a focused view over the current Blackboard v2 Snapshot, bookmark-compatible with `/evidence`; detail loads by Blackboard Key.
+- Non-Project Sessions intentionally use the same runtime workspace as Project Tasks; the shared page owns layout and interaction; the Session route only selects the Session owner adapter.
+
+### Runtime profiles / project list / migration / health / visibility / status
+
+- The removed promote endpoint must never be called from Runtime Profiles tests. Keep Project List requests pending so the initial page state is observable. Migration panel uses a compact host-only label for a provider endpoint so the native select does not overflow on narrow widths. Blackboard Health prefers `subject_key`, then `related_keys`, so dangling subjects still surface surviving links. `useDocumentVisibility` returns false when `document.visibilityState === "hidden"` so polling consumers can suspend network traffic. Runtime-owner status words for an active continuation (e.g. `"Running"`) are undefined otherwise.
+
 ## Consequences
 
 - Code has no comments that record decisions. Read this ADR and the linked ADRs instead.
