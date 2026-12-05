@@ -54,11 +54,6 @@
       "count": 4
     }
   },
-  "src/components/WorkspaceSidebar.test.tsx": {
-    "local/no-comments": {
-      "count": 9
-    }
-  },
   "src/components/settingsLibrary.tsx": {
     "local/no-comments": {
       "count": 1
@@ -149,11 +144,6 @@
       "count": 7
     }
   },
-  "src/lib/runtimeOwner/conversationKernel.ts": {
-    "local/no-comments": {
-      "count": 9
-    }
-  },
   "src/lib/runtimeOwner/ids.ts": {
     "local/no-comments": {
       "count": 1
@@ -197,11 +187,6 @@
   "src/pages/CredentialBindingsPage.test.tsx": {
     "local/no-comments": {
       "count": 4
-    }
-  },
-  "src/pages/CredentialBindingsPage.tsx": {
-    "local/no-comments": {
-      "count": 8
     }
   },
   "src/pages/EvidencePage.tsx": {

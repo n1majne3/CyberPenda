@@ -74,8 +74,6 @@ export function CredentialBindingsPage() {
     setForm({
       credential_ref: binding.credential_ref,
       kind: binding.source.kind,
-      // Literal secrets are redacted to [configured]; leaving the field blank
-      // keeps the stored value instead of echoing the sentinel.
       value: binding.source.kind === "env" ? (binding.source.value ?? "") : "",
       destination_env: binding.source.destination_env ?? "",
     });
@@ -113,7 +111,6 @@ export function CredentialBindingsPage() {
   }
 
   async function create() {
-    // required, otherwise projection silently fails at launch.
     const destinationEnv =
       form.kind === "env"
         ? (form.destination_env.trim() || form.value.trim())
@@ -189,13 +186,8 @@ export function CredentialBindingsPage() {
   const sourceValueLabel =
     form.kind === "env" ? "Host environment variable name" : "Secret value";
 
-  // destination_env (the runtime env var name) is required for literal
-  // sources. For env sources it defaults to the host variable name, so the
-  // field is optional.
   const destinationEnvRequired = form.kind !== "env";
 
-  // Editing a literal binding may leave the value blank to keep the stored
-  // secret (sentinel); any other literal save still needs a value.
   const editingLiteralKeep =
     editing !== null && form.kind === "literal" && editing.source.kind === "literal";
   const editValueMissing = !form.value.trim() && !editingLiteralKeep;

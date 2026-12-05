@@ -204,6 +204,22 @@ Exit code 0 is pass, 1 is a verification failure, and 2 is a git, read, or parse
 - Candidate models are derived inline; manual `useMemo` over a later-mutated selected provider would be skipped by the React Compiler.
 - Keep `continuationModelOverride` valid for the selected provider by adjusting state during render (not in an effect), resetting only when the provider or option set actually changes. Every Runtime Turn sends the complete resolved selection.
 
+### Conversation decision kernel
+
+- Task and Session owners share one conversation decision kernel so steer, queue, and restart rules cannot drift (ADR 0018).
+- A live provider session cannot change its endpoint or credentials. Persist the message or config first, then restart the Continuation so a failed stop or resume never drops the operator's request. Queue first so a failed resume retains the message for the next successful Continuation.
+- Session steer is blocked when a pending model-provider switch can only be honored on the restart path. Tasks allow the switch through the queue→stop→resume pipeline. Pi native cross-provider selection requires the target in the fixed projected set; a missing or empty projected set fails closed and needs Config Projection restart (ADR 0015).
+
+### Workspace Sidebar test fixtures
+
+- The current Project inlines busy Tasks first, then five ordinary recent Tasks, then the selected Task (#201). When a Task is selected, the Project row must not share the active wash or claim `aria-current="page"`.
+- Sessions and Projects section headers share the same idle color tokens. Search is case-insensitive across both groups; a query with no matches keeps both groups mounted with an explicit status. A fixed-token daemon behind a tunnel cannot re-establish the browser session.
+
+### Credential bindings page
+
+- Literal secrets are redacted to `[configured]`; leaving the field blank keeps the stored value instead of echoing the sentinel. Editing a literal may leave the value blank to keep the stored secret; any other literal save still needs a value.
+- `destination_env` (the runtime env var name) is required for literal sources. For env sources it defaults to the host variable name, so the field is optional. Without a usable destination, projection fails at launch.
+
 ## Consequences
 
 - Code has no comments that record decisions. Read this ADR and the linked ADRs instead.

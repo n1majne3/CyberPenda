@@ -16,7 +16,6 @@ afterEach(() => {
 
 describe("WorkspaceSidebar", () => {
 
-
   it("shows recent work, promotes busy tasks, and keeps current owners visible", async () => {
     const activeTasks = [
       task("task-busy", "Busy task", "2026-07-20T00:00:00Z", { liveness: "live", turn_activity: "busy" }),
@@ -68,7 +67,6 @@ describe("WorkspaceSidebar", () => {
     expect(vi.mocked(fetch).mock.calls[0][0]).toContain("selected_task=task-current");
 
     const projectRegion = screen.getByRole("region", { name: /active project/i });
-    // the busy Task first, then the five ordinary recent Tasks, then the old
     const taskLinks = await within(projectRegion).findAllByRole("link", { name: /task conversation/i });
     expect(taskLinks.map((link) => link.textContent?.trim())).toEqual([
       "Busy task task conversation",
@@ -81,9 +79,7 @@ describe("WorkspaceSidebar", () => {
     ]);
     const currentTaskLink = within(projectRegion).getByRole("link", { name: /current task/i });
     expect(currentTaskLink).toHaveAttribute("aria-current", "page");
-    // row must not share the active wash with the Task or the two boxes merge.
     const projectLink = screen.getByRole("link", { name: /active project project dashboard/i });
-    // NavLink may still emit aria-current="false"; the Project must not claim page.
     expect(projectLink.getAttribute("aria-current")).not.toBe("page");
     expect(projectLink).not.toHaveClass("bg-card");
     expect(projectLink.querySelector('[data-nav-indicator="active"]')).toBeNull();
@@ -95,7 +91,6 @@ describe("WorkspaceSidebar", () => {
       "/projects/project-active/tasks",
     );
   });
-
 
   it("highlights the Project row only when no nested Task is selected", async () => {
     vi.stubGlobal(
@@ -135,7 +130,6 @@ describe("WorkspaceSidebar", () => {
     expect(taskLink).not.toHaveAttribute("aria-current");
     expect(taskLink).not.toHaveClass("bg-card");
   });
-
 
   it("keeps disclosure controls separate from navigation and exposes accessible menus", async () => {
     const user = userEvent.setup();
@@ -183,7 +177,6 @@ describe("WorkspaceSidebar", () => {
     expect(within(menu).queryByRole("menuitem", { name: /delete|restore/i })).not.toBeInTheDocument();
   });
 
-
   it("keeps primary Projects and Sessions links at the same quiet hierarchy", async () => {
     vi.stubGlobal(
       "fetch",
@@ -205,8 +198,6 @@ describe("WorkspaceSidebar", () => {
 
     const nonProjectLink = await screen.findByRole("link", { name: /^sessions$/i });
     const projectsLink = screen.getByRole("link", { name: /projects/i });
-    // Both section headers share the same idle color tokens so the sidebar
-    // reads as one system instead of two differently-toned regions.
     for (const className of [
       "h-[37px]",
       "text-xs",
@@ -217,7 +208,6 @@ describe("WorkspaceSidebar", () => {
     }
   });
 
-
   it("orders projects by the latest project-or-task activity", async () => {
     vi.stubGlobal(
       "fetch",
@@ -226,7 +216,6 @@ describe("WorkspaceSidebar", () => {
         if (url === "/api/workspace/navigation") {
           return response({
             projects: [
-              // Task), so it must rank first even though it was created earlier.
               navigationSummary("project-old", "Older project", "2026-07-01T00:00:00Z", [], "2026-08-01T00:00:00Z"),
               navigationSummary("project-new", "Newer project", "2026-07-31T00:00:00Z", [], "2026-07-31T00:00:00Z"),
             ],
@@ -252,7 +241,6 @@ describe("WorkspaceSidebar", () => {
       ]);
     });
   });
-
 
   it("filters sessions and projects by name with the sidebar search box", async () => {
     const user = userEvent.setup();
@@ -294,14 +282,12 @@ describe("WorkspaceSidebar", () => {
     expect(await screen.findByRole("link", { name: /deploy alpha session conversation/i })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /write docs session conversation/i })).toBeInTheDocument();
 
-    // Case-insensitive match across both Sessions and Projects.
     await user.type(filter, "ALPHA");
     expect(screen.getByRole("link", { name: /deploy alpha session conversation/i })).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: /write docs session conversation/i })).not.toBeInTheDocument();
     expect(screen.getByRole("link", { name: /alpha project project dashboard/i })).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: /beta project project dashboard/i })).not.toBeInTheDocument();
 
-    // A query with no matches keeps both groups mounted with an explicit status.
     await user.clear(filter);
     await user.type(filter, "zzz");
     const nonProject = openRecentSessions();
@@ -309,7 +295,6 @@ describe("WorkspaceSidebar", () => {
     const projects = screen.getByRole("region", { name: /^your projects$/i });
     expect(within(projects).getByText(/no projects match/i)).toBeInTheDocument();
   });
-
 
   it("signs out by clearing the tab token and expiring the daemon cookie", async () => {
     const user = userEvent.setup();
@@ -321,7 +306,6 @@ describe("WorkspaceSidebar", () => {
         return Promise.resolve(new Response(null, { status: 204 }));
       }
       if (url === "/api/operator-session" && method === "POST") {
-        // A fixed-token daemon behind a tunnel cannot re-establish the session.
         return Promise.resolve(new Response(null, { status: 401 }));
       }
       if (url.startsWith("/api/workspace/navigation")) return response({ projects: [] });
