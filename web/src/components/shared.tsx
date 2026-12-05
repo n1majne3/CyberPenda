@@ -4,11 +4,6 @@ import { AlertTriangle, ArrowLeft, Loader2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Card, type CardProps } from "@/components/ui";
 
-/*
- * Small presentational helpers extracted from patterns repeated across pages,
- * so the page rewrites stay focused on layout rather than re-deriving these.
- */
-
 export const PageContainer = forwardRef<HTMLDivElement, HTMLAttributes<HTMLDivElement>>(
   ({ className, children, ...props }, ref) => (
     <div ref={ref} className={cn("mx-auto w-full max-w-[1280px] px-[22px] pb-12 pt-6 sm:px-8 sm:pt-[35px] lg:px-[45px] lg:pb-[55px]", className)} {...props}>
@@ -77,7 +72,6 @@ export function SectionLabel({ className, children, ...props }: HTMLAttributes<H
   );
 }
 
-/** Fills the shell main pane on large screens so list/detail scroll independently. */
 export function SettingsPageShell({
   className,
   ...props
@@ -139,11 +133,6 @@ export function SettingsAlert({ className, ...props }: HTMLAttributes<HTMLDivEle
   );
 }
 
-/**
- * Rich centered empty state — the gold-standard layout used by ProjectListPage.
- * Centered dashed Card with an icon avatar, title, optional description, and
- * optional CTA. Prefer this over bare muted `<p>` placeholders.
- */
 export function RichEmptyState({
   icon,
   title,
@@ -179,10 +168,6 @@ export function RichEmptyState({
   );
 }
 
-/**
- * Rich error state with a destructive-tinted icon avatar, used for load
- * failures. Mirrors the ProjectListPage error card.
- */
 export function ErrorState({
   error,
   title = "Couldn't load",
@@ -208,10 +193,6 @@ export function ErrorState({
   );
 }
 
-/**
- * Centered loading state with a spinner. Mirrors the ProjectListPage loading
- * card, but adds a visible Loader2 spinner so it reads as "working", not frozen.
- */
 export function LoadingState({
   label = "Loading",
   minHeight = "min-h-32",
@@ -237,11 +218,6 @@ export function LoadingState({
   );
 }
 
-/**
- * Shared section heading for list groupings. Consolidates the divergent h3
- * styles that were hand-rolled across Blackboard, Findings, Report, and
- * Solution pages.
- */
 export function SectionHeading({
   children,
   count,

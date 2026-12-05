@@ -250,6 +250,21 @@ Exit code 0 is pass, 1 is a verification failure, and 2 is a git, read, or parse
 - Queuing an accepted steering request is the harness delivery path. Session timelines and transcripts use the same daemon pipeline as Tasks, so rendered shapes match.
 - The fake adapter records verbs for kernel tests via `recordedCalls`.
 
+### Shared page presentation helpers
+
+- Small presentational helpers live in `shared.tsx` so page rewrites stay focused on layout. The shell main pane fills on large screens so list and detail scroll independently.
+- Prefer the rich centered empty state (dashed Card, icon avatar, title, optional description and CTA) over bare muted placeholders. Load failures use a destructive-tinted error card. Loading uses a centered card with a visible Loader2 spinner so it reads as working, not frozen.
+- List grouping headings use one shared section heading style across Blackboard, Findings, Report, and Solution pages.
+
+### Task launch page fixtures
+
+- The launch form can render before plugins, providers, profiles, and project data land; an option from that batch is the readiness anchor.
+- The profile list is not filtered by the current Runtime; groups name the Runtime. Provider options may appear from an empty initial state, but the launch-unavailable reason settles only after the runtime field loads—assert the settled text, not the first commit.
+
+### Task detail view helpers
+
+- Block fields render as multi-line code surfaces; other fields render inline. Argument keys that are almost always code or commands always use a monospaced block. `toolCallFields` flattens a tool call's raw JSON input into labeled key/value rows instead of a raw JSON envelope.
+
 ## Consequences
 
 - Code has no comments that record decisions. Read this ADR and the linked ADRs instead.

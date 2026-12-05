@@ -277,8 +277,6 @@ describe("TaskLaunchPage", () => {
 
     renderPage();
 
-    // The launch form renders before its plugins/providers/profiles/project
-    // batch lands; an option from that batch is the readiness anchor.
     await screen.findByRole("option", { name: "MiMo" });
     const taskType = await screen.findByLabelText("Task type");
     expect(taskType).toHaveValue("");
@@ -2048,7 +2046,6 @@ describe("TaskLaunchPage", () => {
 
     await userEvent.click(await screen.findByRole("button", { name: /use a saved Runtime Profile/i }));
     const presetSelect = screen.getByLabelText("Runtime Profile");
-    // The list is not filtered by the current Runtime; groups name the Runtime.
     expect(within(presetSelect).getByRole("option", { name: "Codex MCP Preset" })).toBeInTheDocument();
     expect(within(presetSelect).getByRole("option", { name: "Pi Default Preset" })).toBeInTheDocument();
     expect(within(presetSelect).getByRole("group", { name: "Pi" })).toBeInTheDocument();
@@ -2119,9 +2116,6 @@ describe("TaskLaunchPage", () => {
 
     expect(await screen.findByText("No compatible providers")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Launch/i })).toBeDisabled();
-    // The provider option renders from the initial empty state, but the
-    // launch-unavailable reason only settles after the runtime field loads,
-    // so await the settled text instead of asserting on the first commit.
     expect(await screen.findByText(/Select a compatible model provider/i)).toBeInTheDocument();
   });
 
