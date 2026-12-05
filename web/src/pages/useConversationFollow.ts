@@ -29,8 +29,6 @@ export function useConversationFollow({
     programmaticAutoFollow.current = false;
   }, []);
 
-  // Keep programmatic follow distinct from operator scrolling. Later scroll
-  // events repin until explicit operator input ends programmatic follow.
   const settleConversationBottom = useCallback((container: HTMLDivElement) => {
     programmaticAutoFollow.current = true;
     container.scrollTo?.({ top: container.scrollHeight, behavior: "auto" });
@@ -48,10 +46,6 @@ export function useConversationFollow({
       const previousScrollTop = conversationScrollTop.current;
       const nextScrollTop = container!.scrollTop;
       conversationScrollTop.current = nextScrollTop;
-      // A small upward movement is an explicit reading action even when it
-      // remains inside the near-bottom threshold. Disable follow immediately
-      // so the next live Transcript delta cannot pull a page-long message back
-      // to the tail.
       const movingAwayFromTail = nextScrollTop < previousScrollTop;
       const pinned = !movingAwayFromTail && isNearScrollBottom(container!);
       if (programmaticAutoFollow.current) {
@@ -63,7 +57,6 @@ export function useConversationFollow({
       }
       autoFollowRef.current = pinned;
       setAutoFollow((current) => current === pinned ? current : pinned);
-      // Returning to the tail dismisses any accumulated unseen count.
       if (pinned && historyRef.current.transcriptUnseen > 0) {
         commitHistory({ ...historyRef.current, transcriptUnseen: 0 });
       }
@@ -71,9 +64,6 @@ export function useConversationFollow({
 
     const acceptOperatorScroll = (event: Event) => {
       programmaticAutoFollow.current = false;
-      // Browser wheel scrolling can update layout before the following scroll
-      // event reaches this listener. Record the upward reading intent here so
-      // an in-flight live Transcript update cannot win that race and repin.
       if (event instanceof WheelEvent && event.deltaY < 0) {
         autoFollowRef.current = false;
         setAutoFollow(false);
@@ -100,21 +90,10 @@ export function useConversationFollow({
       const container = conversationViewport.current;
       if (container) settleConversationBottom(container);
     }
-    // autoFollow is a dependency because enabling follow re-renders with the
-    // end-anchored virtual window; the synchronous settle in scrollToLatest
-    // ran on the previous layout and must be repeated on the taller one.
   }, [activeView, autoFollow, history.transcript.length, settleConversationBottom]);
 
-  // Virtualized rendering window for the conversation transcript (#202): DOM
-  // size stays bounded while older history pages accumulate in state. The
-  // container element is stored in state so the hook attaches its scroll
-  // listener once the workspace renders after the owner loads.
   const [transcriptViewport, setTranscriptViewport] = useState<HTMLDivElement | null>(null);
-  // The element wrapping exactly the rendered transcript rows; the virtual
-  // window measures it so the rows always cover the viewport (#blank band).
   const [transcriptRowsElement, setTranscriptRowsElement] = useState<HTMLDivElement | null>(null);
-  // The window slices display rows (tool results already paired with their
-  // calls), so row keys and measured heights match the rendered DOM 1:1.
   const transcriptDisplayRows = useMemo(() => buildTranscriptRows(history.transcript), [history.transcript]);
   const transcriptRowKey = useCallback((index: number) => transcriptDisplayRows[index]!.entry.id, [transcriptDisplayRows]);
   const transcriptWindow = useVirtualWindow({

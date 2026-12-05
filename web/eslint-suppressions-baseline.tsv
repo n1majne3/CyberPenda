@@ -26,7 +26,6 @@ src/components/workspaceSidebarStyles.ts	1
 src/demo/fgsFixture.ts	1
 src/index.css.test.ts	4
 src/lib/api.test.ts	1
-src/lib/api.ts	34
 src/lib/blackboardEntries.ts	5
 src/lib/blackboardHealth.ts	2
 src/lib/blackboardReports.ts	3
@@ -72,8 +71,6 @@ src/pages/runtimeProfileEditorModel.ts	4
 src/pages/runtimeProfileForm.ts	7
 src/pages/taskDetailView.ts	5
 src/pages/useContinuationSelection.ts	9
-src/pages/useConversationFollow.ts	21
-src/pages/useRuntimeOwnerHistory.ts	32
 src/test/mockApi.ts	4
 src/test/setup.ts	1
 vite.config.ts	1

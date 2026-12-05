@@ -115,6 +115,22 @@ Exit code 0 is pass, 1 is a verification failure, and 2 is a git, read, or parse
 - The Runtime Profile save-feedback test holds its response until the Saving state is asserted. It does not depend on a short response timer.
 - Provider endpoint composition keeps destination environment references with its credential binding. Provider-native config import follows ADR 0028; projected Pi selection follows ADR 0015. These are not visual layout changes.
 
+### Browser API client
+
+- A denied mutation is never recorded for retry, so it is never replayed after the operator signs in again.
+- `submitOperatorToken` validates the token with the daemon before writing `sessionStorage`. A rejected token never reaches storage.
+- When `sessionStorage` is disabled, the daemon cookie still carries the browser session. Sign-out still expires the cookie and then refreshes the browser session; the credential prompt appears only when that refresh fails.
+- On 401 or 403 without an explicit `Authorization` header, the client asks the daemon to establish the browser session. It never replaces credentials supplied by the caller. Only GET requests may retry after a repaired cookie. A failed authorization clears any stale stored token and records a GET path for one non-mutating retry.
+- Multipart POST leaves `Content-Type` unset so the browser sets the boundary. `extractErrorMessage` accepts both `{error: string}` and Blackboard v2 structured `{error:{code,message,path}}` bodies.
+
+### Runtime Owner history and conversation follow
+
+- Each history load carries a monotonic generation and the request owner id. A response merges only when both still match; a route change replaces owner-local state before any merge can run. Merge reads the latest history at commit time so a concurrent backward page is preserved.
+- Live-tail deltas never force scroll for an operator reading older history. At the Timeline tail, chronological sort shifts `scrollTop` by the appended estimate after `flushSync`; newest-first needs no shift. Away from the tail, unseen counts accumulate. Returning to the tail clears the unseen count.
+- Backward Transcript pages rely on the virtual window to compensate `scrollTop`. Backward Timeline pages shift only in chronological sort.
+- Programmatic auto-follow is distinct from operator scrolling. An upward wheel or pointer input ends follow immediately, even inside the near-bottom threshold, so a live Transcript delta cannot repin. Enabling follow settles again after the end-anchored virtual window grows.
+- The conversation virtual window measures the row wrapper so rendered rows cover the viewport. It slices display rows whose keys match the DOM one-to-one (#202, ADR 0024).
+
 ## Consequences
 
 - Code has no comments that record decisions. Read this ADR and the linked ADRs instead.

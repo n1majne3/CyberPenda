@@ -69,7 +69,7 @@ docs/adr/0035-use-fgs-as-the-blackboard-working-model.md	5351
 docs/adr/0036-page-subagent-conversations-independently.md	1958
 docs/adr/0037-bake-an-offline-knowledge-baseline-into-the-hosted-image.md	4201
 docs/adr/0038-separate-sandbox-and-host-browsers.md	5969
-docs/adr/0039-record-decisions-from-code-comments.md	11852
+docs/adr/0039-record-decisions-from-code-comments.md	14099
 docs/adr/0040-commit-owner-navigation-without-a-react-transition.md	1254
 docs/adr/0041-pi-steering-replaces-the-in-flight-turn.md	1892
 docs/adr/0042-record-pi-native-recovery-coordinates-in-continuations.md	2448
