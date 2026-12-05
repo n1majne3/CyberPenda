@@ -1,0 +1,11 @@
+src/components/task-transcript/timeline-utils.ts	1
+src/lib/virtualWindow.ts	1
+src/pages/CredentialBindingsPage.tsx	1
+src/pages/ModelProvidersPage.tsx	1
+src/pages/ProjectListPage.tsx	1
+src/pages/RuntimeProfilesPage.tsx	2
+src/pages/SessionHomePage.tsx	1
+src/pages/SkillsPage.tsx	1
+src/pages/TaskDetailPage.tsx	2
+src/pages/useContinuationSelection.ts	1
+src/pages/useConversationFollow.ts	1
