@@ -352,6 +352,24 @@ Exit code 0 is pass, 1 is a verification failure, and 2 is a git, read, or parse
 
 - Keep the dashboard request pending so the initial page state is observable. The report route does not exist for CTF projects, so the footer button hides.
 
+### Blackboard validation, types, and health
+
+- `blackboardKey` is closed: printable ASCII, 1..96 code units. Report-markdown schema allows empty markdown; only type is enforced.
+- Snapshot field allowlists are lists only — detail may add bodies/proof fields. Forbidden ordinary-Blackboard surfaces follow the v1/audit-first set.
+- `blackboard-health/v2` uses a closed schema with typed field rules. Attention budget labels shown in the ordinary UI are human-readable.
+
+### Project navigation
+
+- Project navigation order from the operator IA (read contract §19.1): Overview → Tasks → Blackboard → Assets → Findings|Solution → Evidence → Report? → Scope. Counts are advisory chrome; a dashboard failure must not break nav.
+
+### Agent transcript virtual window tests
+
+- Rows outside the window are not in the DOM while the loaded history stays available in state.
+
+### Profile config import e2e
+
+- Once imported, the editor seed re-opens on the merged file: the structured projection plus the Custom Config File remainder.
+
 ## Consequences
 
 - Code has no comments that record decisions. Read this ADR and the linked ADRs instead.

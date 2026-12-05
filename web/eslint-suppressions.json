@@ -1,9 +1,4 @@
 {
-  "e2e/profile-config-import.spec.ts": {
-    "local/no-comments": {
-      "count": 2
-    }
-  },
   "src/App.test.tsx": {
     "local/no-comments": {
       "count": 1
@@ -19,11 +14,6 @@
       "count": 1
     }
   },
-  "src/components/ProjectNav.tsx": {
-    "local/no-comments": {
-      "count": 2
-    }
-  },
   "src/components/ProjectPageShell.tsx": {
     "local/no-comments": {
       "count": 1
@@ -32,11 +22,6 @@
   "src/components/settingsLibrary.tsx": {
     "local/no-comments": {
       "count": 1
-    }
-  },
-  "src/components/task-transcript/AgentTranscriptView.test.tsx": {
-    "local/no-comments": {
-      "count": 2
     }
   },
   "src/components/task-transcript/SubagentHistory.tsx": {
@@ -67,21 +52,6 @@
   "src/lib/api.test.ts": {
     "local/no-comments": {
       "count": 1
-    }
-  },
-  "src/lib/blackboardHealth.ts": {
-    "local/no-comments": {
-      "count": 2
-    }
-  },
-  "src/lib/blackboardTypes.ts": {
-    "local/no-comments": {
-      "count": 2
-    }
-  },
-  "src/lib/blackboardValidation.ts": {
-    "local/no-comments": {
-      "count": 2
     }
   },
   "src/lib/runtimeOwner/ids.ts": {

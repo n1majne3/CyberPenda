@@ -79,7 +79,6 @@ export const HEALTH_ANOMALY_FIELDS = [
   "related_keys",
 ] as const;
 
-/** Parse blackboard-health/v2 with closed schema and typed field rules. */
 export function parseSemanticHealth(raw: unknown): SemanticHealth {
   if (!isPlainObject(raw)) throw new Error("health must be an object");
   assertAllowlist(raw, HEALTH_ROOT_FIELDS, "health");
@@ -163,7 +162,6 @@ export function parseSemanticHealth(raw: unknown): SemanticHealth {
   };
 }
 
-/** Human-readable attention budget label for the ordinary UI. */
 export function attentionLabel(state: AttentionBudgetState): string {
   switch (state) {
     case "within_target":

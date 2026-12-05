@@ -62,7 +62,6 @@ export function requireBoolean(value: unknown, path: string): boolean {
   return value;
 }
 
-/** Closed blackboardKey: printable ASCII, 1..96 code units. */
 export function requireBlackboardKey(value: unknown, path: string): string {
   const key = requireString(value, path);
   if (key.length > 96) {
@@ -96,7 +95,6 @@ export function assertAllowlist(
   }
 }
 
-/** Schema allows empty markdown; only type is enforced. */
 export function requireStringAllowEmpty(value: unknown, path: string): string {
   if (typeof value !== "string") {
     throw new Error(`${path} must be a string`);

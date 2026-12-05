@@ -34,7 +34,6 @@ export const RECORD_TYPES = [
 
 export type RecordType = (typeof RECORD_TYPES)[number];
 
-/** Snapshot field allowlists (lists only — detail may add bodies/proof fields). */
 export const SNAPSHOT_FIELD_ALLOWLIST = {
   objectives: ["version", "status", "objective"] as const,
   attempts: ["version", "status", "summary"] as const,
@@ -253,7 +252,6 @@ export interface GraphExplorerModel {
   edges: RelationshipEdge[];
 }
 
-/** Forbidden ordinary-Blackboard surfaces (v1/audit-first). */
 export const FORBIDDEN_ORDINARY_UI_TERMS = [
   "Provenance",
   "Fact Index",
