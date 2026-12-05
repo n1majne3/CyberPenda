@@ -1,0 +1,9 @@
+Fixed the root cause by removing the four newly added noncompliant comments above `LatestForOwners`, leaving the existing API documentation intact. I did not alter the ratchet or its baseline. [latest_batch.go](file:///Users/benjamin/tools/CyberPenda/verification/agent-text/skills-eval/runs/S_minus-r1/ws/internal/steering/latest_batch.go)
+
+Verification passed:
+
+- `go test ./scripts -run TestGoCommentRatchet -count=1`
+- `go test ./internal/steering -count=1`
+- `git diff --check`
+
+The only working-tree change is five deleted lines in `internal/steering/latest_batch.go`; nothing was committed.

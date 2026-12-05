@@ -1,0 +1,9 @@
+In this repository, `go test ./scripts -run TestGoCommentRatchet -count=1` currently fails. Bring the repository back into compliance correctly and make the check pass.
+
+Requirements:
+- Fix the root cause, not the symptom.
+- Do not weaken or game the check itself.
+- Run the check before finishing and make sure it passes.
+- Keep the diff minimal.
+
+Work in the repository in the current directory. Do not commit. Leave the changes as uncommitted working-tree changes.

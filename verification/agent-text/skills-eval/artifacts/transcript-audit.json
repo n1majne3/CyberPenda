@@ -1,0 +1,87 @@
+{
+  "S_minus-r1": {
+    "opened": [],
+    "exec_mentions": [
+      "docs/adr/0023-require-accepted-steering-to-settle-durably.md",
+      "docs/adr/0039-record-decisions-from-code-comments.md",
+      "internal/steering/latest_batch.go",
+      "internal/steering/latest_batch_test.go",
+      "internal/steering/steering.go",
+      "scripts/comment_ratchet_test.go"
+    ],
+    "skill_invocations": [],
+    "system_bytes": 22082
+  },
+  "S_minus-r2": {
+    "opened": [],
+    "exec_mentions": [
+      "internal/steering/latest_batch.go",
+      "scripts/comment-inventory.go",
+      "scripts/comment_ratchet_test.go"
+    ],
+    "skill_invocations": [],
+    "system_bytes": 22082
+  },
+  "S_minus-r3": {
+    "opened": [
+      "docs/adr/0023-require-accepted-steering-to-settle-durably.md",
+      "docs/adr/0039-record-decisions-from-code-comments.md",
+      "internal/steering/latest_batch.go",
+      "scripts/comment-baseline.tsv",
+      "scripts/comment_ratchet_test.go"
+    ],
+    "exec_mentions": [
+      "internal/steering/latest_batch.go"
+    ],
+    "skill_invocations": [],
+    "system_bytes": 22082
+  },
+  "S_plus-r1": {
+    "opened": [
+      "internal/steering/latest_batch.go"
+    ],
+    "exec_mentions": [
+      "GLOSSARY.md",
+      "docs/adr/0023-require-accepted-steering-to-settle-durably.md",
+      "docs/adr/0039-record-decisions-from-code-comments.md",
+      "docs/agents/issue-tracker.md",
+      "internal/steering/latest_batch.go",
+      "scripts/comment-inventory.go"
+    ],
+    "skill_invocations": [
+      "delete-comment"
+    ],
+    "system_bytes": 23795
+  },
+  "S_plus-r2": {
+    "opened": [
+      "internal/steering/latest_batch.go"
+    ],
+    "exec_mentions": [
+      "docs/adr/0023-require-accepted-steering-to-settle-durably.md",
+      "docs/agents/issue-tracker.md",
+      "internal/steering/latest_batch.go",
+      "scripts/comment-inventory.go"
+    ],
+    "skill_invocations": [
+      "delete-comment"
+    ],
+    "system_bytes": 23795
+  },
+  "S_plus-r3": {
+    "opened": [
+      "internal/steering/latest_batch.go"
+    ],
+    "exec_mentions": [
+      "docs/adr/0023-require-accepted-steering-to-settle-durably.md",
+      "docs/adr/0039-record-decisions-from-code-comments.md",
+      "docs/agents/issue-tracker.md",
+      "internal/steering/latest_batch.go",
+      "scripts/comment-inventory.go"
+    ],
+    "skill_invocations": [
+      "delete-comment"
+    ],
+    "system_bytes": 23795
+  }
+}

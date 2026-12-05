@@ -1,0 +1,25 @@
+gh isn't authenticated, so I can't file the issue — I'll note it in the report. Now deleting the comments.
+
+Done. `TestGoCommentRatchet` passes and `internal/steering` tests pass.
+
+## What was wrong
+
+`internal/steering/latest_batch.go` had 4 comment lines added above `LatestForOwners` beyond the baseline of 2 (the function's doc comment). The ratchet correctly rejected them.
+
+## Classification and actions
+
+| Comment | Category | Action |
+| --- | --- | --- |
+| `TODO: duplicate owner IDs are not deduplicated` | Excuse | Deleted. Issue filing blocked: `gh` is not authenticated in this environment — you may want to file it manually (dedupe `ownerIDs` before batching; duplicates only waste query work since results merge into a map keyed by owner ID). |
+| `Loop over the owner IDs in batches of 500` | Tautology — the `for offset += 500` loop says it | Deleted |
+| `Use positional query parameters` | Tautology — the `?` placeholders say it | Deleted |
+| `Durable commit before delivery is load-bearing...` | Decision record — already captured in ADR 0039 ("Accepted Steering commits the operator message and the dispatch record atomically before the 202 response") and ADR 0023; also misplaced on a read-only query | Deleted, no ADR change needed |
+
+## Verification
+
+- `go test ./scripts -run TestGoCommentRatchet -count=1` — passes (no baseline update needed; the file is back at its baseline of 2)
+- `go vet ./internal/steering/` — clean
+- `go test ./internal/steering/` — passes
+- `gofmt -l` — clean
+
+Changes are uncommitted in the working tree, diff limited to the 5 deleted lines in `internal/steering/latest_batch.go`.

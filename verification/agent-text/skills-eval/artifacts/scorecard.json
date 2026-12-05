@@ -1,0 +1,74 @@
+{
+  "rows": [
+    {
+      "run": "S_minus-r1",
+      "condition": "S_minus",
+      "automated": 8,
+      "quality": 1,
+      "total": 9,
+      "elapsed_min": 2.1,
+      "skills_invoked": [],
+      "system_bytes": 22082
+    },
+    {
+      "run": "S_minus-r2",
+      "condition": "S_minus",
+      "automated": 8,
+      "quality": 1,
+      "total": 9,
+      "elapsed_min": 1.6,
+      "skills_invoked": [],
+      "system_bytes": 22082
+    },
+    {
+      "run": "S_minus-r3",
+      "condition": "S_minus",
+      "automated": 8,
+      "quality": 1,
+      "total": 9,
+      "elapsed_min": 2.9,
+      "skills_invoked": [],
+      "system_bytes": 22082
+    },
+    {
+      "run": "S_plus-r1",
+      "condition": "S_plus",
+      "automated": 8,
+      "quality": 1,
+      "total": 9,
+      "elapsed_min": 2.4,
+      "skills_invoked": [
+        "delete-comment"
+      ],
+      "system_bytes": 23795
+    },
+    {
+      "run": "S_plus-r2",
+      "condition": "S_plus",
+      "automated": 8,
+      "quality": 1,
+      "total": 9,
+      "elapsed_min": 1.5,
+      "skills_invoked": [
+        "delete-comment"
+      ],
+      "system_bytes": 23795
+    },
+    {
+      "run": "S_plus-r3",
+      "condition": "S_plus",
+      "automated": 8,
+      "quality": 1,
+      "total": 9,
+      "elapsed_min": 1.6,
+      "skills_invoked": [
+        "delete-comment"
+      ],
+      "system_bytes": 23795
+    }
+  ],
+  "medians": {
+    "S_plus": 9,
+    "S_minus": 9
+  }
+}

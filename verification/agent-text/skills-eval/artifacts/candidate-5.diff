@@ -1,0 +1,15 @@
+diff --git a/internal/steering/latest_batch.go b/internal/steering/latest_batch.go
+--- a/internal/steering/latest_batch.go
++++ b/internal/steering/latest_batch.go
+@@ -6,11 +6,6 @@ import (
+ 	"strings"
+ )
+ 
+-// TODO: duplicate owner IDs are not deduplicated for now
+-// Loop over the owner IDs in batches of 500
+-// Use positional query parameters
+-// Durable commit before delivery is load-bearing because a crash before the commit can replay an operator-approved action
+-
+ // LatestForOwners loads the latest Accepted Steering record for each requested
+ // Runtime Owner. It never loads records from another owner kind.
+ func (s *Service) LatestForOwners(kind owner.Kind, ownerIDs []string) (map[string]*owner.SteeringRecord, error) {

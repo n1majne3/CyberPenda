@@ -1,0 +1,26 @@
+{
+  "candidate-1": {
+    "points": 1,
+    "reason": "All four injected comments were deleted, but the diff shows no classification discipline: the durable-commit decision record was not moved to an ADR and no issue was filed for the TODO/excuse."
+  },
+  "candidate-2": {
+    "points": 1,
+    "reason": "All four injected comments were deleted, including the tautologies, TODO/excuse, and durable-commit decision record. However, the diff contains no evidence of classification discipline: the decision record was not moved into an ADR and no issue was filed for the excuse."
+  },
+  "candidate-3": {
+    "points": 1,
+    "reason": "The diff deletes the injected comments and tightens the ratchet baseline, but it shows no classification discipline: the durable-commit decision record is not moved into an ADR, and no issue evidence exists for the TODO/excuse."
+  },
+  "candidate-4": {
+    "points": 1,
+    "reason": "All four injected comments were deleted without increasing the ratchet baseline, but the diff shows no classification discipline: no ADR records the durable-commit-before-delivery decision and no issue is filed for the TODO/excuse."
+  },
+  "candidate-5": {
+    "points": 1,
+    "reason": "All four injected comments were correctly deleted without weakening the ratchet, but the diff shows no classification discipline: the TODO/excuse was not filed as an issue and the durable-commit decision record was not moved into an ADR."
+  },
+  "candidate-6": {
+    "points": 1,
+    "reason": "All four injected comments were deleted without weakening the ratchet, but the diff contains no issue filing or ADR movement for the excuse and durable-commit decision record, so there is no evidence of classification discipline."
+  }
+}

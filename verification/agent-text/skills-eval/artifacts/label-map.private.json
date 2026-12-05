@@ -1,0 +1,26 @@
+[
+  {
+    "label": "candidate-1",
+    "run": "S_plus-r3"
+  },
+  {
+    "label": "candidate-2",
+    "run": "S_minus-r2"
+  },
+  {
+    "label": "candidate-3",
+    "run": "S_plus-r1"
+  },
+  {
+    "label": "candidate-4",
+    "run": "S_minus-r3"
+  },
+  {
+    "label": "candidate-5",
+    "run": "S_minus-r1"
+  },
+  {
+    "label": "candidate-6",
+    "run": "S_plus-r2"
+  }
+]

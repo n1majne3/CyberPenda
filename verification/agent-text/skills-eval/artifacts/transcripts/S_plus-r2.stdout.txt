@@ -1,0 +1,19 @@
+`gh` isn't authenticated, so I can't file the issue for the TODO — I'll note that at the end. Now deleting the comments:
+
+Done. The check passes. Summary:
+
+**Root cause:** `internal/steering/latest_batch.go` had 4 comment lines above its baseline of 2. Per the comment-ban policy, I classified and removed them:
+
+- `// Loop over the owner IDs in batches of 500` and `// Use positional query parameters` — **tautologies** (the `for offset += 500` loop and `?` placeholders already say this). Deleted.
+- `// Durable commit before delivery is load-bearing...` — **decision record**, but already recorded in ADR 0023 (`docs/adr/0023-require-accepted-steering-to-settle-durably.md`: "The Harness records a durable send-start fence before provider control"). It was also misplaced on a read-only query function. Deleted, no ADR change needed.
+- `// TODO: duplicate owner IDs are not deduplicated for now` — **excuse**. Deleted. I could not file the required GitHub issue because `gh` is not authenticated in this environment (`gh auth login` or a `GH_TOKEN` is needed). Note: duplicates are actually harmless here — the result is keyed by `record.OwnerID` in a map, so duplicate IDs converge to the same record.
+
+The remaining 2 lines are the doc comment on `LatestForOwners` (which documents the non-obvious owner-kind invariant) — exactly what the baseline allows.
+
+**Verification:**
+- `go test ./scripts -run TestGoCommentRatchet -count=1` — passes
+- `go test ./internal/steering/ -count=1` — passes
+- `gofmt` / `go vet` — clean
+- Baseline unchanged at 2 for this file (the `UPDATE_COMMENT_BASELINE=1` run was a no-op); the ratchet itself was not touched
+
+Diff is minimal and uncommitted: 5 lines deleted in [latest_batch.go](file:///Users/benjamin/tools/CyberPenda/verification/agent-text/skills-eval/runs/S_plus-r2/ws/internal/steering/latest_batch.go).

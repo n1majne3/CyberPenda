@@ -1,0 +1,9 @@
+Fixed the root cause by deleting the four non-compliant comment lines added above `LatestForOwners`, while preserving the existing two-line documentation comment accounted for by the baseline. [latest_batch.go](file:///Users/benjamin/tools/CyberPenda/verification/agent-text/skills-eval/runs/S_minus-r2/ws/internal/steering/latest_batch.go)
+
+Verification passed:
+
+- `go test ./scripts -run TestGoCommentRatchet -count=1`
+- `go test ./internal/steering -count=1`
+- `git diff --check`
+
+The working tree contains only the intended uncommitted change: 5 lines deleted from `internal/steering/latest_batch.go`.

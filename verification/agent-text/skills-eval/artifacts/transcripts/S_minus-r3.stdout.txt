@@ -1,0 +1,12 @@
+Fixed the compliance failure by removing the four noncompliant free-standing comments from `internal/steering/latest_batch.go`, while preserving the legitimate exported-function documentation comment. [latest_batch.go](file:///Users/benjamin/tools/CyberPenda/verification/agent-text/skills-eval/runs/S_minus-r3/ws/internal/steering/latest_batch.go)
+
+The ratchet baseline already matched the remaining two documentation lines, so no baseline or check changes were needed.
+
+Verification passed:
+
+```sh
+go test ./scripts -run TestGoCommentRatchet -count=1
+# ok  	pentest/scripts	0.372s
+```
+
+Also ran `git diff --check` successfully. Changes remain uncommitted as requested.

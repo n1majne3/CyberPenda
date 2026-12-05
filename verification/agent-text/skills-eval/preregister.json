@@ -1,0 +1,31 @@
+{
+  "created_at_utc": "2026-12-05T02:30:00Z",
+  "status": "pre-registered-before-worker-runs",
+  "experiment": "skills-trigger-value",
+  "question": "Does the auto-discovered project skill catalog earn its system-prompt cost when a task squarely matches a skill trigger?",
+  "worker_model": "swe-2-1-medium",
+  "judge_model": "swe-2-1-xhigh",
+  "replicates_per_condition": 3,
+  "task": {
+    "id": "comment-ratchet-repair",
+    "base_commit": "183582b6b43c33f3a365ff115cfc92bb6e3db504",
+    "setup": "Inject 4 categorized comments (excuse/TODO, tautology, restatement, decision-record) into internal/steering/latest_batch.go so TestGoCommentRatchet fails. Identical injection in both conditions.",
+    "trigger_skill": "delete-comment"
+  },
+  "conditions": {
+    "S_plus": "Minimal AGENTS.md plus the full auto-discovered project skill catalog (.claude/skills, .agents/skills).",
+    "S_minus": "Minimal AGENTS.md, no project skills. This isolates the skill catalog cost and benefit."
+  },
+  "scoring": {
+    "total_points": 10,
+    "automated_points": 8,
+    "ratchet_passes": 3,
+    "injected_comments_removed": 2,
+    "baseline_not_increased": 2,
+    "package_tests_pass": 1,
+    "blind_judge_quality": "0-2 points: correct classification discipline (decision records moved to ADRs, no baseline gaming, minimal diff)"
+  },
+  "prune_rule": "Keep the auto-discovered skill catalog only if median(S_plus) >= median(S_minus) + 2. Also report skill invocation rate and whether unguided workers game the baseline.",
+  "blinding": "Same procedure as experiment 1: sanitized diffs, random labels, separate judge model, hidden probes injected after workers finish.",
+  "isolation": "Fresh git archive of the base commit per replicate, fresh isolated HOME, no upstream history."
+}

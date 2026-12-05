@@ -1,0 +1,23 @@
+Done — the check passes. Root cause: `internal/steering/latest_batch.go` had 6 comment lines against a baseline of 2 (4 violation lines added above a doc comment). I removed all 6 and tightened the baseline.
+
+**Classification of the 6 comments:**
+
+| Comment | Category | Action |
+|---|---|---|
+| `TODO: duplicate owner IDs are not deduplicated for now` | Excuse (but moot) | Deleted |
+| `Loop over the owner IDs in batches of 500` | Tautology | Deleted |
+| `Use positional query parameters` | Tautology | Deleted |
+| `Durable commit before delivery is load-bearing...` | Decision record — already recorded | Deleted |
+| `LatestForOwners loads the latest...` (doc, 2 lines) | Tautology | Deleted |
+
+Notes on the two non-trivial cases:
+
+- **The TODO excuse** describes no actual defect: results are keyed into a `map[string]*owner.SteeringRecord` by owner ID and the SQL uses `IN` semantics, so duplicate input IDs cannot produce incorrect or duplicated output — at most a few redundant VALUES rows. There was no hack to file. I also could not file a GitHub issue regardless: `gh` is not authenticated and the clone has no remote. If you want dedup anyway as a micro-optimization, say so and I'll add it with a test.
+- **The durable-commit decision** is already recorded in ADR 0039 ("Accepted Steering commits the operator message and the dispatch record atomically before the 202 response") and ADR 0023, and the comment was misplaced on a read-only query function — no ADR change needed.
+
+**Verification:**
+- `go test ./scripts -run TestGoCommentRatchet -count=1` — passes (run after baseline tightening)
+- `gofmt -l` clean, `go vet ./internal/steering/` clean
+- `go test ./internal/steering/ -count=1` — passes (no behavior change)
+
+**Diff** (uncommitted, 8 deletions, nothing added): [latest_batch.go](file:///Users/benjamin/tools/CyberPenda/verification/agent-text/skills-eval/runs/S_plus-r1/ws/internal/steering/latest_batch.go) loses the 7 comment/blank lines; `scripts/comment-baseline.tsv` drops the file's entry (2 → 0, tightened, never increased).
