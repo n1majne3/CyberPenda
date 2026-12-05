@@ -252,9 +252,6 @@ test("a page-long final message stays at its beginning when a live Transcript en
 });
 
 test("leaving the live tail keeps the viewport covered without a blank band", async ({ page }) => {
-  // Collapsed single-line rows sit far below the 72px virtual-window
-  // estimate, so the estimate-derived window used to end above the viewport
-  // bottom and expose the tail spacer as a large blank band.
   const shortEntries: TranscriptEntry[] = Array.from({ length: 200 }, (_, index) => ({
     id: `entry-${index + 1}`,
     seq: index + 1,
@@ -280,23 +277,16 @@ test("leaving the live tail keeps the viewport covered without a blank band", as
       page.getByTestId("transcript-rows").boundingBox(),
     ]);
     if (viewportBox === null || rowsBox === null) return false;
-    // The rows cannot cover the container's bottom padding, so compare
-    // against the content-box bottom.
     const paddingBottom = await viewport.evaluate(
       (element) => parseFloat(getComputedStyle(element).paddingBottom) || 0,
     );
     return rowsBox.y + rowsBox.height >= viewportBox.y + viewportBox.height - paddingBottom - 4;
   }).toBe(true);
 
-  // The coverage extension must stay bounded (#202).
   expect(await page.getByTestId("transcript-row").count()).toBeLessThan(120);
 });
 
 test("scrolling up through mixed row heights never exceeds the React update depth", async ({ page }) => {
-  // Real transcripts mix collapsed single-line rows with tall messages. This
-  // sweep is a browser smoke pass over that mix; the deterministic guard for
-  // the covering/over-covering ping-pong (React error #185) lives in
-  // virtualWindow.test.ts, where the resonant geometry is exact.
   const mixedEntries: TranscriptEntry[] = Array.from({ length: 200 }, (_, index) => ({
     id: `entry-${index + 1}`,
     seq: index + 1,
@@ -317,9 +307,6 @@ test("scrolling up through mixed row heights never exceeds the React update dept
   await viewport.hover();
   await page.mouse.wheel(0, -600);
   await expect(page.getByRole("button", { name: "Scroll to latest (auto-follow off)" })).toBeVisible();
-  // The reading position must move smoothly while rows above the viewport are
-  // measured: a fixed row may shift at most by the wheel step plus slack, not
-  // by the thousands of px a layout mis-anchor used to snap.
   const tallMessage = page.getByText("Tall message line 1");
   let previousY: number | null = null;
   for (let step = 0; step < 24; step += 1) {
@@ -352,9 +339,6 @@ test("scrolling up through mixed row heights never exceeds the React update dept
 });
 
 test("a tall transcript scrolls from the live tail back to its oldest history", async ({ page }) => {
-  // Real transcript rows are far taller than the uniform estimate. Scrolling
-  // up must keep measuring rows and shifting the window instead of staying
-  // pinned on the same tail rows or snapping back.
   const tallEntries: TranscriptEntry[] = Array.from({ length: 200 }, (_, index) => ({
     id: `entry-${index + 1}`,
     seq: index + 1,
@@ -389,7 +373,6 @@ test("a tall transcript scrolls from the live tail back to its oldest history", 
   ]);
   expect(viewportBox).not.toBeNull();
   expect(entryBox).not.toBeNull();
-  // The oldest message intersects the viewport.
   expect(entryBox!.y + entryBox!.height).toBeGreaterThanOrEqual(viewportBox!.y);
   expect(entryBox!.y).toBeLessThanOrEqual(viewportBox!.y + viewportBox!.height);
   expect(await page.getByTestId("transcript-row").count()).toBeLessThan(120);

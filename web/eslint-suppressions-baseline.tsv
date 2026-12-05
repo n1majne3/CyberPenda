@@ -1,5 +1,4 @@
 e2e/profile-config-import.spec.ts	2
-e2e/runtime-owner-workspace.spec.ts	17
 src/App.test.tsx	1
 src/App.tsx	3
 src/components/ConfirmDialog.test.tsx	1
@@ -31,7 +30,6 @@ src/lib/blackboardReports.ts	3
 src/lib/blackboardTypes.ts	2
 src/lib/blackboardValidation.ts	2
 src/lib/blackboardv2.ts	5
-src/lib/ownerEvents.ts	14
 src/lib/runtimeOwner/adapter.ts	7
 src/lib/runtimeOwner/conversationKernel.ts	9
 src/lib/runtimeOwner/ids.ts	1
@@ -47,7 +45,6 @@ src/pages/CredentialBindingsPage.test.tsx	4
 src/pages/CredentialBindingsPage.tsx	8
 src/pages/EvidencePage.tsx	1
 src/pages/ModelProviderMigrationPanel.tsx	1
-src/pages/ModelProvidersPage.tsx	14
 src/pages/ProjectDashboardPage.test.tsx	2
 src/pages/ProjectDashboardPage.tsx	10
 src/pages/ProjectListPage.test.tsx	1

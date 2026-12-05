@@ -4,11 +4,6 @@
       "count": 2
     }
   },
-  "e2e/runtime-owner-workspace.spec.ts": {
-    "local/no-comments": {
-      "count": 17
-    }
-  },
   "src/App.test.tsx": {
     "local/no-comments": {
       "count": 1
@@ -164,11 +159,6 @@
       "count": 5
     }
   },
-  "src/lib/ownerEvents.ts": {
-    "local/no-comments": {
-      "count": 14
-    }
-  },
   "src/lib/runtimeOwner/adapter.ts": {
     "local/no-comments": {
       "count": 7
@@ -242,11 +232,6 @@
   "src/pages/ModelProviderMigrationPanel.tsx": {
     "local/no-comments": {
       "count": 1
-    }
-  },
-  "src/pages/ModelProvidersPage.tsx": {
-    "local/no-comments": {
-      "count": 14
     }
   },
   "src/pages/ProjectDashboardPage.test.tsx": {

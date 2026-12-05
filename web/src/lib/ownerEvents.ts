@@ -38,7 +38,6 @@ export function mergeTimelineItems(existing: TaskTimelineItem[], delta: TaskTime
   return [...updated, ...appended];
 }
 
-/** mergeTranscriptEntries appends new rows and updates growing stable rows in place. */
 export function mergeTranscriptEntries(existing: TaskTranscriptEntry[], delta: TaskTranscriptEntry[]): TaskTranscriptEntry[] {
   if (existing.length === 0) return delta;
   if (delta.length === 0) return existing;
@@ -53,8 +52,6 @@ export function mergeTranscriptEntries(existing: TaskTranscriptEntry[], delta: T
     const existingIndex = existingByID.get(entry.id);
     if (existingIndex !== undefined) {
       if (entry.seq > updated[existingIndex]!.seq) {
-        // A cumulative reasoning batch or completed provider item replaces the
-        // same stable row without changing its visible list position.
         const previous = updated[existingIndex]!;
         let replacement: TaskTranscriptEntry = {
           ...entry,
@@ -63,15 +60,11 @@ export function mergeTranscriptEntries(existing: TaskTranscriptEntry[], delta: T
           created_at: previous.created_at ?? entry.created_at,
         };
         if (entry.kind === "subagent_block" && previous.kind === "subagent_block") {
-          // A rebuilt window slice aggregates only its own event range; keep
-          // the items the client already loaded.
           replacement = mergeSubagentBlock(previous, replacement);
         }
         updated[existingIndex] = replacement;
         changed = true;
       } else if (entry.kind === "subagent_block" && updated[existingIndex]!.kind === "subagent_block") {
-        // A rebuilt window slice replays the block at the same Seq with only
-        // that slice's items; accumulate instead of clobbering.
         const merged = mergeSubagentBlock(updated[existingIndex]!, entry);
         if (merged !== updated[existingIndex]!) {
           updated[existingIndex] = merged;
@@ -93,10 +86,6 @@ export function mergeTranscriptEntries(existing: TaskTranscriptEntry[], delta: T
   return anchorSubagentBlocks([...updated, ...appended]);
 }
 
-// mergeSubagentBlock unions a rebuilt block's items with the loaded ones. Each
-// window slice aggregates only the child items inside its own event range, so
-// the union (deduplicated by item id, ordered by item Seq) is the full child
-// history the client has loaded so far.
 function mergeSubagentBlock(previous: TaskTranscriptEntry, next: TaskTranscriptEntry): TaskTranscriptEntry {
   if (typeof next.details?.history === "string") {
     const legacy = previous.details?.history ? previous.details?.legacy_items : previous.details?.items;
@@ -123,12 +112,6 @@ function blockItems(entry: TaskTranscriptEntry): Array<Record<string, unknown>> 
   return Array.isArray(items) ? (items as Array<Record<string, unknown>>) : [];
 }
 
-/**
- * prependTimelineItems places a backward history page ahead of the loaded
- * items. The server guarantees the page is strictly older than the loaded
- * head, so no duplicate Seq can cross the boundary; the filter keeps the
- * merge safe against any stale overlap anyway.
- */
 export function prependTimelineItems(existing: TaskTimelineItem[], page: TaskTimelineItem[]): TaskTimelineItem[] {
   if (page.length === 0) return existing;
   if (existing.length === 0) return page;
@@ -143,14 +126,6 @@ export function timelineItemIdentity(item: TaskTimelineItem): string {
   return item.id ?? `legacy-seq-${item.seq}`;
 }
 
-/**
- * prependTranscriptEntries places a backward history page ahead of the loaded
- * entries. Transcript entries can share one Seq (several rows projected from
- * one provider record), so deduplication is by stable ID; the server keeps
- * same-Seq groups atomic at page boundaries. A backward page rebuilds one
- * Subagent block per child with only that page's items; a colliding block
- * merges its (older) items into the loaded block instead of being dropped.
- */
 export function prependTranscriptEntries(existing: TaskTranscriptEntry[], page: TaskTranscriptEntry[]): TaskTranscriptEntry[] {
   if (page.length === 0) return existing;
   if (existing.length === 0) return anchorSubagentBlocks(page);
@@ -177,7 +152,6 @@ export function prependTranscriptEntries(existing: TaskTranscriptEntry[], page: 
   return anchorSubagentBlocks([...older.filter((entry) => !seen.has(entry.id)), ...result]);
 }
 
-/** Keep source/update sequences separate from the child's visual spawn anchor. */
 export function anchorSubagentBlocks(entries: TaskTranscriptEntry[]): TaskTranscriptEntry[] {
   const calls = new Map(entries.filter((entry) => entry.kind === "tool_call" && entry.tool_call_id).map((entry) => [entry.tool_call_id, entry.id]));
   const blocks = new Map<string, TaskTranscriptEntry[]>();

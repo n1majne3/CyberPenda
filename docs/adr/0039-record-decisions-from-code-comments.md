@@ -146,6 +146,27 @@ Exit code 0 is pass, 1 is a verification failure, and 2 is a git, read, or parse
 - Fixed-at-launch Pi projected Model Provider IDs follow ADR 0015; missing or empty sets fail closed for native cross-provider selection on restart.
 - Independently paged child history uses a stable position. Oversized transcript or timeline rows are bounded previews with an owner-authorized detail reference. Clients poll with `?after=` from the maximum Seq and page older rows with `?before=` (ADR 0024, #202). Several timeline items may share one source Event Seq.
 
+### Model Providers page client
+
+- Deep-link `?selected=<id>` preselects a provider only when nothing is selected yet and the id matches a loaded provider.
+- Capability-cache status is advisory; the form still works without it.
+- Candidate model lists are derived inline. Manual `useMemo` over a later-mutated selected provider would be skipped by the React Compiler.
+- Deleting a provider that runtime profiles still reference offers an explicit detach delete with the profile names.
+- Credential bindings set `destination_env` to the generated env var name so the binding projects under the provider key the runtime expects.
+
+### Owner event merge helpers
+
+- `mergeTranscriptEntries` appends new rows and updates growing stable rows in place. A cumulative reasoning batch or completed provider item replaces the same stable row without changing its visible list position.
+- A rebuilt window slice aggregates only its own event range; the client keeps already-loaded items and unions a rebuilt subagent block by item id ordered by item Seq (ADR 0036).
+- Backward Timeline pages prepend by Seq with a filter against stale overlap. Backward Transcript pages prepend by stable id because several rows can share one Seq; the server keeps same-Seq groups atomic at the page boundary (ADR 0024).
+- Child visual spawn anchors stay separate from source or update sequences.
+
+### Runtime Owner workspace browser fixtures
+
+- Collapsed single-line rows sit below the 72px virtual-window estimate; the window must still cover the viewport content box so the tail spacer is not a large blank band (#202).
+- Mixed-height transcript smoke lives in the browser fixture. The covering/over-covering ping-pong (React error #185) is guarded in `virtualWindow.test.ts` with exact resonant geometry.
+- While rows above the viewport are measured, a fixed row may shift at most by the wheel step plus slack. Scrolling up must keep measuring and shifting instead of pinning on the same tail rows.
+
 ## Consequences
 
 - Code has no comments that record decisions. Read this ADR and the linked ADRs instead.
