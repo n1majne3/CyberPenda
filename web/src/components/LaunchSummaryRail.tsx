@@ -6,8 +6,6 @@ import { displayReasoningEffort } from "@/pages/runtimeProfileForm";
 import { launchSkillsPreviewDetail } from "@/pages/taskLaunchSkills";
 import type { RuntimeLaunchController } from "./useRuntimeLaunchControls";
 
-// Shared sticky launch-summary rail so the Task and Session launch surfaces
-// cannot drift: summary rows + primary launch button + preflight preview.
 export function LaunchSummaryRail({
   controller,
   disabled,
@@ -36,7 +34,6 @@ export function LaunchSummaryRail({
     blackboardMode,
     enabledSkillsPreview,
   } = controller;
-  // Best-effort credential readiness preview: on failure, show the env name only.
   const [bindings, setBindings] = useState<CredentialBinding[] | null>(null);
   useEffect(() => {
     let cancelled = false;

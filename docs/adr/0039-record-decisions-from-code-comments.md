@@ -322,6 +322,18 @@ Exit code 0 is pass, 1 is a verification failure, and 2 is a git, read, or parse
 
 - UI value maps Docker/Podman (container engines) plus Host; the backend still uses `runner=sandbox|host`. `host_proxy_only` drops `NET_ADMIN` after the firewall is installed, so it cannot host an in-container OpenVPN TUN client.
 
+### Launch summary rail
+
+- Shared sticky launch-summary rail so the Task and Session launch surfaces cannot drift: summary rows, primary launch button, and preflight preview. Credential readiness preview is best-effort; on failure, show the env name only.
+
+### App shell drawer a11y
+
+- On mobile, a closed off-canvas drawer must leave the a11y tree; desktop is always open. Restore focus after close so keyboard users return to the opener. Below `md`, the drawer is out of document flow so main uses full viewport width.
+
+### Confirm and prompt dialogs
+
+- Cap confirm-dialog height to the viewport and keep actions pinned so a long Task Goal cannot push Confirm/Cancel off-screen. Application-styled prompt dialog replaces native `window.prompt` for single-field input (e.g. rename): themed, focus-managed, Enter confirms, Escape cancels, and the input is pre-selected for immediate retyping.
+
 ## Consequences
 
 - Code has no comments that record decisions. Read this ADR and the linked ADRs instead.

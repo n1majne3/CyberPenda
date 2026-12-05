@@ -114,13 +114,11 @@ export function ShellLayout() {
   const isDesktop = useIsDesktopMd();
   const menuButtonRef = useRef<HTMLButtonElement>(null);
   const sidebarRef = useRef<HTMLElement>(null);
-  // On mobile, a closed off-canvas drawer must leave the a11y tree; desktop is always open.
   const sidebarAvailable = isDesktop || mobileNavOpen;
 
   const closeMobileNav = (options?: { restoreFocus?: boolean }) => {
     setMobileNavOpen(false);
     if (options?.restoreFocus !== false) {
-      // Restore focus after close so keyboard users return to the opener.
       queueMicrotask(() => menuButtonRef.current?.focus());
     }
   };
@@ -183,7 +181,6 @@ export function ShellLayout() {
           inert={sidebarAvailable ? undefined : true}
           className={cn(
             "flex w-[222px] shrink-0 flex-col border-r border-sidebar-border bg-sidebar text-sidebar-foreground",
-            // Off-canvas below md: out of document flow so main uses full viewport width.
             "fixed inset-y-0 left-0 z-50 transition-transform duration-200 ease-geist md:static md:z-auto md:translate-x-0",
             mobileNavOpen ? "translate-x-0" : "-translate-x-full md:translate-x-0",
           )}

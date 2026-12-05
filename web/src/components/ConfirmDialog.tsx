@@ -67,8 +67,6 @@ export function ConfirmDialog({
         aria-describedby={description ? descriptionId : undefined}
         tabIndex={-1}
         size="default"
-        // Cap height to the viewport and keep actions pinned so a long Task
-        // Goal cannot push Confirm/Cancel off-screen.
         className="my-auto flex max-h-[min(32rem,calc(100dvh-2rem))] w-full max-w-sm flex-col overflow-hidden outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
         <div className="min-h-0 flex-1 space-y-2 overflow-y-auto">
@@ -97,11 +95,6 @@ export function ConfirmDialog({
   );
 }
 
-/**
- * Application-styled prompt dialog for single-field input (e.g. rename).
- * Replaces native window.prompt: themed, focus-managed, Enter confirms,
- * Escape cancels, and the input is pre-selected for immediate retyping.
- */
 export function PromptDialog({
   open,
   title,
