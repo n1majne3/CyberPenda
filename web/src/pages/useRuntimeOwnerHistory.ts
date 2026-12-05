@@ -46,7 +46,6 @@ export function useRuntimeOwnerHistory({
   setError: Dispatch<SetStateAction<string | null>>;
   setActionError: Dispatch<SetStateAction<string | null>>;
 }) {
-  // Monotonic generation so slower in-flight polls cannot overwrite newer data.
   const loadGeneration = useRef(0);
   const abortRef = useRef<AbortController | null>(null);
   const ownerIDRef = useRef(ownerID);
@@ -72,18 +71,11 @@ export function useRuntimeOwnerHistory({
     if (mode === "initial") setPollError(null);
     try {
       const loaded = await ownerAdapter.loadWorkspace(controller.signal, mode, before);
-      // A response can merge only when its owner identity and request
-      // generation still match; a route change replaces owner-local state
-      // before any merge can run.
       if (generation !== loadGeneration.current || requestOwner !== ownerIDRef.current || controller.signal.aborted) {
         return;
       }
       setOwner(loaded.owner);
       setFinishReadiness(loaded.finishReadiness ?? null);
-      // Merge into the latest state at commit time, not the pre-request
-      // snapshot, so a backward page (or any other concurrent history
-      // change) committed while this request was in flight is preserved
-      // instead of being wiped by the merge.
       const latest = historyRef.current;
       const next: OwnerHistory = {
         ...latest,
@@ -121,11 +113,6 @@ export function useRuntimeOwnerHistory({
     }
   }
 
-  // Applies one merged history page. Live-tail deltas never move an operator
-  // who is reading older history: at the tail the container follows the new
-  // rows (chronological sort shifts by the appended height; the newest-first
-  // top stays put and the new rows render at the tail), and away from the
-  // tail an unseen-event count accumulates instead of forcing scroll.
   function applyHistoryDelta(
     mode: "initial" | "poll",
     next: OwnerHistory,
@@ -143,12 +130,7 @@ export function useRuntimeOwnerHistory({
     if (timelineDelta > 0 && activeViewRef.current === "timeline") {
       if (timelineAtTailRef.current) {
         const container = timelineViewport.current;
-        // Newest-first tail: the appended rows render at the top and the
-        // operator stays at the tail without any scroll movement.
         if (container && timelineSortRef.current === "chronological") {
-          // Render the appended rows first, then shift the reading position
-          // by the appended height so the previously visible content stays in
-          // place and the new tail rows appear.
           flushSync(() => commitHistory(next));
           container.scrollTop += timelineDelta * TIMELINE_ROW_ESTIMATE;
           return;
@@ -161,9 +143,6 @@ export function useRuntimeOwnerHistory({
     commitHistory(next);
   }
 
-  // loadOlderConversation prepends one backward Transcript page. The virtual
-  // window measures the new rows and compensates scrollTop, so the reading
-  // position survives without a manual estimate-based shift.
   async function loadOlderConversation() {
     const current = historyRef.current;
     if (current.loadingOlder !== null || current.transcript.length === 0 || !current.transcriptHasOlder) return;
@@ -180,10 +159,6 @@ export function useRuntimeOwnerHistory({
     }
   }
 
-  // loadOlderTimeline prepends one backward Timeline page. In the default
-  // newest-first sort the older rows land at the bottom of the list, so the
-  // visible anchor needs no adjustment; in chronological sort the page lands
-  // above the operator and the container shifts by the prepended height.
   async function loadOlderTimeline() {
     const current = historyRef.current;
     if (current.loadingOlder !== null || current.timeline.length === 0 || !current.timelineHasOlder) return;
@@ -207,16 +182,11 @@ export function useRuntimeOwnerHistory({
     }
   }
 
-  // Timeline sort direction, mirrored so the poll and paging closures can read
-  // the latest value without stale captures.
   const timelineSortRef = useRef<"chronological" | "newest_first">("newest_first");
   function handleTimelineSortDirection(direction: "chronological" | "newest_first") {
     timelineSortRef.current = direction;
   }
 
-  // Timeline tail state: at the tail (newest-first: the top; chronological:
-  // the bottom) live deltas shift the container; away from the tail they
-  // accumulate an unseen count instead.
   function handleTimelineAtTail(atTail: boolean) {
     timelineAtTailRef.current = atTail;
     if (atTail && historyRef.current.timelineUnseen > 0) {
@@ -227,8 +197,6 @@ export function useRuntimeOwnerHistory({
   function jumpToTimelineLatest() {
     const container = timelineViewport.current;
     if (container) {
-      // The tail is the newest end of the list: the top in the default
-      // newest-first sort, the bottom in chronological sort.
       const behavior = prefersReducedMotion() ? "auto" : "smooth";
       if (timelineSortRef.current === "chronological") {
         container.scrollTo({ top: container.scrollHeight, behavior });

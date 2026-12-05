@@ -139,11 +139,6 @@
       "count": 1
     }
   },
-  "src/lib/api.ts": {
-    "local/no-comments": {
-      "count": 34
-    }
-  },
   "src/lib/blackboardEntries.ts": {
     "local/no-comments": {
       "count": 5
@@ -367,16 +362,6 @@
   "src/pages/useContinuationSelection.ts": {
     "local/no-comments": {
       "count": 9
-    }
-  },
-  "src/pages/useConversationFollow.ts": {
-    "local/no-comments": {
-      "count": 21
-    }
-  },
-  "src/pages/useRuntimeOwnerHistory.ts": {
-    "local/no-comments": {
-      "count": 32
     }
   },
   "src/test/mockApi.ts": {
