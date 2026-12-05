@@ -28,7 +28,6 @@ export function deriveConversationControls({
   const nativeSteerMode = controls?.native_steer_mode;
   const providerPermissions = controls?.provider_permissions ?? [];
   const running = ACTIVE_OWNER_STATUSES.has(owner.status);
-  // Finish gate trusts server RuntimeControls only (live+idle already applied).
   const finishAvailable = controls?.finish_available === true;
   const sendMode: ConversationSendMode = owner.kind === "session" && owner.lifecycle !== "open"
     ? "unavailable"
@@ -41,8 +40,6 @@ export function deriveConversationControls({
     });
   const precedingProviderID = controls?.turn_selection?.model_provider_id?.trim() ?? "";
   const selectedProviderID = continuationModelProvider.trim();
-  // Pi native cross-provider only with explicit projected set membership.
-  // Codex/Claude and legacy Pi (missing ids) restart; empty preceding is a switch.
   const piNativeCrossProvider = owner.kind === "task" && canPiNativeCrossProvider({
     runtimeProvider: currentRuntimeProvider ?? "",
     nativeSteerAvailable: nativeSteerAvailable || interruptSteerAvailable,

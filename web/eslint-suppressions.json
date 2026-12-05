@@ -84,11 +84,6 @@
       "count": 1
     }
   },
-  "src/index.css.test.ts": {
-    "local/no-comments": {
-      "count": 4
-    }
-  },
   "src/lib/api.test.ts": {
     "local/no-comments": {
       "count": 1
@@ -137,16 +132,6 @@
   "src/pages/BlackboardHealthPanel.tsx": {
     "local/no-comments": {
       "count": 1
-    }
-  },
-  "src/pages/BlackboardRecordPanel.tsx": {
-    "local/no-comments": {
-      "count": 3
-    }
-  },
-  "src/pages/CredentialBindingsPage.test.tsx": {
-    "local/no-comments": {
-      "count": 4
     }
   },
   "src/pages/EvidencePage.tsx": {
@@ -199,11 +184,6 @@
       "count": 1
     }
   },
-  "src/pages/SkillsPage.tsx": {
-    "local/no-comments": {
-      "count": 3
-    }
-  },
   "src/pages/SolutionPage.tsx": {
     "local/no-comments": {
       "count": 1
@@ -217,11 +197,6 @@
   "src/pages/modelProviderForm.test.ts": {
     "local/no-comments": {
       "count": 2
-    }
-  },
-  "src/pages/runtimeOwnerConversationControls.ts": {
-    "local/no-comments": {
-      "count": 3
     }
   },
   "src/test/setup.ts": {

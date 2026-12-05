@@ -290,6 +290,26 @@ Exit code 0 is pass, 1 is a verification failure, and 2 is a git, read, or parse
 
 - The system theme provider follows the OS preference by default, persists an explicit choice to localStorage, and toggles the `.dark` class on `<html>`. Only components are exported from the file so Fast Refresh keeps a stable boundary. React to OS preference changes only while no explicit choice is stored, so a manual pick is never clobbered by the system flipping.
 
+### CSS theme tokens (index.css tests)
+
+- Color and surface tokens must be defined separately per theme (light vs dark). Soft alpha keeps dense list focus from reading as a solid black box. Raised cards use Geist's 2px/2px tonal lift, not a flat 1px drop; menus and modals layer multiple offsets for depth.
+
+### Runtime owner conversation controls
+
+- The Finish gate trusts server `RuntimeControls` only (live+idle already applied). Pi native cross-provider switching requires explicit projected set membership; Codex/Claude and legacy Pi (missing ids) restart, and an empty preceding id is a switch.
+
+### Credential bindings page tests
+
+- Choosing the literal kind requires both the secret value and the env var name. A blank secret keeps the stored value: Save stays enabled and sends the sentinel instead of an empty string. `destination_env` is an independent field and keeps its prefilled value.
+
+### Blackboard record panel
+
+- Bump a mount generation on unmount so in-flight history for a previous mount cannot apply. Surface snapshot failure as degraded state; do not swallow it silently. Invalidate any in-flight history tied to the current mount on cleanup.
+
+### Skills page reload
+
+- Reload skills when the selected profile changes. `loadSkills` is a component closure that also reads `profileId`, so listing it in the effect deps would force a refetch on every render; `profileId` alone is the intended trigger (the matching `eslint-disable-next-line react-hooks/exhaustive-deps` stays).
+
 ## Consequences
 
 - Code has no comments that record decisions. Read this ADR and the linked ADRs instead.
