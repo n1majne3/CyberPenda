@@ -123,21 +123,17 @@ export function prepareBaselineUpdate(current, previousBaselineText) {
   }
 }
 
-export function main(argv = process.argv) {
-  let srcRoot = defaultSrcRoot
-  let baselinePath = defaultBaselinePath
-  for (let i = 2; i < argv.length; i++) {
-    if (argv[i] === '--src') srcRoot = resolve(argv[++i])
-    else if (argv[i] === '--baseline') baselinePath = resolve(argv[++i])
-    else throw new Error(`unexpected argument: ${argv[i]}`)
-  }
-  const current = countEslintDisables(srcRoot)
-  let previousText = null
+export function readOptionalBaseline(path) {
   try {
-    previousText = readFileSync(baselinePath, 'utf8')
+    return readFileSync(path, 'utf8')
   } catch (error) {
-    if (!error || error.code !== 'ENOENT') throw error
+    if (error && error.code === 'ENOENT') return null
+    throw error
   }
+}
+
+export function writeBaselineUpdate(current, baselinePath) {
+  const previousText = readOptionalBaseline(baselinePath)
   const prepared = prepareBaselineUpdate(current, previousText)
   if (prepared.failures.length > 0) {
     prepared.failures.sort()
@@ -150,6 +146,18 @@ export function main(argv = process.argv) {
     )
   }
   writeFileSync(baselinePath, prepared.baseline)
+  return prepared
+}
+
+export function main(argv = process.argv) {
+  let srcRoot = defaultSrcRoot
+  let baselinePath = defaultBaselinePath
+  for (let i = 2; i < argv.length; i++) {
+    if (argv[i] === '--src') srcRoot = resolve(argv[++i])
+    else if (argv[i] === '--baseline') baselinePath = resolve(argv[++i])
+    else throw new Error(`unexpected argument: ${argv[i]}`)
+  }
+  const prepared = writeBaselineUpdate(countEslintDisables(srcRoot), baselinePath)
   console.log(
     `wrote ${prepared.current.size} rows (total ${totalOf(prepared.current)}, was ${totalOf(prepared.previous)})`,
   )

@@ -1,5 +1,6 @@
-import { readFileSync, writeFileSync } from 'node:fs'
-import { resolve } from 'node:path'
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join, resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import {
   countEslintDisables,
@@ -9,6 +10,7 @@ import {
   ratchetFailures,
   renderBaseline,
   totalOf,
+  writeBaselineUpdate,
 } from './eslint-disable-ratchet.mjs'
 
 const root = resolve(import.meta.dirname, '..')
@@ -29,8 +31,7 @@ describe('eslint-disable ratchet', () => {
 
   it('matches the committed baseline exactly', () => {
     if (process.env.UPDATE_ESLINT_DISABLE_BASELINE === '1') {
-      const current = countEslintDisables(srcRoot)
-      writeFileSync(baselinePath, renderBaseline(current))
+      writeBaselineUpdate(countEslintDisables(srcRoot), baselinePath)
       return
     }
     const current = countEslintDisables(srcRoot)
@@ -86,5 +87,21 @@ describe('eslint-disable ratchet', () => {
     expect(prepared.failures.some((f) => f.includes('src/c.tsx') && f.includes('no budget'))).toBe(
       true,
     )
+  })
+
+  it('leaves the baseline file unchanged when a same-total transfer is rejected', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'eslint-disable-baseline-'))
+    const file = join(dir, 'eslint-disable-baseline.tsv')
+    const previousText = renderBaseline(
+      new Map([
+        ['src/a.tsx', 1],
+        ['src/b.tsx', 1],
+      ]),
+    )
+    writeFileSync(file, previousText)
+    const transferred = new Map([['src/c.tsx', 1]])
+    expect(() => writeBaselineUpdate(transferred, file)).toThrow(/src\/c\.tsx: new eslint-disable/)
+    expect(readFileSync(file, 'utf8')).toBe(previousText)
+    rmSync(dir, { recursive: true, force: true })
   })
 })
