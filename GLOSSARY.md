@@ -1,13 +1,13 @@
 # Pentest Agent Context
 
-The shared language for CyberPenda, a local-first system for authorized security testing. This single context covers Project work, Non-Project Sessions, and Hosted evaluation.
+The shared language for CyberPenda, a self-hosted system for authorized security testing. This single context covers Project work, Non-Project Sessions, and Hosted evaluation.
 
 ## Language
 
 ### Projects and work
 
 **Pentest Agent**:
-A local-first system that coordinates authorized security testing work for a defined **Project**.
+A self-hosted system that coordinates authorized security testing work for a defined **Project**.
 _Avoid_: autonomous hacker, exploit bot
 
 **Project**:

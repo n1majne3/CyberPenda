@@ -2,7 +2,7 @@
 
 [English](README.md) · [中文](README.zh-CN.md)
 
-**本地优先的授权渗透测试 Agent**：Go 控制面、React 控制台，以及 Codex / Claude Code / Pi 运行时，带项目范围与审批、Goal/Step/Fact 黑板 Blackboard；工具在沙箱内执行（不经 daemon 代理）。
+**自托管授权渗透测试 Agent**：Go 控制面、React 控制台，以及 Codex / Claude Code / Pi 运行时，带项目范围与审批、Goal/Step/Fact 黑板 Blackboard；工具在沙箱内执行（不经 daemon 代理）。
 CyberPenda 在独立的沙箱里面运行你喜爱的Agent runtime，配合上FGS黑板机制和供应商投影，可以安全，便捷地进行渗透测试，CTF解题等任务。
 
 > **仅可对你有权测试的系统使用。** 
