@@ -36,11 +36,11 @@ function renderPage() {
   );
 }
 
-function mockAssetsPage() {
+function mockAssetsPage(assets = [root, endpoint]) {
   return mockApi({
     "/api/projects/project-1/dashboard": { counts: {} },
     "/api/projects/project-1/assets/coverage": coverage,
-    "/api/projects/project-1/assets": { assets: [root, endpoint] },
+    "/api/projects/project-1/assets": { assets },
     "/api/projects/project-1": project,
   });
 }
@@ -52,9 +52,9 @@ describe("AssetsPage", () => {
     expect(await screen.findByRole("heading", { name: "Acme External" })).toBeInTheDocument();
     expect(screen.getByText("In-scope coverage")).toBeInTheDocument();
     expect(screen.getByText("50%")).toBeInTheDocument();
-    expect(screen.getByText("https://example.com/login")).toBeInTheDocument();
+    expect(screen.getAllByText("https://example.com/login").length).toBeGreaterThan(0);
     expect(screen.getByText("1/2 assets have Fact anchors")).toBeInTheDocument();
-    await userEvent.click(screen.getByText("https://example.com/login"));
+    await userEvent.click(screen.getByRole("button", { name: "https://example.com/login" }));
     const detail = await screen.findByText("Durable FGS anchors");
     expect(detail).toBeInTheDocument();
     expect(screen.getByText("fact:login")).toBeInTheDocument();
@@ -71,13 +71,110 @@ describe("AssetsPage", () => {
     expect(screen.getByText("fact:login")).toBeInTheDocument();
   });
 
+  it("shows a hierarchical coverage graph and selects graph nodes", async () => {
+    mockAssetsPage();
+    renderPage();
+
+    const graph = await screen.findByRole("tree", { name: "Asset coverage graph" });
+    expect(within(graph).getByRole("treeitem", { name: /^example\.com/ })).toHaveAttribute("aria-expanded", "true");
+    expect(within(graph).getByText("Uncovered")).toBeInTheDocument();
+
+    await userEvent.click(within(graph).getByRole("treeitem", { name: /https:\/\/example\.com\/login/ }));
+
+    expect(await screen.findByText("Durable FGS anchors")).toBeInTheDocument();
+    expect(screen.getByText("fact:login")).toBeInTheDocument();
+  });
+
+  it("moves graph focus with tree arrow keys", async () => {
+    const user = userEvent.setup();
+    mockAssetsPage();
+    renderPage();
+
+    const graph = await screen.findByRole("tree", { name: "Asset coverage graph" });
+    const rootItem = within(graph).getByRole("treeitem", { name: /^example\.com/ });
+    const endpointItem = within(graph).getByRole("treeitem", { name: /https:\/\/example\.com\/login/ });
+
+    rootItem.focus();
+    await user.keyboard("{ArrowDown}");
+    expect(endpointItem).toHaveFocus();
+    await user.keyboard("{ArrowUp}");
+    expect(rootItem).toHaveFocus();
+    await user.keyboard("{ArrowRight}");
+    expect(endpointItem).toHaveFocus();
+    await user.keyboard("{ArrowLeft}");
+    expect(rootItem).toHaveFocus();
+  });
+
+  it("nests expanded graph branches inside their parent tree item", async () => {
+    mockAssetsPage();
+    renderPage();
+
+    const graph = await screen.findByRole("tree", { name: "Asset coverage graph" });
+    const rootItem = within(graph).getByRole("treeitem", { name: /^example\.com/ });
+    const endpointItem = within(graph).getByRole("treeitem", { name: /^https:\/\/example\.com\/login/ });
+    expect(rootItem).toHaveAccessibleName("example.com Root domain In scope Uncovered No anchors");
+    expect(within(rootItem).getByRole("group")).toContainElement(endpointItem);
+  });
+
+  it("activates graph child pagination from the keyboard", async () => {
+    const user = userEvent.setup();
+    const manyEndpoints = Array.from({ length: 17 }, (_, index) => {
+      const suffix = String(index + 1).padStart(2, "0");
+      return {
+        ...endpoint,
+        id: `asset-endpoint-${suffix}`,
+        value: `https://example.com/ep${suffix}`,
+        normalized_value: `https://example.com/ep${suffix}`,
+        path: `/ep${suffix}`,
+        covered: false,
+        fact_count: 0,
+        anchors: [],
+      };
+    });
+    mockAssetsPage([root, ...manyEndpoints]);
+    renderPage();
+
+    const graph = await screen.findByRole("tree", { name: "Asset coverage graph" });
+    expect(within(graph).queryByRole("treeitem", { name: /^https:\/\/example\.com\/ep09/ })).not.toBeInTheDocument();
+
+    within(graph).getByRole("treeitem", { name: "Show 8 more of 9 hidden children" }).focus();
+    await user.keyboard("{Enter}");
+    expect(within(graph).getByRole("treeitem", { name: /^https:\/\/example\.com\/ep09/ })).toBeInTheDocument();
+    expect(within(graph).queryByRole("treeitem", { name: /^https:\/\/example\.com\/ep17/ })).not.toBeInTheDocument();
+
+    within(graph).getByRole("treeitem", { name: "Show 1 more of 1 hidden children" }).focus();
+    await user.keyboard(" ");
+    expect(within(graph).getByRole("treeitem", { name: /^https:\/\/example\.com\/ep17/ })).toBeInTheDocument();
+  });
+
+  it("collapses and expands graph branches", async () => {
+    const user = userEvent.setup();
+    mockAssetsPage();
+    renderPage();
+
+    const graph = await screen.findByRole("tree", { name: "Asset coverage graph" });
+    expect(within(graph).getByRole("treeitem", { name: /https:\/\/example\.com\/login/ })).toBeInTheDocument();
+
+    const collapseControl = graph.querySelector('[data-asset-expander="asset-root"]');
+    expect(collapseControl).not.toBeNull();
+    await user.click(collapseControl as HTMLElement);
+    expect(within(graph).queryByRole("treeitem", { name: /https:\/\/example\.com\/login/ })).not.toBeInTheDocument();
+    expect(within(graph).getByRole("treeitem", { name: /^example\.com/ })).toHaveAttribute("aria-expanded", "false");
+
+    const expandControl = graph.querySelector('[data-asset-expander="asset-root"]');
+    expect(expandControl).not.toBeNull();
+    await user.click(expandControl as HTMLElement);
+    expect(within(graph).getByRole("treeitem", { name: /https:\/\/example\.com\/login/ })).toBeInTheDocument();
+  });
+
   it("filters inventory by search text", async () => {
     mockAssetsPage();
     renderPage();
-    await screen.findByText("https://example.com/login");
+    await screen.findAllByText("https://example.com/login");
     await userEvent.type(screen.getByPlaceholderText("Host, service, or path"), "login");
-    expect(screen.getByText("https://example.com/login")).toBeInTheDocument();
-    expect(screen.getAllByText("example.com", { exact: true })).toHaveLength(1);
+    const table = screen.getByRole("table");
+    expect(within(table).getByText("https://example.com/login")).toBeInTheDocument();
+    expect(within(table).getAllByRole("row")).toHaveLength(2);
   });
 
   it("imports all assets from a selected source Project", async () => {
