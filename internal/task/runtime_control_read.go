@@ -25,21 +25,29 @@ func (s *Service) RuntimeControlEvents(taskID string) ([]Event, error) {
 
 // LatestRuntimeConfig reads only the last captured Runtime configuration.
 func (s *Service) LatestRuntimeConfig(taskID string) (*RuntimeConfigVersion, error) {
+	return scanRuntimeConfigVersion(s.db.QueryRow(`SELECT id,task_id,version,runtime_profile_id,config_json,created_at FROM task_runtime_config_versions WHERE task_id=? ORDER BY version DESC LIMIT 1`, taskID), "latest")
+}
+
+func (s *Service) RuntimeConfigVersion(taskID, versionID string) (*RuntimeConfigVersion, error) {
+	return scanRuntimeConfigVersion(s.db.QueryRow(`SELECT id,task_id,version,runtime_profile_id,config_json,created_at FROM task_runtime_config_versions WHERE task_id=? AND id=?`, taskID, versionID), "pinned")
+}
+
+func scanRuntimeConfigVersion(row *sql.Row, label string) (*RuntimeConfigVersion, error) {
 	var version RuntimeConfigVersion
 	var configJSON, createdAt string
-	err := s.db.QueryRow(`SELECT id,task_id,version,runtime_profile_id,config_json,created_at FROM task_runtime_config_versions WHERE task_id=? ORDER BY version DESC LIMIT 1`, taskID).Scan(&version.ID, &version.TaskID, &version.Version, &version.RuntimeProfileID, &configJSON, &createdAt)
+	err := row.Scan(&version.ID, &version.TaskID, &version.Version, &version.RuntimeProfileID, &configJSON, &createdAt)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, nil
 	}
 	if err != nil {
-		return nil, fmt.Errorf("read latest Runtime configuration: %w", err)
+		return nil, fmt.Errorf("read %s Runtime configuration: %w", label, err)
 	}
 	if err := json.Unmarshal([]byte(configJSON), &version.Config); err != nil {
-		return nil, fmt.Errorf("decode latest Runtime configuration: %w", err)
+		return nil, fmt.Errorf("decode %s Runtime configuration: %w", label, err)
 	}
 	version.CreatedAt, err = time.Parse(time.RFC3339Nano, createdAt)
 	if err != nil {
-		return nil, fmt.Errorf("parse latest Runtime configuration time: %w", err)
+		return nil, fmt.Errorf("parse %s Runtime configuration time: %w", label, err)
 	}
 	return &version, nil
 }
@@ -48,17 +56,25 @@ func (s *Service) LatestRuntimeConfig(taskID string) (*RuntimeConfigVersion, err
 // a usable turn selection. The whitespace set is Go unicode.White_Space, as used
 // by strings.TrimSpace in the turn projection.
 func (s *Service) LatestTurnSelectionEvent(taskID string) (*Event, error) {
+	return s.latestTurnSelectionEvent(taskID, "'conversation','steering'", "Runtime")
+}
+
+func (s *Service) LatestConversationTurnSelectionEvent(taskID string) (*Event, error) {
+	return s.latestTurnSelectionEvent(taskID, "'conversation'", "conversation Runtime")
+}
+
+func (s *Service) latestTurnSelectionEvent(taskID, kinds, label string) (*Event, error) {
 	const whitespace = "\t\n\v\f\r \u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000"
 	rows, err := s.db.Query(`WITH candidates AS (
  SELECT *,
  CASE WHEN json_type(payload_json,'$.model_provider_id')='text' THEN json_extract(payload_json,'$.model_provider_id') ELSE '' END AS provider,
  CASE WHEN json_type(payload_json,'$.model')='text' THEN json_extract(payload_json,'$.model') ELSE '' END AS model,
  COALESCE(NULLIF(CASE WHEN json_type(payload_json,'$.requested_reasoning_effort')='text' THEN json_extract(payload_json,'$.requested_reasoning_effort') ELSE '' END,''), CASE WHEN json_type(payload_json,'$.reasoning_effort')='text' THEN json_extract(payload_json,'$.reasoning_effort') ELSE '' END) AS effort
- FROM task_events WHERE task_id=? AND kind IN ('conversation','steering'))
+ FROM task_events WHERE task_id=? AND kind IN (`+kinds+`))
  SELECT id,task_id,continuation_id,attempt_node_id,seq,kind,payload_json,created_at FROM candidates
  WHERE trim(provider,?)!='' OR trim(model,?)!='' OR (kind='conversation' AND trim(effort,?)!='') ORDER BY seq DESC LIMIT 1`, taskID, whitespace, whitespace, whitespace)
 	if err != nil {
-		return nil, fmt.Errorf("read latest Runtime Turn Selection: %w", err)
+		return nil, fmt.Errorf("read latest %s Turn Selection: %w", label, err)
 	}
 	defer rows.Close()
 	events, err := scanEvents(rows)

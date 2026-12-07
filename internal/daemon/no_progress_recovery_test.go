@@ -3,6 +3,8 @@ package daemon
 import (
 	"context"
 	"encoding/json"
+	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 	"time"
@@ -27,12 +29,7 @@ func enableNoProgressRecovery(t *testing.T, server *Server, created task.Task, s
 	return created
 }
 
-func countSteeringModes(t *testing.T, server *Server, taskID, mode string) int {
-	t.Helper()
-	events, err := server.tasks.Events(taskID)
-	if err != nil {
-		t.Fatalf("list events: %v", err)
-	}
+func steeringModeCount(events []task.Event, mode string) int {
 	count := 0
 	for _, event := range events {
 		if event.Kind == task.EventKindSteering && event.Payload["phase"] == "steering_applied" && event.Payload["mode"] == mode {
@@ -42,16 +39,35 @@ func countSteeringModes(t *testing.T, server *Server, taskID, mode string) int {
 	return count
 }
 
+func countSteeringModes(t *testing.T, server *Server, taskID, mode string) int {
+	t.Helper()
+	events, err := server.tasks.Events(taskID)
+	if err != nil {
+		t.Fatalf("list events: %v", err)
+	}
+	return steeringModeCount(events, mode)
+}
+
+func countNoProgressConversations(t *testing.T, server *Server, taskID string) int {
+	t.Helper()
+	events, err := server.tasks.Events(taskID)
+	if err != nil {
+		t.Fatalf("list events: %v", err)
+	}
+	count := 0
+	for _, event := range events {
+		if event.Kind == task.EventKindConversation && strings.HasPrefix(stringValue(event.Payload["request_id"]), "runtime-no-progress-") {
+			count++
+		}
+	}
+	return count
+}
+
 func waitForSteeringModeCount(t *testing.T, server *Server, taskID, mode string, want int) {
 	t.Helper()
-	deadline := time.Now().Add(2 * time.Second)
-	for time.Now().Before(deadline) {
-		if countSteeringModes(t, server, taskID, mode) >= want {
-			return
-		}
-		time.Sleep(10 * time.Millisecond)
-	}
-	t.Fatalf("steering mode %s count never reached %d", mode, want)
+	waitForTaskEvent(t, server, taskID, func(events []task.Event) bool {
+		return steeringModeCount(events, mode) >= want
+	})
 }
 
 func noProgressProviderRequests(session *fakeprovider.Session) []runtime.ProviderSessionRequest {
@@ -63,6 +79,45 @@ func noProgressProviderRequests(session *fakeprovider.Session) []runtime.Provide
 		}
 	}
 	return filtered
+}
+
+func stringValue(value any) string {
+	text, _ := value.(string)
+	return text
+}
+
+func waitForProviderRequestID(t *testing.T, session *fakeprovider.Session, requestID string) {
+	t.Helper()
+	deadline := time.Now().Add(2 * time.Second)
+	ticker := time.NewTicker(5 * time.Millisecond)
+	defer ticker.Stop()
+	for {
+		for _, request := range session.LastRequests() {
+			if request.RequestID == requestID {
+				return
+			}
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("provider request %s never started", requestID)
+		}
+		<-ticker.C
+	}
+}
+
+func waitForNoProgressProviderRequestCount(t *testing.T, session *fakeprovider.Session, want int) {
+	t.Helper()
+	deadline := time.Now().Add(2 * time.Second)
+	ticker := time.NewTicker(5 * time.Millisecond)
+	defer ticker.Stop()
+	for {
+		if len(noProgressProviderRequests(session)) >= want {
+			return
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("no-progress provider request count never reached %d", want)
+		}
+		<-ticker.C
+	}
 }
 
 func TestNoProgressRecoveryInterruptsLiveBusyRuntimeWithBoundedAttempts(t *testing.T) {
@@ -128,7 +183,9 @@ func TestNoProgressRecoveryInterruptsLiveBusyRuntimeWithBoundedAttempts(t *testi
 	server.scanNoProgressRecoveryTasks(context.Background(), start.Add(121*time.Minute))
 	waitForSteeringModeCount(t, server, created.ID, string(runtime.ProviderSessionModeInterruptThenReplace), 2)
 	server.scanNoProgressRecoveryTasks(context.Background(), start.Add(181*time.Minute))
-	time.Sleep(50 * time.Millisecond)
+	if got := countNoProgressConversations(t, server, created.ID); got != 2 {
+		t.Fatalf("recovery acceptance count after budget exhaustion = %d, want bounded 2", got)
+	}
 	if got := countSteeringModes(t, server, created.ID, string(runtime.ProviderSessionModeInterruptThenReplace)); got != 2 {
 		t.Fatalf("interrupt count after budget exhaustion = %d, want bounded 2", got)
 	}
@@ -217,9 +274,8 @@ func TestNoProgressRecoveryIsDisabledUnlessTaskOptsIn(t *testing.T) {
 	start := time.Now()
 	server.scanNoProgressRecoveryTasks(context.Background(), start)
 	server.scanNoProgressRecoveryTasks(context.Background(), start.Add(61*time.Minute))
-	time.Sleep(50 * time.Millisecond)
-	if got := countSteeringModes(t, server, created.ID, string(runtime.ProviderSessionModeInterruptThenReplace)); got != 0 {
-		t.Fatalf("opt-out interrupt count = %d, want 0", got)
+	if got := countNoProgressConversations(t, server, created.ID); got != 0 {
+		t.Fatalf("opt-out recovery acceptance count = %d, want 0", got)
 	}
 }
 
@@ -241,16 +297,15 @@ func TestNoProgressRecoveryDoesNotQueueDuplicateWhileSteeringIsInFlight(t *testi
 	start := time.Now()
 	server.scanNoProgressRecoveryTasks(context.Background(), start)
 	server.scanNoProgressRecoveryTasks(context.Background(), start.Add(61*time.Minute))
-	deadline := time.Now().Add(2 * time.Second)
-	for time.Now().Before(deadline) && len(noProgressProviderRequests(session)) == 0 {
-		time.Sleep(10 * time.Millisecond)
-	}
+	waitForNoProgressProviderRequestCount(t, session, 1)
 	requests := noProgressProviderRequests(session)
 	if len(requests) != 1 {
 		t.Fatalf("in-flight recovery request count = %d, want 1", len(requests))
 	}
 	server.scanNoProgressRecoveryTasks(context.Background(), start.Add(121*time.Minute))
-	time.Sleep(50 * time.Millisecond)
+	if got := countNoProgressConversations(t, server, created.ID); got != 1 {
+		t.Fatalf("duplicate in-flight recovery acceptance count = %d, want 1", got)
+	}
 	if got := len(noProgressProviderRequests(session)); got != 1 {
 		t.Fatalf("duplicate in-flight recovery request count = %d, want 1", got)
 	}
@@ -258,4 +313,96 @@ func TestNoProgressRecoveryDoesNotQueueDuplicateWhileSteeringIsInFlight(t *testi
 		t.Fatalf("acknowledge recovery: %v", err)
 	}
 	waitForSteeringModeCount(t, server, created.ID, string(runtime.ProviderSessionModeInterruptThenReplace), 1)
+}
+
+func TestNoProgressRecoveryCancelsWhenProgressResumesBeforeDispatch(t *testing.T) {
+	session := fakeprovider.New(fakeprovider.Config{
+		SessionID: "watchdog-queued-progress-session", ManualAcknowledge: true,
+		Capabilities: runtimeplugin.Capabilities{
+			PersistentSession: true, SendTurn: true, InterruptThenReplace: true, InTurnSteer: true,
+		},
+	})
+	closed := make(chan struct{})
+	t.Cleanup(func() { close(closed) })
+	adapter := runtime.NewProviderSessionRunAdapter(session, closed)
+	factory := &activitySessionFactory{session: session, adapter: adapter, provider: runtimeprofile.ProviderCodex, runner: task.RunnerSandbox}
+	server, created, mp := newRuntimeActivityFixture(t, runtimeprofile.ProviderCodex, task.RunnerSandbox, factory)
+	created = enableNoProgressRecovery(t, server, created, 3600)
+	launchActivityTask(t, server, created)
+
+	start := time.Now()
+	server.scanNoProgressRecoveryTasks(context.Background(), start)
+	operatorBody := `{"request_id":"operator-before-watchdog","message":"continue","model_provider_id":` + quoteJSON(mp.ID) + `,"model":"gpt-test","reasoning_effort":"medium"}`
+	operatorReq := httptest.NewRequest(http.MethodPost, "/api/projects/"+created.ProjectID+"/tasks/"+created.ID+"/steer", strings.NewReader(operatorBody))
+	operatorReq.Header.Set("Content-Type", "application/json")
+	operatorResp := httptest.NewRecorder()
+	server.ServeHTTP(operatorResp, operatorReq)
+	if operatorResp.Code != http.StatusAccepted {
+		t.Fatalf("operator steer status = %d body %s", operatorResp.Code, operatorResp.Body.String())
+	}
+	waitForProviderRequestID(t, session, "operator-before-watchdog")
+
+	server.scanNoProgressRecoveryTasks(context.Background(), start.Add(61*time.Minute))
+	waitForTaskEvent(t, server, created.ID, func(events []task.Event) bool {
+		for _, event := range events {
+			if event.Kind == task.EventKindConversation && strings.HasPrefix(stringValue(event.Payload["request_id"]), "runtime-no-progress-") {
+				return true
+			}
+		}
+		return false
+	})
+	if _, err := server.tasks.AppendEvent(created.ID, task.EventKindRuntimeOutput, task.EventPayload{"stream": "stdout", "text": "progress resumed"}); err != nil {
+		t.Fatalf("append resumed progress: %v", err)
+	}
+	if err := session.Acknowledge("operator-before-watchdog"); err != nil {
+		t.Fatalf("acknowledge operator steer: %v", err)
+	}
+	waitForTaskEvent(t, server, created.ID, func(events []task.Event) bool {
+		for _, event := range events {
+			if event.Kind == task.EventKindSteering && strings.HasPrefix(stringValue(event.Payload["request_id"]), "runtime-no-progress-") && event.Payload["phase"] == "steering_failed" && event.Payload["error_code"] == "recovery_precondition_changed" {
+				return true
+			}
+		}
+		return false
+	})
+	if got := len(noProgressProviderRequests(session)); got != 0 {
+		t.Fatalf("watchdog provider request count after resumed progress = %d, want 0", got)
+	}
+}
+
+func TestNoProgressRecoveryKeepsActiveTurnSelectionWhenModelChangeIsQueued(t *testing.T) {
+	session := fakeprovider.New(fakeprovider.Config{
+		SessionID: "watchdog-selection-session",
+		Capabilities: runtimeplugin.Capabilities{
+			PersistentSession: true, SendTurn: true, InterruptThenReplace: true,
+		},
+	})
+	closed := make(chan struct{})
+	t.Cleanup(func() { close(closed) })
+	adapter := runtime.NewProviderSessionRunAdapter(session, closed)
+	factory := &activitySessionFactory{session: session, adapter: adapter, provider: runtimeprofile.ProviderCodex, runner: task.RunnerSandbox}
+	server, created, _ := newRuntimeActivityFixture(t, runtimeprofile.ProviderCodex, task.RunnerSandbox, factory)
+	created = enableNoProgressRecovery(t, server, created, 3600)
+	launchActivityTask(t, server, created)
+
+	queueBody := `{"directive":"use stronger model on resume","model":"gpt-queued"}`
+	queueReq := httptest.NewRequest(http.MethodPost, "/api/projects/"+created.ProjectID+"/tasks/"+created.ID+"/steer/queue", strings.NewReader(queueBody))
+	queueReq.Header.Set("Content-Type", "application/json")
+	queueResp := httptest.NewRecorder()
+	server.ServeHTTP(queueResp, queueReq)
+	if queueResp.Code != http.StatusOK {
+		t.Fatalf("queue model change status = %d body %s", queueResp.Code, queueResp.Body.String())
+	}
+
+	start := time.Now()
+	server.scanNoProgressRecoveryTasks(context.Background(), start)
+	server.scanNoProgressRecoveryTasks(context.Background(), start.Add(61*time.Minute))
+	waitForSteeringModeCount(t, server, created.ID, string(runtime.ProviderSessionModeInterruptThenReplace), 1)
+	requests := noProgressProviderRequests(session)
+	if len(requests) != 1 {
+		t.Fatalf("recovery provider request count = %d, want 1", len(requests))
+	}
+	if requests[0].Model != "gpt-test" {
+		t.Fatalf("recovery model = %q, want active gpt-test rather than queued gpt-queued", requests[0].Model)
+	}
 }

@@ -13,7 +13,7 @@
 .claude/skills/playwright-cli/references/test-generation.md	16114
 .claude/skills/playwright-cli/references/tracing.md	3440
 .claude/skills/playwright-cli/references/video-recording.md	5387
-.claude/skills/verify-accepted-steering/SKILL.md	6190
+.claude/skills/verify-accepted-steering/SKILL.md	6186
 .claude/skills/verify-cyberpenda/SKILL.md	7802
 .claude/skills/verify-cyberpenda/VERIFICATION.md	2974
 .claude/skills/verify-cyberpenda/features/README.md	3600
@@ -74,6 +74,7 @@ docs/adr/0040-commit-owner-navigation-without-a-react-transition.md	1254
 docs/adr/0041-pi-steering-replaces-the-in-flight-turn.md	1892
 docs/adr/0042-record-pi-native-recovery-coordinates-in-continuations.md	2448
 docs/adr/0043-interrupt-live-busy-hosted-runtimes-without-progress.md	2405
+docs/adr/0044-opt-in-no-progress-runtime-recovery.md	4254
 docs/agents/async-tests.md	2836
 docs/agents/issue-tracker.md	3863
 docs/platform-engines.md	3827

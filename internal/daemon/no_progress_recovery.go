@@ -4,10 +4,12 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"strconv"
 	"strings"
 	"time"
 
 	"pentest/internal/owner"
+	"pentest/internal/runtime"
 	"pentest/internal/steering"
 	"pentest/internal/task"
 	"pentest/internal/transcript"
@@ -128,18 +130,25 @@ func (server *Server) scanNoProgressRecoveryTasks(ctx context.Context, now time.
 }
 
 func (server *Server) consumeNoProgressTranscriptEvents(taskID string, state *noProgressRecoveryState) (bool, error) {
+	progress, cursor, err := server.scanTranscriptProgressAfter(taskID, state.cursor, 8)
+	if err != nil {
+		return false, err
+	}
+	state.cursor = cursor
+	return progress, nil
+}
+
+func (server *Server) scanTranscriptProgressAfter(taskID string, after int, maxPages int) (bool, int, error) {
 	progress := false
-	after := state.cursor
-	for page := 0; page < 8; page++ {
+	for page := 0; maxPages == 0 || page < maxPages; page++ {
 		window, err := server.tasks.HistoryEventWindow(taskID, task.EventWindowQuery{
 			Projection: task.EventProjectionTranscript, AfterSet: true, After: after, Limit: 64,
 		})
 		if err != nil {
-			return false, err
+			return false, after, err
 		}
 		if len(window.Events) == 0 {
-			state.cursor = after
-			return progress, nil
+			return progress, after, nil
 		}
 		events := make([]transcript.Event, 0, len(window.Events))
 		for _, event := range window.Events {
@@ -154,12 +163,19 @@ func (server *Server) consumeNoProgressTranscriptEvents(taskID string, state *no
 		}
 		after = window.ScanCursor
 		if !window.HasNewer {
-			state.cursor = after
-			return progress, nil
+			return progress, after, nil
 		}
 	}
-	state.cursor = after
-	return progress, nil
+	return progress, after, nil
+}
+
+func noProgressRecoveryCursor(requestID string) (int, bool) {
+	parts := strings.Split(requestID, "-")
+	if len(parts) != 6 {
+		return 0, false
+	}
+	cursor, err := strconv.Atoi(parts[5])
+	return cursor, err == nil
 }
 
 func (server *Server) hasNonTerminalNoProgressSteering(taskID string) (bool, error) {
@@ -175,12 +191,40 @@ func (server *Server) hasNonTerminalNoProgressSteering(taskID string) (bool, err
 	return false, nil
 }
 
+func (server *Server) activeTurnSelectionForRecovery(found task.Task) (runtime.ProviderSessionRequest, error) {
+	convSelection, convAt, convOK := server.latestAppliedConversationTurnSelectionTimed(found.ID)
+	var version *task.RuntimeConfigVersion
+	active, err := server.tasks.ActiveContinuation(found.ID)
+	if err != nil {
+		return runtime.ProviderSessionRequest{}, err
+	}
+	if active != nil && active.RuntimeConfigVersionID != "" {
+		version, err = server.tasks.RuntimeConfigVersion(found.ID, active.RuntimeConfigVersionID)
+	} else {
+		version, err = server.tasks.LatestRuntimeConfig(found.ID)
+	}
+	if err != nil {
+		return runtime.ProviderSessionRequest{}, err
+	}
+	configSelection, configAt, err := selectionFromRuntimeConfigVersion(version)
+	if err != nil {
+		if convOK {
+			return convSelection, nil
+		}
+		return runtime.ProviderSessionRequest{}, err
+	}
+	if convOK && !convAt.IsZero() && (configAt.IsZero() || convAt.After(configAt)) {
+		return convSelection, nil
+	}
+	return configSelection, nil
+}
+
 func (server *Server) acceptNoProgressRecoverySteering(ctx context.Context, found task.Task, state *noProgressRecoveryState) error {
 	boundSession, bound := server.providerSessions.get(found.ID)
 	if !bound || boundSession == nil {
 		return fmt.Errorf("provider session is unavailable")
 	}
-	selection, err := server.currentTurnSelection(found)
+	selection, err := server.activeTurnSelectionForRecovery(found)
 	if err != nil {
 		return err
 	}
@@ -200,7 +244,7 @@ func (server *Server) acceptNoProgressRecoverySteering(ctx context.Context, foun
 	if nativeSteerOperation(boundSession, prepared.Mode) == nil {
 		return fmt.Errorf("provider session does not support native steer")
 	}
-	requestID := fmt.Sprintf("%s%d-%d", noProgressRecoveryRequestPrefix, time.Now().UnixNano(), state.requestSeq)
+	requestID := fmt.Sprintf("%s%d-%d-%d", noProgressRecoveryRequestPrefix, time.Now().UnixNano(), state.requestSeq, state.cursor)
 	conversationPayload := task.EventPayload{
 		"role": "user", "text": noProgressRecoveryMessage, "request_id": requestID,
 		"delivery": "native_steer", "outcome": "pending", "mode": string(prepared.Mode),
