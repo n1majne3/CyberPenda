@@ -111,6 +111,7 @@ describe("AssetsPage", () => {
 
     const graph = await screen.findByRole("tree", { name: "Asset coverage graph" });
     const rootItem = within(graph).getByRole("treeitem", { name: /^example\.com/ });
+    expect(rootItem).toHaveAccessibleName("example.com Root domain In scope Uncovered No anchors");
     const ownedGroupID = rootItem.getAttribute("aria-owns");
     expect(ownedGroupID).toBeTruthy();
     expect(graph.querySelector(`#${CSS.escape(ownedGroupID ?? "")}`)).toHaveAttribute("role", "group");

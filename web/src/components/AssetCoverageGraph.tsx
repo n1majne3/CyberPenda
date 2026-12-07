@@ -88,6 +88,10 @@ export function AssetCoverageGraph({ assets, selectedID, onSelect }: AssetCovera
       : `${asset.fact_count} Facts · ${asset.step_count} Steps · ${asset.goal_count} Goals`;
     const treeItemID = `asset-node-${encodeURIComponent(asset.id)}`;
     const childGroupID = `${treeItemID}-children`;
+    const typeLabel = assetTypeLabels[asset.type] ?? asset.type;
+    const scopeLabel = assetScopeLabels[asset.scope_status] ?? asset.scope_status;
+    const coverageLabel = asset.covered ? "Covered" : "Uncovered";
+    const accessibilityLabel = `${asset.normalized_value} ${typeLabel} ${scopeLabel} ${coverageLabel} ${anchorSummary}`;
 
     return (
       <li key={asset.id}>
@@ -104,7 +108,7 @@ export function AssetCoverageGraph({ assets, selectedID, onSelect }: AssetCovera
           ) : <span className="mt-2 inline-block size-5 shrink-0" aria-hidden="true" />}
           <div
             role="treeitem"
-            aria-label={asset.normalized_value}
+            aria-label={accessibilityLabel}
             aria-selected={selectedID === asset.id}
             aria-expanded={hasChildren ? expanded : undefined}
             aria-level={depth + 1}
@@ -149,13 +153,13 @@ export function AssetCoverageGraph({ assets, selectedID, onSelect }: AssetCovera
             <div className="flex min-w-0 flex-wrap items-center gap-2">
               <span className={cn("size-2.5 shrink-0 rounded-full", typeDotClasses[asset.type])} aria-hidden="true" />
               <span className="min-w-0 break-all text-sm font-medium text-foreground">{asset.normalized_value}</span>
-              <Badge variant="outline" size="sm">{assetTypeLabels[asset.type] ?? asset.type}</Badge>
-              <Badge variant={assetScopeVariant(asset.scope_status)} size="sm">{assetScopeLabels[asset.scope_status] ?? asset.scope_status}</Badge>
+              <Badge variant="outline" size="sm">{typeLabel}</Badge>
+              <Badge variant={assetScopeVariant(asset.scope_status)} size="sm">{scopeLabel}</Badge>
             </div>
             <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
               <span className={cn("inline-flex items-center gap-1", asset.covered ? "text-success" : "text-muted-foreground")}>
                 {asset.covered ? <CheckCircle2 className="size-3" aria-hidden="true" /> : <CircleDashed className="size-3" aria-hidden="true" />}
-                {asset.covered ? "Covered" : "Uncovered"}
+                {coverageLabel}
               </span>
               <span>{anchorSummary}</span>
             </div>
