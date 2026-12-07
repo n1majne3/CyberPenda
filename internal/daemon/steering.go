@@ -138,15 +138,6 @@ func taskSteeringAdapter(server *Server, taskID string, settlement providerContr
 		if !bound || boundSession == nil {
 			return steeringExecution{state: owner.SteeringFailed, reason: owner.SteeringReasonSessionClosed, message: "provider session is unavailable"}
 		}
-		if cursor, ok := noProgressRecoveryCursor(record.RequestID); ok {
-			progress, _, progressErr := server.scanTranscriptProgressAfter(taskID, cursor, 0)
-			if progressErr != nil {
-				return steeringExecution{state: owner.SteeringFailed, reason: owner.SteeringReasonProviderControlUnavailable, message: progressErr.Error()}
-			}
-			if progress {
-				return steeringExecution{state: owner.SteeringFailed, reason: owner.SteeringReasonRecoveryPreconditionChanged, message: "forward progress resumed before no-progress recovery dispatch"}
-			}
-		}
 		mode := runtime.ProviderSessionMode(record.Mode)
 		operation := nativeSteerOperation(boundSession, mode)
 		if operation == nil {
@@ -282,6 +273,10 @@ func (server *Server) dispatchAcceptedSteering(ctx context.Context, adapter *ste
 		if fenced.State != owner.SteeringDispatchStarted {
 			continue
 		}
+		if execution, blocked := server.noProgressRecoveryPrecondition(adapter.kind, adapter.id, fenced.RequestID); blocked {
+			server.settleSteeringRecord(ctx, adapter, *fenced, execution.state, execution.reason, execution.message)
+			continue
+		}
 		// Each provider delivery is bounded so a hung steer operation cannot
 		// leave the owner queue blocked or the record permanently dispatch_started.
 		runCtx, cancel := context.WithTimeout(ctx, server.steeringDispatchTimeout)
@@ -315,6 +310,21 @@ func (server *Server) dispatchAcceptedSteering(ctx context.Context, adapter *ste
 			return
 		}
 	}
+}
+
+func (server *Server) noProgressRecoveryPrecondition(kind owner.Kind, ownerID, requestID string) (steeringExecution, bool) {
+	cursor, ok := noProgressRecoveryCursor(requestID)
+	if !ok {
+		return steeringExecution{}, false
+	}
+	progress, _, err := server.scanTranscriptProgressAfter(kind, ownerID, cursor, 0)
+	if err != nil {
+		return steeringExecution{state: owner.SteeringFailed, reason: owner.SteeringReasonProviderControlUnavailable, message: err.Error()}, true
+	}
+	if progress {
+		return steeringExecution{state: owner.SteeringFailed, reason: owner.SteeringReasonRecoveryPreconditionChanged, message: "forward progress resumed before no-progress recovery dispatch"}, true
+	}
+	return steeringExecution{}, false
 }
 
 // settleSteeringRecord marks one record terminal and projects the owner-local

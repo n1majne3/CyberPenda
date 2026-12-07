@@ -136,17 +136,17 @@ func TestNoProgressRecoveryInterruptsLiveBusyRuntimeWithBoundedAttempts(t *testi
 	launchActivityTask(t, server, created)
 
 	start := time.Now()
-	server.scanNoProgressRecoveryTasks(context.Background(), start)
+	server.scanNoProgressRecoveryOwners(context.Background(), start)
 	_, err := server.tasks.AppendEvent(created.ID, task.EventKindConversation, task.EventPayload{"role": "user", "text": "control input"})
 	if err != nil {
 		t.Fatalf("append control input: %v", err)
 	}
-	server.scanNoProgressRecoveryTasks(context.Background(), start.Add(30*time.Minute))
+	server.scanNoProgressRecoveryOwners(context.Background(), start.Add(30*time.Minute))
 	if got := countSteeringModes(t, server, created.ID, string(runtime.ProviderSessionModeInterruptThenReplace)); got != 0 {
 		t.Fatalf("early interrupt count = %d, want 0", got)
 	}
 
-	server.scanNoProgressRecoveryTasks(context.Background(), start.Add(61*time.Minute))
+	server.scanNoProgressRecoveryOwners(context.Background(), start.Add(61*time.Minute))
 	waitForSteeringModeCount(t, server, created.ID, string(runtime.ProviderSessionModeInterruptThenReplace), 1)
 	active, err := server.tasks.ActiveContinuation(created.ID)
 	if err != nil {
@@ -176,13 +176,13 @@ func TestNoProgressRecoveryInterruptsLiveBusyRuntimeWithBoundedAttempts(t *testi
 		t.Fatalf("missing recovery acceptance/application events: request=%v applied=%v", requestSeen, appliedSeen)
 	}
 
-	server.scanNoProgressRecoveryTasks(context.Background(), start.Add(62*time.Minute))
+	server.scanNoProgressRecoveryOwners(context.Background(), start.Add(62*time.Minute))
 	if got := countSteeringModes(t, server, created.ID, string(runtime.ProviderSessionModeInterruptThenReplace)); got != 1 {
 		t.Fatalf("interrupt count before cooldown = %d, want 1", got)
 	}
-	server.scanNoProgressRecoveryTasks(context.Background(), start.Add(121*time.Minute))
+	server.scanNoProgressRecoveryOwners(context.Background(), start.Add(121*time.Minute))
 	waitForSteeringModeCount(t, server, created.ID, string(runtime.ProviderSessionModeInterruptThenReplace), 2)
-	server.scanNoProgressRecoveryTasks(context.Background(), start.Add(181*time.Minute))
+	server.scanNoProgressRecoveryOwners(context.Background(), start.Add(181*time.Minute))
 	if got := countNoProgressConversations(t, server, created.ID); got != 2 {
 		t.Fatalf("recovery acceptance count after budget exhaustion = %d, want bounded 2", got)
 	}
@@ -222,17 +222,17 @@ func TestNoProgressRecoveryProgressResetsStallBudget(t *testing.T) {
 	launchActivityTask(t, server, created)
 
 	start := time.Now()
-	server.scanNoProgressRecoveryTasks(context.Background(), start)
-	server.scanNoProgressRecoveryTasks(context.Background(), start.Add(61*time.Minute))
+	server.scanNoProgressRecoveryOwners(context.Background(), start)
+	server.scanNoProgressRecoveryOwners(context.Background(), start.Add(61*time.Minute))
 	waitForSteeringModeCount(t, server, created.ID, string(runtime.ProviderSessionModeInterruptThenReplace), 1)
 	if _, err := server.tasks.AppendEvent(created.ID, task.EventKindRuntimeOutput, task.EventPayload{"stream": "stdout", "text": "ordinary runtime output"}); err != nil {
 		t.Fatalf("append forward progress: %v", err)
 	}
-	server.scanNoProgressRecoveryTasks(context.Background(), start.Add(62*time.Minute))
-	server.scanNoProgressRecoveryTasks(context.Background(), start.Add(122*time.Minute))
+	server.scanNoProgressRecoveryOwners(context.Background(), start.Add(62*time.Minute))
+	server.scanNoProgressRecoveryOwners(context.Background(), start.Add(122*time.Minute))
 	waitForSteeringModeCount(t, server, created.ID, string(runtime.ProviderSessionModeInterruptThenReplace), 2)
-	server.scanNoProgressRecoveryTasks(context.Background(), start.Add(182*time.Minute))
-	server.scanNoProgressRecoveryTasks(context.Background(), start.Add(242*time.Minute))
+	server.scanNoProgressRecoveryOwners(context.Background(), start.Add(182*time.Minute))
+	server.scanNoProgressRecoveryOwners(context.Background(), start.Add(242*time.Minute))
 	waitForSteeringModeCount(t, server, created.ID, string(runtime.ProviderSessionModeInterruptThenReplace), 3)
 }
 
@@ -252,8 +252,8 @@ func TestNoProgressRecoveryFallsBackToDaemonChosenSteerMode(t *testing.T) {
 	launchActivityTask(t, server, created)
 
 	start := time.Now()
-	server.scanNoProgressRecoveryTasks(context.Background(), start)
-	server.scanNoProgressRecoveryTasks(context.Background(), start.Add(61*time.Minute))
+	server.scanNoProgressRecoveryOwners(context.Background(), start)
+	server.scanNoProgressRecoveryOwners(context.Background(), start.Add(61*time.Minute))
 	waitForSteeringModeCount(t, server, created.ID, string(runtime.ProviderSessionModeInTurnSteer), 1)
 }
 
@@ -272,8 +272,8 @@ func TestNoProgressRecoveryIsDisabledUnlessTaskOptsIn(t *testing.T) {
 	launchActivityTask(t, server, created)
 
 	start := time.Now()
-	server.scanNoProgressRecoveryTasks(context.Background(), start)
-	server.scanNoProgressRecoveryTasks(context.Background(), start.Add(61*time.Minute))
+	server.scanNoProgressRecoveryOwners(context.Background(), start)
+	server.scanNoProgressRecoveryOwners(context.Background(), start.Add(61*time.Minute))
 	if got := countNoProgressConversations(t, server, created.ID); got != 0 {
 		t.Fatalf("opt-out recovery acceptance count = %d, want 0", got)
 	}
@@ -295,14 +295,14 @@ func TestNoProgressRecoveryDoesNotQueueDuplicateWhileSteeringIsInFlight(t *testi
 	launchActivityTask(t, server, created)
 
 	start := time.Now()
-	server.scanNoProgressRecoveryTasks(context.Background(), start)
-	server.scanNoProgressRecoveryTasks(context.Background(), start.Add(61*time.Minute))
+	server.scanNoProgressRecoveryOwners(context.Background(), start)
+	server.scanNoProgressRecoveryOwners(context.Background(), start.Add(61*time.Minute))
 	waitForNoProgressProviderRequestCount(t, session, 1)
 	requests := noProgressProviderRequests(session)
 	if len(requests) != 1 {
 		t.Fatalf("in-flight recovery request count = %d, want 1", len(requests))
 	}
-	server.scanNoProgressRecoveryTasks(context.Background(), start.Add(121*time.Minute))
+	server.scanNoProgressRecoveryOwners(context.Background(), start.Add(121*time.Minute))
 	if got := countNoProgressConversations(t, server, created.ID); got != 1 {
 		t.Fatalf("duplicate in-flight recovery acceptance count = %d, want 1", got)
 	}
@@ -331,7 +331,7 @@ func TestNoProgressRecoveryCancelsWhenProgressResumesBeforeDispatch(t *testing.T
 	launchActivityTask(t, server, created)
 
 	start := time.Now()
-	server.scanNoProgressRecoveryTasks(context.Background(), start)
+	server.scanNoProgressRecoveryOwners(context.Background(), start)
 	operatorBody := `{"request_id":"operator-before-watchdog","message":"continue","model_provider_id":` + quoteJSON(mp.ID) + `,"model":"gpt-test","reasoning_effort":"medium"}`
 	operatorReq := httptest.NewRequest(http.MethodPost, "/api/projects/"+created.ProjectID+"/tasks/"+created.ID+"/steer", strings.NewReader(operatorBody))
 	operatorReq.Header.Set("Content-Type", "application/json")
@@ -342,7 +342,7 @@ func TestNoProgressRecoveryCancelsWhenProgressResumesBeforeDispatch(t *testing.T
 	}
 	waitForProviderRequestID(t, session, "operator-before-watchdog")
 
-	server.scanNoProgressRecoveryTasks(context.Background(), start.Add(61*time.Minute))
+	server.scanNoProgressRecoveryOwners(context.Background(), start.Add(61*time.Minute))
 	waitForTaskEvent(t, server, created.ID, func(events []task.Event) bool {
 		for _, event := range events {
 			if event.Kind == task.EventKindConversation && strings.HasPrefix(stringValue(event.Payload["request_id"]), "runtime-no-progress-") {
@@ -395,8 +395,8 @@ func TestNoProgressRecoveryKeepsActiveTurnSelectionWhenModelChangeIsQueued(t *te
 	}
 
 	start := time.Now()
-	server.scanNoProgressRecoveryTasks(context.Background(), start)
-	server.scanNoProgressRecoveryTasks(context.Background(), start.Add(61*time.Minute))
+	server.scanNoProgressRecoveryOwners(context.Background(), start)
+	server.scanNoProgressRecoveryOwners(context.Background(), start.Add(61*time.Minute))
 	waitForSteeringModeCount(t, server, created.ID, string(runtime.ProviderSessionModeInterruptThenReplace), 1)
 	requests := noProgressProviderRequests(session)
 	if len(requests) != 1 {

@@ -33,28 +33,7 @@ func (server *Server) decorateSessionFromData(found session.Session, data sessio
 	}
 	bound, isBound := server.sessionProviderSessions.get(found.ID)
 	harnessActive := server.sessionHarness != nil && server.sessionHarness.IsActive(found.ID)
-	activity := session.RuntimeActivity{Liveness: runtimeLivenessOffline}
-	if isBound {
-		if sessionHealthUnknown(bound) {
-			activity = session.RuntimeActivity{Liveness: runtimeLivenessUnknown, Warning: "runtime health cannot currently be determined"}
-		} else if sessionOffline(bound) {
-			activity = session.RuntimeActivity{Liveness: runtimeLivenessOffline}
-		} else {
-			activity = session.RuntimeActivity{Liveness: runtimeLivenessLive, TurnActivity: runtimeTurnIdle}
-			if sessionBusy(bound) {
-				activity.TurnActivity = runtimeTurnBusy
-			}
-		}
-	} else if active != nil {
-		if harnessActive {
-			activity = session.RuntimeActivity{Liveness: runtimeLivenessLive, TurnActivity: runtimeTurnIdle}
-		} else {
-			activity = session.RuntimeActivity{Liveness: runtimeLivenessOrphaned, Warning: "Session Runtime ownership is not currently bound"}
-		}
-	} else if harnessActive {
-		activity = session.RuntimeActivity{Liveness: runtimeLivenessLive, TurnActivity: runtimeTurnIdle}
-	}
-	found.RuntimeActivity = activity
+	found.RuntimeActivity = computeSessionRuntimeActivityState(active, bound, isBound, harnessActive)
 
 	controls := session.RuntimeControls{
 		RuntimeProvider: provider,
@@ -121,6 +100,39 @@ func (server *Server) decorateSessionFromData(found session.Session, data sessio
 	found.BlackboardConclusion.Mode = found.RunControls.BlackboardMode
 	found.BlackboardConclusion.State = session.BlackboardConclusionStateClean
 	return found, nil
+}
+
+func (server *Server) computeSessionRuntimeActivity(sessionID string, active *session.Continuation) session.RuntimeActivity {
+	bound, isBound := server.sessionProviderSessions.get(sessionID)
+	harnessActive := server.sessionHarness != nil && server.sessionHarness.IsActive(sessionID)
+	return computeSessionRuntimeActivityState(active, bound, isBound, harnessActive)
+}
+
+func computeSessionRuntimeActivityState(active *session.Continuation, bound runtime.ProviderSession, isBound, harnessActive bool) session.RuntimeActivity {
+	activity := session.RuntimeActivity{Liveness: runtimeLivenessOffline}
+	if isBound {
+		if sessionHealthUnknown(bound) {
+			return session.RuntimeActivity{Liveness: runtimeLivenessUnknown, Warning: "runtime health cannot currently be determined"}
+		}
+		if sessionOffline(bound) {
+			return session.RuntimeActivity{Liveness: runtimeLivenessOffline}
+		}
+		activity = session.RuntimeActivity{Liveness: runtimeLivenessLive, TurnActivity: runtimeTurnIdle}
+		if sessionBusy(bound) {
+			activity.TurnActivity = runtimeTurnBusy
+		}
+		return activity
+	}
+	if active != nil {
+		if harnessActive {
+			return session.RuntimeActivity{Liveness: runtimeLivenessLive, TurnActivity: runtimeTurnIdle}
+		}
+		return session.RuntimeActivity{Liveness: runtimeLivenessOrphaned, Warning: "Session Runtime ownership is not currently bound"}
+	}
+	if harnessActive {
+		return session.RuntimeActivity{Liveness: runtimeLivenessLive, TurnActivity: runtimeTurnIdle}
+	}
+	return activity
 }
 
 func (server *Server) sessionCurrentSelection(continuation session.Continuation) (runtime.ProviderSessionRequest, error) {

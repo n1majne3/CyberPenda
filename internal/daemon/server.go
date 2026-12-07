@@ -118,7 +118,7 @@ type Server struct {
 	noProgressCancel        context.CancelFunc
 	noProgressWG            sync.WaitGroup
 	noProgressMu            sync.Mutex
-	noProgressStates        map[string]*noProgressRecoveryState
+	noProgressStates        map[noProgressOwnerKey]*noProgressRecoveryState
 	challengeWorkflow       *challengeworkflow.Service
 	finishReadiness         *finishreadiness.Service
 	executions              *execution.Service
@@ -346,7 +346,7 @@ func newServer(config Config, openStore func(string) (*store.DB, error)) (*Serve
 		providerSessionFactory:  config.ProviderSessionFactory,
 		runtimeStopTimeout:      10 * time.Second,
 		steeringDispatchTimeout: defaultAcceptedSteeringDispatchTimeout,
-		noProgressStates:        map[string]*noProgressRecoveryState{},
+		noProgressStates:        map[noProgressOwnerKey]*noProgressRecoveryState{},
 	}
 	server.sessions = session.NewService(db, server.sessionRoot)
 	server.sessionHarness = runtime.NewSessionHarness(server.sessions)

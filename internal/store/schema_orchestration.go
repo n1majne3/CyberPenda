@@ -35,7 +35,7 @@ func ensureOrchestrationSchema(db *sql.DB) error {
 		{"orchestration_messages", "sender_session_id", "sender_session_id TEXT NOT NULL DEFAULT ''"},
 		{"orchestration_gates", "session_id", "session_id TEXT NOT NULL DEFAULT ''"},
 	} {
-		if err := ensureOrchestrationColumn(db, item.table, item.column, item.definition); err != nil {
+		if err := ensureTableColumn(db, item.table, item.column, item.definition); err != nil {
 			return err
 		}
 	}
@@ -52,7 +52,7 @@ func ensureOrchestrationSchema(db *sql.DB) error {
 	return nil
 }
 
-func ensureOrchestrationColumn(db *sql.DB, table, column, definition string) error {
+func ensureTableColumn(db *sql.DB, table, column, definition string) error {
 	rows, err := db.Query(`PRAGMA table_info(` + table + `)`)
 	if err != nil {
 		return err

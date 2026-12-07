@@ -42,6 +42,9 @@ func TestNoProgressRecoveryPreconditionIgnoresOperatorRequestIDShape(t *testing.
 		Message:   "continue", OperatorMessage: "continue",
 		Mode: owner.SteeringModeInterruptThenReplace, ModelProviderID: "primary", Model: "gpt-test",
 	}
+	if execution, blocked := server.noProgressRecoveryPrecondition(owner.KindTask, created.ID, record.RequestID); blocked {
+		t.Fatalf("operator-shaped request was blocked as recovery: state=%s reason=%s", execution.state, execution.reason)
+	}
 	execution := taskSteeringAdapter(server, created.ID, nil).execute(context.Background(), record, active.ID, false)
 	if execution.state != owner.SteeringApplied {
 		t.Fatalf("operator steering state = %s reason %s message %q, want applied", execution.state, execution.reason, execution.message)

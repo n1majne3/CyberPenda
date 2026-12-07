@@ -90,9 +90,17 @@ func (s *Service) Create(req CreateRequest) (Session, error) {
 	if len(req.Attachments) > MaxAttachmentCount {
 		return Session{}, fmt.Errorf("%w: too many attachments (max %d)", ErrInvalidAttachment, MaxAttachmentCount)
 	}
-	mode, err := normalizeBlackboardMode(req.BlackboardMode)
+	controls := req.RunControls
+	if controls.BlackboardMode == "" {
+		controls.BlackboardMode = req.BlackboardMode
+	}
+	mode, err := normalizeBlackboardMode(controls.BlackboardMode)
 	if err != nil {
 		return Session{}, err
+	}
+	recoveryDuration := time.Duration(controls.NoProgressRecoverySeconds) * time.Second
+	if controls.NoProgressRecoverySeconds < 0 || recoveryDuration/time.Second != time.Duration(controls.NoProgressRecoverySeconds) {
+		return Session{}, fmt.Errorf("%w: no_progress_recovery_seconds", ErrInvalidRunControls)
 	}
 	// Canonicalize new input only; stored snapshots retain their original mode.
 	if mode == BlackboardModeInteractive {
@@ -136,7 +144,7 @@ func (s *Service) Create(req CreateRequest) (Session, error) {
 	created := Session{
 		BlackboardProtocol: "fgs",
 		ID:                 id, Title: title, Lifecycle: LifecycleOpen, Workdir: workdir,
-		RunControls:          RunControls{BlackboardMode: mode},
+		RunControls:          RunControls{BlackboardMode: mode, NoProgressRecoverySeconds: controls.NoProgressRecoverySeconds},
 		BlackboardConclusion: BlackboardConclusion{Mode: mode, State: BlackboardConclusionStateClean},
 		CreatedAt:            now, UpdatedAt: now, LastActivityAt: now,
 	}
@@ -145,10 +153,10 @@ func (s *Service) Create(req CreateRequest) (Session, error) {
 		return Session{}, fmt.Errorf("begin Session create: %w", err)
 	}
 	defer func() { _ = tx.Rollback() }()
-	if _, err := tx.Exec(`INSERT INTO sessions (id,title,lifecycle,workdir,blackboard_mode,created_at,updated_at,last_activity_at,blackboard_protocol) VALUES (?,?,?,?,?,?,?,?,'fgs')`,
+	if _, err := tx.Exec(`INSERT INTO sessions (id,title,lifecycle,workdir,blackboard_mode,created_at,updated_at,last_activity_at,blackboard_protocol,no_progress_recovery_seconds) VALUES (?,?,?,?,?,?,?,?,'fgs',?)`,
 		created.ID, created.Title, string(created.Lifecycle), created.Workdir,
 		string(created.RunControls.BlackboardMode),
-		formatTime(created.CreatedAt), formatTime(created.UpdatedAt), formatTime(created.LastActivityAt)); err != nil {
+		formatTime(created.CreatedAt), formatTime(created.UpdatedAt), formatTime(created.LastActivityAt), created.RunControls.NoProgressRecoverySeconds); err != nil {
 		return Session{}, fmt.Errorf("store Session: %w", err)
 	}
 	var initialContinuation *Continuation
@@ -201,7 +209,7 @@ func (s *Service) Create(req CreateRequest) (Session, error) {
 }
 
 func (s *Service) Get(id string) (Session, error) {
-	return scanSession(s.db.QueryRow(`SELECT id,title,lifecycle,workdir,blackboard_mode,created_at,updated_at,last_activity_at,blackboard_protocol FROM sessions WHERE id=?`, id))
+	return scanSession(s.db.QueryRow(`SELECT id,title,lifecycle,workdir,blackboard_mode,created_at,updated_at,last_activity_at,blackboard_protocol,no_progress_recovery_seconds FROM sessions WHERE id=?`, id))
 }
 
 // List returns Sessions for one lifecycle in most-recent-activity order.
@@ -219,7 +227,7 @@ func (s *Service) ListLimited(lifecycle Lifecycle, limit int) ([]Session, error)
 	if limit < 0 {
 		return nil, ErrInvalidLimit
 	}
-	query := `SELECT id,title,lifecycle,workdir,blackboard_mode,created_at,updated_at,last_activity_at,blackboard_protocol FROM sessions WHERE lifecycle=? ORDER BY last_activity_at DESC, created_at DESC, id ASC`
+	query := `SELECT id,title,lifecycle,workdir,blackboard_mode,created_at,updated_at,last_activity_at,blackboard_protocol,no_progress_recovery_seconds FROM sessions WHERE lifecycle=? ORDER BY last_activity_at DESC, created_at DESC, id ASC`
 	args := []any{string(lifecycle)}
 	if limit > 0 {
 		query += ` LIMIT ?`
@@ -240,6 +248,26 @@ func (s *Service) ListLimited(lifecycle Lifecycle, limit int) ([]Session, error)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, fmt.Errorf("list Sessions: %w", err)
+	}
+	return result, nil
+}
+
+func (s *Service) ListOpenNoProgressRecoverySessions() ([]Session, error) {
+	rows, err := s.db.Query(`SELECT id,title,lifecycle,workdir,blackboard_mode,created_at,updated_at,last_activity_at,blackboard_protocol,no_progress_recovery_seconds FROM sessions WHERE lifecycle=? AND no_progress_recovery_seconds > 0 ORDER BY created_at ASC`, string(LifecycleOpen))
+	if err != nil {
+		return nil, fmt.Errorf("list no-progress recovery Sessions: %w", err)
+	}
+	defer rows.Close()
+	result := make([]Session, 0)
+	for rows.Next() {
+		found, err := scanSession(rows)
+		if err != nil {
+			return nil, fmt.Errorf("scan Session: %w", err)
+		}
+		result = append(result, found)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("list no-progress recovery Sessions: %w", err)
 	}
 	return result, nil
 }
@@ -300,7 +328,7 @@ type scanner interface{ Scan(dest ...any) error }
 func scanSession(row scanner) (Session, error) {
 	var found Session
 	var lifecycle, mode, created, updated, activity string
-	if err := row.Scan(&found.ID, &found.Title, &lifecycle, &found.Workdir, &mode, &created, &updated, &activity, &found.BlackboardProtocol); err != nil {
+	if err := row.Scan(&found.ID, &found.Title, &lifecycle, &found.Workdir, &mode, &created, &updated, &activity, &found.BlackboardProtocol, &found.RunControls.NoProgressRecoverySeconds); err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return Session{}, ErrNotFound
 		}

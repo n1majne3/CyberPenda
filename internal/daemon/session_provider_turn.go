@@ -170,15 +170,20 @@ func (server *Server) advanceSessionRuntimeContinuation(ctx context.Context, ses
 	if err != nil {
 		return fmt.Errorf("load Session continuation: %w", err)
 	}
-	configVersions, err := server.sessions.RuntimeConfigVersions(sessionID)
-	if err != nil {
-		return fmt.Errorf("load Session Runtime config: %w", err)
+	var next session.Continuation
+	if old.RuntimeConfigID != "" {
+		next, err = server.sessions.CreateReplacementContinuationPinned(old)
+	} else {
+		configVersions, configErr := server.sessions.RuntimeConfigVersions(sessionID)
+		if configErr != nil {
+			return fmt.Errorf("load Session Runtime config: %w", configErr)
+		}
+		var config map[string]any
+		if len(configVersions) > 0 {
+			config = configVersions[len(configVersions)-1].Config
+		}
+		next, err = server.sessions.CreateReplacementContinuation(old, config)
 	}
-	var config map[string]any
-	if len(configVersions) > 0 {
-		config = configVersions[len(configVersions)-1].Config
-	}
-	next, err := server.sessions.CreateReplacementContinuation(old, config)
 	if err != nil {
 		return fmt.Errorf("create Session replacement continuation: %w", err)
 	}

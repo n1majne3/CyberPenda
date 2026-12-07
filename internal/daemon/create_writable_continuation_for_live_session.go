@@ -216,7 +216,11 @@ func selectionFromRuntimeConfigVersion(version *task.RuntimeConfigVersion) (runt
 	if version == nil {
 		return runtime.ProviderSessionRequest{}, time.Time{}, errors.New("runtime configuration snapshot is missing")
 	}
-	snapshot, err := decodeRuntimeSnapshot(version.Config)
+	return selectionFromRuntimeConfigSnapshot(version.Config, version.CreatedAt)
+}
+
+func selectionFromRuntimeConfigSnapshot(config map[string]any, createdAt time.Time) (runtime.ProviderSessionRequest, time.Time, error) {
+	snapshot, err := decodeRuntimeSnapshot(config)
 	if err != nil {
 		return runtime.ProviderSessionRequest{}, time.Time{}, err
 	}
@@ -228,7 +232,7 @@ func selectionFromRuntimeConfigVersion(version *task.RuntimeConfigVersion) (runt
 		ModelProviderID:          snapshot.TurnSelection.ModelProviderID,
 		Model:                    snapshot.TurnSelection.Model,
 		RequestedReasoningEffort: string(requested),
-	}, version.CreatedAt, nil
+	}, createdAt, nil
 }
 
 func (server *Server) precedingConversationTurnSelectionTimed(taskID string) (runtime.ProviderSessionRequest, time.Time, bool) {
