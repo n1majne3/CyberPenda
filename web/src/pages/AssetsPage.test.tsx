@@ -36,11 +36,11 @@ function renderPage() {
   );
 }
 
-function mockAssetsPage() {
+function mockAssetsPage(assets = [root, endpoint]) {
   return mockApi({
     "/api/projects/project-1/dashboard": { counts: {} },
     "/api/projects/project-1/assets/coverage": coverage,
-    "/api/projects/project-1/assets": { assets: [root, endpoint] },
+    "/api/projects/project-1/assets": { assets },
     "/api/projects/project-1": project,
   });
 }
@@ -114,6 +114,37 @@ describe("AssetsPage", () => {
     const endpointItem = within(graph).getByRole("treeitem", { name: /^https:\/\/example\.com\/login/ });
     expect(rootItem).toHaveAccessibleName("example.com Root domain In scope Uncovered No anchors");
     expect(within(rootItem).getByRole("group")).toContainElement(endpointItem);
+  });
+
+  it("activates graph child pagination from the keyboard", async () => {
+    const user = userEvent.setup();
+    const manyEndpoints = Array.from({ length: 17 }, (_, index) => {
+      const suffix = String(index + 1).padStart(2, "0");
+      return {
+        ...endpoint,
+        id: `asset-endpoint-${suffix}`,
+        value: `https://example.com/ep${suffix}`,
+        normalized_value: `https://example.com/ep${suffix}`,
+        path: `/ep${suffix}`,
+        covered: false,
+        fact_count: 0,
+        anchors: [],
+      };
+    });
+    mockAssetsPage([root, ...manyEndpoints]);
+    renderPage();
+
+    const graph = await screen.findByRole("tree", { name: "Asset coverage graph" });
+    expect(within(graph).queryByRole("treeitem", { name: /^https:\/\/example\.com\/ep09/ })).not.toBeInTheDocument();
+
+    within(graph).getByRole("treeitem", { name: "Show 8 more of 9 hidden children" }).focus();
+    await user.keyboard("{Enter}");
+    expect(within(graph).getByRole("treeitem", { name: /^https:\/\/example\.com\/ep09/ })).toBeInTheDocument();
+    expect(within(graph).queryByRole("treeitem", { name: /^https:\/\/example\.com\/ep17/ })).not.toBeInTheDocument();
+
+    within(graph).getByRole("treeitem", { name: "Show 1 more of 1 hidden children" }).focus();
+    await user.keyboard(" ");
+    expect(within(graph).getByRole("treeitem", { name: /^https:\/\/example\.com\/ep17/ })).toBeInTheDocument();
   });
 
   it("collapses and expands graph branches", async () => {

@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState } from "react";
 import { CheckCircle2, ChevronRight, CircleDashed } from "lucide-react";
-import { Badge, Button, Card, CardDescription, CardTitle } from "@/components/ui";
+import { Badge, Card, CardDescription, CardTitle } from "@/components/ui";
 import { buildAssetForest, type AssetForestNode } from "@/lib/assetGraph";
 import { assetScopeLabels, assetScopeVariant, assetTypeLabels } from "@/lib/assetPresentation";
 import type { ProjectAsset } from "@/lib/assetTypes";
@@ -20,6 +20,16 @@ interface AssetCoverageGraphProps {
   assets: ProjectAsset[];
   selectedID: string;
   onSelect: (assetID: string) => void;
+}
+
+type VisibleTreeRow = {
+  id: string;
+  kind: "asset" | "more";
+  parentID?: string;
+};
+
+function moreRowID(assetID: string): string {
+  return `asset-more-${encodeURIComponent(assetID)}`;
 }
 
 export function AssetCoverageGraph({ assets, selectedID, onSelect }: AssetCoverageGraphProps) {
@@ -43,36 +53,40 @@ export function AssetCoverageGraph({ assets, selectedID, onSelect }: AssetCovera
   };
 
   const visibleNodes = useMemo(() => {
-    const rows: { assetID: string; parentID?: string }[] = [];
+    const rows: VisibleTreeRow[] = [];
     const visit = (node: AssetForestNode, parentID?: string) => {
-      rows.push({ assetID: node.asset.id, parentID });
+      rows.push({ id: node.asset.id, kind: "asset", parentID });
       if (node.children.length === 0 || collapsedIDs.has(node.asset.id)) return;
       const childLimit = childLimits[node.asset.id] ?? childPageSize;
-      node.children.slice(0, childLimit).forEach((child) => visit(child, node.asset.id));
+      const visibleChildren = node.children.slice(0, childLimit);
+      visibleChildren.forEach((child) => visit(child, node.asset.id));
+      if (node.children.length > visibleChildren.length) {
+        rows.push({ id: moreRowID(node.asset.id), kind: "more", parentID: node.asset.id });
+      }
     };
     forest.forEach((node) => visit(node));
     return rows;
   }, [forest, collapsedIDs, childLimits]);
 
-  const focusableID = visibleNodes.some((row) => row.assetID === focusedID)
+  const focusableID = visibleNodes.some((row) => row.id === focusedID)
     ? focusedID
-    : visibleNodes[0]?.assetID;
+    : visibleNodes[0]?.id;
 
-  const focusNode = (assetID: string) => {
-    setFocusedID(assetID);
-    nodeRefs.current.get(assetID)?.focus();
+  const focusNode = (rowID: string) => {
+    setFocusedID(rowID);
+    nodeRefs.current.get(rowID)?.focus();
   };
 
-  const focusOffsetNode = (assetID: string, offset: number) => {
-    const index = visibleNodes.findIndex((row) => row.assetID === assetID);
+  const focusOffsetNode = (rowID: string, offset: number) => {
+    const index = visibleNodes.findIndex((row) => row.id === rowID);
     const target = visibleNodes[index + offset];
-    if (target) focusNode(target.assetID);
+    if (target) focusNode(target.id);
   };
 
   const focusFirstChild = (assetID: string) => {
-    const index = visibleNodes.findIndex((row) => row.assetID === assetID);
+    const index = visibleNodes.findIndex((row) => row.id === assetID);
     const target = visibleNodes[index + 1];
-    if (target?.parentID === assetID) focusNode(target.assetID);
+    if (target?.kind === "asset" && target.parentID === assetID) focusNode(target.id);
   };
 
   const renderNode = (node: AssetForestNode, depth: number, parentID?: string) => {
@@ -92,6 +106,12 @@ export function AssetCoverageGraph({ assets, selectedID, onSelect }: AssetCovera
     const scopeLabel = assetScopeLabels[asset.scope_status] ?? asset.scope_status;
     const coverageLabel = asset.covered ? "Covered" : "Uncovered";
     const accessibilityLabel = `${asset.normalized_value} ${typeLabel} ${scopeLabel} ${coverageLabel} ${anchorSummary}`;
+    const moreTreeItemID = moreRowID(asset.id);
+    const moreLabel = `Show ${Math.min(childPageSize, hiddenChildCount)} more of ${hiddenChildCount} hidden children`;
+    const revealMoreChildren = () => {
+      showMoreChildren(asset.id);
+      if (node.children.length <= childLimit + childPageSize) focusNode(asset.id);
+    };
 
     return (
       <div
@@ -181,19 +201,47 @@ export function AssetCoverageGraph({ assets, selectedID, onSelect }: AssetCovera
           <div id={childGroupID} role="group" className="ml-5 mt-1 space-y-1 border-l border-border/70 pl-4">
             {visibleChildren.map((child) => renderNode(child, depth + 1, asset.id))}
             {hiddenChildCount > 0 && (
-              <div>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  className="h-7 px-2 text-xs"
-                  onClick={(event) => {
-                    event.stopPropagation();
-                    showMoreChildren(asset.id);
-                  }}
-                >
-                  Show {Math.min(childPageSize, hiddenChildCount)} more of {hiddenChildCount} hidden children
-                </Button>
+              <div
+                role="treeitem"
+                aria-label={moreLabel}
+                aria-selected={false}
+                aria-level={depth + 2}
+                id={moreTreeItemID}
+                ref={(element) => {
+                  if (element) nodeRefs.current.set(moreTreeItemID, element);
+                  else nodeRefs.current.delete(moreTreeItemID);
+                }}
+                tabIndex={moreTreeItemID === focusableID ? 0 : -1}
+                className="flex h-7 cursor-pointer items-center rounded-md px-2 text-xs font-medium text-muted-foreground hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                onClick={(event) => {
+                  event.stopPropagation();
+                  revealMoreChildren();
+                }}
+                onFocus={(event) => {
+                  event.stopPropagation();
+                  setFocusedID(moreTreeItemID);
+                }}
+                onKeyDown={(event) => {
+                  event.stopPropagation();
+                  if (event.key === "Enter" || event.key === " ") {
+                    event.preventDefault();
+                    revealMoreChildren();
+                  }
+                  if (event.key === "ArrowDown") {
+                    event.preventDefault();
+                    focusOffsetNode(moreTreeItemID, 1);
+                  }
+                  if (event.key === "ArrowUp") {
+                    event.preventDefault();
+                    focusOffsetNode(moreTreeItemID, -1);
+                  }
+                  if (event.key === "ArrowLeft") {
+                    event.preventDefault();
+                    focusNode(asset.id);
+                  }
+                }}
+              >
+                {moreLabel}
               </div>
             )}
           </div>
