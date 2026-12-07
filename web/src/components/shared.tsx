@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { AlertTriangle, ArrowLeft, Loader2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Card, type CardProps } from "@/components/ui";
+import { useTranslation } from "react-i18next";
 
 export const PageContainer = forwardRef<HTMLDivElement, HTMLAttributes<HTMLDivElement>>(
   ({ className, children, ...props }, ref) => (
@@ -170,13 +171,14 @@ export function RichEmptyState({
 
 export function ErrorState({
   error,
-  title = "Couldn't load",
+  title,
   className,
 }: {
   error: string | null | undefined;
   title?: ReactNode;
   className?: string;
 }) {
+  const { t } = useTranslation();
   if (!error) return null;
   return (
     <Card role="alert" className={cn("border-destructive/25", className)}>
@@ -185,7 +187,7 @@ export function ErrorState({
           <AlertTriangle className="h-4 w-4" />
         </div>
         <div className="min-w-0">
-          <p className="text-sm font-medium">{title}</p>
+          <p className="text-sm font-medium">{title ?? t("common.couldNotLoad")}</p>
           <p className="mt-1 text-sm text-muted-foreground">{error}</p>
         </div>
       </div>
@@ -194,7 +196,7 @@ export function ErrorState({
 }
 
 export function LoadingState({
-  label = "Loading",
+  label,
   minHeight = "min-h-32",
   className,
 }: {
@@ -202,10 +204,12 @@ export function LoadingState({
   minHeight?: string;
   className?: string;
 }) {
+  const { t } = useTranslation();
+  const resolvedLabel = label ?? t("common.loading");
   return (
     <Card
       role="status"
-      aria-label={label}
+      aria-label={resolvedLabel}
       className={cn(
         "items-center justify-center gap-2 text-sm text-muted-foreground",
         minHeight,
@@ -213,7 +217,7 @@ export function LoadingState({
       )}
     >
       <Loader2 className="size-4 animate-spin text-muted-foreground motion-reduce:animate-none" aria-hidden="true" />
-      {label}
+      {resolvedLabel}
     </Card>
   );
 }

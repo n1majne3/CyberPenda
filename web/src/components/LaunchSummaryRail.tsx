@@ -3,15 +3,15 @@ import { Rocket, ShieldCheck } from "lucide-react";
 import { apiGet, type CredentialBinding, type Skill } from "@/lib/api";
 import { Button } from "@/components/ui";
 import { displayReasoningEffort } from "@/pages/runtimeProfileForm";
-import { launchSkillsPreviewDetail } from "@/pages/taskLaunchSkills";
 import type { RuntimeLaunchController } from "./useRuntimeLaunchControls";
+import { useTranslation } from "react-i18next";
 
 export function LaunchSummaryRail({
   controller,
   disabled,
   busy,
   label,
-  busyLabel = "Launching…",
+  busyLabel,
   onClick,
   submit = false,
 }: {
@@ -23,6 +23,7 @@ export function LaunchSummaryRail({
   onClick?: () => void;
   submit?: boolean;
 }) {
+  const { t } = useTranslation();
   const {
     form,
     presetId,
@@ -49,34 +50,34 @@ export function LaunchSummaryRail({
 
   const runtimeDisplay = plugins.find((plugin) => plugin.id === form.runtime)?.name ?? (form.runtime || "—");
   const summaryProvider = compatibleProviders.find((provider) => provider.id === form.modelProviderId);
-  const modelDisplay = [summaryProvider?.name, form.modelOverride || "Default model"].filter(Boolean).join(" · ") || "—";
-  const runnerDisplay = form.runner === "host" ? "Host" : containerCLI === "podman" ? "Podman" : "Docker";
-  const blackboardDisplay = blackboardMode === "disabled" ? "Disabled" : "FGS";
-  const profileDisplay = presetMode ? `Runtime Profile: ${profiles.find((profile) => profile.id === presetId)?.name ?? presetId}` : "Direct configuration";
+  const modelDisplay = [summaryProvider?.name, form.modelOverride || t("launch.defaultModel")].filter(Boolean).join(" · ") || "—";
+  const runnerDisplay = form.runner === "host" ? t("launch.host") : containerCLI === "podman" ? "Podman" : "Docker";
+  const blackboardDisplay = blackboardMode === "disabled" ? t("launch.disabled") : "FGS";
+  const profileDisplay = presetMode ? t("launch.runtimeProfilePrefix", { name: profiles.find((profile) => profile.id === presetId)?.name ?? presetId }) : t("launch.directConfiguration");
   const apiKeyEnv = summaryProvider?.api_key_env ?? "";
   const credentialConfigured = bindings !== null && bindings.some((binding) => binding.credential_ref === apiKeyEnv && !binding.disabled);
 
   return (
     <aside className="h-fit lg:sticky lg:top-6">
       <div className="rounded-lg border border-border bg-card p-[19px]">
-        <div className="mb-4"><span className="text-sm font-medium">Launch summary</span></div>
+        <div className="mb-4"><span className="text-sm font-medium">{t("launch.summaryTitle")}</span></div>
         <dl className="space-y-3 text-[11px]">
-          <div className="flex justify-between gap-3"><dt className="text-muted-foreground">Runtime</dt><dd className="min-w-0 truncate font-medium">{runtimeDisplay}</dd></div>
-          <div className="flex justify-between gap-3"><dt className="text-muted-foreground">Model</dt><dd className="min-w-0 truncate font-mono">{modelDisplay}</dd></div>
-          <div className="flex justify-between gap-3"><dt className="text-muted-foreground">Effort</dt><dd className="font-medium">{displayReasoningEffort(form.reasoningEffort)}</dd></div>
-          <div className="flex justify-between gap-3"><dt className="text-muted-foreground">Runner</dt><dd className="font-medium">{runnerDisplay}</dd></div>
-          <div className="flex justify-between gap-3"><dt className="text-muted-foreground">Blackboard</dt><dd className="font-medium">{blackboardDisplay}</dd></div>
-          <div className="flex justify-between gap-3"><dt className="text-muted-foreground">Skills</dt><dd className="font-medium">{enabledSkillsPreview.length} enabled</dd></div>
+          <div className="flex justify-between gap-3"><dt className="shrink-0 whitespace-nowrap text-muted-foreground">{t("launch.runtime")}</dt><dd className="min-w-0 truncate font-medium">{runtimeDisplay}</dd></div>
+          <div className="flex justify-between gap-3"><dt className="shrink-0 whitespace-nowrap text-muted-foreground">{t("launch.model")}</dt><dd className="min-w-0 truncate font-mono">{modelDisplay}</dd></div>
+          <div className="flex justify-between gap-3"><dt className="shrink-0 whitespace-nowrap text-muted-foreground">{t("launch.effort")}</dt><dd className="font-medium">{displayReasoningEffort(form.reasoningEffort)}</dd></div>
+          <div className="flex justify-between gap-3"><dt className="shrink-0 whitespace-nowrap text-muted-foreground">{t("launch.runner")}</dt><dd className="font-medium">{runnerDisplay}</dd></div>
+          <div className="flex justify-between gap-3"><dt className="shrink-0 whitespace-nowrap text-muted-foreground">{t("launch.blackboard")}</dt><dd className="font-medium">{blackboardDisplay}</dd></div>
+          <div className="flex justify-between gap-3"><dt className="shrink-0 whitespace-nowrap text-muted-foreground">{t("launch.skills")}</dt><dd className="font-medium">{t("launch.enabledCount", { count: enabledSkillsPreview.length })}</dd></div>
         </dl>
         <div className="mt-5 border-t border-border pt-4">
           <Button type={submit ? "submit" : "button"} onClick={onClick} disabled={disabled} className="w-full">
-            <Rocket className="h-4 w-4" /> {busy ? busyLabel : label}
+            <Rocket className="h-4 w-4" /> {busy ? (busyLabel ?? t("launch.launching")) : label}
           </Button>
-          <p className="mt-2 text-center text-xs text-muted-foreground">Preflight checks run automatically before launch.</p>
+          <p className="mt-2 text-center text-xs text-muted-foreground">{t("launch.preflightAutomatic")}</p>
         </div>
       </div>
       <div className="mt-5 text-[11px] leading-5 text-muted-foreground">
-        <div className="flex items-center gap-2 font-medium text-foreground"><ShieldCheck className="h-4 w-4 text-success" />Preflight preview</div>
+        <div className="flex items-center gap-2 font-medium text-foreground"><ShieldCheck className="h-4 w-4 text-success" />{t("launch.preflightPreview")}</div>
         <p className="mt-1">
           {profileDisplay}
           {apiKeyEnv && (
@@ -84,8 +85,8 @@ export function LaunchSummaryRail({
               {" · "}
               <span className="font-mono">{apiKeyEnv}</span>
               {bindings !== null && (credentialConfigured
-                ? <span className="text-success"> configured</span>
-                : <span className="text-warning"> not configured</span>)}
+                ? <span className="text-success"> {t("launch.configured")}</span>
+                : <span className="text-warning"> {t("launch.notConfigured")}</span>)}
             </>
           )}
         </p>
@@ -95,14 +96,15 @@ export function LaunchSummaryRail({
 }
 
 export function LaunchSkillsPreviewCard({ presetMode, profileId, loading, error, skills, ready }: { presetMode: boolean; profileId: string; loading: boolean; error: string | null; skills: Skill[]; ready: boolean }) {
+  const { t } = useTranslation();
   return (
     <div>
-      <p className="mb-3 text-xs text-muted-foreground">{launchSkillsPreviewDetail(presetMode)}</p>
-      {profileId && <p className="mb-3 font-mono text-[11px] text-muted-foreground truncate">Profile: {profileId}</p>}
-      {loading && <p className="text-sm text-muted-foreground">Loading enabled skills…</p>}
+      <p className="mb-3 text-xs text-muted-foreground">{presetMode ? t("launch.skillsDetailProfile") : t("launch.skillsDetailDirect")}</p>
+      {profileId && <p className="mb-3 font-mono text-[11px] text-muted-foreground truncate">{t("launch.profileId", { id: profileId })}</p>}
+      {loading && <p className="text-sm text-muted-foreground">{t("launch.loadingEnabledSkills")}</p>}
       {error && <p className="text-sm text-destructive">{error}</p>}
-      {!loading && !error && ready && skills.length === 0 && <p className="text-sm text-muted-foreground">{profileId ? "No skills enabled for this profile." : "No matching skills profile yet."}</p>}
-      {!loading && !error && skills.length > 0 && <div className="max-h-60 space-y-2 overflow-y-auto overscroll-y-contain pr-1" aria-label={`${skills.length} enabled skills`}>{skills.map((skill) => <div key={skill.id} className="rounded-lg border border-border/60 bg-background/50 p-2 text-sm"><div className="font-medium">{skill.name || skill.id}</div><div className="font-mono text-xs text-muted-foreground">{skill.id}</div></div>)}</div>}
+      {!loading && !error && ready && skills.length === 0 && <p className="text-sm text-muted-foreground">{profileId ? t("launch.noSkillsForProfile") : t("launch.noMatchingSkillsProfile")}</p>}
+      {!loading && !error && skills.length > 0 && <div className="max-h-60 space-y-2 overflow-y-auto overscroll-y-contain pr-1" aria-label={t("launch.enabledSkillsAria", { count: skills.length })}>{skills.map((skill) => <div key={skill.id} className="rounded-lg border border-border/60 bg-background/50 p-2 text-sm"><div className="font-medium">{skill.name || skill.id}</div><div className="font-mono text-xs text-muted-foreground">{skill.id}</div></div>)}</div>}
     </div>
   );
 }

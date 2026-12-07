@@ -12,3 +12,12 @@ describe("date formatting", () => {
     expect(formatDateTime("2026-01-01T00:00:00Z")).not.toBe("");
   });
 });
+
+describe("locale-aware formatting", () => {
+  it("formats dates in Chinese after the UI language changes", async () => {
+    const i18n = (await import("@/lib/i18n")).default;
+    await i18n.changeLanguage("zh-CN");
+    expect(formatCompactDateTime("2026-01-02T08:30:00Z")).toContain("月");
+    await i18n.changeLanguage("en");
+  });
+});

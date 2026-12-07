@@ -6,6 +6,7 @@ import { sessionContinuationStatus } from "@/lib/runtimeOwner/status";
 import { cn } from "@/lib/utils";
 import { navItemClasses, sidebarFocusClass } from "@/components/workspaceSidebarStyles";
 import { formatRelativeTime } from "@/lib/format";
+import { useTranslation } from "react-i18next";
 import {
   runtimeActivityState,
   durableFirstRowState,
@@ -45,6 +46,7 @@ export function ProjectRow({
   onToggle: () => void;
   onNavigate?: () => void;
 }) {
+  const { t } = useTranslation();
   const taskPanelId = `project-tasks-${project.id}`;
   const visibleTasks = useOnDemandTasks ? takeRecentWithCurrent(onDemandTasks, currentTaskId, isTaskBusy, taskActivity) : tasks;
   const projectSelected = currentProject && !currentTaskId;
@@ -55,19 +57,19 @@ export function ProjectRow({
         <NavLink
           id={`project-name-${project.id}`}
           to={`/projects/${encodeURIComponent(project.id)}`}
-          aria-label={`Open ${project.name} project dashboard`}
+          aria-label={t("navigation.openProjectDashboard", { name: project.name })}
           aria-current={projectSelected ? "page" : false}
           onClick={onNavigate}
           className={navItemClasses(projectSelected, "min-w-0 flex-1")}
         >
           <span className="flex size-[17px] shrink-0 items-center justify-center rounded border border-signal/15 bg-signal/5 text-[9px] text-signal" aria-hidden="true">{project.name.slice(0, 1).toUpperCase()}</span>
           <span className="truncate">{project.name}</span>
-          <span className="sr-only"> project dashboard</span>
+          <span className="sr-only"> {t("navigation.projectDashboard")}</span>
           <ActiveIndicator active={projectSelected} />
         </NavLink>
         <button
           type="button"
-          aria-label={`${open ? "Collapse" : "Expand"} ${project.name}`}
+          aria-label={t(open ? "navigation.collapseProject" : "navigation.expandProject", { name: project.name })}
           aria-controls={taskPanelId}
           aria-expanded={open}
           onClick={onToggle}
@@ -82,11 +84,11 @@ export function ProjectRow({
 
       <div id={taskPanelId} hidden={!open} className="mt-0.5 space-y-0.5">
         {tasksLoading ? (
-          <SidebarStatus label={`Loading tasks for ${project.name}`} />
+          <SidebarStatus label={t("navigation.loadingTasksFor", { name: project.name })} />
         ) : tasksError ? (
           <SidebarError message={tasksError} />
         ) : visibleTasks.length === 0 ? (
-          <SidebarEmpty message="No tasks" link={{ to: `/projects/${encodeURIComponent(project.id)}/tasks/new`, label: "Launch task" }} onNavigate={onNavigate} />
+          <SidebarEmpty message={t("navigation.noTasks")} link={{ to: `/projects/${encodeURIComponent(project.id)}/tasks/new`, label: t("navigation.launchTask") }} onNavigate={onNavigate} />
         ) : (
           <>
             {visibleTasks.map((task) => (
@@ -100,7 +102,7 @@ export function ProjectRow({
                 sidebarFocusClass,
               )}
             >
-              Show more
+              {t("common.showMore")}
             </NavLink>
           </>
         )}
@@ -124,6 +126,7 @@ export function SessionRow({
   onRename: (session: Session) => void;
   onArchive: (session: Session) => Promise<void>;
 }) {
+  const { t } = useTranslation();
   const durableStatus = sessionContinuationStatus(session);
   const failed = durableStatus === "failed";
   const state = durableFirstRowState(runtimeActivityState(session.runtime_activity, failed), durableStatus);
@@ -133,7 +136,7 @@ export function SessionRow({
       <NavLink
         to={`/sessions/${encodeURIComponent(session.id)}`}
         end
-        aria-label={`Open ${session.title} session conversation. ${state.label}.`}
+        aria-label={t("navigation.openSessionConversation", { title: session.title, state: state.label })}
         onClick={onNavigate}
         className={({ isActive }) => navItemClasses(isActive, "h-auto min-w-0 flex-1 items-start")}
       >
@@ -146,7 +149,7 @@ export function SessionRow({
                 {time ? `${time} · ${state.text}` : state.text}
               </span>
             </span>
-            <span className="sr-only"> session conversation</span>
+            <span className="sr-only"> {t("navigation.sessionConversation")}</span>
             <ActiveIndicator active={isActive || current} />
           </>
         )}
@@ -157,19 +160,20 @@ export function SessionRow({
 }
 
 export function TaskRow({ task, current, onNavigate }: { task: Task; current: boolean; onNavigate?: () => void }) {
+  const { t } = useTranslation();
   return (
     <NavLink
       to={`/projects/${encodeURIComponent(task.project_id)}/tasks/${encodeURIComponent(task.id)}`}
       end
-      aria-label={`Open ${task.goal || "Untitled task"} task conversation. ${durableFirstRowState(runtimeActivityState(task.runtime_activity, task.status === "failed"), task.status).label}.`}
+      aria-label={t("navigation.openTaskConversation", { title: task.goal || t("navigation.untitledTask"), state: durableFirstRowState(runtimeActivityState(task.runtime_activity, task.status === "failed"), task.status).label })}
       onClick={onNavigate}
       className={({ isActive }) => navItemClasses(isActive || current, "h-auto min-w-0 w-full py-1 pl-7 text-xs")}
     >
       {({ isActive }) => (
         <>
           <RuntimeActivityIndicator activity={task.runtime_activity} failed={task.status === "failed"} />
-          <span className="truncate">{task.goal || "Untitled task"}</span>
-          <span className="sr-only"> task conversation</span>
+          <span className="truncate">{task.goal || t("navigation.untitledTask")}</span>
+          <span className="sr-only"> {t("navigation.taskConversation")}</span>
           <ActiveIndicator active={isActive || current} />
         </>
       )}
@@ -188,6 +192,7 @@ export function SessionOverflowMenu({
   onRename: (session: Session) => void;
   onArchive: (session: Session) => Promise<void>;
 }) {
+  const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const buttonRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -218,7 +223,7 @@ export function SessionOverflowMenu({
       <button
         ref={buttonRef}
         type="button"
-        aria-label={`More actions for ${session.title}`}
+        aria-label={t("navigation.moreSessionActions", { title: session.title })}
         aria-haspopup="menu"
         aria-expanded={open}
         disabled={busy}
@@ -235,7 +240,7 @@ export function SessionOverflowMenu({
         <div
           ref={menuRef}
           role="menu"
-          aria-label={`${session.title} actions`}
+          aria-label={t("navigation.sessionActions", { title: session.title })}
           className="absolute right-0 top-9 z-30 min-w-36 rounded-md border border-sidebar-border bg-sidebar p-1 text-sidebar-foreground shadow-lg"
         >
           <button
@@ -250,7 +255,7 @@ export function SessionOverflowMenu({
               sidebarFocusClass,
             )}
           >
-            Rename
+            {t("common.rename")}
           </button>
           <button
             type="button"
@@ -265,7 +270,7 @@ export function SessionOverflowMenu({
             )}
           >
             <Archive className="size-3.5" aria-hidden="true" />
-            Archive
+            {t("common.archive")}
           </button>
         </div>
       )}

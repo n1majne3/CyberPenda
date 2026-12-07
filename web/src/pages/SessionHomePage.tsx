@@ -10,8 +10,10 @@ import { formatCompactDateTime } from "@/lib/format";
 import { LoadingState, PageContainer, RichEmptyState, SettingsAlert } from "@/components/shared";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { Badge, Button, Card, Input, Label, Textarea } from "@/components/ui";
+import { useTranslation } from "react-i18next";
 
 export function SessionHomePage({ view = "open" }: { view?: "open" | "archived" }) {
+  const { t } = useTranslation();
   const archivedView = view === "archived";
   const { hash } = useLocation();
   const showLaunch = !archivedView && hash === "#new-session";
@@ -69,7 +71,7 @@ export function SessionHomePage({ view = "open" }: { view?: "open" | "archived" 
     try {
       const checked = await launchControls.runPreflight("/api/sessions/preflight");
       if (!checked.pass) {
-        launchControls.setError("preflight failed");
+        launchControls.setError(t("launch.preflightFailed"));
         return;
       }
       const created = await createSession(draft, attachments, launchControls.launchPayload());
@@ -132,19 +134,19 @@ export function SessionHomePage({ view = "open" }: { view?: "open" | "archived" 
       <header className="flex items-end justify-between gap-3">
         <div>
                     <h1 id="sessions-heading" className="text-[29px] font-semibold leading-[1.3] tracking-[-1px]">
-            {showLaunch ? "New session" : archivedView ? "Archived Sessions" : "Sessions"}
+            {showLaunch ? t("sessions.newTitle") : archivedView ? t("sessions.archivedTitle") : t("sessions.title")}
           </h1>
-          <p className="mt-2 text-xs leading-6 text-muted-foreground">{showLaunch ? "Start with a goal. Change the configuration only when needed." : "Focused work outside a Project."}</p>
+          <p className="mt-2 text-xs leading-6 text-muted-foreground">{showLaunch ? t("sessions.launchSubtitle") : t("sessions.subtitle")}</p>
         </div>
         <div className="flex flex-wrap items-center justify-end gap-3">
-          {showLaunch && <Link to="/sessions" className="text-xs text-muted-foreground hover:text-foreground">Cancel</Link>}
-          {!archivedView && !showLaunch && <Link to="/sessions#new-session"><Button size="sm"><Plus className="size-3.5" aria-hidden="true" /> New session</Button></Link>}
+          {showLaunch && <Link to="/sessions" className="text-xs text-muted-foreground hover:text-foreground">{t("common.cancel")}</Link>}
+          {!archivedView && !showLaunch && <Link to="/sessions#new-session"><Button size="sm"><Plus className="size-3.5" aria-hidden="true" /> {t("sessions.new")}</Button></Link>}
         <Link
           to={archivedView ? "/sessions" : "/sessions/archived"}
           className="inline-flex w-fit shrink-0 items-center gap-2 text-sm text-muted-foreground hover:text-foreground"
         >
           <Archive className="size-4" aria-hidden="true" />
-          {archivedView ? "Back to open Sessions" : "Archived Sessions"}
+          {archivedView ? t("sessions.backToOpen") : t("sessions.archived")}
         </Link>
         </div>
       </header>
@@ -159,13 +161,13 @@ export function SessionHomePage({ view = "open" }: { view?: "open" | "archived" 
           <div className="space-y-5">
             <section className="border-b border-border pb-6">
               <div>
-                <Label htmlFor="session-initial-input" className="text-sm font-medium">What do you want to explore?</Label>
+                <Label htmlFor="session-initial-input" className="text-sm font-medium">{t("sessions.prompt")}</Label>
                 <Textarea
                   id="session-initial-input"
                   name="input"
                   value={draft}
                   onChange={(event) => setDraft(event.target.value)}
-                  placeholder="Describe the goal, for example: enumerate the authenticated surface of staging.example.com…"
+                  placeholder={t("sessions.promptPlaceholder")}
                   rows={4}
                   className="mt-2 w-full resize-none rounded-lg border border-input bg-background px-3.5 py-3 text-sm leading-relaxed outline-none placeholder:text-muted-foreground focus:border-ring"
                 />
@@ -176,7 +178,7 @@ export function SessionHomePage({ view = "open" }: { view?: "open" | "archived" 
                     files={attachments}
                     onFilesChange={setAttachments}
                     onError={launchControls.setError}
-                    ownerLabel="Session"
+                    ownerLabel={t("topbar.session")}
                   />
                 </div>
               </div>
@@ -187,7 +189,7 @@ export function SessionHomePage({ view = "open" }: { view?: "open" | "archived" 
             controller={launchControls}
             disabled={creating || !launchControls.launchReady(draft) || (launchControls.form.runner === "host" && !launchControls.hostActivated)}
             busy={creating}
-            label="Launch session"
+            label={t("sessions.launch")}
             submit
           />
         </form>
@@ -195,12 +197,14 @@ export function SessionHomePage({ view = "open" }: { view?: "open" | "archived" 
 
       {error && <SettingsAlert>{error}</SettingsAlert>}
 
-      {!showLaunch && <label className="flex max-w-80 items-center gap-2"><Search className="size-3.5 text-muted-foreground" /><input type="search" aria-label="Search Sessions" placeholder="Search Sessions…" value={query} onChange={(event) => setQuery(event.target.value)} className="min-w-0 flex-1 bg-transparent py-1.5 text-xs placeholder:text-muted-foreground" /></label>}
+      {!showLaunch && <label className="flex max-w-80 items-center gap-2"><Search className="size-3.5 text-muted-foreground" /><input type="search" aria-label={t("sessions.searchLabel")} placeholder={t("sessions.searchPlaceholder")} value={query} onChange={(event) => setQuery(event.target.value)} className="min-w-0 flex-1 bg-transparent py-1.5 text-xs placeholder:text-muted-foreground" /></label>}
       {!archivedView && !showLaunch && <SessionSection
         id="open-sessions"
-        title="Open sessions"
+        title={t("sessions.openTitle")}
         sessions={openSessions.filter((session) => session.title.toLowerCase().includes(query.trim().toLowerCase()))}
         lifecycle="open"
+        emptyTitle={t("sessions.emptyOpenTitle")}
+        emptyDescription={t("sessions.emptyOpenDescription")}
         loading={loading}
         busyId={busyId}
         renamingId={renamingId}
@@ -213,9 +217,11 @@ export function SessionHomePage({ view = "open" }: { view?: "open" | "archived" 
       />}
       {archivedView && <SessionSection
         id="archived-sessions"
-        title="Archived sessions"
+        title={t("sessions.archivedSectionTitle")}
         sessions={archivedSessions.filter((session) => session.title.toLowerCase().includes(query.trim().toLowerCase()))}
         lifecycle="archived"
+        emptyTitle={t("sessions.emptyArchivedTitle")}
+        emptyDescription={t("sessions.emptyArchivedDescription")}
         loading={loading}
         busyId={busyId}
         renamingId={renamingId}
@@ -229,9 +235,9 @@ export function SessionHomePage({ view = "open" }: { view?: "open" | "archived" 
       />}
       <ConfirmDialog
         open={confirmDeleteSession !== null}
-        title={confirmDeleteSession ? `Delete archived session ${confirmDeleteSession.title}?` : "Delete session?"}
-        description="This removes its Session Workdir and Events."
-        confirmLabel="Delete"
+        title={confirmDeleteSession ? t("sessions.deleteTitle", { title: confirmDeleteSession.title }) : t("sessions.deleteFallbackTitle")}
+        description={t("sessions.deleteDescription")}
+        confirmLabel={t("common.delete")}
         destructive
         onConfirm={() => {
           const session = confirmDeleteSession;
@@ -249,6 +255,8 @@ function SessionSection({
   title,
   sessions,
   lifecycle,
+  emptyTitle,
+  emptyDescription,
   loading,
   busyId,
   renamingId,
@@ -265,6 +273,8 @@ function SessionSection({
   title: string;
   sessions: Session[];
   lifecycle: "open" | "archived";
+  emptyTitle: string;
+  emptyDescription: string;
   loading: boolean;
   busyId: string | null;
   renamingId: string | null;
@@ -277,6 +287,7 @@ function SessionSection({
   onRestore?: (session: Session) => void;
   onDelete?: (session: Session) => void;
 }) {
+  const { t } = useTranslation();
   return (
     <section aria-labelledby={id} className="space-y-3">
       <div className="flex items-center justify-between gap-3">
@@ -286,16 +297,12 @@ function SessionSection({
         <Badge variant={lifecycle === "open" ? "success" : "outline"}>{sessions.length}</Badge>
       </div>
       {loading ? (
-        <LoadingState label={`Loading ${title.toLowerCase()}`} minHeight="min-h-24" />
+        <LoadingState label={t("sessions.loadingSection", { title: title.toLowerCase() })} minHeight="min-h-24" />
       ) : sessions.length === 0 ? (
         <RichEmptyState
           icon={<MessageSquareText className="h-6 w-6" aria-hidden="true" />}
-          title={`No ${lifecycle} sessions`}
-          description={
-            lifecycle === "open"
-              ? "Start a session above for durable exploratory conversations."
-              : "Archived sessions will appear here."
-          }
+          title={emptyTitle}
+          description={emptyDescription}
         />
       ) : (
         <div className="grid gap-3">
@@ -346,6 +353,7 @@ function SessionRow({
   onRestore?: (session: Session) => void;
   onDelete?: (session: Session) => void;
 }) {
+  const { t } = useTranslation();
   return (
     <Card
       as="article"
@@ -355,7 +363,7 @@ function SessionRow({
         {renaming ? (
           <div className="flex flex-wrap items-center gap-2">
             <Label htmlFor={`rename-session-${session.id}`} className="sr-only">
-              Rename {session.title}
+              {t("sessions.renameSession", { title: session.title })}
             </Label>
             <Input
               id={`rename-session-${session.id}`}
@@ -365,16 +373,16 @@ function SessionRow({
               autoFocus
             />
             <Button size="sm" onClick={() => onSaveRename(session)} disabled={busy || !renameValue.trim()}>
-              Save name
+              {t("sessions.saveName")}
             </Button>
             <Button size="sm" variant="ghost" onClick={onCancelRename} disabled={busy}>
-              Cancel
+              {t("common.cancel")}
             </Button>
           </div>
         ) : (
           <Link
             to={`/sessions/${session.id}`}
-            aria-label={`Open ${session.title} session`}
+            aria-label={t("sessions.openSession", { title: session.title })}
             className="group inline-flex max-w-full items-start gap-3 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
           >
             <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-md border bg-muted text-muted-foreground transition-colors group-hover:border-signal/40 group-hover:text-signal">
@@ -383,8 +391,8 @@ function SessionRow({
             <span className="min-w-0 flex-col">
               <span className="block truncate text-xs font-medium group-hover:text-signal">{session.title}</span>
               <span className="mt-1 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-                <span className="text-[10px] capitalize">{session.lifecycle}</span>
-                <span>Activity {formatCompactDateTime(session.last_activity_at)}</span>
+                <span className="text-[10px] capitalize">{t(`sessions.lifecycle.${session.lifecycle}`, { defaultValue: session.lifecycle })}</span>
+                <span>{t("sessions.activityAt", { time: formatCompactDateTime(session.last_activity_at) })}</span>
               </span>
             </span>
           </Link>
@@ -398,15 +406,15 @@ function SessionRow({
               variant="outline"
               onClick={() => onArchive(session)}
               disabled={busy}
-              aria-label={`Archive ${session.title}`}
+              aria-label={t("sessions.archiveSession", { title: session.title })}
             >
               <Archive className="size-3.5" aria-hidden="true" />
-              <span className="sr-only">Archive {session.title}</span>
+              <span className="sr-only">{t("sessions.archiveSession", { title: session.title })}</span>
             </Button>
           )}
-          <Button size="sm" variant="ghost" onClick={() => onBeginRename(session)} disabled={busy} aria-label={`Rename ${session.title}`}>
+          <Button size="sm" variant="ghost" onClick={() => onBeginRename(session)} disabled={busy} aria-label={t("sessions.renameSession", { title: session.title })}>
             <Pencil className="size-3.5" aria-hidden="true" />
-            <span className="sr-only">Rename {session.title}</span>
+            <span className="sr-only">{t("sessions.renameSession", { title: session.title })}</span>
           </Button>
           {session.lifecycle === "archived" && onRestore && (
             <Button
@@ -414,10 +422,10 @@ function SessionRow({
               variant="outline"
               onClick={() => onRestore(session)}
               disabled={busy}
-              aria-label={`Restore ${session.title}`}
+              aria-label={t("sessions.restoreSession", { title: session.title })}
             >
               <ArchiveRestore className="size-3.5" aria-hidden="true" />
-              <span className="sr-only">Restore {session.title}</span>
+              <span className="sr-only">{t("sessions.restoreSession", { title: session.title })}</span>
             </Button>
           )}
           {session.lifecycle === "archived" && onDelete && (
@@ -426,10 +434,10 @@ function SessionRow({
               variant="destructive"
               onClick={() => onDelete(session)}
               disabled={busy}
-              aria-label={`Delete ${session.title}`}
+              aria-label={t("sessions.deleteSession", { title: session.title })}
             >
               <Trash2 className="size-3.5" aria-hidden="true" />
-              <span className="sr-only">Delete {session.title}</span>
+              <span className="sr-only">{t("sessions.deleteSession", { title: session.title })}</span>
             </Button>
           )}
         </div>
