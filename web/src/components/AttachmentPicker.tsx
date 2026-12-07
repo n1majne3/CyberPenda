@@ -2,6 +2,7 @@ import { useRef, useState } from "react";
 import { Paperclip, UploadCloud, X } from "lucide-react";
 import { Label } from "@/components/ui";
 import { cn } from "@/lib/utils";
+import { useTranslation } from "react-i18next";
 
 const MAX_ATTACHMENT_COUNT = 25;
 const MAX_ATTACHMENT_MB = 100;
@@ -24,6 +25,7 @@ export function AttachmentFileRow({
   prefix?: string;
   onRemove?: () => void;
 }) {
+  const { t } = useTranslation();
   return (
     <div className="flex items-center justify-between gap-2 rounded-md border border-border/60 bg-background/50 px-2 py-1 text-sm">
       <span className="flex min-w-0 items-center gap-2">
@@ -36,7 +38,7 @@ export function AttachmentFileRow({
       {onRemove && (
         <button
           type="button"
-          aria-label={`Remove ${name}`}
+          aria-label={t("common.removeFile", { name })}
           onClick={onRemove}
           className="shrink-0 text-muted-foreground hover:text-destructive"
         >
@@ -62,6 +64,7 @@ export function AttachmentPicker({
   ownerLabel: string;
   variant?: "default" | "compact";
 }) {
+  const { t } = useTranslation();
   const [dragOver, setDragOver] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -70,11 +73,11 @@ export function AttachmentPicker({
     const next = [...files];
     for (const file of Array.from(incoming)) {
       if (file.size > MAX_ATTACHMENT_BYTES) {
-        onError?.(`${file.name} exceeds the ${MAX_ATTACHMENT_MB} MB limit`);
+        onError?.(t("attachments.tooLarge", { name: file.name, size: MAX_ATTACHMENT_MB }));
         continue;
       }
       if (next.length >= MAX_ATTACHMENT_COUNT) {
-        onError?.(`At most ${MAX_ATTACHMENT_COUNT} attachments per ${ownerLabel}`);
+        onError?.(t("attachments.tooMany", { count: MAX_ATTACHMENT_COUNT, owner: ownerLabel }));
         break;
       }
       if (next.some((staged) => staged.name === file.name && staged.size === file.size)) continue;
@@ -133,7 +136,7 @@ export function AttachmentPicker({
   if (variant === "compact") {
     return (
       <div>
-        <Label htmlFor={id} className="sr-only">Attachments</Label>
+        <Label htmlFor={id} className="sr-only">{t("common.attachments")}</Label>
         <div
           data-testid="attachment-dropzone"
           role="button"
@@ -147,10 +150,10 @@ export function AttachmentPicker({
           <div className="flex min-w-0 items-center gap-2.5 text-xs text-muted-foreground">
             <Paperclip className="h-4 w-4 shrink-0" aria-hidden="true" />
             <span>
-              Drag files here, or <span className="font-medium text-foreground underline underline-offset-2">browse</span> · up to {MAX_ATTACHMENT_COUNT} files, {MAX_ATTACHMENT_MB} MB each
+              {t("attachments.dragHerePrefix")} <span className="font-medium text-foreground underline underline-offset-2">{t("attachments.browse")}</span> · {t("attachments.compactLimits", { count: MAX_ATTACHMENT_COUNT, size: MAX_ATTACHMENT_MB })}
             </span>
           </div>
-          <span className="shrink-0 text-[11px] text-muted-foreground">Projected into the {ownerLabel} workdir</span>
+          <span className="shrink-0 text-[11px] text-muted-foreground">{t("attachments.workdir", { owner: ownerLabel })}</span>
           {fileInput}
         </div>
         {fileList}
@@ -160,7 +163,7 @@ export function AttachmentPicker({
 
   return (
     <div>
-      <Label htmlFor={id}>Attachments</Label>
+      <Label htmlFor={id}>{t("common.attachments")}</Label>
       <div
         data-testid="attachment-dropzone"
         role="button"
@@ -171,9 +174,9 @@ export function AttachmentPicker({
         }`}
       >
         <UploadCloud className="h-5 w-5 text-muted-foreground" aria-hidden="true" />
-        <span className="text-muted-foreground">Drag &amp; drop files here, or click to browse</span>
+        <span className="text-muted-foreground">{t("attachments.dropHelp")}</span>
         <span className="text-xs text-muted-foreground">
-          Up to {MAX_ATTACHMENT_COUNT} files, {MAX_ATTACHMENT_MB} MB each. Projected into the {ownerLabel} workdir.
+          {t("attachments.limitHelp", { count: MAX_ATTACHMENT_COUNT, size: MAX_ATTACHMENT_MB, owner: ownerLabel })}
         </span>
         {fileInput}
       </div>

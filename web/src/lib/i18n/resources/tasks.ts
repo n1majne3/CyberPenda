@@ -33,6 +33,15 @@ export const tasksEn = {
   "taskLaunch.typeMismatch": "Task Type must match this Project's kind.",
   "taskLaunch.convertProject": "Convert the Project first.",
   "taskLaunch.launch": "Launch",
+  "tasks.noGoal": "(no goal)",
+  "tasks.runnerLabel": "runner {{runner}}",
+  "tasks.runtimeLabel": "runtime {{state}}",
+  "tasks.runtimeState.live": "live",
+  "tasks.runtimeState.offline": "offline",
+  "tasks.runtimeState.orphaned": "orphaned",
+  "tasks.runtimeState.unknown": "unknown",
+  "tasks.turnActivity.busy": "busy",
+  "tasks.turnActivity.idle": "idle",
 } as const;
 
 export const tasksZh: Record<keyof typeof tasksEn, string> = {
@@ -69,5 +78,14 @@ export const tasksZh: Record<keyof typeof tasksEn, string> = {
   "taskLaunch.typeHelp": "任务类型必须与项目类型一致，启动后不能更改。",
   "taskLaunch.typeMismatch": "任务类型必须与此项目的类型一致。",
   "taskLaunch.convertProject": "请先转换项目。",
-  "taskLaunch.launch": "启动",
+  "taskLaunch.launch": "启动",  "tasks.noGoal": "（无目标）",
+  "tasks.runnerLabel": "运行器 {{runner}}",
+  "tasks.runtimeLabel": "运行时{{state}}",
+  "tasks.runtimeState.live": "在线",
+  "tasks.runtimeState.offline": "离线",
+  "tasks.runtimeState.orphaned": "孤立",
+  "tasks.runtimeState.unknown": "未知",
+  "tasks.turnActivity.busy": "忙碌",
+  "tasks.turnActivity.idle": "空闲",
+
 };

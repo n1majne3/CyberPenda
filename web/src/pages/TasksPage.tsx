@@ -7,6 +7,7 @@ import { Button, Input } from "@/components/ui";
 import { ErrorState, LoadingState, RichEmptyState } from "@/components/shared";
 import { formatDateTime } from "@/lib/format";
 import { useDocumentVisibility } from "@/lib/useDocumentVisibility";
+import { useTranslation } from "react-i18next";
 
 const STATUS_META: Record<
   string,
@@ -31,11 +32,12 @@ function isTaskActive(task: Task) {
 }
 
 export function TasksPage() {
+  const { t } = useTranslation();
   const { projectId } = useParams<{ projectId: string }>();
   const [tasks, setTasks] = useState<Task[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
-  const [filter, setFilter] = useState("All");
+  const [filter, setFilter] = useState("all");
   const [query, setQuery] = useState("");
   const isVisible = useDocumentVisibility();
   const hasActive = tasks.some(isTaskActive);
@@ -85,7 +87,7 @@ export function TasksPage() {
 
   const base = `/projects/${projectId}`;
   const visibleTasks = sortTasksForDisplay(tasks).filter((task) => {
-    const matchesState = filter === "All" || (filter === "Active" ? task.status === "pending" || isTaskActive(task) : filter === "Needs input" ? ["paused", "failed", "interrupted"].includes(task.status) : task.status === "completed" && !isTaskActive(task));
+    const matchesState = filter === "all" || (filter === "active" ? task.status === "pending" || isTaskActive(task) : filter === "needs_input" ? ["paused", "failed", "interrupted"].includes(task.status) : task.status === "completed" && !isTaskActive(task));
     return matchesState && task.goal.toLowerCase().includes(query.trim().toLowerCase());
   });
 
@@ -93,32 +95,32 @@ export function TasksPage() {
     <ProjectPageShell
       title={
         <h1 className="flex items-center gap-2 text-xl font-semibold tracking-tight">
-          <ListChecks className="h-5 w-5 text-signal" /> Tasks
+          <ListChecks className="h-5 w-5 text-signal" /> {t("tasks.title")}
         </h1>
       }
-      description="Give each Task one clear goal."
+      description={t("tasks.subtitle")}
       actions={
         <Link to={`${base}/tasks/new`}>
           <Button size="sm">
-            <Plus className="h-3.5 w-3.5" /> New task
+            <Plus className="h-3.5 w-3.5" /> {t("tasks.new")}
           </Button>
         </Link>
       }
       bodyClassName="space-y-4"
     >
-      {error && !loading && <ErrorState error={error} title="Couldn't load tasks" />}
+      {error && !loading && <ErrorState error={error} title={t("tasks.loadError")} />}
 
-      {loading && tasks.length === 0 && !error && <LoadingState label="Loading tasks" />}
+      {loading && tasks.length === 0 && !error && <LoadingState label={t("tasks.loading")} />}
 
       {tasks.length === 0 && !error && !loading && (
         <RichEmptyState
           icon={<Rocket className="h-6 w-6" aria-hidden="true" />}
-          title="No tasks yet"
-          description="Launch one to start testing."
+          title={t("tasks.emptyTitle")}
+          description={t("tasks.emptyDescription")}
           action={
             <Link to={`${base}/tasks/new`}>
               <Button size="sm">
-                <Plus className="h-4 w-4" /> Launch task
+                <Plus className="h-4 w-4" /> {t("tasks.launch")}
               </Button>
             </Link>
           }
@@ -127,15 +129,20 @@ export function TasksPage() {
 
       {tasks.length > 0 && (
         <div className="mb-[15px] flex flex-wrap items-center justify-between gap-3">
-          <label className="flex min-w-0 max-w-80 flex-1 items-center gap-2"><Search className="size-3.5 shrink-0 text-muted-foreground" /><Input type="search" aria-label="Search tasks" placeholder="Search tasks…" value={query} onChange={(event) => setQuery(event.target.value)} className="max-w-64 bg-card" /></label>
-          <div className="flex shrink-0 gap-0.5 rounded-md border border-border bg-muted/50 p-0.5" role="group" aria-label="Task state">
-            {["All", "Active", "Needs input", "Completed"].map((state) => (
-              <button key={state} type="button" className={`rounded px-2.5 py-1.5 text-[11px] transition-colors ${filter === state ? "bg-card font-medium text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"}`} aria-pressed={filter === state} onClick={() => setFilter(state)}>{state}</button>
+          <label className="flex min-w-0 max-w-80 flex-1 items-center gap-2"><Search className="size-3.5 shrink-0 text-muted-foreground" /><Input type="search" aria-label={t("tasks.searchLabel")} placeholder={t("tasks.searchPlaceholder")} value={query} onChange={(event) => setQuery(event.target.value)} className="max-w-64 bg-card" /></label>
+          <div className="flex shrink-0 gap-0.5 rounded-md border border-border bg-muted/50 p-0.5" role="group" aria-label={t("tasks.stateGroup")}>
+            {[
+              ["all", t("tasks.filterAll")],
+              ["active", t("tasks.filterActive")],
+              ["needs_input", t("tasks.filterNeedsInput")],
+              ["completed", t("tasks.filterCompleted")],
+            ].map(([state, label]) => (
+              <button key={state} type="button" className={`rounded px-2.5 py-1.5 text-[11px] transition-colors ${filter === state ? "bg-card font-medium text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"}`} aria-pressed={filter === state} onClick={() => setFilter(state)}>{label}</button>
             ))}
           </div>
         </div>
       )}
-      {tasks.length > 0 && visibleTasks.length === 0 && <p role="status" className="py-8 text-center text-sm text-muted-foreground">No tasks match your filters.</p>}
+      {tasks.length > 0 && visibleTasks.length === 0 && <p role="status" className="py-8 text-center text-sm text-muted-foreground">{t("tasks.noMatches")}</p>}
 
       {tasks.length > 0 && (
         <div className="divide-y divide-border">
@@ -155,15 +162,15 @@ export function TasksPage() {
                         <StatusIcon className={`h-4 w-4 ${task.status === "running" ? "animate-spin motion-reduce:animate-none" : ""}`} aria-hidden="true" />
                       </span>
                       <div className="min-w-0 flex-1">
-                        <p title={task.goal || "(no goal)"} className="truncate text-xs font-medium leading-snug group-hover:text-signal">
-                          {task.goal || "(no goal)"}
+                        <p title={task.goal || t("tasks.noGoal")} className="truncate text-xs font-medium leading-snug group-hover:text-signal">
+                          {task.goal || t("tasks.noGoal")}
                         </p>
                         <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[10px] text-muted-foreground">
                           <span className="tabular-nums">{formatDateTime(task.created_at)}</span>
                           <span aria-hidden="true" className="text-muted-foreground/40">
                             ·
                           </span>
-                          <span>runner {task.runner}</span>
+                          <span>{t("tasks.runnerLabel", { runner: task.runner })}</span>
                           <RuntimeActivityBadge activity={task.runtime_activity} />
                         </div>
                       </div>
@@ -183,14 +190,18 @@ export function TasksPage() {
 }
 
 function TaskStatusBadge({ status }: { status: string }) {
+  const { t } = useTranslation();
   const color = status === "running" ? "bg-signal" : ["failed", "interrupted", "paused"].includes(status) ? "bg-warning" : "bg-muted-foreground/50";
-  return <span className="inline-flex items-center gap-1.5 text-[11px] capitalize text-muted-foreground"><span className={`size-1.5 rounded-full ${color}`} />{status}</span>;
+  return <span className="inline-flex items-center gap-1.5 text-[11px] capitalize text-muted-foreground"><span className={`size-1.5 rounded-full ${color}`} />{t(`tasks.status.${status}`, { defaultValue: status })}</span>;
 }
 
 function RuntimeActivityBadge({ activity }: { activity?: Task["runtime_activity"] }) {
+  const { t } = useTranslation();
   if (!activity?.liveness) return null;
   const liveness = activity.liveness;
-  const label = liveness === "live" && activity.turn_activity ? `runtime ${liveness} · ${activity.turn_activity}` : `runtime ${liveness}`;
+  const state = t(`tasks.runtimeState.${liveness}`, { defaultValue: liveness });
+  const turn = activity.turn_activity ? t(`tasks.turnActivity.${activity.turn_activity}`, { defaultValue: activity.turn_activity }) : null;
+  const label = liveness === "live" && turn ? `${t("tasks.runtimeLabel", { state })} · ${turn}` : t("tasks.runtimeLabel", { state });
   const color = liveness === "live" ? "text-signal" : ["orphaned", "unknown"].includes(liveness) ? "text-warning" : "text-muted-foreground";
   return <span className={color} data-testid="runtime-activity" title={activity.warning || label}>{label}</span>;
 }

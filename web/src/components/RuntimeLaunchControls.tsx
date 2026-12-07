@@ -8,6 +8,7 @@ import { displayReasoningEffort, REASONING_EFFORT_VALUES } from "@/pages/runtime
 import { canPreviewLaunchSkills } from "@/pages/taskLaunchSkills";
 import { type RuntimeLaunchController, launchUnavailableReason } from "./useRuntimeLaunchControls";
 import { PreflightCard } from "./LaunchPreflightCard";
+import { useTranslation } from "react-i18next";
 import { LaunchSkillsPreviewCard } from "./LaunchSummaryRail";
 
 export function RuntimeLaunchControls({
@@ -21,6 +22,7 @@ export function RuntimeLaunchControls({
   initialInput: string;
   allowDisabledBlackboardMode?: boolean;
 }) {
+  const { t } = useTranslation();
   const {
     form,
     setForm,
@@ -64,26 +66,28 @@ export function RuntimeLaunchControls({
   const hostBlocked = hostRunner && !hostActivated;
   const unavailableReason = launchUnavailableReason({
     input: initialInput,
-    inputLabel: ownerLabel === "task" ? "Task goal" : "Session goal",
+    inputLabel: ownerLabel === "task" ? t("launch.taskGoal") : t("launch.sessionGoal"),
     form,
     presetMode,
     compatibleProviderCount: compatibleProviders.length,
     hostBlocked,
   });
+  const unavailableReasonMessage = unavailableReason ? t(unavailableReason.key, "values" in unavailableReason ? unavailableReason.values : undefined) : null;
   const runnerSelectValue = form.runner === "host" ? "host" : containerCLI;
   const engineLabel = form.runner === "host" ? "host" : containerCLI;
+  const ownerDisplay = ownerLabel === "task" ? t("topbar.task").toLowerCase() : t("topbar.session").toLowerCase();
   const runnerSummary = form.runner === "host"
-    ? "Host"
-    : `${engineLabel === "podman" ? "Podman" : "Docker"} · ${sandboxNetwork === "host_proxy_only" ? "Host proxy only" : "Default bridge"} · VPN TUN ${sandboxVPNTun ? "on" : "off"}`;
+    ? t("launch.host")
+    : `${engineLabel === "podman" ? "Podman" : "Docker"} · ${sandboxNetwork === "host_proxy_only" ? t("launch.hostProxyOnly") : t("launch.defaultBridge")} · VPN TUN ${sandboxVPNTun ? t("launch.on") : t("launch.off")}`;
   const skillsSummary = skillsPreviewLoading
-    ? "Loading…"
+    ? t("launch.loading")
     : skillsPreviewError
-      ? "Error"
-      : `${enabledSkillsPreview.length} enabled`;
+      ? t("launch.error")
+      : t("launch.enabledCount", { count: enabledSkillsPreview.length });
   const blackboardModeCards: { mode: BlackboardMode; icon: LucideIcon; title: string; description: string; disabled: boolean }[] = [
-    { mode: "working_graph", icon: Sparkles, title: "FGS", description: "The Runtime publishes Goals, Steps, and Facts. The Harness records accepted updates and Receipts.", disabled: false },
+    { mode: "working_graph", icon: Sparkles, title: "FGS", description: t("launch.fgsDescription"), disabled: false },
     ...(allowDisabledBlackboardMode
-      ? [{ mode: "disabled" as const, icon: Ban, title: "Disabled", description: ownerLabel === "task" ? "This Task does not write to the Blackboard." : "This Session does not write to the Blackboard.", disabled: false }]
+      ? [{ mode: "disabled" as const, icon: Ban, title: t("launch.disabled"), description: ownerLabel === "task" ? t("launch.blackboardDisabledTask") : t("launch.blackboardDisabledSession"), disabled: false }]
       : []),
   ];
 
@@ -91,25 +95,25 @@ export function RuntimeLaunchControls({
     <>
       <section className="rounded-lg border border-border bg-card shadow-sm">
         <div className="border-b border-border px-4 py-3">
-          <span className="text-sm font-medium">Runtime and model</span>
+          <span className="text-sm font-medium">{t("launch.runtimeAndModel")}</span>
         </div>
         <div className="grid grid-cols-2 gap-x-4 gap-y-4 p-4">
           <div>
-            <Label htmlFor="launch-runtime">Runtime</Label>
+            <Label htmlFor="launch-runtime">{t("launch.runtime")}</Label>
             <ControlSelect leadingIcon={Terminal} id="launch-runtime" name="runtime" value={form.runtime} disabled={presetMode} onChange={(event) => updateRuntime(event.target.value)}>
               {launchRuntimePlugins.map((plugin) => <option key={plugin.id} value={plugin.id}>{plugin.name}</option>)}
             </ControlSelect>
           </div>
           <div>
-            <Label htmlFor="launch-model-provider">Model provider</Label>
+            <Label htmlFor="launch-model-provider">{t("launch.modelProvider")}</Label>
             <ControlSelect id="launch-model-provider" name="model_provider" value={form.modelProviderId} disabled={presetMode} onChange={(event) => updateModelProvider(event.target.value)}>
               {compatibleProviders.length === 0
-                ? <option value="">No compatible providers</option>
+                ? <option value="">{t("launch.noCompatibleProviders")}</option>
                 : compatibleProviders.map((provider) => <option key={provider.id} value={provider.id}>{provider.name}</option>)}
             </ControlSelect>
           </div>
           <div>
-            <Label htmlFor="launch-model">Model</Label>
+            <Label htmlFor="launch-model">{t("launch.model")}</Label>
             <ControlSelect
               id="launch-model"
               name="model"
@@ -118,7 +122,7 @@ export function RuntimeLaunchControls({
               disabled={!presetMode && modelOptions.length === 0}
             >
               {modelOptions.length === 0 ? (
-                <option value="">{form.modelOverride || "Default model"}</option>
+                <option value="">{form.modelOverride || t("launch.defaultModel")}</option>
               ) : (
                 <>
                   {form.modelOverride && !modelOptions.includes(form.modelOverride) && <option value={form.modelOverride}>{form.modelOverride}</option>}
@@ -128,7 +132,7 @@ export function RuntimeLaunchControls({
             </ControlSelect>
           </div>
           <div>
-            <Label id="launch-reasoning-effort-label">Reasoning effort</Label>
+            <Label id="launch-reasoning-effort-label">{t("launch.reasoningEffort")}</Label>
             <div role="group" aria-labelledby="launch-reasoning-effort-label" className="mt-1.5 flex rounded-lg border border-input p-0.5">
               {REASONING_EFFORT_VALUES.map((effort) => (
                 <button
@@ -162,19 +166,18 @@ export function RuntimeLaunchControls({
               onChange={(event) => { controller.setHostBrowserEnabled(event.target.checked); setPreflight(null); }}
               className="h-4 w-4 accent-primary"
             />
-            <label htmlFor="launch-host-browser" className="text-sm font-medium">Enable Host Browser</label>
+            <label htmlFor="launch-host-browser" className="text-sm font-medium">{t("launch.enableHostBrowser")}</label>
           </div>
           <p id="launch-host-browser-boundary" className="mt-2 text-xs text-muted-foreground">
-            Use the host browser&apos;s real session. Playwright MCP can execute Runtime code in the host service process.
-            This does not select Host Runner. When off, use the Sandbox Browser with a temporary session.
+            {t("launch.hostBrowserHelp")}
           </p>
         </div>
-        <SectionLabel className="mb-2 px-0.5">Advanced configuration</SectionLabel>
+        <SectionLabel className="mb-2 px-0.5">{t("launch.advancedConfiguration")}</SectionLabel>
         <div className="space-y-2">
-          <ConfigAccordion icon={Container} title="Runner and network" summary={runnerSummary}>
+          <ConfigAccordion icon={Container} title={t("launch.runnerAndNetwork")} summary={runnerSummary}>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div>
-                <Label htmlFor="launch-runner">Runner</Label>
+                <Label htmlFor="launch-runner">{t("launch.runner")}</Label>
                 <ControlSelect
                   id="launch-runner"
                   name="runner"
@@ -193,17 +196,17 @@ export function RuntimeLaunchControls({
                 >
                   <option value="docker">Docker</option>
                   <option value="podman">Podman</option>
-                  <option value="host">Host</option>
+                  <option value="host">{t("launch.host")}</option>
                 </ControlSelect>
                 {form.runner === "sandbox" && (
                   <p className="mt-1 text-xs text-muted-foreground">
-                    Container engine <span className="font-mono">{engineLabel}</span> runs the isolated task workdir.
+                    {t("launch.containerEngineHelp", { engine: engineLabel })}
                   </p>
                 )}
               </div>
               {form.runner === "sandbox" && (
                 <div>
-                  <Label htmlFor="launch-sandbox-network">{engineLabel === "podman" ? "Podman network" : "Docker network"}</Label>
+                  <Label htmlFor="launch-sandbox-network">{engineLabel === "podman" ? t("launch.podmanNetwork") : t("launch.dockerNetwork")}</Label>
                   <ControlSelect
                     id="launch-sandbox-network"
                     name="sandbox_network"
@@ -215,8 +218,8 @@ export function RuntimeLaunchControls({
                       setPreflight(null);
                     }}
                   >
-                    <option value="">Default bridge</option>
-                    <option value="host_proxy_only">Host proxy only</option>
+                    <option value="">{t("launch.defaultBridge")}</option>
+                    <option value="host_proxy_only">{t("launch.hostProxyOnly")}</option>
                   </ControlSelect>
                 </div>
               )}
@@ -238,18 +241,15 @@ export function RuntimeLaunchControls({
                 <span>
                   <span className="font-medium">VPN TUN</span>
                   <span className="mt-0.5 block text-xs text-muted-foreground">
-                    Mount <span className="font-mono">/dev/net/tun</span> and grant{" "}
-                    <span className="font-mono">NET_ADMIN</span> in the{" "}
-                    <span className="font-mono">{engineLabel}</span> container so OpenVPN can create{" "}
-                    <span className="font-mono">tun0</span>. Unavailable with host proxy only.
+                    {t("launch.vpnTunDescription", { engine: engineLabel })}
                   </span>
                 </span>
               </label>
             )}
           </ConfigAccordion>
 
-          <ConfigAccordion icon={GitBranch} title="Blackboard mode" summary={blackboardMode === "disabled" ? "Disabled" : "FGS"}>
-            <div role="radiogroup" aria-label="Blackboard conclusions" className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <ConfigAccordion icon={GitBranch} title={t("launch.blackboardMode")} summary={blackboardMode === "disabled" ? t("launch.disabled") : "FGS"}>
+            <div role="radiogroup" aria-label={t("launch.blackboardConclusions")} className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               {blackboardModeCards.map((card) => {
                 const CardIcon = card.icon;
                 const selected = blackboardMode === card.mode;
@@ -275,23 +275,23 @@ export function RuntimeLaunchControls({
             </div>
             <p className="mt-2 text-xs text-muted-foreground">
               {blackboardMode === "disabled"
-                ? "The Runtime does not receive Blackboard state or Blackboard access. All non-Blackboard launch context remains available."
-                : "The Runtime reads accepted FGS state and publishes updates through the Outbox. Check Receipts for acceptance."}
+                ? t("launch.blackboardDisabledHelp")
+                : t("launch.blackboardFgsHelp")}
             </p>
           </ConfigAccordion>
 
           {launchProfiles.length > 0 && (
             <ConfigAccordion
               icon={Bookmark}
-              title="Use a saved Runtime Profile"
-              summary={presetMode ? (controller.profiles.find((profile) => profile.id === presetId)?.name ?? presetId) : "Not selected"}
+              title={t("launch.useSavedProfile")}
+              summary={presetMode ? (controller.profiles.find((profile) => profile.id === presetId)?.name ?? presetId) : t("launch.notSelected")}
               open={presetOpen}
               onOpenChange={setPresetOpen}
             >
               <div className="space-y-2">
-                <Label htmlFor="launch-preset">Runtime Profile</Label>
+                <Label htmlFor="launch-preset">{t("launch.runtimeProfile")}</Label>
                 <ControlSelect id="launch-preset" name="runtime_profile" value={presetId} onChange={(event) => updatePreset(event.target.value)}>
-                  <option value="">Direct configuration</option>
+                  <option value="">{t("launch.directConfiguration")}</option>
                   {launchRuntimePlugins.map((plugin) => {
                     const group = launchProfiles.filter((profile) => profile.provider === plugin.id);
                     if (group.length === 0) return null;
@@ -302,13 +302,13 @@ export function RuntimeLaunchControls({
                     );
                   })}
                 </ControlSelect>
-                <p className="text-xs text-muted-foreground">A Runtime Profile copies its full advanced configuration into this new {ownerLabel}, and the Runtime changes to the Runtime of the Profile. Later Profile edits do not change it.</p>
+                <p className="text-xs text-muted-foreground">{t("launch.profileHelp", { owner: ownerDisplay })}</p>
               </div>
             </ConfigAccordion>
           )}
 
           {canPreviewLaunchSkills(form, presetId) && (
-            <ConfigAccordion icon={BookOpen} title="Skills" summary={skillsSummary}>
+            <ConfigAccordion icon={BookOpen} title={t("launch.skills")} summary={skillsSummary}>
               <LaunchSkillsPreviewCard presetMode={presetMode} profileId={skillsProfileId} loading={skillsPreviewLoading} error={skillsPreviewError} skills={enabledSkillsPreview} ready={skillsPreview !== null} />
             </ConfigAccordion>
           )}
@@ -316,19 +316,19 @@ export function RuntimeLaunchControls({
       </div>
       {hostRunner && (
         <Card className="border-warning bg-warning/10 p-3 space-y-2">
-          <div className="flex items-center gap-2 text-warning"><AlertTriangle className="h-4 w-4" /><span className="text-sm font-medium">HOST runner — runs on your machine</span></div>
+          <div className="flex items-center gap-2 text-warning"><AlertTriangle className="h-4 w-4" /><span className="text-sm font-medium">{t("launch.hostWarning")}</span></div>
           <label className="flex items-start gap-2 text-sm">
             <input type="checkbox" name="host_runner_acknowledged" checked={hostActivated} onChange={(event) => { setHostActivated(event.target.checked); setPreflight(null); }} className="mt-0.5 h-4 w-4 accent-warning" />
-            <span>I explicitly activate the host runner for this {ownerLabel}. Commands execute on this machine outside the sandbox.</span>
+            <span>{t("launch.hostAcknowledge", { owner: ownerDisplay })}</span>
           </label>
         </Card>
       )}
 
       {preflight && <PreflightCard preflight={preflight} />}
       {error && <p className="text-sm text-destructive">{error}</p>}
-      {unavailableReason && (
+      {unavailableReasonMessage && (
         <p className="flex items-start gap-2 rounded-md border border-warning/30 bg-warning/10 p-3 text-sm text-warning">
-          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" /><span>{unavailableReason}</span>
+          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" /><span>{unavailableReasonMessage}</span>
         </p>
       )}
     </>

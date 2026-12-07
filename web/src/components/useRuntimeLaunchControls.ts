@@ -251,6 +251,13 @@ export function useRuntimeLaunchControls({ projectId, defaultBlackboardMode = "d
 
 export type RuntimeLaunchController = ReturnType<typeof useRuntimeLaunchControls>;
 
+export type LaunchUnavailableReason =
+  | { key: "launch.unavailableHost" }
+  | { key: "launch.unavailableRuntime" }
+  | { key: "launch.unavailableCompatibleProvider" }
+  | { key: "launch.unavailableProvider" }
+  | { key: "launch.unavailableInput"; values: { inputLabel: string } };
+
 export function launchUnavailableReason({
   input,
   inputLabel,
@@ -266,11 +273,11 @@ export function launchUnavailableReason({
   compatibleProviderCount: number;
   hostBlocked: boolean;
 }) {
-  if (hostBlocked) return "Activate the Host runner acknowledgement before launching.";
-  if (!form.runtime.trim()) return "Select a runtime before launching.";
-  if (!presetMode && compatibleProviderCount === 0) return "Select a compatible model provider before launching.";
-  if (!presetMode && !form.modelProviderId.trim()) return "Select a model provider before launching.";
-  if (!input.trim()) return `Enter ${inputLabel} before launching.`;
+  if (hostBlocked) return { key: "launch.unavailableHost" };
+  if (!form.runtime.trim()) return { key: "launch.unavailableRuntime" };
+  if (!presetMode && compatibleProviderCount === 0) return { key: "launch.unavailableCompatibleProvider" };
+  if (!presetMode && !form.modelProviderId.trim()) return { key: "launch.unavailableProvider" };
+  if (!input.trim()) return { key: "launch.unavailableInput", values: { inputLabel } };
   return null;
 }
 

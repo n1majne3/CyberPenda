@@ -23,6 +23,15 @@ export const sessionsEn = {
   "sessions.deleteFallbackTitle": "Delete session?",
   "sessions.deleteDescription": "This removes its Session Workdir and Events.",
   "sessions.renameTitle": "Session title",
+  "sessions.saveName": "Save name",
+  "sessions.openSession": "Open {{title}} session",
+  "sessions.activityAt": "Activity {{time}}",
+  "sessions.lifecycle.open": "open",
+  "sessions.lifecycle.archived": "archived",
+  "sessions.archiveSession": "Archive {{title}}",
+  "sessions.renameSession": "Rename {{title}}",
+  "sessions.restoreSession": "Restore {{title}}",
+  "sessions.deleteSession": "Delete {{title}}",
 } as const;
 
 export const sessionsZh: Record<keyof typeof sessionsEn, string> = {
@@ -49,5 +58,14 @@ export const sessionsZh: Record<keyof typeof sessionsEn, string> = {
   "sessions.deleteTitle": "删除已归档会话 {{title}}？",
   "sessions.deleteFallbackTitle": "删除会话？",
   "sessions.deleteDescription": "这会移除其会话工作目录和事件。",
-  "sessions.renameTitle": "会话标题",
+  "sessions.renameTitle": "会话标题",  "sessions.saveName": "保存名称",
+  "sessions.openSession": "打开 {{title}} 会话",
+  "sessions.activityAt": "活动时间 {{time}}",
+  "sessions.lifecycle.open": "打开",
+  "sessions.lifecycle.archived": "已归档",
+  "sessions.archiveSession": "归档 {{title}}",
+  "sessions.renameSession": "重命名 {{title}}",
+  "sessions.restoreSession": "恢复 {{title}}",
+  "sessions.deleteSession": "删除 {{title}}",
+
 };

@@ -8,8 +8,10 @@ import { useRuntimeLaunchControls } from "@/components/useRuntimeLaunchControls"
 import { ProjectPageShell } from "@/components/ProjectPageShell";
 import { Label, Select, Textarea } from "@/components/ui";
 import { apiPost, apiPostForm } from "@/lib/api";
+import { useTranslation } from "react-i18next";
 
 export function TaskLaunchPage() {
+  const { t } = useTranslation();
   const { projectId } = useParams<{ projectId: string }>();
   const navigate = useNavigate();
   const launchControls = useRuntimeLaunchControls({ projectId, defaultBlackboardMode: "working_graph" });
@@ -60,23 +62,23 @@ export function TaskLaunchPage() {
     <ProjectPageShell
       title={
         <h1 className="flex items-center gap-2 text-xl font-semibold tracking-tight">
-          <Rocket className="h-5 w-5 text-signal" /> New task
+          <Rocket className="h-5 w-5 text-signal" /> {t("taskLaunch.title")}
         </h1>
       }
-      description="Start with a goal. Change the configuration only when needed."
+      description={t("taskLaunch.subtitle")}
       bodyClassName="grid w-full grid-cols-1 gap-[35px] lg:grid-cols-[minmax(0,1fr)_258px]"
     >
       <div className="space-y-5">
         <section className="border-b border-border pb-6">
           <div>
-            <Label htmlFor="goal" className="text-sm font-medium">What do you want to explore?</Label>
+            <Label htmlFor="goal" className="text-sm font-medium">{t("taskLaunch.prompt")}</Label>
             <Textarea
               id="goal"
               name="task_goal"
               rows={4}
               value={goal}
               onChange={(event) => setGoal(event.target.value)}
-              placeholder="Describe the goal, for example: enumerate the authenticated surface of staging.example.com…"
+              placeholder={t("taskLaunch.promptPlaceholder")}
               autoComplete="off"
               className="mt-2 w-full resize-none rounded-lg border border-input bg-background px-3.5 py-3 text-sm leading-relaxed outline-none placeholder:text-muted-foreground focus:border-ring"
             />
@@ -87,23 +89,23 @@ export function TaskLaunchPage() {
                 files={attachments}
                 onFilesChange={setAttachments}
                 onError={launchControls.setError}
-                ownerLabel="task"
+                ownerLabel={t("topbar.task").toLowerCase()}
               />
             </div>
           </div>
         </section>
 
           <div>
-            <Label htmlFor="task-type">Task type</Label>
+            <Label htmlFor="task-type">{t("taskLaunch.type")}</Label>
             <Select id="task-type" name="task_type" value={taskType} onChange={(event) => setTaskType(event.target.value)}>
-              <option value="" disabled>Select task type…</option>
-              <option value="pentest">Pentest</option>
-              <option value="ctf_challenge">CTF Challenge</option>
+              <option value="" disabled>{t("taskLaunch.selectType")}</option>
+              <option value="pentest">{t("projects.pentest")}</option>
+              <option value="ctf_challenge">{t("projects.ctfChallenge")}</option>
             </Select>
-            <p className="mt-1 text-xs text-muted-foreground">Task Type must match the Project kind and cannot change after launch.</p>
+            <p className="mt-1 text-xs text-muted-foreground">{t("taskLaunch.typeHelp")}</p>
             {taskType !== "" && !taskTypeMatchesProject && (
               <p role="alert" className="mt-2 rounded-md border border-warning/30 bg-warning/10 p-3 text-sm text-warning">
-                Task Type must match this Project&apos;s kind. <Link className="underline underline-offset-2" to={`/projects/${projectId}`}>Convert the Project first.</Link>
+                {t("taskLaunch.typeMismatch")} <Link className="underline underline-offset-2" to={`/projects/${projectId}`}>{t("taskLaunch.convertProject")}</Link>
               </p>
             )}
           </div>
@@ -117,7 +119,7 @@ export function TaskLaunchPage() {
         controller={launchControls}
         disabled={!taskTypeMatchesProject || !launchControls.launchReady(goal) || launching || hostBlocked}
         busy={launching}
-        label="Launch"
+        label={t("taskLaunch.launch")}
         onClick={launchTask}
       />
     </ProjectPageShell>
