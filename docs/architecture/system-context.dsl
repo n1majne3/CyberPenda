@@ -1,9 +1,9 @@
-workspace "CyberPenda System Context" "Current-state system context of the CyberPenda local-first pentest agent." {
+workspace "CyberPenda System Context" "Current-state system context of the CyberPenda self-hosted pentest agent." {
 
     model {
         operator = person "Operator" "Security tester running authorized engagements from their own machine."
 
-        cyberpenda = softwareSystem "CyberPenda" "Local-first pentest agent: Go control plane (pentestd), React dashboard, and Codex / Claude Code / Pi Runtimes with Project Scope, approvals, and a Goal/Step/Fact Blackboard."
+        cyberpenda = softwareSystem "CyberPenda" "Self-hosted pentest agent: Go control plane (pentestd), React dashboard, and Codex / Claude Code / Pi Runtimes with Project Scope, approvals, and a Goal/Step/Fact Blackboard."
 
         modelProvider = softwareSystem "Model Provider" "External model service or gateway (OpenAI-compatible or Anthropic protocol). Runtimes call it directly with projected credentials; the daemon never proxies model traffic." "External"
         containerEngine = softwareSystem "Container Engine" "Docker, Podman, or OrbStack. Runs Sandbox task containers for the Sandbox Runner." "External"

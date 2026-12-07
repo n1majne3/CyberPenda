@@ -81,7 +81,7 @@ jobs:
             type=raw,value=latest
           labels: |
             org.opencontainers.image.title=CyberPenda
-            org.opencontainers.image.description=Local-first pentest agent daemon with embedded web UI
+            org.opencontainers.image.description=Self-hosted pentest agent daemon with embedded web UI
       - uses: docker/build-push-action@v7
         with:
           context: .

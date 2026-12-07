@@ -1,4 +1,4 @@
-workspace "CyberPenda" "Current-state container and component model of the CyberPenda local-first pentest agent and the TSecBench Hosted Image." {
+workspace "CyberPenda" "Current-state container and component model of the CyberPenda self-hosted pentest agent and the TSecBench Hosted Image." {
     !identifiers hierarchical
 
     model {
@@ -9,7 +9,7 @@ workspace "CyberPenda" "Current-state container and component model of the Cyber
         challengePlatform = softwareSystem "Challenge Platform (TSecBench)" "Issues Benchmark Challenges, accepts submissions, keeps score." "External"
         targetSystems = softwareSystem "Authorized Target Systems" "Assets inside the Project Scope that Runtimes are authorized to test." "External"
 
-        cyberpenda = softwareSystem "CyberPenda" "Local-first pentest agent control plane." {
+        cyberpenda = softwareSystem "CyberPenda" "Self-hosted pentest agent control plane." {
             spa = container "React Dashboard" "Project dashboard, Run Controls, Blackboard, Findings, Report, Skills, Model Providers. Served embedded from pentestd in release builds; Vite dev server in development." "React 19 + Vite + Tailwind"
             pentestd = container "pentestd Daemon" "Local HTTP control plane: REST API, auth, Runtime Harness, FGS receiver, domain services, embedded UI." "Go 1.25" {
                 httpApi = component "HTTP API" "v1 routes, Blackboard v2 routes, FGS read routes; bearer token or loopback operator session. /mcp is retired and returns 404." "internal/daemon"

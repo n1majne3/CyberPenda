@@ -372,7 +372,7 @@ func writeSessionError(response http.ResponseWriter, err error) {
 	case errors.Is(err, session.ErrAlreadyArchived), errors.Is(err, session.ErrNotArchived), errors.Is(err, session.ErrOpenSession), errors.Is(err, session.ErrSessionNotOpen), errors.Is(err, session.ErrActiveContinuation), errors.Is(err, session.ErrContinuationStatusConflict):
 		writeError(response, http.StatusConflict, err.Error())
 	default:
-		// Local-first: surface launch/runtime failures (podman create, preflight,
+		// Self-hosted: surface launch/runtime failures (podman create, preflight,
 		// image pull) so the operator can fix Desktop mounts and CLI setup.
 		msg := strings.TrimSpace(err.Error())
 		if msg == "" {
