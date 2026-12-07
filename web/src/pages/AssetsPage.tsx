@@ -2,30 +2,14 @@ import { useEffect, useMemo, useState } from "react";
 import { useParams } from "react-router-dom";
 import { Boxes, CheckCircle2, CircleDashed, Globe2, Import, Search, ShieldAlert, X } from "lucide-react";
 import { apiGet, apiPost, type AssetBatchResult, type AssetCoverage, type Project, type ProjectAsset } from "@/lib/api";
+import { filterAssetIDsWithAncestors } from "@/lib/assetGraph";
+import { assetScopeLabels as scopeLabels, assetScopeVariant as scopeVariant, assetTypeLabels as typeLabels } from "@/lib/assetPresentation";
+import { AssetCoverageGraph } from "@/components/AssetCoverageGraph";
 import { ProjectPageShell } from "@/components/ProjectPageShell";
 import { Badge, Button, Card, CardDescription, CardTitle, Select } from "@/components/ui";
 import { RichEmptyState, SectionLabel, SettingsAlert } from "@/components/shared";
 import { formatDateTime, formatRelativeTime } from "@/lib/format";
 import { cn } from "@/lib/utils";
-
-const typeLabels: Record<string, string> = {
-  root_domain: "Root domain",
-  subdomain: "Subdomain",
-  ip: "IP",
-  service: "Service",
-  endpoint: "Endpoint",
-};
-const scopeLabels: Record<string, string> = {
-  in_scope: "In scope",
-  out_of_scope: "Out of scope",
-  excluded: "Excluded",
-};
-
-function scopeVariant(status: string): "success" | "warning" | "destructive" {
-  if (status === "in_scope") return "success";
-  if (status === "excluded") return "destructive";
-  return "warning";
-}
 
 function assetParentName(asset: ProjectAsset, byID: Map<string, ProjectAsset>): string {
   if (!asset.parent_id) return "—";
@@ -105,6 +89,12 @@ export function AssetsPage() {
         .filter(Boolean).join(" ").toLowerCase().includes(text);
     });
   }, [assets, query, scopeFilter, typeFilter]);
+
+  const graphAssets = useMemo(() => {
+    const matchingIDs = new Set(filtered.map((asset) => asset.id));
+    const visibleIDs = filterAssetIDsWithAncestors(assets, (asset) => matchingIDs.has(asset.id));
+    return assets.filter((asset) => visibleIDs.has(asset.id));
+  }, [assets, filtered]);
 
   const percent = coverage?.coverage_percent ?? 0;
   const importAssets = async () => {
@@ -187,6 +177,10 @@ export function AssetsPage() {
         <div className="mb-6 h-2 overflow-hidden rounded-full bg-muted" role="progressbar" aria-label="In-scope asset coverage" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(percent)}>
           <div className="h-full rounded-full bg-signal transition-all" style={{ width: `${percent}%` }} />
         </div>
+      )}
+
+      {!loading && assets.length > 0 && (
+        <AssetCoverageGraph assets={graphAssets} selectedID={selectedID} onSelect={setSelectedID} />
       )}
 
       <Card className="overflow-hidden" size="compact">

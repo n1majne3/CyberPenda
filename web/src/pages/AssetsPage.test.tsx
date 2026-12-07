@@ -52,9 +52,9 @@ describe("AssetsPage", () => {
     expect(await screen.findByRole("heading", { name: "Acme External" })).toBeInTheDocument();
     expect(screen.getByText("In-scope coverage")).toBeInTheDocument();
     expect(screen.getByText("50%")).toBeInTheDocument();
-    expect(screen.getByText("https://example.com/login")).toBeInTheDocument();
+    expect(screen.getAllByText("https://example.com/login").length).toBeGreaterThan(0);
     expect(screen.getByText("1/2 assets have Fact anchors")).toBeInTheDocument();
-    await userEvent.click(screen.getByText("https://example.com/login"));
+    await userEvent.click(screen.getByRole("button", { name: "https://example.com/login" }));
     const detail = await screen.findByText("Durable FGS anchors");
     expect(detail).toBeInTheDocument();
     expect(screen.getByText("fact:login")).toBeInTheDocument();
@@ -71,13 +71,44 @@ describe("AssetsPage", () => {
     expect(screen.getByText("fact:login")).toBeInTheDocument();
   });
 
+  it("shows a hierarchical coverage graph and selects graph nodes", async () => {
+    mockAssetsPage();
+    renderPage();
+
+    const graph = await screen.findByRole("tree", { name: "Asset coverage graph" });
+    expect(within(graph).getByRole("treeitem", { name: /^example\.com/ })).toHaveAttribute("aria-expanded", "true");
+    expect(within(graph).getByText("Uncovered")).toBeInTheDocument();
+
+    await userEvent.click(within(graph).getByRole("treeitem", { name: /https:\/\/example\.com\/login/ }));
+
+    expect(await screen.findByText("Durable FGS anchors")).toBeInTheDocument();
+    expect(screen.getByText("fact:login")).toBeInTheDocument();
+  });
+
+  it("collapses and expands graph branches", async () => {
+    const user = userEvent.setup();
+    mockAssetsPage();
+    renderPage();
+
+    const graph = await screen.findByRole("tree", { name: "Asset coverage graph" });
+    expect(within(graph).getByRole("treeitem", { name: /https:\/\/example\.com\/login/ })).toBeInTheDocument();
+
+    await user.click(within(graph).getByRole("button", { name: "Collapse example.com" }));
+    expect(within(graph).queryByRole("treeitem", { name: /https:\/\/example\.com\/login/ })).not.toBeInTheDocument();
+    expect(within(graph).getByRole("treeitem", { name: /^example\.com/ })).toHaveAttribute("aria-expanded", "false");
+
+    await user.click(within(graph).getByRole("button", { name: "Expand example.com" }));
+    expect(within(graph).getByRole("treeitem", { name: /https:\/\/example\.com\/login/ })).toBeInTheDocument();
+  });
+
   it("filters inventory by search text", async () => {
     mockAssetsPage();
     renderPage();
-    await screen.findByText("https://example.com/login");
+    await screen.findAllByText("https://example.com/login");
     await userEvent.type(screen.getByPlaceholderText("Host, service, or path"), "login");
-    expect(screen.getByText("https://example.com/login")).toBeInTheDocument();
-    expect(screen.getAllByText("example.com", { exact: true })).toHaveLength(1);
+    const table = screen.getByRole("table");
+    expect(within(table).getByText("https://example.com/login")).toBeInTheDocument();
+    expect(within(table).getAllByRole("row")).toHaveLength(2);
   });
 
   it("imports all assets from a selected source Project", async () => {
