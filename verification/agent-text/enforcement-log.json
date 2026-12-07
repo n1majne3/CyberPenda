@@ -2,7 +2,7 @@
   "enforcement_checks": [
     {
       "check": "scripts.TestAgentTextRatchet",
-      "replaces": " prose size and documentation-growth discipline",
+      "replaces": "prose size and documentation-growth discipline",
       "baseline": "scripts/agent-text-baseline.tsv"
     },
     {
@@ -37,6 +37,10 @@
     {
       "check": "internal/blackboardv2 replacement proof tests",
       "replaces": "historical Blackboard v1 specification warnings and proof-matrix prose"
+    },
+    {
+      "check": "cmd/pentest-tsecbench-client validate",
+      "replaces": "manual FGS steps, facts, ledger, and seals validation prose"
     }
   ],
   "deleted_files": [
@@ -55,10 +59,11 @@
     "docs/specs/blackboard-v2-tdd-plan.md"
   ],
   "agent_text_budget": {
-    "files": 112,
-    "bytes": 875195
+    "files": 121,
+    "bytes": 951734
   },
   "notes": [
-    "AGENTS.md reduced from 1726 bytes to 844 bytes before empirical ablation; final retention remains subject to the pre-registered prune rule."
+    "AGENTS.md reduced from 1726 bytes to 844 bytes before empirical ablation; final retention remains subject to the pre-registered prune rule.",
+    "The budget now covers every tracked Markdown file except internal/runtime/testdata fixtures; the larger file count is broader measurement coverage, not new prose."
   ]
 }

@@ -15,15 +15,7 @@ def tracked():
 
 
 def include(path):
-    if path in {"AGENTS.md", "GLOSSARY.md", "CLAUDE.md"}:
-        return True
-    if path.startswith(("docs/", ".agents/skills/", ".claude/skills/", "skills/bundles/")) and path.endswith(".md"):
-        return True
-    if path.startswith("internal/") and path.endswith(".md"):
-        return True
-    if path.startswith("verification/features/") and path.endswith(".md"):
-        return True
-    return False
+    return path.endswith(".md") and not path.startswith("internal/runtime/testdata/")
 
 
 def classify_line(line):
