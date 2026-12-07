@@ -85,6 +85,37 @@ describe("AssetsPage", () => {
     expect(screen.getByText("fact:login")).toBeInTheDocument();
   });
 
+  it("moves graph focus with tree arrow keys", async () => {
+    const user = userEvent.setup();
+    mockAssetsPage();
+    renderPage();
+
+    const graph = await screen.findByRole("tree", { name: "Asset coverage graph" });
+    const rootItem = within(graph).getByRole("treeitem", { name: /^example\.com/ });
+    const endpointItem = within(graph).getByRole("treeitem", { name: /https:\/\/example\.com\/login/ });
+
+    rootItem.focus();
+    await user.keyboard("{ArrowDown}");
+    expect(endpointItem).toHaveFocus();
+    await user.keyboard("{ArrowUp}");
+    expect(rootItem).toHaveFocus();
+    await user.keyboard("{ArrowRight}");
+    expect(endpointItem).toHaveFocus();
+    await user.keyboard("{ArrowLeft}");
+    expect(rootItem).toHaveFocus();
+  });
+
+  it("links expanded graph branches to their parent tree item", async () => {
+    mockAssetsPage();
+    renderPage();
+
+    const graph = await screen.findByRole("tree", { name: "Asset coverage graph" });
+    const rootItem = within(graph).getByRole("treeitem", { name: /^example\.com/ });
+    const ownedGroupID = rootItem.getAttribute("aria-owns");
+    expect(ownedGroupID).toBeTruthy();
+    expect(graph.querySelector(`#${CSS.escape(ownedGroupID ?? "")}`)).toHaveAttribute("role", "group");
+  });
+
   it("collapses and expands graph branches", async () => {
     const user = userEvent.setup();
     mockAssetsPage();

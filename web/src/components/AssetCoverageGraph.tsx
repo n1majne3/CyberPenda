@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { CheckCircle2, ChevronRight, CircleDashed } from "lucide-react";
 import { Badge, Button, Card, CardDescription, CardTitle } from "@/components/ui";
 import { buildAssetForest, type AssetForestNode } from "@/lib/assetGraph";
@@ -26,6 +26,8 @@ export function AssetCoverageGraph({ assets, selectedID, onSelect }: AssetCovera
   const forest = useMemo(() => buildAssetForest(assets), [assets]);
   const [collapsedIDs, setCollapsedIDs] = useState<ReadonlySet<string>>(new Set());
   const [childLimits, setChildLimits] = useState<Record<string, number>>({});
+  const [focusedID, setFocusedID] = useState<string | null>(null);
+  const nodeRefs = useRef(new Map<string, HTMLDivElement>());
 
   const toggleCollapsed = (assetID: string) => {
     setCollapsedIDs((current) => {
@@ -40,7 +42,40 @@ export function AssetCoverageGraph({ assets, selectedID, onSelect }: AssetCovera
     setChildLimits((current) => ({ ...current, [assetID]: (current[assetID] ?? childPageSize) + childPageSize }));
   };
 
-  const renderNode = (node: AssetForestNode, depth: number) => {
+  const visibleNodes = useMemo(() => {
+    const rows: { assetID: string; parentID?: string }[] = [];
+    const visit = (node: AssetForestNode, parentID?: string) => {
+      rows.push({ assetID: node.asset.id, parentID });
+      if (node.children.length === 0 || collapsedIDs.has(node.asset.id)) return;
+      const childLimit = childLimits[node.asset.id] ?? childPageSize;
+      node.children.slice(0, childLimit).forEach((child) => visit(child, node.asset.id));
+    };
+    forest.forEach((node) => visit(node));
+    return rows;
+  }, [forest, collapsedIDs, childLimits]);
+
+  const focusableID = visibleNodes.some((row) => row.assetID === focusedID)
+    ? focusedID
+    : visibleNodes[0]?.assetID;
+
+  const focusNode = (assetID: string) => {
+    setFocusedID(assetID);
+    nodeRefs.current.get(assetID)?.focus();
+  };
+
+  const focusOffsetNode = (assetID: string, offset: number) => {
+    const index = visibleNodes.findIndex((row) => row.assetID === assetID);
+    const target = visibleNodes[index + offset];
+    if (target) focusNode(target.assetID);
+  };
+
+  const focusFirstChild = (assetID: string) => {
+    const index = visibleNodes.findIndex((row) => row.assetID === assetID);
+    const target = visibleNodes[index + 1];
+    if (target?.parentID === assetID) focusNode(target.assetID);
+  };
+
+  const renderNode = (node: AssetForestNode, depth: number, parentID?: string) => {
     const { asset } = node;
     const hasChildren = node.children.length > 0;
     const collapsed = collapsedIDs.has(asset.id);
@@ -51,6 +86,8 @@ export function AssetCoverageGraph({ assets, selectedID, onSelect }: AssetCovera
     const anchorSummary = asset.anchors.length === 0
       ? "No anchors"
       : `${asset.fact_count} Facts · ${asset.step_count} Steps · ${asset.goal_count} Goals`;
+    const treeItemID = `asset-node-${encodeURIComponent(asset.id)}`;
+    const childGroupID = `${treeItemID}-children`;
 
     return (
       <li key={asset.id}>
@@ -67,27 +104,45 @@ export function AssetCoverageGraph({ assets, selectedID, onSelect }: AssetCovera
           ) : <span className="mt-2 inline-block size-5 shrink-0" aria-hidden="true" />}
           <div
             role="treeitem"
+            aria-label={asset.normalized_value}
             aria-selected={selectedID === asset.id}
             aria-expanded={hasChildren ? expanded : undefined}
             aria-level={depth + 1}
-            tabIndex={0}
+            aria-owns={expanded ? childGroupID : undefined}
+            id={treeItemID}
+            ref={(element) => {
+              if (element) nodeRefs.current.set(asset.id, element);
+              else nodeRefs.current.delete(asset.id);
+            }}
+            tabIndex={asset.id === focusableID ? 0 : -1}
             className={cn(
               "min-w-0 flex-1 cursor-pointer rounded-lg border px-3 py-2 transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
               selectedID === asset.id ? "border-signal/50 bg-signal/10" : "border-border/70 bg-background",
             )}
             onClick={() => onSelect(asset.id)}
+            onFocus={() => setFocusedID(asset.id)}
             onKeyDown={(event) => {
               if (event.key === "Enter" || event.key === " ") {
                 event.preventDefault();
                 onSelect(asset.id);
               }
-              if (hasChildren && event.key === "ArrowRight" && collapsed) {
+              if (event.key === "ArrowDown") {
                 event.preventDefault();
-                toggleCollapsed(asset.id);
+                focusOffsetNode(asset.id, 1);
               }
-              if (hasChildren && event.key === "ArrowLeft" && !collapsed) {
+              if (event.key === "ArrowUp") {
                 event.preventDefault();
-                toggleCollapsed(asset.id);
+                focusOffsetNode(asset.id, -1);
+              }
+              if (hasChildren && event.key === "ArrowRight") {
+                event.preventDefault();
+                if (collapsed) toggleCollapsed(asset.id);
+                else focusFirstChild(asset.id);
+              }
+              if (event.key === "ArrowLeft") {
+                event.preventDefault();
+                if (hasChildren && !collapsed) toggleCollapsed(asset.id);
+                else if (parentID) focusNode(parentID);
               }
             }}
           >
@@ -107,8 +162,8 @@ export function AssetCoverageGraph({ assets, selectedID, onSelect }: AssetCovera
           </div>
         </div>
         {expanded && (
-          <ul role="group" className="ml-5 mt-1 space-y-1 border-l border-border/70 pl-4">
-            {visibleChildren.map((child) => renderNode(child, depth + 1))}
+          <ul id={childGroupID} role="group" className="ml-5 mt-1 space-y-1 border-l border-border/70 pl-4">
+            {visibleChildren.map((child) => renderNode(child, depth + 1, asset.id))}
             {hiddenChildCount > 0 && (
               <li>
                 <Button type="button" variant="ghost" size="sm" className="h-7 px-2 text-xs" onClick={() => showMoreChildren(asset.id)}>
