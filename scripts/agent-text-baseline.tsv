@@ -106,8 +106,16 @@ docs/superpowers/specs/2026-06-19-runtime-transcript-design.md	10011
 docs/tsecbench/README.md	11646
 docs/tsecbench/TROUBLESHOOTING.md	6632
 docs/tsecbench/adapters/README.md	1622
-internal/hostedcontroller/assets/ctf-orchestrator/SKILL.md	16374
+internal/hostedcontroller/assets/ctf-orchestrator/SKILL.md	16331
+internal/hostedcontroller/assets/ctf-orchestrator/references/execute-prompt.md	4800
+internal/hostedcontroller/assets/ctf-orchestrator/references/graph-protocol.md	4860
 internal/modeskill/bundles/cyberpenda-blackboard-interactive/SKILL.md	547
 internal/modeskill/bundles/cyberpenda-blackboard-working-graph/SKILL.md	1226
 internal/runner/assets/execute_agent.md	3063
 internal/skill/builtins/assets/ctf-orchestrator/SKILL.md	8265
+internal/skill/builtins/assets/ctf-orchestrator/references/execute-prompt.md	3628
+internal/skill/builtins/assets/ctf-orchestrator/references/graph-protocol.md	2940
+mockups/quiet/README.md	6619
+plan/2026-06-20-skills-management-implementation.md	13703
+verification/accepted-steering/README.md	7556
+web/README.md	1245

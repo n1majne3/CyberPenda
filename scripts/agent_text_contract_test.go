@@ -198,22 +198,7 @@ func agentTextBytes(t *testing.T, root string) map[string]int {
 }
 
 func agentFacingText(path string) bool {
-	if path == "AGENTS.md" || path == "GLOSSARY.md" || strings.HasPrefix(path, "README") && strings.HasSuffix(path, ".md") {
-		return true
-	}
-	if strings.HasPrefix(path, "docs/") && strings.HasSuffix(path, ".md") {
-		return true
-	}
-	if strings.HasPrefix(path, ".agents/skills/") && strings.HasSuffix(path, ".md") {
-		return true
-	}
-	if strings.HasPrefix(path, ".claude/skills/") && strings.HasSuffix(path, ".md") {
-		return true
-	}
-	if strings.HasPrefix(path, "internal/") && strings.HasSuffix(path, ".md") {
-		return filepath.Base(path) == "SKILL.md" || strings.HasPrefix(path, "internal/runner/assets/")
-	}
-	return false
+	return strings.HasSuffix(path, ".md") && !strings.HasPrefix(path, "internal/runtime/testdata/")
 }
 
 func trackedFiles(t *testing.T, root string) []string {

@@ -254,7 +254,7 @@ func TestTSecBenchSkillPinsMachineReadableDecideState(t *testing.T) {
 		"禁止凭记忆",
 		"graph/seals.tsv",
 		"steps_dispatched >= 3",
-		"parse validation",
+		"pentest-tsecbench-client validate",
 		"yaml.safe_dump",
 		"满分上限",
 	} {

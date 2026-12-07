@@ -84,7 +84,7 @@ Execute 禁止调用 `list`/`state`/`start`/`hint`/`close`/`abandon`。禁止把
 - 每次做补位、封存、hint、收官或终态汇报前，先重新执行 `pentest-tsecbench-client state > "$WS/graph/decide-state.json"`。命令失败时只报告该命令失败并用 `list` 对账，不得估算缺失字段。
 - `steps_dispatched` 是本 run 内该 challenge 已派发的内部 step 数；`launch_attempts` 是 Challenge Pass 启动次数；二者不可混用。
 - `score_observed` 由 Hosted Challenge Client 机器生成：按每题 submit 回执中的 `cumulative_score` 最大值聚合；平台 `list` 的 `total_score` 是满分上限，不能当作已观察得分；它不是单个最大 `cumulative_score`。终态汇报必须标注为该字段；若缺失就写 `unknown`，不得自行估算。
-- 更新 `steps.yaml` 后必须立即做 parse validation（例如 `python3 -c 'import yaml; yaml.safe_load(open("graph/steps.yaml"))'`）；新增/改写 step 必须用 `yaml.safe_dump` 或等价结构化 emitter，禁止拼接未加引号的 YAML 文本。parse validation 失败时先修复文件并重新生成 `decide-state.json`，不得继续派发。
+- 更新 `steps.yaml`、facts、`ledger.tsv` 或 `seals.tsv` 后立即运行 `pentest-tsecbench-client validate`；失败时先修复文件并重新生成 `decide-state.json`，不得继续派发。新增/改写 step 必须用 `yaml.safe_dump` 或等价结构化 emitter，禁止拼接未加引号的 YAML 文本。
 - Decide 决定封存一个未完成 challenge 时，必须追加 `graph/seals.tsv`（`code<TAB>epoch<TAB>reason`），写明客观原因。`steps_dispatched >= 3` 才能称为达到 step cap；不足 3 的题不得写成 “at cap”，只能写成显式 low-step seal 并保持原因可审计。
 - `ledger.tsv` 只保留仍未收割的 active agent；收割后必须移除对应行。`active_agents` 以该文件为准。
 

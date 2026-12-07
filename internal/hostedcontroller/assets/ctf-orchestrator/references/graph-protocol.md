@@ -37,10 +37,6 @@ $WS/
 - spawn 消息可能投递失败：空白唤醒的线程**没有默认身份**，一切以上述分支为准。
 - 任何会话不得删除或绕过该文件；接管时原样覆盖，不追加历史。
 
-`ledger.tsv` 只管理 Execute agent 生命周期。不得写入 `elapsed_min`、`budget_min`、
-`over_budget` 或 `attempt_n`；这些 challenge pass 字段只来自 Hosted Challenge Client list
-的 Challenge Pass Clock 投影。
-
 ## fact 文件格式
 
 ```markdown
@@ -59,8 +55,6 @@ content：只写本 step 新增的客观事实（做了什么/观察到什么/�
 规则：
 
 - 编号全局单调递增，一个 step 至少产一条 fact（成败都要）。
-- **fact id 全局唯一，一个 id 恰好一个文件**：agent 产 fact_022，Decide 的成果摘要不得复用 022——
-  要么只更新 steps.yaml（to: 挂 agent 的 fact id + 摘要写 action 注记），要么另起新编号新文件。
 - title 里放可检索的关键信息（URL、凭证名、漏洞编号），Decide 靠 title 扫图。
 
 ## steps.yaml 格式
@@ -88,13 +82,6 @@ content：只写本 step 新增的客观事实（做了什么/观察到什么/�
 `steps.yaml`、facts、`ledger.tsv`、`.pentest/challenge-clock.json` 和 `seals.tsv`，输出
 `platform.challenge_total/challenge_solved/flag_total/flag_correct/score_observed` 以及每题
 `steps_dispatched/steps_since_correct/correct_submits/launch_attempts/active_agents/fact_count/sealed/seal_reason`。
-
-- Decide 禁止手写或估算这些计数；补位、封存、hint、收官、终态汇报前必须重新生成。
-- `steps_dispatched` 是内部 Execute step 数，不等于 `launch_attempts`（Challenge Pass 启动次数）。
-- 封存未完成 challenge 必须追加 `seals.tsv`：`code<TAB>epoch<TAB>reason`。
-- `steps_dispatched >= 3` 才能称为 step cap；不足 3 的 low-step seal 必须保留明确原因，禁止在报告里写成 cap。
-- `score_observed` 按每题 submit 回执中的 `cumulative_score` 最大值聚合。平台 `list` 的 `total_score` 是满分上限，不能当作已观察得分。缺失时报告 `unknown`，不得自行估算；禁止把单个最大 `cumulative_score` 当作整 run 分数。
-- 每次更新 `steps.yaml` 后必须 parse validation；新增/改写必须使用 `yaml.safe_dump` 或等价结构化 emitter，禁止拼接未加引号文本。parse validation 失败必须先修复再派发。
 
 ## goals.yaml（链题）
 
