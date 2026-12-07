@@ -7,6 +7,7 @@ import { OperatorCredentialGate } from "@/components/OperatorCredentialGate";
 import { WorkspaceSidebar } from "@/components/WorkspaceSidebar";
 import { WorkspaceTopbar } from "@/components/WorkspaceTopbar";
 import { cn } from "@/lib/utils";
+import { useTranslation } from "react-i18next";
 
 const ProjectListPage = lazy(() =>
   import("@/pages/ProjectListPage").then(({ ProjectListPage }) => ({ default: ProjectListPage })),
@@ -75,6 +76,7 @@ const SolutionPage = lazy(() =>
 
 export function ShellErrorBoundary() {
   const err = useRouteError() as Error;
+  const { t } = useTranslation();
   return (
     <div className="flex min-h-svh items-start justify-center bg-background p-8 text-foreground">
       <div
@@ -83,7 +85,7 @@ export function ShellErrorBoundary() {
       >
         <div className="mb-2 flex items-center gap-2 text-destructive">
           <ShieldAlert className="h-5 w-5" aria-hidden="true" />
-          <h2 className="text-lg font-semibold">Something went wrong</h2>
+          <h2 className="text-lg font-semibold">{t("app.errorTitle")}</h2>
         </div>
         <pre className="whitespace-pre-wrap text-sm text-muted-foreground">{err?.message ?? String(err)}</pre>
       </div>
@@ -110,6 +112,7 @@ function useIsDesktopMd() {
 }
 
 export function ShellLayout() {
+  const { t } = useTranslation();
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const isDesktop = useIsDesktopMd();
   const menuButtonRef = useRef<HTMLButtonElement>(null);
@@ -161,7 +164,7 @@ export function ShellLayout() {
         href="#main-content"
         className="sr-only focus:fixed focus:left-3 focus:top-3 focus:z-50 focus:h-auto focus:w-auto focus:overflow-visible focus:rounded-md focus:border focus:border-border focus:bg-background focus:px-3 focus:py-2 focus:text-sm focus:font-medium focus:text-foreground focus:shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
       >
-        Skip to main content
+        {t("app.skipToMain")}
       </a>
       <div className="flex h-svh w-screen overflow-hidden bg-background text-foreground">
         {mobileNavOpen && !isDesktop && (
@@ -198,7 +201,7 @@ export function ShellLayout() {
           tabIndex={-1}
           className="flex min-h-0 min-w-0 flex-1 flex-col overflow-x-hidden overflow-y-auto bg-background"
         >
-          <Suspense fallback={<div role="status" className="p-6 text-sm text-muted-foreground">Loading…</div>}>
+          <Suspense fallback={<div role="status" className="p-6 text-sm text-muted-foreground">{t("app.loading")}</div>}>
             <Outlet />
           </Suspense>
         </main>

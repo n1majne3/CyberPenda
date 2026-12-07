@@ -8,13 +8,14 @@ function useLatest<T>(value: T) {
   return ref;
 }
 import { Button, Card, CardDescription, CardTitle, Input } from "@/components/ui";
+import { useTranslation } from "react-i18next";
 
 export function ConfirmDialog({
   open,
   title,
   description,
-  confirmLabel = "Confirm",
-  cancelLabel = "Cancel",
+  confirmLabel,
+  cancelLabel,
   destructive = false,
   onConfirm,
   onCancel,
@@ -28,11 +29,14 @@ export function ConfirmDialog({
   onConfirm: () => void;
   onCancel: () => void;
 }) {
+  const { t } = useTranslation();
   const titleId = useId();
   const descriptionId = useId();
   const cancelRef = useRef<HTMLButtonElement>(null);
   const restoreFocusRef = useRef<Element | null>(null);
   const onCancelRef = useLatest(onCancel);
+  const resolvedConfirmLabel = confirmLabel ?? t("common.confirm");
+  const resolvedCancelLabel = cancelLabel ?? t("common.cancel");
 
   useEffect(() => {
     if (!open) return;
@@ -81,13 +85,13 @@ export function ConfirmDialog({
         </div>
         <div className="mt-3 flex shrink-0 justify-end gap-2">
           <Button ref={cancelRef} variant="ghost" onClick={onCancel}>
-            {cancelLabel}
+            {resolvedCancelLabel}
           </Button>
           <Button
             variant={destructive ? "destructive" : "default"}
             onClick={onConfirm}
           >
-            {confirmLabel}
+            {resolvedConfirmLabel}
           </Button>
         </div>
       </Card>
@@ -100,8 +104,8 @@ export function PromptDialog({
   title,
   label,
   initialValue = "",
-  confirmLabel = "Save",
-  cancelLabel = "Cancel",
+  confirmLabel,
+  cancelLabel,
   onConfirm,
   onCancel,
 }: {
@@ -114,10 +118,13 @@ export function PromptDialog({
   onConfirm: (value: string) => void;
   onCancel: () => void;
 }) {
+  const { t } = useTranslation();
   const titleId = useId();
   const inputRef = useRef<HTMLInputElement>(null);
   const restoreFocusRef = useRef<Element | null>(null);
   const onCancelRef = useLatest(onCancel);
+  const resolvedConfirmLabel = confirmLabel ?? t("common.save");
+  const resolvedCancelLabel = cancelLabel ?? t("common.cancel");
 
   useEffect(() => {
     if (!open) return;
@@ -181,9 +188,9 @@ export function PromptDialog({
         </div>
         <div className="mt-3 flex shrink-0 justify-end gap-2">
           <Button variant="ghost" onClick={onCancel}>
-            {cancelLabel}
+            {resolvedCancelLabel}
           </Button>
-          <Button onClick={submit}>{confirmLabel}</Button>
+          <Button onClick={submit}>{resolvedConfirmLabel}</Button>
         </div>
       </Card>
     </div>

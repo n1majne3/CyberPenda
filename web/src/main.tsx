@@ -7,6 +7,7 @@ import '@fontsource/geist-mono/400.css'
 import '@fontsource/geist-mono/500.css'
 import '@fontsource/geist-mono/600.css'
 import './index.css'
+import '@/lib/i18n'
 import App from './App.tsx'
 import { ThemeProvider } from '@/components/ThemeProvider'
 

@@ -1,6 +1,7 @@
 import { Check, Loader2 } from "lucide-react";
 import { Button, type ButtonProps } from "@/components/ui";
 import { cn } from "@/lib/utils";
+import { useTranslation } from "react-i18next";
 
 export type SaveActionButtonProps = {
   label?: string;
@@ -13,7 +14,7 @@ export type SaveActionButtonProps = {
 };
 
 export function SaveActionButton({
-  label = "Save",
+  label,
   pending = false,
   saved = false,
   disabled = false,
@@ -21,6 +22,7 @@ export function SaveActionButton({
   size = "sm",
   className,
 }: SaveActionButtonProps) {
+  const { t } = useTranslation();
   const showSaved = saved && !pending;
 
   return (
@@ -32,7 +34,7 @@ export function SaveActionButton({
           showSaved ? "translate-x-0 opacity-100" : "-translate-x-1 opacity-0 w-0 overflow-hidden",
         )}
       >
-        Saved
+        {t("common.saved")}
       </span>
       <Button
         size={size}
@@ -51,7 +53,7 @@ export function SaveActionButton({
             <Check aria-hidden className="h-3.5 w-3.5 save-check-pop" />
           )}
           <span key={pending ? "pending" : showSaved ? "saved" : "idle"} className="save-label-in">
-            {pending ? "Saving…" : showSaved ? "Saved" : label}
+            {pending ? t("common.saving") : showSaved ? t("common.saved") : (label ?? t("common.save"))}
           </span>
         </span>
       </Button>
