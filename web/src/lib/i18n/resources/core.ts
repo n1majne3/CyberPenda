@@ -65,7 +65,8 @@ export const coreZh: Record<keyof typeof coreEn, string> = {
   "attachments.dropHelp": "将文件拖放到此处，或点击浏览",
   "attachments.limitHelp": "最多 {{count}} 个文件，每个 {{size}} MB。会投射到{{owner}}工作目录。",
   "attachments.tooLarge": "{{name}} 超过 {{size}} MB 限制",
-  "attachments.tooMany": "每个{{owner}}最多 {{count}} 个附件",  "attachments.dragHerePrefix": "将文件拖到此处，或",
+  "attachments.tooMany": "每个{{owner}}最多 {{count}} 个附件",
+  "attachments.dragHerePrefix": "将文件拖到此处，或",
   "attachments.compactLimits": "最多 {{count}} 个文件，每个 {{size}} MB",
 
 };

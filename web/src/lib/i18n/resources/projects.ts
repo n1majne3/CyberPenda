@@ -38,7 +38,7 @@ export const projectsEn = {
 
 export const projectsZh: Record<keyof typeof projectsEn, string> = {
   "projects.title": "项目",
-  "projects.subtitle": "边界明确的参与。清晰的范围。可追踪的结果。",
+  "projects.subtitle": "边界明确的安全测试项目。范围清晰。结果可追踪。",
   "projects.new": "新建项目",
   "projects.name": "项目名称",
   "projects.namePlaceholder": "Acme 外部测试…",

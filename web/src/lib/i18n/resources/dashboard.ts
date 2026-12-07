@@ -101,7 +101,8 @@ export const dashboardZh: Record<keyof typeof dashboardEn, string> = {
   "dashboard.checklistAsset": "在依赖任务结果之前，添加至少一个范围内资产（域名、IP、CIDR 或 URL）。",
   "dashboard.checklistAssetAction": "添加资产",
   "dashboard.checklistNotes": "可选：添加说明授权边界的范围备注。",
-  "dashboard.checklistLimits": "可选：定义允许测试窗口的测试限制。",  "dashboard.goals": "目标",
+  "dashboard.checklistLimits": "可选：定义允许测试窗口的测试限制。",
+  "dashboard.goals": "目标",
   "dashboard.steps": "步骤",
 
 };
