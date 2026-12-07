@@ -71,7 +71,7 @@ export function SessionHomePage({ view = "open" }: { view?: "open" | "archived" 
     try {
       const checked = await launchControls.runPreflight("/api/sessions/preflight");
       if (!checked.pass) {
-        launchControls.setError("preflight failed");
+        launchControls.setError(t("launch.preflightFailed"));
         return;
       }
       const created = await createSession(draft, attachments, launchControls.launchPayload());

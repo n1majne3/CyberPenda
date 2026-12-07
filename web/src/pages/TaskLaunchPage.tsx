@@ -27,7 +27,7 @@ export function TaskLaunchPage() {
     try {
       const checked = await launchControls.runPreflight(`/api/projects/${projectId}/preflight`);
       if (!checked.pass) {
-        launchControls.setError("preflight failed");
+        launchControls.setError(t("launch.preflightFailed"));
         return;
       }
       const launch = launchControls.launchPayload();

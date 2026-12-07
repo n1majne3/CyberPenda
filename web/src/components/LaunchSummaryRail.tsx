@@ -62,12 +62,12 @@ export function LaunchSummaryRail({
       <div className="rounded-lg border border-border bg-card p-[19px]">
         <div className="mb-4"><span className="text-sm font-medium">{t("launch.summaryTitle")}</span></div>
         <dl className="space-y-3 text-[11px]">
-          <div className="flex justify-between gap-3"><dt className="text-muted-foreground">{t("launch.runtime")}</dt><dd className="min-w-0 truncate font-medium">{runtimeDisplay}</dd></div>
-          <div className="flex justify-between gap-3"><dt className="text-muted-foreground">{t("launch.model")}</dt><dd className="min-w-0 truncate font-mono">{modelDisplay}</dd></div>
-          <div className="flex justify-between gap-3"><dt className="text-muted-foreground">{t("launch.effort")}</dt><dd className="font-medium">{displayReasoningEffort(form.reasoningEffort)}</dd></div>
-          <div className="flex justify-between gap-3"><dt className="text-muted-foreground">{t("launch.runner")}</dt><dd className="font-medium">{runnerDisplay}</dd></div>
-          <div className="flex justify-between gap-3"><dt className="text-muted-foreground">{t("launch.blackboard")}</dt><dd className="font-medium">{blackboardDisplay}</dd></div>
-          <div className="flex justify-between gap-3"><dt className="text-muted-foreground">{t("launch.skills")}</dt><dd className="font-medium">{t("launch.enabledCount", { count: enabledSkillsPreview.length })}</dd></div>
+          <div className="flex justify-between gap-3"><dt className="shrink-0 whitespace-nowrap text-muted-foreground">{t("launch.runtime")}</dt><dd className="min-w-0 truncate font-medium">{runtimeDisplay}</dd></div>
+          <div className="flex justify-between gap-3"><dt className="shrink-0 whitespace-nowrap text-muted-foreground">{t("launch.model")}</dt><dd className="min-w-0 truncate font-mono">{modelDisplay}</dd></div>
+          <div className="flex justify-between gap-3"><dt className="shrink-0 whitespace-nowrap text-muted-foreground">{t("launch.effort")}</dt><dd className="font-medium">{displayReasoningEffort(form.reasoningEffort)}</dd></div>
+          <div className="flex justify-between gap-3"><dt className="shrink-0 whitespace-nowrap text-muted-foreground">{t("launch.runner")}</dt><dd className="font-medium">{runnerDisplay}</dd></div>
+          <div className="flex justify-between gap-3"><dt className="shrink-0 whitespace-nowrap text-muted-foreground">{t("launch.blackboard")}</dt><dd className="font-medium">{blackboardDisplay}</dd></div>
+          <div className="flex justify-between gap-3"><dt className="shrink-0 whitespace-nowrap text-muted-foreground">{t("launch.skills")}</dt><dd className="font-medium">{t("launch.enabledCount", { count: enabledSkillsPreview.length })}</dd></div>
         </dl>
         <div className="mt-5 border-t border-border pt-4">
           <Button type={submit ? "submit" : "button"} onClick={onClick} disabled={disabled} className="w-full">

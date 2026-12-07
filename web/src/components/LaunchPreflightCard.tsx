@@ -1,7 +1,7 @@
 import type { PreflightResult } from "@/lib/api";
 import { Card } from "@/components/ui";
 import { CheckCircle2, XCircle } from "lucide-react";
-import { SANDBOX_PREFLIGHT_CHECKS, preflightCheckLabel, formatAPIKeyStatus } from "./launchPreflight";
+import { SANDBOX_PREFLIGHT_CHECKS, preflightCheckLabel, formatAPIKeyStatus, formatPreflightDetail } from "./launchPreflight";
 import { useTranslation } from "react-i18next";
 
 export function PreflightCheckRow({ check }: { check: PreflightResult["checks"][number] }) {
@@ -18,7 +18,7 @@ export function PreflightCheckRow({ check }: { check: PreflightResult["checks"][
         <span className="font-medium">{label}</span>
         {check.detail && (
           <span className="text-muted-foreground">
-            : <span className={SANDBOX_PREFLIGHT_CHECKS.has(check.name) ? "break-all font-mono text-xs" : undefined}>{check.detail}</span>
+            : <span className={SANDBOX_PREFLIGHT_CHECKS.has(check.name) ? "break-all font-mono text-xs" : undefined}>{formatPreflightDetail(check.name, check.detail, t)}</span>
           </span>
         )}
       </div>

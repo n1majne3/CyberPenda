@@ -242,11 +242,12 @@ function StatCard({
   chip?: string;
   detail: string;
 }) {
+  const { t } = useTranslation();
   const empty = n === 0;
   return (
     <Link
       to={to}
-      aria-label={`View ${n} ${countLabel(label, n)}`}
+      aria-label={t("dashboard.viewCount", { count: n, label: countLabel(label, n) })}
       className="group min-w-0 px-4 first:pl-0 sm:px-[25px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
     >
       <div className="flex items-center justify-between text-xs text-muted-foreground">
