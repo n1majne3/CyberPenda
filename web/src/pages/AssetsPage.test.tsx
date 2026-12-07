@@ -105,16 +105,15 @@ describe("AssetsPage", () => {
     expect(rootItem).toHaveFocus();
   });
 
-  it("links expanded graph branches to their parent tree item", async () => {
+  it("nests expanded graph branches inside their parent tree item", async () => {
     mockAssetsPage();
     renderPage();
 
     const graph = await screen.findByRole("tree", { name: "Asset coverage graph" });
     const rootItem = within(graph).getByRole("treeitem", { name: /^example\.com/ });
+    const endpointItem = within(graph).getByRole("treeitem", { name: /^https:\/\/example\.com\/login/ });
     expect(rootItem).toHaveAccessibleName("example.com Root domain In scope Uncovered No anchors");
-    const ownedGroupID = rootItem.getAttribute("aria-owns");
-    expect(ownedGroupID).toBeTruthy();
-    expect(graph.querySelector(`#${CSS.escape(ownedGroupID ?? "")}`)).toHaveAttribute("role", "group");
+    expect(within(rootItem).getByRole("group")).toContainElement(endpointItem);
   });
 
   it("collapses and expands graph branches", async () => {
@@ -125,11 +124,15 @@ describe("AssetsPage", () => {
     const graph = await screen.findByRole("tree", { name: "Asset coverage graph" });
     expect(within(graph).getByRole("treeitem", { name: /https:\/\/example\.com\/login/ })).toBeInTheDocument();
 
-    await user.click(within(graph).getByRole("button", { name: "Collapse example.com" }));
+    const collapseControl = graph.querySelector('[data-asset-expander="asset-root"]');
+    expect(collapseControl).not.toBeNull();
+    await user.click(collapseControl as HTMLElement);
     expect(within(graph).queryByRole("treeitem", { name: /https:\/\/example\.com\/login/ })).not.toBeInTheDocument();
     expect(within(graph).getByRole("treeitem", { name: /^example\.com/ })).toHaveAttribute("aria-expanded", "false");
 
-    await user.click(within(graph).getByRole("button", { name: "Expand example.com" }));
+    const expandControl = graph.querySelector('[data-asset-expander="asset-root"]');
+    expect(expandControl).not.toBeNull();
+    await user.click(expandControl as HTMLElement);
     expect(within(graph).getByRole("treeitem", { name: /https:\/\/example\.com\/login/ })).toBeInTheDocument();
   });
 

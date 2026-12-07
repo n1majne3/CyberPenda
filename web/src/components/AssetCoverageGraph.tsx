@@ -94,61 +94,73 @@ export function AssetCoverageGraph({ assets, selectedID, onSelect }: AssetCovera
     const accessibilityLabel = `${asset.normalized_value} ${typeLabel} ${scopeLabel} ${coverageLabel} ${anchorSummary}`;
 
     return (
-      <li key={asset.id}>
+      <div
+        key={asset.id}
+        role="treeitem"
+        aria-label={accessibilityLabel}
+        aria-selected={selectedID === asset.id}
+        aria-expanded={hasChildren ? expanded : undefined}
+        aria-level={depth + 1}
+        id={treeItemID}
+        ref={(element) => {
+          if (element) nodeRefs.current.set(asset.id, element);
+          else nodeRefs.current.delete(asset.id);
+        }}
+        tabIndex={asset.id === focusableID ? 0 : -1}
+        className="min-w-0 cursor-pointer rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        onClick={(event) => {
+          event.stopPropagation();
+          onSelect(asset.id);
+        }}
+        onFocus={(event) => {
+          event.stopPropagation();
+          setFocusedID(asset.id);
+        }}
+        onKeyDown={(event) => {
+          event.stopPropagation();
+          if (event.key === "Enter" || event.key === " ") {
+            event.preventDefault();
+            onSelect(asset.id);
+          }
+          if (event.key === "ArrowDown") {
+            event.preventDefault();
+            focusOffsetNode(asset.id, 1);
+          }
+          if (event.key === "ArrowUp") {
+            event.preventDefault();
+            focusOffsetNode(asset.id, -1);
+          }
+          if (hasChildren && event.key === "ArrowRight") {
+            event.preventDefault();
+            if (collapsed) toggleCollapsed(asset.id);
+            else focusFirstChild(asset.id);
+          }
+          if (event.key === "ArrowLeft") {
+            event.preventDefault();
+            if (hasChildren && !collapsed) toggleCollapsed(asset.id);
+            else if (parentID) focusNode(parentID);
+          }
+        }}
+      >
         <div className="flex min-w-0 items-start gap-1">
           {hasChildren ? (
-            <button
-              type="button"
-              className="mt-2 inline-flex size-5 shrink-0 items-center justify-center rounded text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              aria-label={`${collapsed ? "Expand" : "Collapse"} ${asset.normalized_value}`}
-              onClick={() => toggleCollapsed(asset.id)}
+            <span
+              aria-hidden="true"
+              data-asset-expander={asset.id}
+              className="mt-2 inline-flex size-5 shrink-0 cursor-pointer items-center justify-center rounded text-muted-foreground hover:bg-muted hover:text-foreground"
+              onClick={(event) => {
+                event.stopPropagation();
+                toggleCollapsed(asset.id);
+              }}
             >
-              <ChevronRight className={cn("size-3.5 transition-transform", expanded && "rotate-90")} aria-hidden="true" />
-            </button>
+              <ChevronRight className={cn("size-3.5 transition-transform", expanded && "rotate-90")} />
+            </span>
           ) : <span className="mt-2 inline-block size-5 shrink-0" aria-hidden="true" />}
           <div
-            role="treeitem"
-            aria-label={accessibilityLabel}
-            aria-selected={selectedID === asset.id}
-            aria-expanded={hasChildren ? expanded : undefined}
-            aria-level={depth + 1}
-            aria-owns={expanded ? childGroupID : undefined}
-            id={treeItemID}
-            ref={(element) => {
-              if (element) nodeRefs.current.set(asset.id, element);
-              else nodeRefs.current.delete(asset.id);
-            }}
-            tabIndex={asset.id === focusableID ? 0 : -1}
             className={cn(
-              "min-w-0 flex-1 cursor-pointer rounded-lg border px-3 py-2 transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+              "min-w-0 flex-1 rounded-lg border px-3 py-2 transition-colors hover:bg-muted/50",
               selectedID === asset.id ? "border-signal/50 bg-signal/10" : "border-border/70 bg-background",
             )}
-            onClick={() => onSelect(asset.id)}
-            onFocus={() => setFocusedID(asset.id)}
-            onKeyDown={(event) => {
-              if (event.key === "Enter" || event.key === " ") {
-                event.preventDefault();
-                onSelect(asset.id);
-              }
-              if (event.key === "ArrowDown") {
-                event.preventDefault();
-                focusOffsetNode(asset.id, 1);
-              }
-              if (event.key === "ArrowUp") {
-                event.preventDefault();
-                focusOffsetNode(asset.id, -1);
-              }
-              if (hasChildren && event.key === "ArrowRight") {
-                event.preventDefault();
-                if (collapsed) toggleCollapsed(asset.id);
-                else focusFirstChild(asset.id);
-              }
-              if (event.key === "ArrowLeft") {
-                event.preventDefault();
-                if (hasChildren && !collapsed) toggleCollapsed(asset.id);
-                else if (parentID) focusNode(parentID);
-              }
-            }}
           >
             <div className="flex min-w-0 flex-wrap items-center gap-2">
               <span className={cn("size-2.5 shrink-0 rounded-full", typeDotClasses[asset.type])} aria-hidden="true" />
@@ -166,18 +178,27 @@ export function AssetCoverageGraph({ assets, selectedID, onSelect }: AssetCovera
           </div>
         </div>
         {expanded && (
-          <ul id={childGroupID} role="group" className="ml-5 mt-1 space-y-1 border-l border-border/70 pl-4">
+          <div id={childGroupID} role="group" className="ml-5 mt-1 space-y-1 border-l border-border/70 pl-4">
             {visibleChildren.map((child) => renderNode(child, depth + 1, asset.id))}
             {hiddenChildCount > 0 && (
-              <li>
-                <Button type="button" variant="ghost" size="sm" className="h-7 px-2 text-xs" onClick={() => showMoreChildren(asset.id)}>
+              <div>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  className="h-7 px-2 text-xs"
+                  onClick={(event) => {
+                    event.stopPropagation();
+                    showMoreChildren(asset.id);
+                  }}
+                >
                   Show {Math.min(childPageSize, hiddenChildCount)} more of {hiddenChildCount} hidden children
                 </Button>
-              </li>
+              </div>
             )}
-          </ul>
+          </div>
         )}
-      </li>
+      </div>
     );
   };
 
@@ -192,9 +213,9 @@ export function AssetCoverageGraph({ assets, selectedID, onSelect }: AssetCovera
       {forest.length === 0 ? (
         <p className="py-8 text-center text-sm text-muted-foreground">No asset hierarchy matches the current filters.</p>
       ) : (
-        <ul role="tree" aria-label="Asset coverage graph" className="space-y-1 pt-3">
+        <div role="tree" aria-label="Asset coverage graph" className="space-y-1 pt-3">
           {forest.map((node) => renderNode(node, 0))}
-        </ul>
+        </div>
       )}
     </Card>
   );
