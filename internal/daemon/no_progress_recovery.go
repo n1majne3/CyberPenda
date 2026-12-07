@@ -170,6 +170,9 @@ func (server *Server) scanTranscriptProgressAfter(taskID string, after int, maxP
 }
 
 func noProgressRecoveryCursor(requestID string) (int, bool) {
+	if !strings.HasPrefix(requestID, noProgressRecoveryRequestPrefix) {
+		return 0, false
+	}
 	parts := strings.Split(requestID, "-")
 	if len(parts) != 6 {
 		return 0, false
