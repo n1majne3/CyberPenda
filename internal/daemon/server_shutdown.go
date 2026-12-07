@@ -12,6 +12,10 @@ import (
 )
 
 func (server *Server) Close() error {
+	if server.noProgressCancel != nil {
+		server.noProgressCancel()
+		server.noProgressWG.Wait()
+	}
 	if server.fgsCancel != nil {
 		server.fgsCancel()
 		server.fgsWG.Wait()

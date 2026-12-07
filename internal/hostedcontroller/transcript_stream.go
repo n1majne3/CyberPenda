@@ -142,20 +142,6 @@ func (app *HTTPApp) drainTranscript(ctx context.Context, run HostedEvaluationRef
 	}
 }
 
-func transcriptEntryIsProgress(entry transcript.Entry) bool {
-	switch entry.Kind {
-	case transcript.KindToolCall, transcript.KindToolResult,
-		transcript.KindReasoning, transcript.KindSubagentBlock:
-		return true
-	case transcript.KindRuntimeOutput:
-		return !strings.HasSuffix(entry.ID, "-process")
-	case transcript.KindMessage:
-		return entry.Role == transcript.RoleAssistant
-	default:
-		return false
-	}
-}
-
 func (app *HTTPApp) emitTranscriptEntries(ctx context.Context, run HostedEvaluationReference, output io.Writer, masker *exactMasker, entries []transcript.Entry, afterEvent int) error {
 	for _, preview := range entries {
 		entry := preview

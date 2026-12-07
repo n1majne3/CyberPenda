@@ -194,7 +194,10 @@ var ErrTaskTypeProjectKindMismatch = errors.New("Task Type must match the curren
 
 var ErrInvalidBlackboardMode = errors.New("Blackboard Mode must be interactive, working_graph, or disabled")
 
-var ErrInvalidTaskPolicy = errors.New("Task Policy limits must be zero or positive")
+var (
+	ErrInvalidTaskPolicy  = errors.New("Task Policy limits must be zero or positive")
+	ErrInvalidRunControls = errors.New("Run Controls are invalid")
+)
 
 // ErrSandboxVPNTunHostProxyConflict reports that sandbox VPN TUN cannot run
 // with the host_proxy_only network shape.

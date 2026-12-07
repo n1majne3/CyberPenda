@@ -158,7 +158,7 @@ func (server *Server) requireProject(response http.ResponseWriter, projectID str
 
 func writeTaskError(response http.ResponseWriter, err error) {
 	switch {
-	case errors.Is(err, task.ErrMissingGoal), errors.Is(err, task.ErrUnsupportedRunner), errors.Is(err, task.ErrInvalidTaskType), errors.Is(err, task.ErrInvalidBlackboardMode), errors.Is(err, task.ErrInvalidTaskPolicy), errors.Is(err, task.ErrSandboxVPNTunHostProxyConflict), errors.Is(err, task.ErrInvalidContainerCLI):
+	case errors.Is(err, task.ErrMissingGoal), errors.Is(err, task.ErrUnsupportedRunner), errors.Is(err, task.ErrInvalidTaskType), errors.Is(err, task.ErrInvalidBlackboardMode), errors.Is(err, task.ErrInvalidTaskPolicy), errors.Is(err, task.ErrInvalidRunControls), errors.Is(err, task.ErrSandboxVPNTunHostProxyConflict), errors.Is(err, task.ErrInvalidContainerCLI):
 		writeError(response, http.StatusBadRequest, err.Error())
 	case errors.Is(err, task.ErrTaskTypeProjectKindMismatch):
 		writeError(response, http.StatusConflict, err.Error())
