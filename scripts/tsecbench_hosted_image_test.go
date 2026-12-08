@@ -91,6 +91,7 @@ func TestTSecBenchHostedDockerfileInstallsAndChecksTheBoundedToolBaseline(t *tes
 		"ARG DSH_VERSION=0.2.3-alpha.4",
 		"@deepseek-ai/dsh@${DSH_VERSION}",
 		"ARG NODE_VERSION=24.22.3",
+		"ENV PATH=/opt/node-v${NODE_VERSION}/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
 		"agent-browser@latest",
 		"python3-pwntools",
 		"python3-pil",

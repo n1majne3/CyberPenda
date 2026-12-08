@@ -59,6 +59,7 @@ func TestSandboxDockerfilePinsAndChecksPi(t *testing.T) {
 		"@deepseek-ai/dsh@${DSH_VERSION}",
 		"command -v dsh",
 		"ARG NODE_VERSION=24.22.3",
+		"ENV PATH=/opt/node-v${NODE_VERSION}/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
 	} {
 		if !strings.Contains(dockerfile, required) {
 			t.Fatalf("sandbox Dockerfile must pin and check Pi; missing %q", required)
