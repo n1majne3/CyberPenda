@@ -301,6 +301,23 @@ test("mutation command failure shows the short backend error in the detail surfa
   await expect(page.getByRole("alert").filter({ hasText: "runtime stop unavailable" })).toBeVisible();
 });
 
+test("empty command search navigates before it mutates an inactive task", async ({ page }) => {
+  let resumePosts = 0;
+  await installDetailRoutes(page, "task", taskFixture("stopped"), {
+    path: "/api/projects/project-1/tasks/task-1/resume",
+    onPost: () => { resumePosts += 1; },
+  });
+
+  await page.goto("/projects/project-1/tasks/task-1");
+  await expect(page.getByRole("heading", { name: "Inspect command mutations" })).toBeVisible();
+  await page.keyboard.press("Control+k");
+  await expect(page.getByRole("option", { name: "Resume task" })).toBeVisible();
+  await page.keyboard.press("Enter");
+
+  await expect(page).toHaveURL(/\/projects\/project-1\/tasks\/task-1\?view=conversation$/);
+  expect(resumePosts).toBe(0);
+});
+
 test("task mutation commands are not offered on Challenge history", async ({ page }) => {
   await installDetailRoutes(page, "task", { ...taskFixture("stopped"), challenge_history_available: true });
 
