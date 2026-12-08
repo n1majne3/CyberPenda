@@ -9,11 +9,13 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"pentest/internal/orchestrationassets"
 )
 
 func runLeaderLock(t *testing.T, args ...string) map[string]any {
 	t.Helper()
-	script := filepath.Join("assets", "ctf-orchestrator", "scripts", "leader_lock.py")
+	script := filepath.Join("..", "orchestrationassets", "assets", "ctf-orchestrator", "scripts", "leader_lock.py")
 	command := exec.Command("python3", append([]string{script}, args...)...)
 	out, err := command.Output()
 	if err != nil {
@@ -66,17 +68,22 @@ func TestLeaderLockHelperImplementsTheCASProtocol(t *testing.T) {
 }
 
 func TestHostedSkillPublishesTheLeaderLockHelper(t *testing.T) {
-	if hostedChallengeLeaderLockScript == "" {
+	files, err := orchestrationassets.OrchestratorSkillFiles()
+	if err != nil {
+		t.Fatalf("read orchestration Skill assets: %v", err)
+	}
+	helper := files["scripts/leader_lock.py"]
+	if helper == "" {
 		t.Fatal("leader_lock.py must be embedded")
 	}
 	for _, required := range []string{"check", "acquire", "heartbeat", "stolen", "malformed"} {
-		if !strings.Contains(hostedChallengeLeaderLockScript, required) {
+		if !strings.Contains(helper, required) {
 			t.Fatalf("embedded helper misses %q", required)
 		}
 	}
-	for _, document := range []string{hostedChallengeSkillInstruction, hostedChallengeGraphProtocol} {
-		if !strings.Contains(document, "leader_lock.py") {
-			t.Fatal("orchestrator prose must direct agents to the helper")
+	for _, name := range []string{"SKILL.md", "references/graph-protocol.md"} {
+		if !strings.Contains(files[name], "leader_lock.py") {
+			t.Fatalf("orchestrator prose %s must direct agents to the helper", name)
 		}
 	}
 }

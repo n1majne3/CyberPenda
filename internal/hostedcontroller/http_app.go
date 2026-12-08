@@ -3,7 +3,6 @@ package hostedcontroller
 import (
 	"bytes"
 	"context"
-	_ "embed"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -12,10 +11,11 @@ import (
 	"strings"
 	"time"
 
+	"pentest/internal/orchestrationassets"
 	"pentest/internal/transcript"
 )
 
-const hostedChallengeSkillID = "ctf-orchestrator"
+const hostedChallengeSkillID = orchestrationassets.OrchestratorSkillID
 
 const hostedRuntimeRecoveryMaxAttempts = 2
 
@@ -30,18 +30,6 @@ type hostedControlConflictError struct {
 func (err hostedControlConflictError) Error() string {
 	return "hosted Runtime control conflict: " + err.detail
 }
-
-//go:embed assets/ctf-orchestrator/SKILL.md
-var hostedChallengeSkillInstruction string
-
-//go:embed assets/ctf-orchestrator/references/graph-protocol.md
-var hostedChallengeGraphProtocol string
-
-//go:embed assets/ctf-orchestrator/references/execute-prompt.md
-var hostedChallengeExecutePrompt string
-
-//go:embed assets/ctf-orchestrator/scripts/leader_lock.py
-var hostedChallengeLeaderLockScript string
 
 // HTTPApp uses only the normal daemon HTTP surface for hosted bootstrap and
 // observation. It does not add TSecBench routes to the daemon.
@@ -96,18 +84,17 @@ func (app *HTTPApp) Start(ctx context.Context, evaluation HostedEvaluationBootst
 	if err != nil {
 		return HostedEvaluationReference{}, err
 	}
+	skillFiles, err := orchestrationassets.OrchestratorSkillFiles()
+	if err != nil {
+		return HostedEvaluationReference{}, fmt.Errorf("load hosted ctf-orchestrator Skill assets: %w", err)
+	}
 	if err := app.request(ctx, http.MethodPut, "/api/skills/"+hostedChallengeSkillID, map[string]any{
 		"name":        hostedChallengeSkillID,
 		"description": "Orchestrates a TSecBench Hosted Evaluation Run with the tested Decide/Execute and FGS protocol.",
 		"source_provenance": map[string]string{
 			"kind": "hosted",
 		},
-		"files": map[string]string{
-			"SKILL.md":                     hostedChallengeSkillInstruction,
-			"references/graph-protocol.md": hostedChallengeGraphProtocol,
-			"references/execute-prompt.md": hostedChallengeExecutePrompt,
-			"scripts/leader_lock.py":       hostedChallengeLeaderLockScript,
-		},
+		"files": skillFiles,
 	}, nil); err != nil {
 		return HostedEvaluationReference{}, fmt.Errorf("publish hosted ctf-orchestrator Skill: %w", err)
 	}
