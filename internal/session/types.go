@@ -122,7 +122,8 @@ type RuntimeControls struct {
 // Session Runtime Continuations. Sessions expose the same Blackboard Mode
 // vocabulary as Tasks without acquiring a Project identity or Project scope.
 type RunControls struct {
-	BlackboardMode BlackboardMode `json:"blackboard_mode"`
+	BlackboardMode            BlackboardMode `json:"blackboard_mode"`
+	NoProgressRecoverySeconds int            `json:"no_progress_recovery_seconds,omitempty"`
 	// ContainerCLI is docker or podman for Session sandbox launches. Empty
 	// means the daemon default (-container-cli / PENTEST_CONTAINER_CLI).
 	ContainerCLI   string `json:"container_cli,omitempty"`
@@ -367,6 +368,7 @@ type CreateRequest struct {
 	Input          string
 	Attachments    []Attachment
 	BlackboardMode BlackboardMode
+	RunControls    RunControls
 	InitialRuntime *CreateContinuationRequest
 }
 
@@ -390,4 +392,5 @@ var (
 	ErrContinuationStatusConflict = errors.New("session continuation status conflicts with its terminal state")
 	ErrMissingRuntimeProfile      = errors.New("session runtime profile is required")
 	ErrInvalidBlackboardMode      = errors.New("Session Blackboard Mode must be interactive, working_graph, or disabled")
+	ErrInvalidRunControls         = errors.New("invalid session run controls")
 )

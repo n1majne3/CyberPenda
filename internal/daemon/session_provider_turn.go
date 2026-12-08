@@ -65,7 +65,7 @@ func (server *Server) enqueueSessionProviderTurn(sessionID string, provider runt
 			selection.TurnKind = runtime.RuntimeTurnKindControl
 		}
 		spec := server.sessionSteerEmitSpec(ctx, sessionID, provider)
-		protocol := newSteerEmitProtocol(continuationID, spec)
+		protocol := newSteerEmitProtocol(continuationID, spec, selection)
 		result, err := operation(ctx, selection, protocol.emit)
 		if err != nil || protocol.transitionErr() != nil {
 			failPayload := task.EventPayload{
@@ -88,6 +88,9 @@ func (server *Server) enqueueSessionProviderTurn(sessionID string, provider runt
 		payload := result.Payload()
 		payload["phase"] = "provider_turn_applied"
 		payload["outcome"] = "applied"
+		payload["model_provider_id"] = selection.ModelProviderID
+		payload["model"] = selection.Model
+		payload["requested_reasoning_effort"] = selection.RequestedReasoningEffort
 		// The provider result is a structured Runtime turn result, not a
 		// transcript message. Conversation contains only explicit user/runtime
 		// messages; provider control/result data stays on the Session Timeline.
@@ -105,9 +108,9 @@ func (server *Server) sessionSteerEmitSpec(ctx context.Context, sessionID string
 		persistEvent: func(current string, kind task.EventKind, payload task.EventPayload) {
 			server.persistSessionProviderEventForContinuation(sessionID, current, kind, payload)
 		},
-		advance: func(current string) (string, error) {
+		advance: func(current string, request runtime.ProviderSessionRequest) (string, error) {
 			next := current
-			if err := server.advanceSessionRuntimeContinuation(ctx, sessionID, provider, current, &next); err != nil {
+			if err := server.advanceSessionRuntimeContinuation(ctx, sessionID, provider, current, request, &next); err != nil {
 				return "", err
 			}
 			return next, nil
@@ -152,12 +155,21 @@ func (server *Server) executeSessionNativeSteerOperation(ctx context.Context, se
 	})
 }
 
+func sessionReplacementSelectionMatches(pinned, requested runtime.ProviderSessionRequest) bool {
+	if strings.TrimSpace(requested.ModelProviderID) == "" && strings.TrimSpace(requested.Model) == "" && strings.TrimSpace(requested.RequestedReasoningEffort) == "" {
+		return true
+	}
+	return strings.TrimSpace(pinned.ModelProviderID) == strings.TrimSpace(requested.ModelProviderID) &&
+		strings.TrimSpace(pinned.Model) == strings.TrimSpace(requested.Model) &&
+		strings.TrimSpace(pinned.RequestedReasoningEffort) == strings.TrimSpace(requested.RequestedReasoningEffort)
+}
+
 func payloadOutcome(payload task.EventPayload) string {
 	value, _ := payload["outcome"].(string)
 	return strings.TrimSpace(value)
 }
 
-func (server *Server) advanceSessionRuntimeContinuation(ctx context.Context, sessionID string, provider runtime.ProviderSession, currentID string, continuationID *string) error {
+func (server *Server) advanceSessionRuntimeContinuation(ctx context.Context, sessionID string, provider runtime.ProviderSession, currentID string, selection runtime.ProviderSessionRequest, continuationID *string) error {
 	found, err := server.sessions.Get(sessionID)
 	if err != nil {
 		return fmt.Errorf("load Session for replacement continuation: %w", err)
@@ -170,15 +182,42 @@ func (server *Server) advanceSessionRuntimeContinuation(ctx context.Context, ses
 	if err != nil {
 		return fmt.Errorf("load Session continuation: %w", err)
 	}
-	configVersions, err := server.sessions.RuntimeConfigVersions(sessionID)
-	if err != nil {
-		return fmt.Errorf("load Session Runtime config: %w", err)
+	var next session.Continuation
+	if old.RuntimeConfigID != "" {
+		var version *session.RuntimeConfigVersion
+		version, err = server.sessions.RuntimeConfigVersion(sessionID, old.RuntimeConfigID)
+		if err != nil {
+			return fmt.Errorf("load pinned Session Runtime config: %w", err)
+		}
+		if version == nil {
+			return fmt.Errorf("pinned Session Runtime config is missing")
+		}
+		var pinnedSelection runtime.ProviderSessionRequest
+		pinnedSelection, _, err = selectionFromRuntimeConfigSnapshot(version.Config, version.CreatedAt)
+		if err != nil {
+			return fmt.Errorf("decode pinned Session Runtime config: %w", err)
+		}
+		if sessionReplacementSelectionMatches(pinnedSelection, selection) {
+			next, err = server.sessions.CreateReplacementContinuationPinned(old)
+		} else {
+			var config map[string]any
+			config, err = server.sessionTurnSelectionConfigFromSnapshot(version.Config, selection)
+			if err != nil {
+				return fmt.Errorf("project Session replacement Runtime config: %w", err)
+			}
+			next, err = server.sessions.CreateReplacementContinuation(old, config)
+		}
+	} else {
+		configVersions, configErr := server.sessions.RuntimeConfigVersions(sessionID)
+		if configErr != nil {
+			return fmt.Errorf("load Session Runtime config: %w", configErr)
+		}
+		var config map[string]any
+		if len(configVersions) > 0 {
+			config = configVersions[len(configVersions)-1].Config
+		}
+		next, err = server.sessions.CreateReplacementContinuation(old, config)
 	}
-	var config map[string]any
-	if len(configVersions) > 0 {
-		config = configVersions[len(configVersions)-1].Config
-	}
-	next, err := server.sessions.CreateReplacementContinuation(old, config)
 	if err != nil {
 		return fmt.Errorf("create Session replacement continuation: %w", err)
 	}

@@ -115,6 +115,10 @@ type Server struct {
 	fgs                     *fgs.Service
 	fgsCancel               context.CancelFunc
 	fgsWG                   sync.WaitGroup
+	noProgressCancel        context.CancelFunc
+	noProgressWG            sync.WaitGroup
+	noProgressMu            sync.Mutex
+	noProgressStates        map[noProgressOwnerKey]*noProgressRecoveryState
 	challengeWorkflow       *challengeworkflow.Service
 	finishReadiness         *finishreadiness.Service
 	executions              *execution.Service
@@ -342,6 +346,7 @@ func newServer(config Config, openStore func(string) (*store.DB, error)) (*Serve
 		providerSessionFactory:  config.ProviderSessionFactory,
 		runtimeStopTimeout:      10 * time.Second,
 		steeringDispatchTimeout: defaultAcceptedSteeringDispatchTimeout,
+		noProgressStates:        map[noProgressOwnerKey]*noProgressRecoveryState{},
 	}
 	server.sessions = session.NewService(db, server.sessionRoot)
 	server.sessionHarness = runtime.NewSessionHarness(server.sessions)
@@ -418,6 +423,7 @@ func newServer(config Config, openStore func(string) (*store.DB, error)) (*Serve
 	}
 	server.recoverAcceptedSteering(context.Background())
 	server.startFGSReceiver()
+	server.startNoProgressRecoveryMonitor()
 
 	return server, nil
 }

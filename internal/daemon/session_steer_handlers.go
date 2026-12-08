@@ -57,6 +57,10 @@ func (server *Server) handleSessionSteer(response http.ResponseWriter, request *
 		return
 	}
 	requestID := sessionRequestID(request, "steer")
+	if strings.HasPrefix(requestID, noProgressRecoveryRequestPrefix) {
+		writeError(response, http.StatusBadRequest, "request_id prefix is reserved")
+		return
+	}
 	adapter := sessionSteeringAdapter(server, id, server.sessionConclusionSettlementForID(id))
 	clientSelectionIdentity := canonicalSteeringClientSelectionIdentity(input.ModelProviderID, input.selectedModel(), input.ReasoningEffort)
 	replayIdentity := steeringReplayIdentity{

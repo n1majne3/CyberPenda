@@ -3,14 +3,11 @@ package daemon
 import (
 	"context"
 	"database/sql"
-	"encoding/json"
 	"errors"
-	"strings"
 	"time"
 
 	"pentest/internal/owner"
 	"pentest/internal/runtime"
-	"pentest/internal/runtimeprofile"
 	"pentest/internal/session"
 	"pentest/internal/steering"
 	"pentest/internal/task"
@@ -276,6 +273,10 @@ func (server *Server) dispatchAcceptedSteering(ctx context.Context, adapter *ste
 		if fenced.State != owner.SteeringDispatchStarted {
 			continue
 		}
+		if execution, blocked := server.noProgressRecoveryPrecondition(adapter.kind, adapter.id, fenced.RequestID); blocked {
+			server.settleSteeringRecord(ctx, adapter, *fenced, execution.state, execution.reason, execution.message)
+			continue
+		}
 		// Each provider delivery is bounded so a hung steer operation cannot
 		// leave the owner queue blocked or the record permanently dispatch_started.
 		runCtx, cancel := context.WithTimeout(ctx, server.steeringDispatchTimeout)
@@ -309,6 +310,26 @@ func (server *Server) dispatchAcceptedSteering(ctx context.Context, adapter *ste
 			return
 		}
 	}
+}
+
+func (server *Server) noProgressRecoveryPrecondition(kind owner.Kind, ownerID, requestID string) (steeringExecution, bool) {
+	cursor, ok := noProgressRecoveryCursor(requestID)
+	if !ok {
+		return steeringExecution{}, false
+	}
+	if kind == owner.KindSession {
+		if err := server.sessions.FlushRuntimeOutputs(ownerID); err != nil {
+			return steeringExecution{state: owner.SteeringFailed, reason: owner.SteeringReasonProviderControlUnavailable, message: err.Error()}, true
+		}
+	}
+	progress, _, err := server.scanTranscriptProgressAfter(kind, ownerID, cursor, 0)
+	if err != nil {
+		return steeringExecution{state: owner.SteeringFailed, reason: owner.SteeringReasonProviderControlUnavailable, message: err.Error()}, true
+	}
+	if progress {
+		return steeringExecution{state: owner.SteeringFailed, reason: owner.SteeringReasonRecoveryPreconditionChanged, message: "forward progress resumed before no-progress recovery dispatch"}, true
+	}
+	return steeringExecution{}, false
 }
 
 // settleSteeringRecord marks one record terminal and projects the owner-local
@@ -372,308 +393,4 @@ func (server *Server) settleTaskAcceptedSteering(taskID string, reason owner.Ste
 // of one Session with a truthful terminal outcome (Stop, archive).
 func (server *Server) settleSessionAcceptedSteering(sessionID string, reason owner.SteeringFailureReason, message string) {
 	server.settleOwnerAcceptedSteering(sessionSteeringAdapter(server, sessionID, nil), reason, message)
-}
-
-// triggerAcceptedSteeringDispatch resumes pending Accepted Steering dispatch
-// for an owner whose provider session was just bound (launch, resume, or
-// startup recovery). Pre-fence requests are safe to send on the live session.
-func (server *Server) triggerAcceptedSteeringDispatch(adapter *steeringAdapter) {
-	pending, err := server.steering.OldestPending(adapter.kind, adapter.id)
-	if err != nil || pending == nil {
-		return
-	}
-	server.enqueueAcceptedSteeringDispatch(adapter)
-}
-
-// recoverAcceptedSteering is the restart reconciliation for Accepted Steering.
-// A post-fence record with no durable outcome becomes action_required and is
-// never replayed. A pre-fence pending record resumes dispatch when the owner
-// Runtime is live; for interrupted (resumable) owners it stays pending and
-// dispatch is triggered when a provider session is bound again. Owners that
-// reached a terminal durable state at recovery settle their queued requests
-// with truthful reasons.
-func (server *Server) recoverAcceptedSteering(ctx context.Context) {
-	records, err := server.steering.NonTerminal()
-	if err != nil {
-		server.logger.Printf("Accepted Steering recovery: %v", err)
-		return
-	}
-	for _, record := range records {
-		if record.State == owner.SteeringDispatchStarted {
-			server.settleOwnerSteeringRecord(ctx, record, owner.SteeringActionRequired, owner.SteeringReasonDeliveryAmbiguous, "provider delivery outcome is unknown after daemon restart")
-			continue
-		}
-		if record.OwnerKind == owner.KindTask {
-			server.recoverTaskPendingSteering(ctx, record)
-			continue
-		}
-		server.recoverSessionPendingSteering(ctx, record)
-	}
-}
-
-func (server *Server) recoverTaskPendingSteering(ctx context.Context, record owner.SteeringRecord) {
-	found, err := server.tasks.Get(record.OwnerID)
-	if err != nil {
-		server.settleOwnerSteeringRecord(ctx, record, owner.SteeringFailed, owner.SteeringReasonOwnerStateChanged, "Task is no longer available for accepted steering")
-		return
-	}
-	switch {
-	case found.Status == task.StatusRunning || found.Status == task.StatusPaused:
-		if _, bound := server.providerSessions.get(record.OwnerID); bound {
-			server.enqueueAcceptedSteeringDispatch(taskSteeringAdapter(server, record.OwnerID, server.taskConclusionSettlementForID(record.OwnerID)))
-		}
-	case found.Status == task.StatusStopped:
-		server.settleOwnerSteeringRecord(ctx, record, owner.SteeringFailed, owner.SteeringReasonOwnerStopped, "Task was stopped before the accepted steering dispatched")
-	case found.Status == task.StatusFailed:
-		server.settleOwnerSteeringRecord(ctx, record, owner.SteeringFailed, owner.SteeringReasonOwnerRuntimeLost, "Task Runtime was lost before the accepted steering dispatched")
-	case found.Status == task.StatusCompleted:
-		server.settleOwnerSteeringRecord(ctx, record, owner.SteeringFailed, owner.SteeringReasonOwnerFinished, "Task finished before the accepted steering dispatched")
-	default:
-		// Interrupted or pending: resumable owner. The pending request stays
-		// queued and dispatches when the Runtime is live again.
-	}
-}
-
-func (server *Server) recoverSessionPendingSteering(ctx context.Context, record owner.SteeringRecord) {
-	found, err := server.sessions.Get(record.OwnerID)
-	if err != nil {
-		server.settleOwnerSteeringRecord(ctx, record, owner.SteeringFailed, owner.SteeringReasonOwnerStateChanged, "Session is no longer available for accepted steering")
-		return
-	}
-	switch {
-	case found.Lifecycle == session.LifecycleOpen:
-		if _, bound := server.sessionProviderSessions.get(record.OwnerID); bound {
-			server.enqueueAcceptedSteeringDispatch(sessionSteeringAdapter(server, record.OwnerID, server.sessionConclusionSettlementForID(record.OwnerID)))
-		}
-	default:
-		server.settleOwnerSteeringRecord(ctx, record, owner.SteeringFailed, owner.SteeringReasonOwnerArchived, "Session was archived before the accepted steering dispatched")
-	}
-}
-
-// settleOwnerSteeringRecord settles ONE record with the given terminal state.
-// Recovery uses failed for pre-fence pending records of terminal owners and
-// action_required for post-fence records whose delivery is ambiguous.
-func (server *Server) settleOwnerSteeringRecord(ctx context.Context, record owner.SteeringRecord, state owner.SteeringState, reason owner.SteeringFailureReason, message string) {
-	adapter := server.steeringAdapterFor(record)
-	server.settleSteeringRecord(ctx, adapter, record, state, reason, message)
-}
-
-// taskConclusionSettlementForID waits for the durable Working Graph intents of
-// one Task to settle before an accepted steer takes the provider control
-// boundary. Interactive owners have no conclusion gate.
-func (server *Server) taskConclusionSettlementForID(taskID string) providerControlSettlement {
-	return func(ctx context.Context, wait bool) (bool, error) {
-		found, err := server.tasks.Get(taskID)
-		if err != nil {
-			return false, err
-		}
-		if found.RunControls.BlackboardMode != task.BlackboardModeWorkingGraph {
-			return true, nil
-		}
-		return server.taskConclusionSettlement(found)(ctx, wait)
-	}
-}
-
-func (server *Server) sessionConclusionSettlementForID(sessionID string) providerControlSettlement {
-	return server.sessionWorkingGraphSettlement(sessionID, true)
-}
-
-func (server *Server) steeringAdapterFor(record owner.SteeringRecord) *steeringAdapter {
-	if record.OwnerKind == owner.KindTask {
-		return taskSteeringAdapter(server, record.OwnerID, server.taskConclusionSettlementForID(record.OwnerID))
-	}
-	return sessionSteeringAdapter(server, record.OwnerID, server.sessionConclusionSettlementForID(record.OwnerID))
-}
-
-// steeringReplayIdentity contains only client-controlled idempotency fields.
-// Delivery mode and provider Turn fences are server-selected and may change
-// while the same durable request is being dispatched or safely falling back.
-type steeringReplayIdentity struct {
-	requestID                string
-	operatorMessage          string
-	clientSelectionIdentity  string
-	modelProviderID          string
-	model                    string
-	requestedReasoningEffort string
-}
-
-type steeringClientSelectionIdentity struct {
-	ModelProviderID          string `json:"model_provider_id"`
-	Model                    string `json:"model"`
-	RequestedReasoningEffort string `json:"requested_reasoning_effort"`
-}
-
-func canonicalSteeringClientSelectionIdentity(modelProviderID, model, requestedReasoningEffort string) string {
-	effort := strings.TrimSpace(requestedReasoningEffort)
-	if effort != "" {
-		if normalized, err := runtimeprofile.NormalizeReasoningEffort(effort); err == nil {
-			effort = string(normalized)
-		}
-	}
-	encoded, _ := json.Marshal(steeringClientSelectionIdentity{
-		ModelProviderID:          strings.TrimSpace(modelProviderID),
-		Model:                    strings.TrimSpace(model),
-		RequestedReasoningEffort: effort,
-	})
-	return string(encoded)
-}
-
-func steeringReplayIdentityFromAccept(input steering.AcceptRequest) steeringReplayIdentity {
-	operatorMessage := input.OperatorMessage
-	if strings.TrimSpace(operatorMessage) == "" {
-		operatorMessage = input.Message
-	}
-	return steeringReplayIdentity{
-		requestID:                input.RequestID,
-		operatorMessage:          operatorMessage,
-		clientSelectionIdentity:  input.ClientSelectionIdentity,
-		modelProviderID:          input.ModelProviderID,
-		model:                    input.Model,
-		requestedReasoningEffort: input.RequestedReasoningEffort,
-	}
-}
-
-func steeringConflictMessage(record *owner.SteeringRecord, identity steeringReplayIdentity) string {
-	recordedMessage := record.OperatorMessage
-	if strings.TrimSpace(recordedMessage) == "" {
-		recordedMessage = record.Message
-	}
-	if strings.TrimSpace(recordedMessage) != strings.TrimSpace(identity.operatorMessage) {
-		return "steer request id already belongs to a different message"
-	}
-	if record.ClientSelectionIdentity != "" {
-		if record.ClientSelectionIdentity != identity.clientSelectionIdentity {
-			return "steer request id already belongs to a different turn selection"
-		}
-		return ""
-	}
-	if value := strings.TrimSpace(identity.modelProviderID); value != "" && value != strings.TrimSpace(record.ModelProviderID) {
-		return "steer request id already belongs to a different turn selection"
-	}
-	if value := strings.TrimSpace(identity.model); value != "" && value != strings.TrimSpace(record.Model) {
-		return "steer request id already belongs to a different turn selection"
-	}
-	if value := strings.TrimSpace(identity.requestedReasoningEffort); value != "" && value != strings.TrimSpace(record.RequestedReasoningEffort) {
-		return "steer request id already belongs to a different turn selection"
-	}
-	return ""
-}
-
-type steeringRequestConflictError struct{ message string }
-
-func (err *steeringRequestConflictError) Error() string { return err.message }
-
-func (server *Server) findAcceptedSteeringReplayByIdentity(adapter *steeringAdapter, identity steeringReplayIdentity) (*owner.SteeringRecord, bool, error) {
-	record, err := server.steering.ByRequestID(adapter.kind, adapter.id, identity.requestID)
-	if errors.Is(err, steering.ErrNotFound) {
-		return nil, false, nil
-	}
-	if err != nil {
-		return nil, false, err
-	}
-	if conflict := steeringConflictMessage(record, identity); conflict != "" {
-		return nil, false, &steeringRequestConflictError{message: conflict}
-	}
-	return record, true, nil
-}
-
-func (server *Server) findAcceptedSteeringReplay(adapter *steeringAdapter, input steering.AcceptRequest) (*owner.SteeringRecord, bool, error) {
-	return server.findAcceptedSteeringReplayByIdentity(adapter, steeringReplayIdentityFromAccept(input))
-}
-
-// acceptSteeringOrReplay is the shared Task/Session acceptance kernel. It owns
-// both the normal idempotency check and the concurrent unique-key race replay;
-// owner handlers only format their public response and projection callback.
-func (server *Server) acceptSteeringOrReplay(ctx context.Context, adapter *steeringAdapter, input steering.AcceptRequest, project func(*sql.Tx) (string, error)) (*owner.SteeringRecord, bool, error) {
-	if record, replayed, err := server.findAcceptedSteeringReplay(adapter, input); err != nil || replayed {
-		return record, replayed, err
-	}
-	record, err := server.acceptSteeringDurably(ctx, adapter, input, project)
-	if !errors.Is(err, steering.ErrDuplicateRequest) {
-		return record, false, err
-	}
-	replayed, found, replayErr := server.findAcceptedSteeringReplay(adapter, input)
-	if replayErr != nil {
-		return nil, false, replayErr
-	}
-	if !found {
-		return nil, false, steering.ErrDuplicateRequest
-	}
-	return replayed, true, nil
-}
-
-// steeringOutcomeFromRecord projects the durable state as the API outcome
-// string used by the steer response and Timeline events.
-func steeringOutcomeFromRecord(record *owner.SteeringRecord) string {
-	switch record.State {
-	case owner.SteeringApplied:
-		return "applied"
-	case owner.SteeringFailed:
-		return "failed"
-	case owner.SteeringActionRequired:
-		return "action_required"
-	default:
-		return "pending"
-	}
-}
-
-func projectTaskSteeringSettlement(server *Server, record owner.SteeringRecord, state owner.SteeringState, reason owner.SteeringFailureReason, message string) {
-	payload := task.EventPayload{
-		"request_id": record.RequestID, "session_id": record.SessionID, "mode": string(record.Mode),
-		"outcome": steeringOutcomeFromRecord(&record), "error_code": string(reason), "error": message,
-		"model_provider_id": record.ModelProviderID, "model": record.Model,
-		"requested_reasoning_effort": record.RequestedReasoningEffort,
-	}
-	phase := "steering_failed"
-	if state == owner.SteeringActionRequired {
-		phase = "steering_action_required"
-	}
-	payload["phase"] = phase
-	_, _ = server.tasks.AppendEvent(record.OwnerID, task.EventKindSteering, payload)
-}
-
-func projectSessionSteeringSettlement(server *Server, record owner.SteeringRecord, state owner.SteeringState, reason owner.SteeringFailureReason, message string) {
-	payload := session.EventPayload{
-		"request_id": record.RequestID, "session_id": record.SessionID, "mode": string(record.Mode),
-		"outcome": steeringOutcomeFromRecord(&record), "error_code": string(reason), "error": message,
-		"model_provider_id": record.ModelProviderID, "model": record.Model,
-		"requested_reasoning_effort": record.RequestedReasoningEffort,
-	}
-	phase := "steering_failed"
-	if state == owner.SteeringActionRequired {
-		phase = "steering_action_required"
-	}
-	payload["phase"] = phase
-	_, _ = server.sessions.AppendEvent(record.OwnerID, session.EventKindSteering, payload)
-}
-
-func appliedSteeringPayload(record owner.SteeringRecord, result map[string]any, phase string) task.EventPayload {
-	payload := make(task.EventPayload, len(result)+8)
-	for key, value := range result {
-		payload[key] = value
-	}
-	payload["request_id"] = record.RequestID
-	payload["session_id"] = record.SessionID
-	payload["mode"] = string(record.Mode)
-	payload["outcome"] = "applied"
-	payload["phase"] = phase
-	payload["model_provider_id"] = record.ModelProviderID
-	payload["model"] = record.Model
-	payload["requested_reasoning_effort"] = record.RequestedReasoningEffort
-	return payload
-}
-
-func projectTaskSteeringApplied(server *Server, record owner.SteeringRecord, continuationID string, result map[string]any) {
-	payload := appliedSteeringPayload(record, result, taskSteerEventVocabulary.appliedPhase)
-	payload["conversation_event_id"] = record.ConversationEventID
-	if continuationID != "" {
-		_, _ = server.tasks.AppendContinuationEvent(record.OwnerID, continuationID, taskSteerEventVocabulary.appliedKind, payload)
-		return
-	}
-	_, _ = server.tasks.AppendEvent(record.OwnerID, taskSteerEventVocabulary.appliedKind, payload)
-}
-
-func projectSessionSteeringApplied(server *Server, record owner.SteeringRecord, continuationID string, result map[string]any) {
-	payload := appliedSteeringPayload(record, result, sessionSteerEventVocabulary.appliedPhase)
-	server.persistSessionProviderEventForContinuation(record.OwnerID, continuationID, sessionSteerEventVocabulary.appliedKind, payload)
 }

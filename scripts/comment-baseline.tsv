@@ -192,7 +192,7 @@ internal/daemon/session_test.go	2
 internal/daemon/spa.go	5
 internal/daemon/steer_executor.go	41
 internal/daemon/steer_executor_turn_kind_test.go	3
-internal/daemon/steering.go	82
+internal/daemon/steering.go	56
 internal/daemon/task_attachments.go	35
 internal/daemon/task_handlers.go	14
 internal/daemon/task_helpers_test.go	5

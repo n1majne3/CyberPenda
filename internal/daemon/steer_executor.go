@@ -50,7 +50,7 @@ type steerEmitProtocolSpec struct {
 	persistEvent      func(continuationID string, kind task.EventKind, payload task.EventPayload)
 	persistOwnerEvent func(kind task.EventKind, payload task.EventPayload)
 	// advance settles the old Continuation and returns the replacement id.
-	advance func(currentID string) (string, error)
+	advance func(currentID string, request runtime.ProviderSessionRequest) (string, error)
 	// onAdvanceSettled projects the owner's replacement boundary events; it
 	// runs under the emit mutex with the outcome of advance.
 	onAdvanceSettled func(currentID, replacementID string, advanceErr error)
@@ -62,7 +62,7 @@ type steerEmitProtocol struct {
 	transitionErr func() error
 }
 
-func newSteerEmitProtocol(initialContinuationID string, spec steerEmitProtocolSpec) steerEmitProtocol {
+func newSteerEmitProtocol(initialContinuationID string, spec steerEmitProtocolSpec, request runtime.ProviderSessionRequest) steerEmitProtocol {
 	var continuationMu sync.Mutex
 	currentContinuationID := initialContinuationID
 	var transitionErr error
@@ -78,7 +78,7 @@ func newSteerEmitProtocol(initialContinuationID string, spec steerEmitProtocolSp
 		if transitionErr == nil && spec.advanceOnSettled &&
 			payloadMode(payload) == runtime.ProviderSessionModeInterruptThenReplace &&
 			kind == task.EventKindSteering && payloadOutcome(payload) == "settled" && current != "" {
-			next, advanceErr := spec.advance(current)
+			next, advanceErr := spec.advance(current, request)
 			if advanceErr != nil {
 				transitionErr = advanceErr
 			} else {
@@ -121,7 +121,7 @@ type steerExecutionSpec struct {
 	// id falls back to persistOwnerEvent.
 	persistEvent      func(continuationID string, kind task.EventKind, payload task.EventPayload)
 	persistOwnerEvent func(kind task.EventKind, payload task.EventPayload)
-	advance           func(currentID string) (string, error)
+	advance           func(currentID string, request runtime.ProviderSessionRequest) (string, error)
 	onAdvanceSettled  func(currentID, replacementID string, advanceErr error)
 	// failClosed closes the owner's provider session and fails the Continuation
 	// (and the owner itself when it has a lifecycle status) after a transition
@@ -153,7 +153,7 @@ func runNativeSteerTurn(ctx context.Context, spec steerExecutionSpec) steeringEx
 		persistOwnerEvent: spec.persistOwnerEvent,
 		advance:           spec.advance,
 		onAdvanceSettled:  spec.onAdvanceSettled,
-	})
+	}, request)
 	result, operationErr := spec.operation(ctx, request, protocol.emit)
 	// A failed Continuation transition is fail-closed even when the provider
 	// operation also failed: the delivery authority for later events is gone.

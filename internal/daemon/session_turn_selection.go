@@ -55,7 +55,11 @@ func (server *Server) sessionTurnSelectionConfig(sessionID string, continuation 
 		}
 		return nil, err
 	}
-	prior, err := decodeRuntimeSnapshot(versions[len(versions)-1].Config)
+	return server.sessionTurnSelectionConfigFromSnapshot(versions[len(versions)-1].Config, selection)
+}
+
+func (server *Server) sessionTurnSelectionConfigFromSnapshot(config map[string]any, selection runtime.ProviderSessionRequest) (map[string]any, error) {
+	prior, err := decodeRuntimeSnapshot(config)
 	if err != nil {
 		return nil, err
 	}

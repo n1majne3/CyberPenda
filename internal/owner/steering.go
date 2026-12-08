@@ -48,7 +48,8 @@ const (
 	SteeringReasonProviderControlUnavailable SteeringFailureReason = "provider_control_unavailable"
 	// SteeringReasonOwnerStateChanged means the owner left the active state
 	// (stopped, failed, completed, archived) before the request could dispatch.
-	SteeringReasonOwnerStateChanged SteeringFailureReason = "owner_state_changed"
+	SteeringReasonOwnerStateChanged           SteeringFailureReason = "owner_state_changed"
+	SteeringReasonRecoveryPreconditionChanged SteeringFailureReason = "recovery_precondition_changed"
 	// SteeringReasonContinuationUnavailable means no writable Runtime
 	// Continuation could be resolved for delivery.
 	SteeringReasonContinuationUnavailable SteeringFailureReason = "continuation_unavailable"
@@ -98,6 +99,7 @@ const (
 func ValidSteeringFailureReason(reason SteeringFailureReason) bool {
 	switch reason {
 	case SteeringReasonProviderControlUnavailable, SteeringReasonOwnerStateChanged,
+		SteeringReasonRecoveryPreconditionChanged,
 		SteeringReasonContinuationUnavailable, SteeringReasonProviderRejected,
 		SteeringReasonUnsupportedReasoningEffort, SteeringReasonSessionClosed,
 		SteeringReasonControlConflict, SteeringReasonDeliveryTimedOut,

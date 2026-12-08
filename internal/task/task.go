@@ -45,16 +45,21 @@ type RunControls struct {
 	SandboxVPNTun bool `json:"sandbox_vpn_tun,omitempty"`
 	// ContainerCLI selects docker or podman for this Task's sandbox launch.
 	// Empty means the daemon default (-container-cli / PENTEST_CONTAINER_CLI).
-	ContainerCLI   string            `json:"container_cli,omitempty"`
-	Notes          string            `json:"notes,omitempty"`
-	Extras         map[string]string `json:"extras,omitempty"`
-	BlackboardMode BlackboardMode    `json:"blackboard_mode"`
+	ContainerCLI              string            `json:"container_cli,omitempty"`
+	Notes                     string            `json:"notes,omitempty"`
+	Extras                    map[string]string `json:"extras,omitempty"`
+	BlackboardMode            BlackboardMode    `json:"blackboard_mode"`
+	NoProgressRecoverySeconds int               `json:"no_progress_recovery_seconds,omitempty"`
 	// Policy is the immutable Task Policy Snapshot captured at Task creation.
 	// A zero value disables that limit.
 	Policy TaskPolicy `json:"policy"`
 }
 
 func (controls RunControls) validate() error {
+	recoveryDuration := time.Duration(controls.NoProgressRecoverySeconds) * time.Second
+	if controls.NoProgressRecoverySeconds < 0 || recoveryDuration/time.Second != time.Duration(controls.NoProgressRecoverySeconds) {
+		return ErrInvalidRunControls
+	}
 	if err := controls.Policy.validate(); err != nil {
 		return err
 	}

@@ -164,6 +164,10 @@ func (server *Server) handleSteerTask(response http.ResponseWriter, request *htt
 	if input.RequestID == "" {
 		input.RequestID = newNativeSteerRequestID()
 	}
+	if strings.HasPrefix(input.RequestID, noProgressRecoveryRequestPrefix) {
+		writeError(response, http.StatusBadRequest, "request_id prefix is reserved")
+		return
+	}
 	input.Message = strings.TrimSpace(input.Message)
 	if input.Message == "" {
 		input.Message = strings.TrimSpace(input.Directive)

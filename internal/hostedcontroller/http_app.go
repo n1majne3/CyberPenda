@@ -244,7 +244,7 @@ func (app *HTTPApp) Wait(ctx context.Context, run HostedEvaluationReference, std
 	var busySince time.Time
 	var nextNoProgressAttempt time.Time
 	observeProgress := func(entry transcript.Entry) {
-		if !transcriptEntryIsProgress(entry) {
+		if !transcript.IsForwardProgress(entry) {
 			return
 		}
 		lastProgress = time.Now()

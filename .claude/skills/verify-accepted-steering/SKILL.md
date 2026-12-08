@@ -11,10 +11,10 @@ description: Checks that Accepted Steering is not replayed after a daemon crash.
 ## Run the check
 
 1. Read `GLOSSARY.md`, `docs/adr/0023-require-accepted-steering-to-settle-durably.md`, and `docs/agents/async-tests.md`.
-2. Compare the covered code with the sync commit below. Include local changes. Review each changed function against the model actions before interpreting a pass:
+2. Compare the covered code with the sync commit below. Include changes. Review changed functions against model actions before interpreting a pass:
 
    ```bash
-   git diff b82d62365cbc6f41cf32dbb9285b2132b24c4e98 -- internal/daemon/steering.go internal/daemon/task_handlers.go internal/daemon/server.go internal/steering/steering.go internal/owner/steering.go internal/store/store.go internal/daemon/finish_task_resume_test.go
+   git diff b82d62365cbc6f41cf32dbb9285b2132b24c4e98 -- internal/daemon/steering*.go internal/daemon/task_handlers.go internal/daemon/server.go internal/steering/steering.go internal/owner/steering.go internal/store/store.go internal/daemon/finish_task_resume_test.go
    ```
 
 3. From the repository root, run:
@@ -52,7 +52,7 @@ Sync commit: `b82d62365cbc6f41cf32dbb9285b2132b24c4e98`
 | Same file: `MarkDispatchStarted`, `transition` | `Fence`: commit `dispatch_started` before delivery |
 | `internal/daemon/steering.go`: `dispatchAcceptedSteering` | `SelectPending`, `Fence`, `Send`, `Settle` ordering |
 | `internal/steering/steering.go`: `MarkApplied`, `MarkActionRequired`, `NonTerminal`, `transition` | `Settle`, `RecoverFenced`: separate durable transactions |
-| `internal/daemon/steering.go`: `recoverAcceptedSteering`, `recoverTaskPendingSteering`, `triggerAcceptedSteeringDispatch` | `RecoverFenced`, `ResumeDispatch`; pending requests wait for a live Runtime |
+| `internal/daemon/steering_recovery.go`: `recoverAcceptedSteering`, `recoverTaskPendingSteering`, `triggerAcceptedSteeringDispatch` | `RecoverFenced`, `ResumeDispatch`; pending requests wait for a live Runtime |
 | `internal/daemon/server.go`: `NewServer` | `Restart`: run recovery before returning the server |
 | `internal/daemon/task_handlers.go`: `enqueueProviderTaskControlWithSettlement` | Assumed single dispatcher per owner; not proved by this model |
 | `internal/owner/steering.go`: `SteeringState`, `Terminal` | Durable state vocabulary |

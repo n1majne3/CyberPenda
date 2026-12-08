@@ -8,7 +8,7 @@ export interface Session {
   id: string;
   title: string;
   lifecycle: SessionLifecycle;
-  run_controls?: { blackboard_mode?: BlackboardMode };
+  run_controls?: { blackboard_mode?: BlackboardMode; no_progress_recovery_seconds?: number };
   blackboard_conclusion?: BlackboardConclusionView;
   runtime_controls?: SessionRuntimeControls;
   runtime_activity?: RuntimeActivity;
@@ -84,6 +84,7 @@ export interface SessionLaunchOptions {
   blackboard_mode?: BlackboardMode;
   run_controls?: {
     blackboard_mode?: BlackboardMode;
+    no_progress_recovery_seconds?: number;
     container_cli?: "docker" | "podman" | string;
     sandbox_network?: string;
     sandbox_vpn_tun?: boolean;

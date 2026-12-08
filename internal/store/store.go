@@ -61,6 +61,10 @@ func Open(path string) (*DB, error) {
 		_ = db.Close()
 		return nil, err
 	}
+	if err := ensureSessionRunControlsSchema(db); err != nil {
+		_ = db.Close()
+		return nil, err
+	}
 	if err := ensureNativeRecoverySchema(db); err != nil {
 		_ = db.Close()
 		return nil, err

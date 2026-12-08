@@ -179,6 +179,29 @@ func (s *Service) Get(id string) (Task, error) {
 	))
 }
 
+func (s *Service) ListRunningNoProgressRecoveryTasks() ([]Task, error) {
+	rows, err := s.db.Query(
+		`SELECT `+taskSelectColumns+` FROM tasks WHERE deleted_at = '' AND status = ? AND COALESCE(json_extract(run_controls_json,'$.no_progress_recovery_seconds'),0) > 0 ORDER BY created_at ASC`,
+		string(StatusRunning),
+	)
+	if err != nil {
+		return nil, fmt.Errorf("list no-progress recovery tasks: %w", err)
+	}
+	defer rows.Close()
+	var tasks []Task
+	for rows.Next() {
+		found, err := scanTask(rows)
+		if err != nil {
+			return nil, fmt.Errorf("scan task: %w", err)
+		}
+		tasks = append(tasks, found)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("list no-progress recovery tasks: %w", err)
+	}
+	return tasks, nil
+}
+
 // ListForProject returns tasks for a project ordered by creation time.
 func (s *Service) ListForProject(projectID string) ([]Task, error) {
 	rows, err := s.db.Query(

@@ -75,6 +75,19 @@ type Event struct {
 	CreatedAt time.Time
 }
 
+func IsForwardProgress(entry Entry) bool {
+	switch entry.Kind {
+	case KindToolCall, KindToolResult, KindReasoning, KindSubagentBlock:
+		return true
+	case KindRuntimeOutput:
+		return !strings.HasSuffix(entry.ID, "-process")
+	case KindMessage:
+		return entry.Role == RoleAssistant
+	default:
+		return false
+	}
+}
+
 type Subject struct {
 	ID        string
 	Title     string

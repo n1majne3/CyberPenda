@@ -24,6 +24,7 @@ export interface Task {
 		sandbox_vpn_tun?: boolean;
 		container_cli?: "docker" | "podman" | string;
 		blackboard_mode?: BlackboardMode;
+		no_progress_recovery_seconds?: number;
 		notes?: string;
 		extras?: Record<string, string>;
 		policy?: TaskPolicy;

@@ -209,10 +209,18 @@ func (server *Server) selectionFromCapturedRuntimeConfigTimed(found task.Task) (
 	if err != nil {
 		return runtime.ProviderSessionRequest{}, time.Time{}, err
 	}
-	if latestVersion == nil {
+	return selectionFromRuntimeConfigVersion(latestVersion)
+}
+
+func selectionFromRuntimeConfigVersion(version *task.RuntimeConfigVersion) (runtime.ProviderSessionRequest, time.Time, error) {
+	if version == nil {
 		return runtime.ProviderSessionRequest{}, time.Time{}, errors.New("runtime configuration snapshot is missing")
 	}
-	snapshot, err := decodeRuntimeSnapshot(latestVersion.Config)
+	return selectionFromRuntimeConfigSnapshot(version.Config, version.CreatedAt)
+}
+
+func selectionFromRuntimeConfigSnapshot(config map[string]any, createdAt time.Time) (runtime.ProviderSessionRequest, time.Time, error) {
+	snapshot, err := decodeRuntimeSnapshot(config)
 	if err != nil {
 		return runtime.ProviderSessionRequest{}, time.Time{}, err
 	}
@@ -224,7 +232,7 @@ func (server *Server) selectionFromCapturedRuntimeConfigTimed(found task.Task) (
 		ModelProviderID:          snapshot.TurnSelection.ModelProviderID,
 		Model:                    snapshot.TurnSelection.Model,
 		RequestedReasoningEffort: string(requested),
-	}, latestVersion.CreatedAt, nil
+	}, createdAt, nil
 }
 
 func (server *Server) precedingConversationTurnSelectionTimed(taskID string) (runtime.ProviderSessionRequest, time.Time, bool) {
@@ -261,6 +269,31 @@ func (server *Server) precedingConversationTurnSelectionTimed(taskID string) (ru
 		}, event.CreatedAt, true
 	}
 	return runtime.ProviderSessionRequest{}, time.Time{}, false
+}
+
+func (server *Server) latestAppliedConversationTurnSelectionTimed(taskID string) (runtime.ProviderSessionRequest, time.Time, bool) {
+	latest, err := server.tasks.LatestConversationTurnSelectionEvent(taskID)
+	if err != nil || latest == nil {
+		return runtime.ProviderSessionRequest{}, time.Time{}, false
+	}
+	providerID, _ := latest.Payload["model_provider_id"].(string)
+	model, _ := latest.Payload["model"].(string)
+	effort, _ := latest.Payload["requested_reasoning_effort"].(string)
+	if effort == "" {
+		effort, _ = latest.Payload["reasoning_effort"].(string)
+	}
+	if strings.TrimSpace(providerID) == "" && strings.TrimSpace(model) == "" && strings.TrimSpace(effort) == "" {
+		return runtime.ProviderSessionRequest{}, time.Time{}, false
+	}
+	requested, err := runtimeprofile.NormalizeReasoningEffort(effort)
+	if err != nil {
+		return runtime.ProviderSessionRequest{}, time.Time{}, false
+	}
+	return runtime.ProviderSessionRequest{
+		ModelProviderID:          strings.TrimSpace(providerID),
+		Model:                    strings.TrimSpace(model),
+		RequestedReasoningEffort: string(requested),
+	}, latest.CreatedAt, true
 }
 
 func (server *Server) resolveTaskContinuationRuntimeProfile(response http.ResponseWriter, found task.Task, input taskContinuationSelectionInput) (runtimeprofile.Profile, bool) {
