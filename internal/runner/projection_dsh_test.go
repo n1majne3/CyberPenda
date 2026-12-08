@@ -1,6 +1,7 @@
 package runner_test
 
 import (
+	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -47,6 +48,7 @@ func TestProjectDSHConfigProjectsProvidersWithoutSecretValues(t *testing.T) {
 			ModelProviderID: provider.ID,
 			MCPServers: []runtimeprofile.MCPServer{
 				{Name: "local-tools", Mode: runtimeprofile.MCPServerExternal, Command: "/usr/local/bin/tool-server", Args: []string{"--safe"}, Env: map[string]string{"Z_ENV": "z", "A_ENV": "a"}},
+				{Name: "empty-tools", Mode: runtimeprofile.MCPServerExternal, Command: "/usr/local/bin/empty-tool-server"},
 				{Name: "remote-tools", Mode: runtimeprofile.MCPServerExternal, URL: "https://mcp.example.test/sse"},
 			},
 			CustomConfigFile: `- id: experimental-example
@@ -150,6 +152,20 @@ func TestProjectDSHConfigProjectsProvidersWithoutSecretValues(t *testing.T) {
 	}
 	if strings.Index(mcpText, `"name": "A_ENV"`) > strings.Index(mcpText, `"name": "Z_ENV"`) {
 		t.Fatalf("MCP env entries are not deterministic: %s", mcpText)
+	}
+	var mcpDoc struct {
+		MCPServers []struct {
+			Name string   `json:"name"`
+			Args []string `json:"args"`
+		} `json:"mcpServers"`
+	}
+	if err := json.Unmarshal(mcpRaw, &mcpDoc); err != nil {
+		t.Fatalf("decode MCP config: %v", err)
+	}
+	for _, server := range mcpDoc.MCPServers {
+		if server.Name == "empty-tools" && server.Args == nil {
+			t.Fatalf("argument-free MCP server serialized args as null: %s", mcpText)
+		}
 	}
 }
 

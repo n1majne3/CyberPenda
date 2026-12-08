@@ -211,7 +211,7 @@ func dshMCPServers(servers []runtimeprofile.MCPServer) []map[string]any {
 				env = append(env, map[string]string{"name": key, "value": server.Env[key]})
 			}
 			entry := map[string]any{
-				"name": name, "command": command, "args": append([]string(nil), server.Args...), "env": env,
+				"name": name, "command": command, "args": append([]string{}, server.Args...), "env": env,
 			}
 			out = append(out, entry)
 		}
