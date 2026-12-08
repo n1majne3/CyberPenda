@@ -108,7 +108,7 @@ func (server *Server) discoverNativeResumeSession(found task.Task) (runtime.Nati
 	}
 	metadata, err := server.discoverProviderNativeSession(found.ID, profile.Provider)
 	if err != nil {
-		return runtime.NativeSessionMetadata{}, err
+		return runtime.NativeSessionMetadata{}, fmt.Errorf("%w: %v", errNativeSessionUnavailable, err)
 	}
 	if strings.TrimSpace(metadata.NativeSessionID) == "" {
 		return runtime.NativeSessionMetadata{}, errNativeSessionUnavailable
