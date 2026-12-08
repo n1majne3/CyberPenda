@@ -74,6 +74,35 @@ func TestFGSProjectionPreservesUserInstructionsAcrossResume(t *testing.T) {
 	}
 }
 
+func TestFGSProjectionScopesOrchestrationWaitToProjectTasks(t *testing.T) {
+	taskLayout, err := runner.PrepareTaskLayout(t.TempDir(), "task-wait", runtimeprofile.ProviderCodex)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = runner.ProjectFGSFiles(taskLayout, runner.RuntimeOwnerContext{Owner: owner.NewTaskContract("task-wait", "project-1", taskLayout.Workdir), BlackboardMode: string(modeskill.ModeWorkingGraph), BlackboardProtocol: "fgs"}); err != nil {
+		t.Fatal(err)
+	}
+	raw, err := os.ReadFile(filepath.Join(taskLayout.Workdir, "AGENTS.md"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(raw), "pentestctl orchestration wait --timeout 25s") {
+		t.Fatalf("Task instructions miss orchestration wait: %s", raw)
+	}
+
+	sessionLayout := runner.Layout{Workdir: filepath.Join(t.TempDir(), "session-wait")}
+	if err = runner.ProjectFGSFiles(sessionLayout, runner.RuntimeOwnerContext{Owner: owner.NewSessionContract("session-wait", sessionLayout.Workdir), BlackboardMode: string(modeskill.ModeWorkingGraph), BlackboardProtocol: "fgs"}); err != nil {
+		t.Fatal(err)
+	}
+	raw, err = os.ReadFile(filepath.Join(sessionLayout.Workdir, "AGENTS.md"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(raw), "pentestctl orchestration wait") {
+		t.Fatalf("Session instructions expose Project orchestration wait: %s", raw)
+	}
+}
+
 func TestFGSProjectionDocumentsTheOfflineKnowledgeBaseline(t *testing.T) {
 	layout, err := runner.PrepareTaskLayout(t.TempDir(), "task-knowledge", runtimeprofile.ProviderCodex)
 	if err != nil {
