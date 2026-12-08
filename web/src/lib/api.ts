@@ -117,6 +117,7 @@ export async function clearOperatorCredential(): Promise<void> {
       void 0
     }
   if (browserSessionBootstrap) await browserSessionBootstrap;
+  browserSessionBootstrapToken = "";
   try {
     await fetch("/api/operator-session", { method: "DELETE", credentials: "same-origin" });
   } catch {
