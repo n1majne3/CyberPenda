@@ -229,7 +229,7 @@ func NewRedactor(secrets []string) *Redactor {
 }
 
 func NewExactRedactor(secrets []string) *Redactor {
-	return newRedactor(secrets, 1)
+	return newRedactor(secrets, minRedactableSecretLen)
 }
 
 func newRedactor(secrets []string, minimumLength int) *Redactor {

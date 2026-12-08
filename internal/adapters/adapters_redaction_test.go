@@ -114,10 +114,9 @@ func TestRedactorMasksJSONEscapedKnownSecret(t *testing.T) {
 	}
 }
 
-func TestExactRedactorMasksShortKnownSecret(t *testing.T) {
-	redacted := adapters.NewExactRedactor([]string{"x"}).RedactKnownSecrets(map[string]any{"text": "x marks the spot"})
-	text, _ := redacted["text"].(string)
-	if !strings.Contains(text, "[REDACTED]") {
-		t.Fatalf("expected exact short secret redacted, got %q", text)
+func TestExactRedactorKeepsTriviallyShortValuesToPreserveProtocolJSON(t *testing.T) {
+	redacted := adapters.NewExactRedactor([]string{"a"}).RedactKnownSecrets(map[string]any{"type": "a"})
+	if redacted["type"] != "a" {
+		t.Fatalf("redacted = %#v", redacted)
 	}
 }
