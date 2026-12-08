@@ -26,7 +26,24 @@ func TestProviderEventUsesCurrentContinuationAndRejectsMissingTask(t *testing.T)
 			t.Fatalf("event = %#v, %v; Continuation = %q", event, err, want)
 		}
 	}
-	appendEvent("")
+	appendRejected := func() {
+		t.Helper()
+		before, err := service.Events(owner.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := service.AppendProviderEvent(owner.ID, task.EventKindRuntimeOutput, task.EventPayload{"text": "unchanged"}); err == nil {
+			t.Fatal("provider event without an active continuation was accepted")
+		}
+		after, err := service.Events(owner.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(after) != len(before) {
+			t.Fatalf("provider event without continuation mutated the owner timeline: before=%#v after=%#v", before, after)
+		}
+	}
+	appendRejected()
 	first, err := service.CreateContinuation(owner.ID, "", "fake", task.RunnerSandbox)
 	if err != nil {
 		t.Fatal(err)
@@ -35,7 +52,7 @@ func TestProviderEventUsesCurrentContinuationAndRejectsMissingTask(t *testing.T)
 	if _, err := service.UpdateContinuationStatus(first.ID, task.StatusCompleted); err != nil {
 		t.Fatal(err)
 	}
-	appendEvent("")
+	appendRejected()
 	second, err := service.CreateContinuation(owner.ID, "", "fake", task.RunnerSandbox)
 	if err != nil {
 		t.Fatal(err)
