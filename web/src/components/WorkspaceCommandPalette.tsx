@@ -219,6 +219,7 @@ export function WorkspaceCommandPalette({ open, onOpenChange }: { open: boolean;
   ], [t]);
 
   function run(command: CommandAction) {
+    if (command.mutation) restoreFocusRef.current = null;
     onOpenChange(false);
     if (command.mutation) {
       dispatchRuntimeOwnerCommand(command.mutation);

@@ -144,6 +144,25 @@ it("shows status-filtered task mutation commands and dispatches the selected com
   window.removeEventListener("cyberpenda:runtime-owner-command", listener);
 });
 
+it("does not restore invoking control focus after a mutation command", async () => {
+  const user = userEvent.setup();
+  vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} });
+  Element.prototype.scrollIntoView = vi.fn();
+  vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
+    const url = String(input);
+    if (url === "/api/projects/project-1/tasks/task-1") return Response.json({ status: "stopped", challenge_history_available: false });
+    if (url === "/api/projects/project-1") return Response.json({ kind: "pentest" });
+    return Response.json({});
+  }));
+  render(<Harness initialEntry="/projects/project-1/tasks/task-1" />);
+
+  const openButton = screen.getByRole("button", { name: "open palette" });
+  await user.click(openButton);
+  await user.click(await screen.findByText("Resume task"));
+
+  await waitFor(() => expect(openButton).not.toHaveFocus());
+});
+
 it("shows Resume task only for an inactive task", async () => {
   const user = userEvent.setup();
   vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} });

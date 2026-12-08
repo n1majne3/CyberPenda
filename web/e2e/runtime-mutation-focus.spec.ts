@@ -141,6 +141,15 @@ test("command resume moves focus to the Task message composer", async ({ page })
   await expect(page.getByRole("textbox", { name: "Task message" })).toBeFocused();
 });
 
+test("topbar command resume moves focus to the Task message composer", async ({ page }) => {
+  await openTask(page, "stopped");
+  await page.getByRole("button", { name: "Open command palette" }).click();
+  await page.getByRole("combobox", { name: "Command palette" }).fill("resume");
+  await page.keyboard.press("Enter");
+
+  await expect(page.getByRole("textbox", { name: "Task message" })).toBeFocused();
+});
+
 test("stopping a Session moves focus to the composer because resume needs a message", async ({ page }) => {
   const state = { status: "running" };
   await installOwnerRoutes(page, "session", state);
