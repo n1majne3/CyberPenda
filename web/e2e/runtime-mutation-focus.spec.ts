@@ -45,7 +45,7 @@ function ownerFixture(owner: "task" | "session", status: string): JsonBody {
   return { ...base, id: "session-1", title: "Focus mutation session", lifecycle: "open", last_activity_at: "2026-08-01T00:01:00Z" };
 }
 
-async function installOwnerRoutes(page: Page, owner: "task" | "session", state: { status: string; failStop?: boolean; stopDelayMs?: number }) {
+async function installOwnerRoutes(page: Page, owner: "task" | "session", state: { status: string; failStop?: boolean; stopDelayMs?: number; failNextOwnerGet?: boolean; failOwnerGetAfterStop?: boolean }) {
   const ownerPath = owner === "task" ? "/api/projects/project-1/tasks/task-1" : "/api/sessions/session-1";
   await page.route("**/api/**", async (route) => {
     const url = new URL(route.request().url());
@@ -56,13 +56,19 @@ async function installOwnerRoutes(page: Page, owner: "task" | "session", state: 
       if (state.failStop) await json(route, { error: "runtime stop unavailable" }, 503);
       else {
         state.status = "stopped";
+        if (state.failOwnerGetAfterStop) state.failNextOwnerGet = true;
         await json(route, {});
       }
     } else if (path === `${ownerPath}/resume` && method === "POST") {
       state.status = "running";
       await json(route, {});
     } else if (path === ownerPath) {
-      await json(route, ownerFixture(owner, state.status));
+      if (state.failNextOwnerGet) {
+        state.failNextOwnerGet = false;
+        await json(route, { error: "refresh unavailable" }, 503);
+      } else {
+        await json(route, ownerFixture(owner, state.status));
+      }
     } else if (path === `${ownerPath}/timeline`) {
       await json(route, owner === "task" ? { task_id: "task-1", items: [], cursor: 0, has_older: false } : { session_id: "session-1", items: [], cursor: 0, has_older: false });
     } else if (path === `${ownerPath}/transcript`) {
@@ -166,6 +172,22 @@ test("does not steal intentional composer focus while a stop settles", async ({ 
   await composer.click();
   await expect(page.getByRole("button", { name: "Resume", exact: true })).toBeVisible();
   await expect(composer).toBeFocused();
+});
+
+test("mutation refresh failure focuses the live-refresh retry action", async ({ page }) => {
+  const state = { status: "running", failOwnerGetAfterStop: true };
+  await installOwnerRoutes(page, "task", state);
+  await page.goto("/projects/project-1/tasks/task-1");
+  await expect(page.getByRole("heading", { name: "Focus mutation owner" })).toBeVisible();
+  await page.keyboard.press("Control+k");
+  await page.getByRole("combobox", { name: "Command palette" }).fill("stop");
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("alertdialog", { name: "Stop task?" })).toBeVisible();
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Enter");
+
+  await expect(page.getByText("Live refresh failed: refresh unavailable")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Retry" })).toBeFocused();
 });
 
 test("command stop failure returns focus to the Stop control", async ({ page }) => {

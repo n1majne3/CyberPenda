@@ -105,6 +105,7 @@ export function useRuntimeOwnerHistory({
       }
       if (mode === "poll") {
         setPollError((e as Error).message);
+        return null;
       } else {
         setError((e as Error).message);
         setPollError(null);
