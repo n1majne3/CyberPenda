@@ -110,9 +110,19 @@ func dshGeneratedPatchEntries(providerID, model string, providers map[string]any
 func dshProviderProjection(profile runtimeprofile.Profile, projected []piProjectedProvider, req ProjectionRequest) (string, string, map[string]any) {
 	providers := map[string]any{}
 	for _, entry := range projected {
+		protocol := entry.Protocol
+		baseURL := entry.Endpoint.BaseURL
+		if req.ModelSnapshot != nil && strings.TrimSpace(req.ModelSnapshot.ModelProviderID) == entry.Provider.ID {
+			if req.ModelSnapshot.Protocol != "" {
+				protocol = req.ModelSnapshot.Protocol
+			}
+			if endpoint := strings.TrimSpace(req.ModelSnapshot.EndpointBaseURL); endpoint != "" {
+				baseURL = endpoint
+			}
+		}
 		provider := map[string]any{
-			"api":       piAPIForProtocol(entry.Protocol),
-			"baseURL":   strings.TrimRight(entry.Endpoint.BaseURL, "/"),
+			"api":       piAPIForProtocol(protocol),
+			"baseURL":   strings.TrimRight(baseURL, "/"),
 			"models":    dshModelEntries(entry.Models, entry.Provider.Catalog, req.CapabilityCache),
 			"apiKeyEnv": strings.TrimSpace(entry.Provider.APIKeyEnv),
 		}

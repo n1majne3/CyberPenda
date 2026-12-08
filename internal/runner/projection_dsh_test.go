@@ -169,6 +169,66 @@ func TestProjectDSHConfigProjectsProvidersWithoutSecretValues(t *testing.T) {
 	}
 }
 
+func TestProjectDSHConfigUsesPinnedProtocolForSelectedProvider(t *testing.T) {
+	db, err := store.Open(filepath.Join(t.TempDir(), "pentest.db"))
+	if err != nil {
+		t.Fatalf("open store: %v", err)
+	}
+	t.Cleanup(func() { _ = db.Close() })
+	providers := modelprovider.NewService(db)
+	provider, err := providers.Create(modelprovider.CreateRequest{
+		Name: "Split Endpoint",
+		Endpoints: []modelprovider.Endpoint{
+			{Protocol: modelprovider.ProtocolOpenAIResponses, BaseURL: "https://api.example.test/api/v4"},
+			{Protocol: modelprovider.ProtocolAnthropicMessages, BaseURL: "https://api.example.test/anthropic"},
+		},
+		Catalog: modelprovider.Catalog{Manual: []string{"claude-test"}, DefaultModel: "claude-test"},
+	})
+	if err != nil {
+		t.Fatalf("create provider: %v", err)
+	}
+	t.Setenv(provider.APIKeyEnv, "sk-dsh-pinned-secret")
+	layout, err := runner.PrepareTaskLayout(t.TempDir(), "task-dsh-pinned", runtimeprofile.ProviderDSH)
+	if err != nil {
+		t.Fatalf("prepare layout: %v", err)
+	}
+	projection, err := runner.ProjectRuntimeConfig(layout, runtimeprofile.Profile{
+		Provider: runtimeprofile.ProviderDSH,
+		Fields: runtimeprofile.Fields{
+			ModelProviderID:       provider.ID,
+			ModelProviderProtocol: string(modelprovider.ProtocolAnthropicMessages),
+		},
+	}, runner.ProjectionRequest{
+		BlackboardMode:              modeskill.ModeDisabled,
+		GlobalModelProviderSnapshot: mustSnapshotModelProviders(t, providers),
+		ModelProviders:              providers,
+	})
+	if err != nil {
+		t.Fatalf("project DSH config: %v", err)
+	}
+	var patch []struct {
+		ID     string         `yaml:"id"`
+		Config map[string]any `yaml:"config"`
+	}
+	raw, err := os.ReadFile(projection.ConfigPath)
+	if err != nil {
+		t.Fatalf("read patch: %v", err)
+	}
+	if err := yaml.Unmarshal(raw, &patch); err != nil {
+		t.Fatalf("decode patch: %v", err)
+	}
+	var providersConfig map[string]any
+	for _, entry := range patch {
+		if entry.ID == "llm-pi-ai" {
+			providersConfig, _ = entry.Config["providers"].(map[string]any)
+		}
+	}
+	projected, _ := providersConfig[provider.ID].(map[string]any)
+	if projected["api"] != "anthropic-messages" || projected["baseURL"] != "https://api.example.test/anthropic" {
+		t.Fatalf("selected provider projection = %#v", projected)
+	}
+}
+
 func TestProjectDSHConfigRejectsSecretLikeCustomPatchValue(t *testing.T) {
 	layout, err := runner.PrepareTaskLayout(t.TempDir(), "task-dsh-secret", runtimeprofile.ProviderDSH)
 	if err != nil {
