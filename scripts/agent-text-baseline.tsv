@@ -23,10 +23,10 @@
 .claude/skills/verify-cyberpenda/features/skills.md	4013
 .claude/skills/verify-cyberpenda/features/steering.md	8215
 .claude/skills/verify-cyberpenda/features/task-launch.md	5297
-AGENTS.md	563
+AGENTS.md	271
 GLOSSARY.md	60019
-README.md	21017
-README.zh-CN.md	20153
+README.md	21323
+README.zh-CN.md	20459
 docs/README.md	2677
 docs/adr/0001-global-default-on-skills.md	1238
 docs/adr/0002-separate-model-providers-from-runtime-profiles.md	13382
