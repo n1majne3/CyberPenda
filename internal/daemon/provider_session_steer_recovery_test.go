@@ -14,7 +14,6 @@ import (
 	"pentest/internal/task"
 	"pentest/internal/testsupport/fakeprovider"
 	"testing"
-	"time"
 )
 
 func TestNativeSteerRejectsUnsupportedSessionWithoutConversation(t *testing.T) {
@@ -223,14 +222,7 @@ func TestNativeSteerReplacementContinuationFailureFailsClosedWithoutApplied(t *t
 		}
 		return false
 	})
-	deadline := time.Now().Add(2 * time.Second)
-	for time.Now().Before(deadline) {
-		found, _ := server.tasks.Get(created.ID)
-		if found.Status == task.StatusFailed {
-			break
-		}
-		time.Sleep(5 * time.Millisecond)
-	}
+	waitForStoredTaskStatus(t, server, created.ID, task.StatusFailed)
 	found, err := server.tasks.Get(created.ID)
 	if err != nil {
 		t.Fatal(err)

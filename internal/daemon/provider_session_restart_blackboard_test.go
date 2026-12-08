@@ -135,12 +135,7 @@ func TestServerCloseDrainsInFlightProviderSteerBeforeClosingDatabase(t *testing.
 	}
 }
 
-// TestNativeSteerReplacementCarriesBlackboardGrant proves an
-// interrupt_then_replace native steer keeps the in-container MCP capability
-// token writable: the still-open grant is rebound from the completed old
-// Continuation to the running replacement, so a Blackboard change sent with the
-// ORIGINAL token lands on the replacement instead of failing closed_continuation.
-func TestNativeSteerReplacementCarriesBlackboardGrant(t *testing.T) {
+func TestNativeSteerReplacementRebindsOpenBlackboardGrant(t *testing.T) {
 	root := t.TempDir()
 	server, err := NewServer(Config{
 		Version: "test", DBPath: filepath.Join(root, "pentest.db"),
