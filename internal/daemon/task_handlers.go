@@ -45,7 +45,7 @@ func (input taskContinuationSelectionInput) hasSelection() bool {
 	return strings.TrimSpace(input.RuntimeProfileID) != "" ||
 		strings.TrimSpace(input.ModelProviderID) != "" ||
 		input.selectedModel() != "" ||
-		strings.TrimSpace(input.ReasoningEffort) != "" || input.ReasoningEffortPresent
+		strings.TrimSpace(input.ReasoningEffort) != ""
 }
 
 func (input taskContinuationSelectionInput) hasRuntimeProfileSelection() bool {

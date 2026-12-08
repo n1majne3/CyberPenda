@@ -172,7 +172,7 @@ func TestDSHQueuedEmptyEffortSelectionWritesProviderDefault(t *testing.T) {
 	}
 
 	input := taskContinuationSelectionInput{ReasoningEffortPresent: true}
-	if !input.hasSelection() {
+	if !server.continuationSelectionInputHasSelection(created, input) {
 		t.Fatal("present empty effort must count as a selection")
 	}
 	prepared, ok := server.prepareSelectedRuntimeConfig(httptest.NewRecorder(), created, input)

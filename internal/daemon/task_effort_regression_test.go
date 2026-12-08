@@ -18,6 +18,7 @@ func TestTaskSteeringValidatesEffortBeforePersistence(t *testing.T) {
 			{"invalid with model", `"model":"gpt-test","reasoning_effort":"not-valid"`, 400, 0, "medium"},
 			{"valid effort only", `"reasoning_effort":" high "`, 200, 1, "high"},
 			{"empty effort", `"reasoning_effort":""`, 200, 0, "medium"},
+			{"empty effort with model", `"model":"gpt-test","reasoning_effort":""`, 200, 1, "medium"},
 		} {
 			t.Run(route+"/"+tc.name, func(t *testing.T) {
 				s, found, _ := newFinishTaskFixture(t, nil)
