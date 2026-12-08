@@ -127,7 +127,6 @@ func TestOrchestrationWaitBlocksUntilRevisionAdvances(t *testing.T) {
 		done <- out
 	}()
 
-	time.Sleep(50 * time.Millisecond)
 	body := bytes.NewBufferString(`{"type":"status","subject":"Progress","body":"Step finished","recipient_kind":"operator"}`)
 	request, err := http.NewRequest(http.MethodPost, httpServer.URL+"/api/v2/projects/"+created.ID+"/orchestration/messages", body)
 	if err != nil {
