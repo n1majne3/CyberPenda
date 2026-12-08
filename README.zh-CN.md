@@ -1,4 +1,10 @@
-# CyberPenda
+<h1>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/cyberpenda-logo-dark.svg" />
+    <source media="(prefers-color-scheme: light)" srcset="docs/assets/cyberpenda-logo-light.svg" />
+    <img alt="CyberPenda" src="docs/assets/cyberpenda-logo-light.svg" height="44" />
+  </picture>
+</h1>
 
 [English](README.md) · [中文](README.zh-CN.md)
 
