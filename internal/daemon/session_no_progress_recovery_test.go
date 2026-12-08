@@ -263,6 +263,49 @@ func TestSessionNoProgressRecoveryKeepsActiveTurnSelection(t *testing.T) {
 	}
 }
 
+func TestSessionOperatorReplacementPinsRequestedTurnSelection(t *testing.T) {
+	server, provider, created := newNoProgressSessionFixture(t, 3600)
+	active, err := server.sessions.ActiveContinuation(created.ID)
+	if err != nil || active == nil {
+		t.Fatalf("active continuation = %#v, err=%v", active, err)
+	}
+	initialConfigID := active.RuntimeConfigID
+	response := httptest.NewRecorder()
+	request := httptest.NewRequest(http.MethodPost, "/api/sessions/"+created.ID+"/steer", strings.NewReader(`{"message":"switch model","model":"gpt-operator"}`))
+	request.Header.Set("Content-Type", "application/json")
+	server.ServeHTTP(response, request)
+	if response.Code != http.StatusAccepted {
+		t.Fatalf("operator steering status = %d, body=%s", response.Code, response.Body.String())
+	}
+	waitForProviderRequests(t, provider, 2)
+
+	deadline := time.Now().Add(2 * time.Second)
+	for {
+		active, err = server.sessions.ActiveContinuation(created.ID)
+		if err == nil && active != nil && active.Number == 2 {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("operator replacement continuation did not activate: %#v err=%v", active, err)
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+	if active.RuntimeConfigID == initialConfigID {
+		t.Fatalf("operator replacement kept initial config pin %q", initialConfigID)
+	}
+	version, err := server.sessions.RuntimeConfigVersion(created.ID, active.RuntimeConfigID)
+	if err != nil || version == nil {
+		t.Fatalf("replacement config version = %#v, err=%v", version, err)
+	}
+	selection, _, err := selectionFromRuntimeConfigSnapshot(version.Config, version.CreatedAt)
+	if err != nil {
+		t.Fatalf("decode replacement config selection: %v", err)
+	}
+	if selection.Model != "gpt-operator" {
+		t.Fatalf("replacement config model = %q, want gpt-operator", selection.Model)
+	}
+}
+
 func TestSessionNoProgressRecoveryRejectsInvalidAPIControlAndReservedPrefix(t *testing.T) {
 	server, err := NewServer(Config{Version: "test", DBPath: ":memory:", RuntimeRoot: t.TempDir(), DisableBuiltinSkills: true})
 	if err != nil {

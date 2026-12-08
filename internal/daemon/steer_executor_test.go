@@ -40,14 +40,14 @@ func TestSteerEmitProtocolAdvancesForInterruptFallbackMode(t *testing.T) {
 	protocol := newSteerEmitProtocol("continuation-1", steerEmitProtocolSpec{
 		advanceOnSettled: true,
 		persistEvent:     func(string, task.EventKind, task.EventPayload) {},
-		advance: func(current string) (string, error) {
+		advance: func(current string, _ runtime.ProviderSessionRequest) (string, error) {
 			advanced = true
 			if current != "continuation-1" {
 				t.Fatalf("current continuation = %q", current)
 			}
 			return "continuation-2", nil
 		},
-	})
+	}, runtime.ProviderSessionRequest{})
 	protocol.emit(task.EventKindSteering, task.EventPayload{
 		"mode":    string(runtime.ProviderSessionModeInterruptThenReplace),
 		"outcome": "settled",

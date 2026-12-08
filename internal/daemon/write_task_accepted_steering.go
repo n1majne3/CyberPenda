@@ -70,7 +70,7 @@ func (server *Server) executeNativeSteerOperation(ctx context.Context, found tas
 			payload["conversation_event_id"] = conversation.ID
 			_, _ = server.tasks.AppendEvent(found.ID, kind, payload)
 		},
-		advance: func(current string) (string, error) {
+		advance: func(current string, _ runtime.ProviderSessionRequest) (string, error) {
 			next := current
 			if err := server.advanceNativeSteerContinuation(current, session, &next); err != nil {
 				return "", err
