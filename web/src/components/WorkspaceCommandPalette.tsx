@@ -1,0 +1,176 @@
+import { useEffect, useMemo, useState } from "react";
+import { useLocation, useNavigate } from "react-router-dom";
+import { Command } from "cmdk";
+import { useTranslation } from "react-i18next";
+import { apiGet, type Session, type Task } from "@/lib/api";
+
+type CommandAction = {
+  id: string;
+  label: string;
+  keywords: string[];
+  to: string;
+};
+
+function commandItemClass() {
+  return "flex cursor-pointer items-center justify-between gap-3 rounded-md px-3 py-2 text-sm text-foreground outline-none aria-selected:bg-accent aria-selected:text-accent-foreground";
+}
+
+function CommandItems({ commands, run }: { commands: CommandAction[]; run: (command: CommandAction) => void }) {
+  return (
+    <>
+      {commands.map((command) => (
+        <Command.Item
+          key={command.id}
+          value={command.label}
+          keywords={command.keywords}
+          onSelect={() => run(command)}
+          className={commandItemClass()}
+        >
+          <span>{command.label}</span>
+        </Command.Item>
+      ))}
+    </>
+  );
+}
+
+export function WorkspaceCommandPalette({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
+  const { t } = useTranslation();
+  const navigate = useNavigate();
+  const { pathname } = useLocation();
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
+        event.preventDefault();
+        onOpenChange(!open);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [open, onOpenChange]);
+
+  const parts = pathname.split("/").filter(Boolean);
+  const projectId = parts[0] === "projects" ? parts[1] : undefined;
+  const taskId = projectId && parts[2] === "tasks" && parts[3] !== "new" ? parts[3] : undefined;
+  const sessionId = parts[0] === "sessions" && parts[1] !== "archived" ? parts[1] : undefined;
+  const contextKey = projectId && taskId ? `task:${projectId}:${taskId}` : sessionId ? `session:${sessionId}` : "";
+  const [contextCapabilities, setContextCapabilities] = useState({ key: "", challengeHistory: false, sessionBlackboard: false });
+  const capabilitiesCurrent = contextCapabilities.key === contextKey;
+  const challengeHistoryAvailable = capabilitiesCurrent && contextCapabilities.challengeHistory;
+  const sessionBlackboardAvailable = capabilitiesCurrent && contextCapabilities.sessionBlackboard;
+
+  useEffect(() => {
+    if (!open || !contextKey) return;
+    let cancelled = false;
+    if (projectId && taskId) {
+      apiGet<Task>(`/api/projects/${projectId}/tasks/${taskId}`).then((task) => {
+        if (!cancelled) {
+          setContextCapabilities({ key: contextKey, challengeHistory: task.challenge_history_available === true, sessionBlackboard: false });
+        }
+      }).catch(() => {});
+    } else if (sessionId) {
+      apiGet<Session>(`/api/sessions/${sessionId}`).then((session) => {
+        if (!cancelled) {
+          setContextCapabilities({
+            key: contextKey,
+            challengeHistory: false,
+            sessionBlackboard: session.blackboard_protocol === "fgs" && session.run_controls?.blackboard_mode !== "disabled",
+          });
+        }
+      }).catch(() => {});
+    }
+    return () => { cancelled = true; };
+  }, [open, contextKey, projectId, taskId, sessionId]);
+
+  const contextualCommands = useMemo<CommandAction[]>(() => {
+    if (projectId) {
+      const base = `/projects/${projectId}`;
+      const commands: CommandAction[] = [
+        { id: "project-dashboard", label: t("commands.projectDashboard"), keywords: ["overview", "project"], to: base },
+        { id: "new-task", label: t("commands.newTask"), keywords: ["launch", "start", "task"], to: `${base}/tasks/new` },
+        { id: "edit-scope", label: t("commands.editScope"), keywords: ["scope", "authorization"], to: `${base}/scope` },
+        { id: "tasks", label: t("navigation.tasks"), keywords: ["tasks"], to: `${base}/tasks` },
+        { id: "needs-you", label: t("navigation.needsYou"), keywords: ["orchestration", "attention"], to: `${base}/orchestration` },
+        { id: "blackboard", label: t("navigation.blackboard"), keywords: ["fgs", "graph"], to: `${base}/blackboard` },
+        { id: "findings", label: t("navigation.findings"), keywords: ["results"], to: `${base}/findings` },
+        { id: "evidence", label: t("navigation.evidence"), keywords: ["proof", "artifacts"], to: `${base}/evidence` },
+        { id: "report", label: t("navigation.report"), keywords: ["summary"], to: `${base}/report` },
+      ];
+      if (taskId) {
+        commands.unshift(
+          { id: "task-conversation", label: t("commands.showConversation"), keywords: ["task", "conversation"], to: `${base}/tasks/${taskId}?view=conversation` },
+          { id: "task-timeline", label: t("commands.showTimeline"), keywords: ["task", "events", "timeline"], to: `${base}/tasks/${taskId}?view=timeline` },
+        );
+        if (challengeHistoryAvailable) {
+          commands.splice(2, 0, { id: "challenge-history", label: t("commands.challengeHistory"), keywords: ["challenge", "attempt", "history"], to: `${base}/tasks/${taskId}/challenges` });
+        }
+      }
+      return commands;
+    }
+    if (sessionId) {
+      const base = `/sessions/${sessionId}`;
+      const commands: CommandAction[] = [
+        { id: "session-conversation", label: t("commands.showConversation"), keywords: ["session", "conversation"], to: `${base}?view=conversation` },
+        { id: "session-timeline", label: t("commands.showTimeline"), keywords: ["session", "events", "timeline"], to: `${base}?view=timeline` },
+      ];
+      if (sessionBlackboardAvailable) {
+        commands.push({ id: "session-blackboard", label: t("commands.showBlackboard"), keywords: ["session", "blackboard", "fgs"], to: `${base}?view=blackboard` });
+      }
+      commands.push({ id: "archived-sessions", label: t("commands.archivedSessions"), keywords: ["archive", "restore"], to: "/sessions/archived" });
+      return commands;
+    }
+    return [];
+  }, [projectId, taskId, sessionId, challengeHistoryAvailable, sessionBlackboardAvailable, t]);
+
+  const workspaceCommands = useMemo<CommandAction[]>(() => [
+    { id: "projects", label: t("navigation.projects"), keywords: ["home", "overview"], to: "/" },
+    { id: "new-project", label: t("commands.newProject"), keywords: ["create", "project"], to: "/?new=1" },
+    { id: "sessions", label: t("navigation.sessions"), keywords: ["conversations"], to: "/sessions" },
+    { id: "new-session", label: t("commands.newSession"), keywords: ["create", "session"], to: "/sessions#new-session" },
+  ], [t]);
+
+  const configurationCommands = useMemo<CommandAction[]>(() => [
+    { id: "runtime-profiles", label: t("navigation.runtimeProfiles"), keywords: ["runtime", "profile", "runner"], to: "/profiles" },
+    { id: "model-providers", label: t("navigation.modelProviders"), keywords: ["model", "provider"], to: "/model-providers" },
+    { id: "credentials", label: t("navigation.credentials"), keywords: ["credential", "secret", "api key"], to: "/credentials" },
+    { id: "skills", label: t("navigation.skills"), keywords: ["skill"], to: "/skills" },
+  ], [t]);
+
+  function run(command: CommandAction) {
+    onOpenChange(false);
+    navigate(command.to);
+  }
+
+  return (
+    <Command.Dialog
+      open={open}
+      onOpenChange={onOpenChange}
+      label={t("commands.label")}
+      overlayClassName="fixed inset-0 z-[70] bg-background/70 backdrop-blur-[1px]"
+      contentClassName="fixed left-1/2 top-[16%] z-[70] w-[min(92vw,640px)] -translate-x-1/2 overflow-hidden rounded-lg border border-border bg-popover text-popover-foreground shadow-2xl"
+    >
+      <div className="border-b border-border px-3 py-2">
+        <Command.Input
+          autoFocus
+          placeholder={t("commands.placeholder")}
+          aria-label={t("commands.placeholder")}
+          className="h-10 w-full bg-transparent text-sm outline-none placeholder:text-muted-foreground"
+        />
+      </div>
+      <Command.List className="max-h-[55vh] overflow-y-auto p-2" label={t("commands.label")}>
+        <Command.Empty className="px-3 py-6 text-center text-sm text-muted-foreground">{t("commands.empty")}</Command.Empty>
+        {contextualCommands.length > 0 && (
+          <Command.Group heading={<span className="px-3 py-1 text-[11px] font-medium text-muted-foreground">{t("commands.currentContext")}</span>}>
+            <CommandItems commands={contextualCommands} run={run} />
+          </Command.Group>
+        )}
+        <Command.Group heading={<span className="px-3 py-1 text-[11px] font-medium text-muted-foreground">{t("commands.workspace")}</span>}>
+          <CommandItems commands={workspaceCommands} run={run} />
+        </Command.Group>
+        <Command.Group heading={<span className="px-3 py-1 text-[11px] font-medium text-muted-foreground">{t("commands.configuration")}</span>}>
+          <CommandItems commands={configurationCommands} run={run} />
+        </Command.Group>
+      </Command.List>
+    </Command.Dialog>
+  );
+}

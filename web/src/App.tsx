@@ -6,6 +6,7 @@ import { Logo } from "@/components/Logo";
 import { OperatorCredentialGate } from "@/components/OperatorCredentialGate";
 import { WorkspaceSidebar } from "@/components/WorkspaceSidebar";
 import { WorkspaceTopbar } from "@/components/WorkspaceTopbar";
+import { WorkspaceCommandPalette } from "@/components/WorkspaceCommandPalette";
 import { cn } from "@/lib/utils";
 import { useTranslation } from "react-i18next";
 
@@ -118,6 +119,7 @@ function useIsDesktopMd() {
 export function ShellLayout() {
   const { t } = useTranslation();
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const [commandPaletteOpen, setCommandPaletteOpen] = useState(false);
   const isDesktop = useIsDesktopMd();
   const menuButtonRef = useRef<HTMLButtonElement>(null);
   const sidebarRef = useRef<HTMLElement>(null);
@@ -199,7 +201,7 @@ export function ShellLayout() {
           <WorkspaceSidebar onNavigate={() => closeMobileNav({ restoreFocus: false })} />
         </aside>
         <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-        <WorkspaceTopbar navigationOpen={mobileNavOpen} onToggleNavigation={toggleMobileNav} menuButtonRef={menuButtonRef} />
+        <WorkspaceTopbar navigationOpen={mobileNavOpen} onToggleNavigation={toggleMobileNav} menuButtonRef={menuButtonRef} onOpenCommandPalette={() => setCommandPaletteOpen(true)} />
         <main
           id="main-content"
           tabIndex={-1}
@@ -211,6 +213,7 @@ export function ShellLayout() {
         </main>
         </div>
       </div>
+      <WorkspaceCommandPalette open={commandPaletteOpen} onOpenChange={setCommandPaletteOpen} />
     </>
   );
 }
