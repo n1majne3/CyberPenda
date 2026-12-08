@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import { StrictMode } from "react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { expect } from "vitest";
@@ -105,5 +105,6 @@ export function renderPage(path = "/projects/project-1/tasks/new") {
 }
 
 export async function waitForPentestTaskType() {
-  expect(await screen.findByLabelText("Task type")).toHaveTextContent("Pentest");
+  const field = await screen.findByLabelText("Task type");
+  await waitFor(() => expect(field).toHaveTextContent("Pentest"));
 }
