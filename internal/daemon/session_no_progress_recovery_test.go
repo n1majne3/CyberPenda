@@ -146,6 +146,20 @@ func TestSessionNoProgressRecoveryProgressKeepsOwnerIdle(t *testing.T) {
 	}
 }
 
+func TestSessionNoProgressRecoveryPreconditionFlushesBufferedOutput(t *testing.T) {
+	server, _, created := newNoProgressSessionFixture(t, 3600)
+	cleanup := server.sessions.RegisterRuntimeOutputFlush(created.ID, func() error {
+		_, err := server.sessions.AppendRuntimeOutputs(created.ID, []session.EventPayload{{"phase": "output", "text": "buffered forward output"}})
+		return err
+	})
+	defer cleanup()
+
+	execution, blocked := server.noProgressRecoveryPrecondition(owner.KindSession, created.ID, "runtime-no-progress-1-2-0")
+	if !blocked || execution.reason != owner.SteeringReasonRecoveryPreconditionChanged {
+		t.Fatalf("buffered progress precondition blocked=%v reason=%s, want changed precondition", blocked, execution.reason)
+	}
+}
+
 func TestSessionNoProgressRecoveryIsDisabledUnlessSessionOptsIn(t *testing.T) {
 	server, provider, created := newNoProgressSessionFixture(t, 0)
 	start := time.Now()

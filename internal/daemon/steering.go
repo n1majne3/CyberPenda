@@ -317,6 +317,11 @@ func (server *Server) noProgressRecoveryPrecondition(kind owner.Kind, ownerID, r
 	if !ok {
 		return steeringExecution{}, false
 	}
+	if kind == owner.KindSession {
+		if err := server.sessions.FlushRuntimeOutputs(ownerID); err != nil {
+			return steeringExecution{state: owner.SteeringFailed, reason: owner.SteeringReasonProviderControlUnavailable, message: err.Error()}, true
+		}
+	}
 	progress, _, err := server.scanTranscriptProgressAfter(kind, ownerID, cursor, 0)
 	if err != nil {
 		return steeringExecution{state: owner.SteeringFailed, reason: owner.SteeringReasonProviderControlUnavailable, message: err.Error()}, true
