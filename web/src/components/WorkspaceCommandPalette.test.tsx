@@ -248,3 +248,20 @@ it("does not offer session mutations on the Blackboard subpage", async () => {
   expect(screen.queryByText("Stop session")).not.toBeInTheDocument();
 });
 
+it("keeps navigation as the empty-search default before mutation commands", async () => {
+  const user = userEvent.setup();
+  vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} });
+  Element.prototype.scrollIntoView = vi.fn();
+  vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
+    const url = String(input);
+    if (url === "/api/projects/project-1/tasks/task-1") return Response.json({ status: "stopped", challenge_history_available: false });
+    if (url === "/api/projects/project-1") return Response.json({ kind: "pentest" });
+    return Response.json({});
+  }));
+  render(<Harness initialEntry="/projects/project-1/tasks/task-1" />);
+
+  await user.click(screen.getByRole("button", { name: "open palette" }));
+  expect(await screen.findByText("Resume task")).toBeInTheDocument();
+  const options = screen.getAllByRole("option");
+  expect(options[0]).toHaveTextContent("Show conversation");
+});

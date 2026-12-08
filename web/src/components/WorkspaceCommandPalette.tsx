@@ -168,19 +168,24 @@ export function WorkspaceCommandPalette({ open, onOpenChange }: { open: boolean;
           mutations.push({ id: "resume-task", label: t("commands.resumeTask"), keywords: ["resume", "continue", "runtime"], mutation: { action: "resume", ownerKind: "task", ownerId: taskId } });
         }
         commands.unshift(
-          ...mutations,
           { id: "task-conversation", label: t("commands.showConversation"), keywords: ["task", "conversation"], to: `${base}/tasks/${taskId}?view=conversation` },
           { id: "task-timeline", label: t("commands.showTimeline"), keywords: ["task", "events", "timeline"], to: `${base}/tasks/${taskId}?view=timeline` },
         );
+        let detailInsertAt = 2;
         if (challengeHistoryAvailable) {
-          commands.splice(mutations.length + 2, 0, { id: "challenge-history", label: t("commands.challengeHistory"), keywords: ["challenge", "attempt", "history"], to: `${base}/tasks/${taskId}/challenges` });
+          commands.splice(detailInsertAt, 0, { id: "challenge-history", label: t("commands.challengeHistory"), keywords: ["challenge", "attempt", "history"], to: `${base}/tasks/${taskId}/challenges` });
+          detailInsertAt += 1;
         }
+        commands.splice(detailInsertAt, 0, ...mutations);
       }
       return commands;
     }
     if (sessionId) {
       const base = `/sessions/${sessionId}`;
-      const commands: CommandAction[] = [];
+      const commands: CommandAction[] = [
+        { id: "session-conversation", label: t("commands.showConversation"), keywords: ["session", "conversation"], to: `${base}?view=conversation` },
+        { id: "session-timeline", label: t("commands.showTimeline"), keywords: ["session", "events", "timeline"], to: `${base}?view=timeline` },
+      ];
       if (sessionDetailRoute && mutationContextCurrent && ownerMutationContext.running) {
         commands.push({ id: "stop-session", label: t("commands.stopSession"), keywords: ["stop", "runtime", "halt"], mutation: { action: "stop", ownerKind: "session", ownerId: sessionId } });
       }
@@ -190,10 +195,6 @@ export function WorkspaceCommandPalette({ open, onOpenChange }: { open: boolean;
       if (sessionDetailRoute && mutationContextCurrent && ownerMutationContext.lifecycle === "archived") {
         commands.push({ id: "restore-session", label: t("commands.restoreSession"), keywords: ["restore", "archive", "lifecycle"], mutation: { action: "restore", ownerKind: "session", ownerId: sessionId } });
       }
-      commands.push(
-        { id: "session-conversation", label: t("commands.showConversation"), keywords: ["session", "conversation"], to: `${base}?view=conversation` },
-        { id: "session-timeline", label: t("commands.showTimeline"), keywords: ["session", "events", "timeline"], to: `${base}?view=timeline` },
-      );
       if (sessionBlackboardAvailable) {
         commands.push({ id: "session-blackboard", label: t("commands.showBlackboard"), keywords: ["session", "blackboard", "fgs"], to: `${base}?view=blackboard` });
       }
