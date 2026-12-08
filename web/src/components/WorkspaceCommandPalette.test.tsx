@@ -118,3 +118,91 @@ it("restores the invoking control focus on Escape", async () => {
 
   await waitFor(() => expect(openButton).toHaveFocus());
 });
+
+it("shows status-filtered task mutation commands and dispatches the selected command", async () => {
+  const user = userEvent.setup();
+  vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} });
+  Element.prototype.scrollIntoView = vi.fn();
+  vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
+    const url = String(input);
+    if (url === "/api/projects/project-1/tasks/task-1") return Response.json({ status: "running", challenge_history_available: false });
+    if (url === "/api/projects/project-1") return Response.json({ kind: "pentest" });
+    return Response.json({});
+  }));
+  const events: CustomEvent[] = [];
+  const listener = (event: Event) => events.push(event as CustomEvent);
+  window.addEventListener("cyberpenda:runtime-owner-command", listener);
+  render(<Harness initialEntry="/projects/project-1/tasks/task-1" />);
+
+  await user.click(screen.getByRole("button", { name: "open palette" }));
+  const stop = await screen.findByText("Stop task");
+  expect(screen.queryByText("Resume task")).not.toBeInTheDocument();
+  await user.click(stop);
+
+  expect(events).toHaveLength(1);
+  expect(events[0].detail).toEqual({ action: "stop", ownerKind: "task", ownerId: "task-1" });
+  window.removeEventListener("cyberpenda:runtime-owner-command", listener);
+});
+
+it("shows Resume task only for an inactive task", async () => {
+  const user = userEvent.setup();
+  vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} });
+  Element.prototype.scrollIntoView = vi.fn();
+  vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
+    const url = String(input);
+    if (url === "/api/projects/project-1/tasks/task-1") return Response.json({ status: "stopped", challenge_history_available: false });
+    if (url === "/api/projects/project-1") return Response.json({ kind: "pentest" });
+    return Response.json({});
+  }));
+  render(<Harness initialEntry="/projects/project-1/tasks/task-1" />);
+
+  await user.click(screen.getByRole("button", { name: "open palette" }));
+  expect(await screen.findByText("Resume task")).toBeInTheDocument();
+  expect(screen.queryByText("Stop task")).not.toBeInTheDocument();
+});
+
+it("shows lifecycle-filtered session mutation commands without a bare session resume", async () => {
+  const user = userEvent.setup();
+  vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} });
+  Element.prototype.scrollIntoView = vi.fn();
+  vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
+    const url = String(input);
+    if (url === "/api/sessions/session-1") {
+      return Response.json({
+        lifecycle: "open",
+        blackboard_protocol: "legacy",
+        latest_continuation: { status: "stopped" },
+      });
+    }
+    return Response.json({});
+  }));
+  const events: CustomEvent[] = [];
+  const listener = (event: Event) => events.push(event as CustomEvent);
+  window.addEventListener("cyberpenda:runtime-owner-command", listener);
+  render(<Harness initialEntry="/sessions/session-1" />);
+
+  await user.click(screen.getByRole("button", { name: "open palette" }));
+  const archive = await screen.findByText("Archive session");
+  expect(screen.queryByText("Restore session")).not.toBeInTheDocument();
+  expect(screen.queryByText("Resume session")).not.toBeInTheDocument();
+  await user.click(archive);
+
+  expect(events).toHaveLength(1);
+  expect(events[0].detail).toEqual({ action: "archive", ownerKind: "session", ownerId: "session-1" });
+  window.removeEventListener("cyberpenda:runtime-owner-command", listener);
+});
+
+it("shows Restore session for an archived session", async () => {
+  const user = userEvent.setup();
+  vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} });
+  Element.prototype.scrollIntoView = vi.fn();
+  vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
+    if (String(input) === "/api/sessions/session-1") return Response.json({ lifecycle: "archived", blackboard_protocol: "legacy" });
+    return Response.json({});
+  }));
+  render(<Harness initialEntry="/sessions/session-1" />);
+
+  await user.click(screen.getByRole("button", { name: "open palette" }));
+  expect(await screen.findByText("Restore session")).toBeInTheDocument();
+  expect(screen.queryByText("Archive session")).not.toBeInTheDocument();
+});
