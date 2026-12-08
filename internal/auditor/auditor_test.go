@@ -145,6 +145,36 @@ func TestScanReportsRepeatedAttemptSummaries(t *testing.T) {
 	}
 }
 
+func TestReportMetricsCountAttemptOutcomes(t *testing.T) {
+	fixture := newAuditFixture(t, "Audit metrics")
+	changes := []blackboardv2.Change{
+		createObjective("objective:metrics", "Measure attempt outcomes"),
+		createObjective("objective:empty", "No attempts yet"),
+	}
+	changes = append(changes, createTerminalAttempt("attempt:m1", "objective:metrics", "failed", "One")...)
+	changes = append(changes, createTerminalAttempt("attempt:m2", "objective:metrics", "inconclusive", "Two")...)
+	changes = append(changes, createTerminalAttempt("attempt:m3", "objective:metrics", "blocked", "Three")...)
+	fixture.apply(t, "seed-metrics", changes...)
+
+	report, err := auditor.NewService(fixture.db).Report(context.Background(), fixture.projectID)
+	if err != nil {
+		t.Fatalf("audit report: %v", err)
+	}
+	metrics := report.Metrics
+	if metrics.ObjectivesOpen != 2 || metrics.ObjectivesWithoutAttempt != 1 {
+		t.Fatalf("objective metrics = %#v", metrics)
+	}
+	if metrics.TerminalAttempts != 3 || metrics.UnsuccessfulTerminal != 3 || metrics.UnsuccessfulShare != 1 {
+		t.Fatalf("attempt metrics = %#v", metrics)
+	}
+	if metrics.StalledObjectives != 1 || metrics.RepeatedAttempts != 0 {
+		t.Fatalf("hint metrics = %#v", metrics)
+	}
+	if len(report.Hints) == 0 {
+		t.Fatalf("report hints empty")
+	}
+}
+
 func TestScanReportsNoStallWhenAnAttemptSucceeded(t *testing.T) {
 	fixture := newAuditFixture(t, "Succeeded attempt clears stall")
 	changes := []blackboardv2.Change{createObjective("objective:done", "Obtain a session")}

@@ -41,6 +41,26 @@ type Hint struct {
 	Summary   string `json:"summary"`
 }
 
+// Metrics are the measurable signals recorded by ADR 0044. They come from
+// stored records, not from Runtime self-report.
+type Metrics struct {
+	ObjectivesOpen           int     `json:"objectives_open"`
+	ObjectivesWithoutAttempt int     `json:"objectives_without_attempt"`
+	AttemptsOpen             int     `json:"attempts_open"`
+	TerminalAttempts         int     `json:"terminal_attempts"`
+	UnsuccessfulTerminal     int     `json:"unsuccessful_terminal"`
+	UnsuccessfulShare        float64 `json:"unsuccessful_share"`
+	StalledObjectives        int     `json:"stalled_objectives"`
+	RepeatedAttempts         int     `json:"repeated_attempts"`
+}
+
+// Report is one audit pass: derived hints plus the metrics that feed the
+// scaffolding gates in ADR 0044.
+type Report struct {
+	Hints   []Hint  `json:"hints"`
+	Metrics Metrics `json:"metrics"`
+}
+
 // Service reads current Blackboard state and derives hints.
 type Service struct {
 	db  *store.DB
@@ -75,20 +95,28 @@ type attemptRecord struct {
 	Summary string `json:"summary"`
 }
 
-// Scan returns every current hint for one Project. The result is ordered by
-// rule and source so callers can record hints idempotently.
+// Scan returns every current hint for one Project.
 func (s *Service) Scan(ctx context.Context, projectID string) ([]Hint, error) {
-	objectives, err := s.loadObjectives(ctx, projectID)
+	report, err := s.Report(ctx, projectID)
 	if err != nil {
 		return nil, err
+	}
+	return report.Hints, nil
+}
+
+// Report returns the hints and metrics of one audit pass.
+func (s *Service) Report(ctx context.Context, projectID string) (Report, error) {
+	objectives, err := s.loadObjectives(ctx, projectID)
+	if err != nil {
+		return Report{}, err
 	}
 	attempts, err := s.loadAttempts(ctx, projectID)
 	if err != nil {
-		return nil, err
+		return Report{}, err
 	}
 	tests, err := s.loadTestRelations(ctx, projectID)
 	if err != nil {
-		return nil, err
+		return Report{}, err
 	}
 	byObjective := make(map[string][]attemptRow)
 	for _, relation := range tests {
@@ -96,16 +124,41 @@ func (s *Service) Scan(ctx context.Context, projectID string) ([]Hint, error) {
 			byObjective[relation[1]] = append(byObjective[relation[1]], attempt)
 		}
 	}
+	metrics := Metrics{}
+	for _, attempt := range attempts {
+		if attempt.status == "open" {
+			metrics.AttemptsOpen++
+			continue
+		}
+		metrics.TerminalAttempts++
+		if attempt.status != "succeeded" {
+			metrics.UnsuccessfulTerminal++
+		}
+	}
+	if metrics.TerminalAttempts > 0 {
+		metrics.UnsuccessfulShare = float64(metrics.UnsuccessfulTerminal) / float64(metrics.TerminalAttempts)
+	}
 	hints := make([]Hint, 0)
 	for _, objective := range objectives {
 		if objective.status != "open" {
 			continue
 		}
+		metrics.ObjectivesOpen++
 		list := byObjective[objective.key]
 		sort.Slice(list, func(i, j int) bool { return list[i].key < list[j].key })
-		hints = append(hints, s.stalledHints(objective, list)...)
+		if len(list) == 0 {
+			metrics.ObjectivesWithoutAttempt++
+		}
+		stalled := s.stalledHints(objective, list)
+		metrics.StalledObjectives += len(stalled)
+		hints = append(hints, stalled...)
 		hints = append(hints, s.unclaimedHints(objective, list)...)
 		hints = append(hints, repetitionHints(objective, list)...)
+		for _, keys := range repetitionGroups(list) {
+			if len(keys) >= repetitionThreshold {
+				metrics.RepeatedAttempts += len(keys)
+			}
+		}
 	}
 	sort.Slice(hints, func(i, j int) bool {
 		if hints[i].Rule != hints[j].Rule {
@@ -113,7 +166,7 @@ func (s *Service) Scan(ctx context.Context, projectID string) ([]Hint, error) {
 		}
 		return hints[i].SourceID < hints[j].SourceID
 	})
-	return hints, nil
+	return Report{Hints: hints, Metrics: metrics}, nil
 }
 
 func (s *Service) stalledHints(objective objectiveRow, list []attemptRow) []Hint {
@@ -164,7 +217,7 @@ func (s *Service) unclaimedHints(objective objectiveRow, list []attemptRow) []Hi
 	}}
 }
 
-func repetitionHints(objective objectiveRow, list []attemptRow) []Hint {
+func repetitionGroups(list []attemptRow) map[string][]string {
 	groups := make(map[string][]string)
 	for _, attempt := range list {
 		if attempt.status == "open" {
@@ -176,8 +229,12 @@ func repetitionHints(objective objectiveRow, list []attemptRow) []Hint {
 		}
 		groups[summary] = append(groups[summary], attempt.key)
 	}
+	return groups
+}
+
+func repetitionHints(objective objectiveRow, list []attemptRow) []Hint {
 	hints := make([]Hint, 0)
-	for _, keys := range groups {
+	for _, keys := range repetitionGroups(list) {
 		if len(keys) < repetitionThreshold {
 			continue
 		}
