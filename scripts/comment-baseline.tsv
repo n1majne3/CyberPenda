@@ -150,7 +150,6 @@ internal/daemon/provider_session_assembler_codex.go	15
 internal/daemon/provider_session_assembler_pi.go	14
 internal/daemon/provider_session_assembler_test.go	19
 internal/daemon/provider_session_control.go	22
-internal/daemon/provider_session_control_test.go	14
 internal/daemon/provider_session_factory.go	25
 internal/daemon/provider_session_launch_test.go	3
 internal/daemon/reasoning_effort_launch_test.go	6
@@ -190,7 +189,7 @@ internal/daemon/session_runtime_workdir_test.go	1
 internal/daemon/session_steer_handlers.go	4
 internal/daemon/session_test.go	2
 internal/daemon/spa.go	5
-internal/daemon/steer_executor.go	41
+internal/daemon/steer_executor.go	39
 internal/daemon/steer_executor_turn_kind_test.go	3
 internal/daemon/steering.go	56
 internal/daemon/task_attachments.go	35

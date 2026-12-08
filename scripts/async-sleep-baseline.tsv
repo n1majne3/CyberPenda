@@ -17,7 +17,7 @@ internal/daemon/host_pi_persistent_test.go	3
 internal/daemon/production_provider_session_factory_host_claude_test.go	1
 internal/daemon/production_provider_session_factory_host_codex_test.go	1
 internal/daemon/production_provider_session_factory_host_pi_test.go	1
-internal/daemon/provider_session_control_test.go	3
+internal/daemon/provider_session_control_test.go	2
 internal/daemon/provider_session_launch_test.go	2
 internal/daemon/reasoning_effort_launch_test.go	3
 internal/daemon/runtime_activity_test.go	10

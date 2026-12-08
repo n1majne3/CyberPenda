@@ -18,6 +18,28 @@ func waitForTaskRunning(t *testing.T, server *Server, taskID string) {
 	}
 }
 
+func waitForStoredTaskStatus(t *testing.T, server *Server, taskID string, want task.Status) {
+	t.Helper()
+	ctx, cancel := context.WithTimeout(t.Context(), 2*time.Second)
+	defer cancel()
+	ticker := time.NewTicker(5 * time.Millisecond)
+	defer ticker.Stop()
+	for {
+		found, err := server.tasks.Get(taskID)
+		if err != nil {
+			t.Fatalf("read Task %s while waiting for status %s: %v", taskID, want, err)
+		}
+		if found.Status == want {
+			return
+		}
+		select {
+		case <-ctx.Done():
+			t.Fatalf("Task %s did not reach status %s: status=%s", taskID, want, found.Status)
+		case <-ticker.C:
+		}
+	}
+}
+
 func awaitTaskRunning(ctx context.Context, server *Server, taskID string) error {
 	ticker := time.NewTicker(5 * time.Millisecond)
 	defer ticker.Stop()

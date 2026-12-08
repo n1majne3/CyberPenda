@@ -389,8 +389,6 @@ func waitForTaskEvent(t *testing.T, server *Server, taskID string, predicate fun
 	t.Fatalf("timed out waiting for task event; events=%#v", events)
 }
 
-// createTestRuntimeProfile stores a minimal profile so native steer can resolve
-// Runtime Turn Selection without depending on launch projection.
 func createTestRuntimeProfile(t *testing.T, server *Server) runtimeprofile.Profile {
 	t.Helper()
 	profile, err := server.profiles.Create("Test Runtime", runtimeprofile.ProviderCodex, runtimeprofile.Fields{
