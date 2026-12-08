@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useParams, useNavigate, useSearchParams } from "react-router-dom";
 import { ArrowDown, ArrowUp, Loader2 } from "lucide-react";
 import { apiGet, type FinishReadiness, type ModelProvider, type RuntimePlugin, type RuntimeProfile } from "@/lib/api";
@@ -21,6 +21,7 @@ import { useConversationFollow } from "./useConversationFollow";
 import { useContinuationSelection } from "./useContinuationSelection";
 import { RuntimeOwnerViewTabs } from "./RuntimeOwnerViewTabs";
 import { RuntimeOwnerShell } from "./RuntimeOwnerChrome";
+import { useUndoableSessionLifecycle } from "./useUndoableSessionLifecycle";
 
 export function TaskDetailPage() {
   return <RuntimeOwnerDetailPage ownerKind="task" />;
@@ -86,6 +87,24 @@ function RuntimeOwnerWorkspace({ ownerKind }: { ownerKind: RuntimeOwnerKind }) {
   const [confirmAction, setConfirmAction] = useState<"stop" | "finish" | "delete" | null>(null);
   const base = isSession ? `/api/sessions/${sessionId}` : `/api/projects/${projectId}/tasks/${taskId}`;
   const ownerAdapter: RuntimeOwnerAdapter = isSession ? sessionRuntimeOwnerAdapter(base) : taskRuntimeOwnerAdapter(base);
+  const applyOwnerLifecycle = useCallback((sessionID: string, lifecycle: NonNullable<RuntimeOwnerView["lifecycle"]>) => {
+    setOwner((current) => {
+      if (!current || current.id !== sessionID) return current;
+      return {
+        ...current,
+        lifecycle,
+        status: lifecycle === "archived" ? "archived" : current.status === "archived" ? "stopped" : current.status,
+        runtimeControls: current.runtimeControls ? { ...current.runtimeControls, resume_available: lifecycle === "open" } : current.runtimeControls,
+        capabilities: {
+          ...current.capabilities,
+          archive: lifecycle === "open",
+          restore: lifecycle === "archived",
+          delete: lifecycle === "archived",
+        },
+      };
+    });
+  }, []);
+  const lifecycleTransitions = useUndoableSessionLifecycle(applyOwnerLifecycle);
 
   const {
     abortRef,
@@ -138,9 +157,10 @@ function RuntimeOwnerWorkspace({ ownerKind }: { ownerKind: RuntimeOwnerKind }) {
   useEffect(() => {
     if (!isVisible || !ownerID) return;
     const delay = owner && ACTIVE_OWNER_STATUSES.has(owner.status) ? 1000 : 3000;
+    if (lifecycleTransitions.transitions[ownerID]) return;
     const id = setInterval(() => void loadAll("poll"), delay);
     return () => clearInterval(id);
-  }, [owner?.status, isVisible, ownerID]);
+  }, [owner?.status, isVisible, ownerID, lifecycleTransitions.transitions]);
   /* eslint-enable react-hooks/exhaustive-deps */
 
 
@@ -156,7 +176,6 @@ function RuntimeOwnerWorkspace({ ownerKind }: { ownerKind: RuntimeOwnerKind }) {
     handleComposerKeyDown,
     respondToPermission,
     saveSessionTitle,
-    changeSessionLifecycle,
   } = useRuntimeOwnerActions({
     owner,
     ownerAdapter,
@@ -178,6 +197,11 @@ function RuntimeOwnerWorkspace({ ownerKind }: { ownerKind: RuntimeOwnerKind }) {
     titleDraft,
     setEditingTitle,
   });
+
+  function changeSessionLifecycle(action: "archive" | "restore") {
+    if (!owner || owner.kind !== "session") return;
+    lifecycleTransitions.start(owner, action);
+  }
 
   function selectView(view: "conversation" | "timeline" | "blackboard") {
     setActiveView(view);
@@ -261,6 +285,9 @@ function RuntimeOwnerWorkspace({ ownerKind }: { ownerKind: RuntimeOwnerKind }) {
         setTitleDraft={setTitleDraft}
         saveSessionTitle={saveSessionTitle}
         changeSessionLifecycle={changeSessionLifecycle}
+        lifecycleTransition={lifecycleTransitions.transitions[owner.id]}
+        onLifecycleUndo={lifecycleTransitions.undo}
+        onLifecycleDismiss={(subject) => lifecycleTransitions.dismiss(subject.id)}
         running={running}
         finishAvailable={finishAvailable}
         setConfirmAction={setConfirmAction}

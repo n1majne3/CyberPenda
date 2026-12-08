@@ -1,6 +1,8 @@
 import { useRef, useState } from "react";
 import { ApiError, archiveSession, restoreSession, type Session } from "@/lib/api";
 
+export type SessionLifecycleSubject = Pick<Session, "id">;
+
 export type SessionLifecycleAction = "archive" | "restore";
 export type SessionLifecycleTransitionPhase =
   | "forward-pending"
@@ -50,7 +52,7 @@ export function useUndoableSessionLifecycle(
     setTransitions(next);
   }
 
-  async function runUndo(session: Session, action: SessionLifecycleAction) {
+  async function runUndo(session: SessionLifecycleSubject, action: SessionLifecycleAction) {
     const reverse = reverseAction(action);
     writeTransition(session.id, { action, phase: "undo-pending", undoRequested: true });
     applyLifecycle(session.id, targetLifecycle(reverse));
@@ -73,7 +75,7 @@ export function useUndoableSessionLifecycle(
     }
   }
 
-  async function start(session: Session, action: SessionLifecycleAction) {
+  async function start(session: SessionLifecycleSubject, action: SessionLifecycleAction) {
     const existing = transitionsRef.current[session.id];
     if (existing?.phase === "forward-pending" || existing?.phase === "undo-pending") return;
     writeTransition(session.id, { action, phase: "forward-pending", undoRequested: false });
@@ -102,7 +104,7 @@ export function useUndoableSessionLifecycle(
     }
   }
 
-  function undo(session: Session) {
+  function undo(session: SessionLifecycleSubject) {
     const current = transitionsRef.current[session.id];
     if (!current) return;
     if (current.phase === "forward-pending") {
@@ -120,7 +122,7 @@ export function useUndoableSessionLifecycle(
 
   return {
     transitions,
-    start: (session: Session, action: SessionLifecycleAction) => void start(session, action),
+    start: (session: SessionLifecycleSubject, action: SessionLifecycleAction) => void start(session, action),
     undo,
     dismiss,
   };

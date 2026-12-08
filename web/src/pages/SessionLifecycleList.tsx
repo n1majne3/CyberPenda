@@ -204,20 +204,22 @@ function SessionRow({
   );
 }
 
-function SessionLifecycleActionControl({
+export function SessionLifecycleActionControl<T extends Pick<Session, "id" | "title" | "lifecycle">>({
   session,
   transition,
   onArchive,
   onRestore,
   onUndo,
   onDismiss,
+  autoFocus = false,
 }: {
-  session: Session;
+  session: T;
   transition?: SessionLifecycleTransition;
-  onArchive?: (session: Session) => void;
-  onRestore?: (session: Session) => void;
-  onUndo: (session: Session) => void;
-  onDismiss: (session: Session) => void;
+  onArchive?: (session: T) => void;
+  onRestore?: (session: T) => void;
+  onUndo: (session: T) => void;
+  onDismiss: (session: T) => void;
+  autoFocus?: boolean;
 }) {
   const { t } = useTranslation();
   const baseAction: SessionLifecycleAction = transition?.action ?? (session.lifecycle === "open" ? "archive" : "restore");
@@ -272,6 +274,7 @@ function SessionLifecycleActionControl({
         variant="outline"
         aria-label={label}
         aria-disabled={ariaDisabled || undefined}
+        autoFocus={autoFocus}
         onClick={() => { if (!ariaDisabled) onPress?.(); }}
       >
         <Icon className="size-3.5" aria-hidden="true" />

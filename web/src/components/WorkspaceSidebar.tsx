@@ -19,7 +19,6 @@ import {
 } from "lucide-react";
 import {
   apiGet,
-  archiveSession,
   clearOperatorCredential,
   getSession,
   listSessions,
@@ -35,6 +34,7 @@ import { useDocumentVisibility } from "@/lib/useDocumentVisibility";
 import { WORKSPACE_NAVIGATION_CHANGED_EVENT } from "@/lib/workspaceNavigation";
 import { cn } from "@/lib/utils";
 import { sidebarFocusClass } from "@/components/workspaceSidebarStyles";
+import { useUndoableSessionLifecycle } from "@/pages/useUndoableSessionLifecycle";
 import {
   ProjectRow,
   SessionRow,
@@ -253,20 +253,22 @@ export function WorkspaceSidebar({ onNavigate }: WorkspaceSidebarProps) {
     [loadSessions],
   );
 
+  const applySessionLifecycle = useCallback((sessionId: string, lifecycle: Session["lifecycle"]) => {
+    setSessions((current) => current.map((session) => session.id === sessionId ? { ...session, lifecycle } : session));
+  }, []);
+  const lifecycleTransitions = useUndoableSessionLifecycle(applySessionLifecycle);
+
   const handleSessionArchive = useCallback(
-    async (session: Session) => {
-      setSessionActionId(session.id);
-      try {
-        await archiveSession(session.id);
-        await loadSessions();
-      } catch (reason) {
-        setSessionError((reason as Error).message);
-      } finally {
-        setSessionActionId(null);
-      }
-    },
-    [loadSessions],
+    (session: Session) => lifecycleTransitions.start(session, "archive"),
+    [lifecycleTransitions],
   );
+
+  const dismissSessionLifecycle = useCallback((session: Session) => {
+    lifecycleTransitions.dismiss(session.id);
+    if (session.lifecycle === "archived") {
+      setSessions((current) => current.filter((item) => item.id !== session.id));
+    }
+  }, [lifecycleTransitions]);
 
   return (
     <>
@@ -326,6 +328,9 @@ export function WorkspaceSidebar({ onNavigate }: WorkspaceSidebarProps) {
                 {visibleSessions.map((session) => (
                   <SessionRow key={session.id} session={session} current={session.id === currentSessionId}
                     busy={sessionActionId === session.id} onNavigate={onNavigate}
+                    transition={lifecycleTransitions.transitions[session.id]}
+                    onLifecycleUndo={lifecycleTransitions.undo}
+                    onLifecycleDismiss={dismissSessionLifecycle}
                     onRename={(session) => setRenameTarget(session)} onArchive={handleSessionArchive} />
                 ))}
                 <NavLink to="/sessions" onClick={onNavigate} className={cn("inline-flex h-8 w-full items-center px-2 text-xs text-muted-foreground hover:text-foreground", sidebarFocusClass)}>{t("common.showMore")}</NavLink>

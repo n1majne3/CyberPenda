@@ -1,4 +1,4 @@
-import type { Dispatch, SetStateAction } from "react";
+import { useEffect, useRef, type Dispatch, type SetStateAction } from "react";
 import type { NavigateFunction } from "react-router-dom";
 import { Archive, ArchiveRestore, Flag, Info, Maximize2, Minimize2, Pencil, Play, Trash2, TriangleAlert, Wrench } from "lucide-react";
 import type { FinishReadiness } from "@/lib/api";
@@ -7,6 +7,8 @@ import { ActionMenu } from "@/components/ActionMenu";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { formatRelativeTime } from "@/lib/format";
 import type { RuntimeOwnerView } from "@/lib/runtimeOwner/types";
+import { SessionLifecycleActionControl } from "./SessionLifecycleList";
+import type { SessionLifecycleTransition } from "./useUndoableSessionLifecycle";
 import { BlackboardConclusionBadge, RuntimeActivityBadge, StatusBadge } from "./RuntimeOwnerChrome";
 
 type ConfirmAction = "stop" | "finish" | "delete" | null;
@@ -22,6 +24,9 @@ export function RuntimeOwnerHeader({
   setTitleDraft,
   saveSessionTitle,
   changeSessionLifecycle,
+  lifecycleTransition,
+  onLifecycleUndo,
+  onLifecycleDismiss,
   running,
   finishAvailable,
   setConfirmAction,
@@ -41,7 +46,10 @@ export function RuntimeOwnerHeader({
   titleDraft: string | null;
   setTitleDraft: Dispatch<SetStateAction<string | null>>;
   saveSessionTitle: () => Promise<void>;
-  changeSessionLifecycle: (action: "archive" | "restore") => Promise<void>;
+  changeSessionLifecycle: (action: "archive" | "restore") => void;
+  lifecycleTransition?: SessionLifecycleTransition;
+  onLifecycleUndo: (owner: Pick<RuntimeOwnerView, "id">) => void;
+  onLifecycleDismiss: (owner: Pick<RuntimeOwnerView, "id">) => void;
   running: boolean;
   finishAvailable: boolean;
   setConfirmAction: Dispatch<SetStateAction<ConfirmAction>>;
@@ -52,6 +60,20 @@ export function RuntimeOwnerHeader({
   selectFocus: (focused: boolean) => void;
   navigate: NavigateFunction;
 }) {
+  const actionsRef = useRef<HTMLDivElement>(null);
+  const hadLifecycleTransitionRef = useRef(false);
+
+  useEffect(() => {
+    if (lifecycleTransition) {
+      hadLifecycleTransitionRef.current = true;
+      return;
+    }
+    if (hadLifecycleTransitionRef.current) {
+      hadLifecycleTransitionRef.current = false;
+      queueMicrotask(() => actionsRef.current?.querySelector("summary")?.focus());
+    }
+  }, [lifecycleTransition]);
+
   const continuationTitle = currentContinuation
     ? [
         `continuation #${currentContinuation.number}`,
@@ -106,7 +128,18 @@ export function RuntimeOwnerHeader({
             </div>
           )}
         </div>
-        <div className="flex shrink-0 items-center gap-1">
+        <div ref={actionsRef} className="flex shrink-0 flex-wrap items-center justify-end gap-1">
+          {owner.kind === "session" && lifecycleTransition && (
+            <SessionLifecycleActionControl
+              session={{ id: owner.id, title: owner.title, lifecycle: owner.lifecycle ?? "open" }}
+              transition={lifecycleTransition}
+              autoFocus
+              onArchive={() => changeSessionLifecycle("archive")}
+              onRestore={() => changeSessionLifecycle("restore")}
+              onUndo={onLifecycleUndo}
+              onDismiss={onLifecycleDismiss}
+            />
+          )}
           <ActionMenu>
             {owner.kind === "task" && projectId && owner.challengeHistoryAvailable && (
               <Button size="sm" variant="ghost" onClick={() => navigate(`/projects/${projectId}/tasks/${owner.id}/challenges`)} aria-label="Challenge history" title="Open Challenge history">
@@ -118,17 +151,17 @@ export function RuntimeOwnerHeader({
                 <Pencil className="h-4 w-4" /> Rename
               </Button>
             )}
-            {owner.capabilities.archive && (
+            {!lifecycleTransition && owner.capabilities.archive && (
               <Button size="sm" variant="ghost" onClick={() => void changeSessionLifecycle("archive")} aria-label="Archive" title="Archive Session">
                 <Archive className="h-4 w-4" /> Archive
               </Button>
             )}
-            {owner.capabilities.restore && (
+            {!lifecycleTransition && owner.capabilities.restore && (
               <Button size="sm" variant="ghost" onClick={() => void changeSessionLifecycle("restore")} aria-label="Restore" title="Restore Session">
                 <ArchiveRestore className="h-4 w-4" /> Restore
               </Button>
             )}
-            {owner.capabilities.delete && (
+            {!lifecycleTransition && owner.capabilities.delete && (
               <Button size="sm" variant="ghost" onClick={() => setConfirmAction("delete")} aria-label={`Delete ${owner.kind}`} title={`Delete ${owner.kind === "session" ? "Session" : "Task"}`} className="text-destructive hover:text-destructive">
                 <Trash2 className="h-4 w-4" /> Delete
               </Button>

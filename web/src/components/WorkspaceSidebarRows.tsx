@@ -7,6 +7,8 @@ import { cn } from "@/lib/utils";
 import { navItemClasses, sidebarFocusClass } from "@/components/workspaceSidebarStyles";
 import { formatRelativeTime } from "@/lib/format";
 import { useTranslation } from "react-i18next";
+import { SessionLifecycleActionControl } from "@/pages/SessionLifecycleList";
+import type { SessionLifecycleTransition } from "@/pages/useUndoableSessionLifecycle";
 import {
   runtimeActivityState,
   durableFirstRowState,
@@ -116,6 +118,9 @@ export function SessionRow({
   current,
   busy,
   onNavigate,
+  transition,
+  onLifecycleUndo,
+  onLifecycleDismiss,
   onRename,
   onArchive,
 }: {
@@ -123,16 +128,34 @@ export function SessionRow({
   current: boolean;
   busy: boolean;
   onNavigate?: () => void;
+  transition?: SessionLifecycleTransition;
+  onLifecycleUndo: (session: Session) => void;
+  onLifecycleDismiss: (session: Session) => void;
   onRename: (session: Session) => void;
-  onArchive: (session: Session) => Promise<void>;
+  onArchive: (session: Session) => void;
 }) {
   const { t } = useTranslation();
   const durableStatus = sessionContinuationStatus(session);
   const failed = durableStatus === "failed";
   const state = durableFirstRowState(runtimeActivityState(session.runtime_activity, failed), durableStatus);
   const time = formatRelativeTime(session.last_activity_at ?? session.updated_at);
+  const hadTransitionRef = useRef(false);
+  const menuButtonRef = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    if (transition) {
+      hadTransitionRef.current = true;
+      return;
+    }
+    if (hadTransitionRef.current) {
+      hadTransitionRef.current = false;
+      queueMicrotask(() => menuButtonRef.current?.focus());
+    }
+  }, [transition]);
+
   return (
-    <div className="group flex items-start gap-1">
+    <div className="space-y-0.5">
+      <div className="group flex items-start gap-1">
       <NavLink
         to={`/sessions/${encodeURIComponent(session.id)}`}
         end
@@ -154,7 +177,20 @@ export function SessionRow({
           </>
         )}
       </NavLink>
-      <SessionOverflowMenu session={session} busy={busy} onRename={onRename} onArchive={onArchive} />
+        <SessionOverflowMenu session={session} busy={busy || Boolean(transition)} buttonRef={menuButtonRef} onRename={onRename} onArchive={onArchive} />
+      </div>
+      {transition && (
+        <div className="pl-7 pr-1">
+          <SessionLifecycleActionControl
+            session={session}
+            transition={transition}
+            autoFocus
+            onArchive={onArchive}
+            onUndo={onLifecycleUndo}
+            onDismiss={onLifecycleDismiss}
+          />
+        </div>
+      )}
     </div>
   );
 }
@@ -184,18 +220,21 @@ export function TaskRow({ task, current, onNavigate }: { task: Task; current: bo
 export function SessionOverflowMenu({
   session,
   busy,
+  buttonRef,
   onRename,
   onArchive,
 }: {
   session: Session;
   busy: boolean;
+  buttonRef?: React.RefObject<HTMLButtonElement | null>;
   onRename: (session: Session) => void;
-  onArchive: (session: Session) => Promise<void>;
+  onArchive: (session: Session) => void;
 }) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
-  const buttonRef = useRef<HTMLButtonElement>(null);
+  const internalButtonRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
+  const resolvedButtonRef = buttonRef ?? internalButtonRef;
 
   useEffect(() => {
     if (!open) return;
@@ -203,10 +242,10 @@ export function SessionOverflowMenu({
       if (event.key !== "Escape") return;
       event.preventDefault();
       setOpen(false);
-      queueMicrotask(() => buttonRef.current?.focus());
+      queueMicrotask(() => resolvedButtonRef.current?.focus());
     };
     const closeOnOutsidePointer = (event: PointerEvent) => {
-      if (!menuRef.current?.contains(event.target as Node) && !buttonRef.current?.contains(event.target as Node)) {
+      if (!menuRef.current?.contains(event.target as Node) && !resolvedButtonRef.current?.contains(event.target as Node)) {
         setOpen(false);
       }
     };
@@ -216,12 +255,12 @@ export function SessionOverflowMenu({
       window.removeEventListener("keydown", closeOnEscape);
       window.removeEventListener("pointerdown", closeOnOutsidePointer);
     };
-  }, [open]);
+  }, [open, resolvedButtonRef]);
 
   return (
     <div className="relative shrink-0">
       <button
-        ref={buttonRef}
+        ref={resolvedButtonRef}
         type="button"
         aria-label={t("navigation.moreSessionActions", { title: session.title })}
         aria-haspopup="menu"
