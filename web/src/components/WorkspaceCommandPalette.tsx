@@ -46,7 +46,12 @@ export function WorkspaceCommandPalette({ open, onOpenChange }: { open: boolean;
     }
     const restoreFocus = restoreFocusRef.current;
     restoreFocusRef.current = null;
-    if (restoreFocus?.isConnected) queueMicrotask(() => restoreFocus.focus());
+    if (restoreFocus?.isConnected) {
+      queueMicrotask(() => {
+        const activeElement = document.activeElement;
+        if (activeElement === document.body || activeElement === document.documentElement) restoreFocus.focus();
+      });
+    }
   }, [open]);
 
   useEffect(() => {

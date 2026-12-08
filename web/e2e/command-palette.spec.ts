@@ -51,3 +51,23 @@ test("command palette restores invoking control focus on Escape", async ({ page 
   await expect(page.getByRole("combobox", { name: "Command palette" })).toHaveCount(0);
   await expect(openButton).toBeFocused();
 });
+
+test("New session command leaves focus in the creation prompt", async ({ page }) => {
+  await page.route("**/api/**", async (route) => {
+    const path = new URL(route.request().url()).pathname;
+    if (path === "/api/workspace/navigation") {
+      await route.fulfill({ json: { revision: "revision-1", changed: true, projects: [] } });
+    } else if (path === "/api/sessions") {
+      await route.fulfill({ json: { sessions: [] } });
+    } else {
+      await route.fulfill({ json: {} });
+    }
+  });
+
+  await page.goto("/sessions");
+  await page.getByRole("button", { name: "Open command palette" }).click();
+  await page.getByRole("option", { name: "New session" }).click();
+
+  await expect(page).toHaveURL(/\/sessions#new-session$/);
+  await expect(page.locator("#session-initial-input")).toBeFocused();
+});
