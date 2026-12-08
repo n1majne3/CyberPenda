@@ -165,7 +165,11 @@ func (h *OwnerHarness) Launch(ctx context.Context, req OwnerLaunchRequest) (laun
 	}
 	continuationID := run.currentContinuationID()
 	if continuationID != "" && req.Metadata != nil && h.config.UpdateContinuationRuntimeMetadata != nil {
-		if metadata, err := req.Metadata(); err == nil && (metadata.ContainerID != "" || metadata.NativeSessionID != "" || metadata.NativeSessionPath != "") {
+		metadata, err := req.Metadata()
+		if err != nil {
+			metadataErr := fmt.Errorf("discover Runtime continuation metadata: %w", err)
+			emit(task.EventKindLifecycle, task.EventPayload{"phase": "runtime_metadata_discovery_failed", "adapter": req.Adapter.Name(), "error": metadataErr.Error()})
+		} else if metadata.ContainerID != "" || metadata.NativeSessionID != "" || metadata.NativeSessionPath != "" {
 			if err := h.config.UpdateContinuationRuntimeMetadata(continuationID, metadata.ContainerID, metadata.NativeSessionID, metadata.NativeSessionPath); err != nil {
 				return fmt.Errorf("record Runtime continuation metadata: %w", err)
 			}
