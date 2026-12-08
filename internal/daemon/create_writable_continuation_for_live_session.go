@@ -122,7 +122,7 @@ func (server *Server) resolveNativeTurnSelection(response http.ResponseWriter, f
 	if model := input.selectedModel(); model != "" {
 		selection.Model = model
 	}
-	provider := runtimeProviderForTask(found)
+	provider := server.runtimeProviderForTaskSelection(found)
 	requested, err := runtimeprofile.ResolveRequestedReasoningEffortForProvider(provider, input.ReasoningEffort, current.RequestedReasoningEffort, "")
 	if err != nil {
 		writeError(response, http.StatusBadRequest, err.Error())
@@ -195,7 +195,7 @@ func (server *Server) currentTurnSelection(found task.Task) (runtime.ProviderSes
 	// - Runtime Config Versions capture launch / resume / queue / restart
 	//   selections. After resume records xhigh, config must win over an older
 	//   conversation that still says high.
-	convSelection, convAt, convOK := server.precedingConversationTurnSelectionTimed(found.ID, runtimeProviderForTask(found))
+	convSelection, convAt, convOK := server.precedingConversationTurnSelectionTimed(found.ID, server.runtimeProviderForTaskSelection(found))
 	configSelection, configAt, configErr := server.selectionFromCapturedRuntimeConfigTimed(found)
 	if configErr != nil {
 		if convOK {
@@ -238,6 +238,21 @@ func selectionFromRuntimeConfigSnapshot(config map[string]any, createdAt time.Ti
 		Model:                    snapshot.TurnSelection.Model,
 		RequestedReasoningEffort: string(requested),
 	}, createdAt, nil
+}
+
+func (server *Server) runtimeProviderForTaskSelection(found task.Task) runtimeprofile.Provider {
+	if provider := runtimeProviderForTask(found); provider != "" {
+		return provider
+	}
+	latestVersion, err := server.tasks.LatestRuntimeConfig(found.ID)
+	if err != nil || latestVersion == nil {
+		return ""
+	}
+	snapshot, err := decodeRuntimeSnapshot(latestVersion.Config)
+	if err != nil {
+		return ""
+	}
+	return runtimeprofile.Provider(snapshot.RuntimePluginID)
 }
 
 func runtimeProviderForTask(found task.Task) runtimeprofile.Provider {
