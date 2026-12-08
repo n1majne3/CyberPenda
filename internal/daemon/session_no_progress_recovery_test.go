@@ -158,6 +158,8 @@ func TestSessionNoProgressRecoveryUsesAppliedTurnSelection(t *testing.T) {
 	waitForProviderRequests(t, provider, 2)
 
 	deadline := time.Now().Add(2 * time.Second)
+	ticker := time.NewTicker(5 * time.Millisecond)
+	defer ticker.Stop()
 	var selection runtime.ProviderSessionRequest
 	for {
 		var err error
@@ -168,7 +170,7 @@ func TestSessionNoProgressRecoveryUsesAppliedTurnSelection(t *testing.T) {
 		if time.Now().After(deadline) {
 			t.Fatalf("applied recovery selection = %#v, err=%v; want gpt-active", selection, err)
 		}
-		time.Sleep(5 * time.Millisecond)
+		<-ticker.C
 	}
 	if _, err := server.sessions.AppendEvent(created.ID, session.EventKindConversation, session.EventPayload{
 		"role": "user", "text": "pending selection", "outcome": "pending",
@@ -294,16 +296,19 @@ func TestSessionOperatorReplacementPinsRequestedTurnSelection(t *testing.T) {
 	waitForProviderRequests(t, provider, 2)
 
 	deadline := time.Now().Add(2 * time.Second)
+	operatorTicker := time.NewTicker(5 * time.Millisecond)
 	for {
 		active, err = server.sessions.ActiveContinuation(created.ID)
 		if err == nil && active != nil && active.Number == 2 {
 			break
 		}
 		if time.Now().After(deadline) {
+			operatorTicker.Stop()
 			t.Fatalf("operator replacement continuation did not activate: %#v err=%v", active, err)
 		}
-		time.Sleep(5 * time.Millisecond)
+		<-operatorTicker.C
 	}
+	operatorTicker.Stop()
 	if active.RuntimeConfigID == initialConfigID {
 		t.Fatalf("operator replacement kept initial config pin %q", initialConfigID)
 	}
@@ -323,6 +328,8 @@ func TestSessionOperatorReplacementPinsRequestedTurnSelection(t *testing.T) {
 		t.Fatalf("replacement config applied queued binary_path %q", settings["binary_path"])
 	}
 	deadline = time.Now().Add(2 * time.Second)
+	settlementTicker := time.NewTicker(5 * time.Millisecond)
+	defer settlementTicker.Stop()
 	for {
 		record, recordErr := server.steering.Latest(owner.KindSession, created.ID)
 		if recordErr != nil {
@@ -334,7 +341,7 @@ func TestSessionOperatorReplacementPinsRequestedTurnSelection(t *testing.T) {
 		if time.Now().After(deadline) {
 			t.Fatalf("operator steering did not settle applied: %#v", record)
 		}
-		time.Sleep(5 * time.Millisecond)
+		<-settlementTicker.C
 	}
 }
 
