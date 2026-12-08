@@ -128,6 +128,9 @@ func (s *Service) CreateGate(ctx context.Context, projectID string, input GateIn
 	if err = addAttentionTx(ctx, tx, projectID, "gate_decision", x.ID, "Asset gate: "+x.Action, x.Reason); err != nil {
 		return x, err
 	}
+	if err = bumpRevisionTx(ctx, tx, projectID); err != nil {
+		return x, err
+	}
 	if err = tx.Commit(); err != nil {
 		return x, err
 	}
@@ -195,6 +198,9 @@ func (s *Service) DecideGate(ctx context.Context, projectID, id, decision, note 
 		return x, ErrConflict
 	}
 	if err = resolveAttentionTx(ctx, tx, "gate_decision", id, decision); err != nil {
+		return x, err
+	}
+	if err = bumpRevisionTx(ctx, tx, projectID); err != nil {
 		return x, err
 	}
 	if err = tx.Commit(); err != nil {
@@ -345,6 +351,9 @@ func (s *Service) CreateMessage(ctx context.Context, projectID string, input Mes
 			return x, err
 		}
 	}
+	if err = bumpRevisionTx(ctx, tx, projectID); err != nil {
+		return x, err
+	}
 	if err = tx.Commit(); err != nil {
 		return x, err
 	}
@@ -394,7 +403,25 @@ func (s *Service) ReadMessage(ctx context.Context, projectID, id string) (Messag
 		return x, nil
 	}
 	t := now()
-	if _, err = s.db.ExecContext(ctx, `UPDATE orchestration_messages SET status='read',read_at=? WHERE id=?`, t, id); err != nil {
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return x, err
+	}
+	defer tx.Rollback()
+	result, err := tx.ExecContext(ctx, `UPDATE orchestration_messages SET status='read',read_at=? WHERE id=? AND status='unread'`, t, id)
+	if err != nil {
+		return x, err
+	}
+	changed, err := result.RowsAffected()
+	if err != nil {
+		return x, err
+	}
+	if changed != 0 {
+		if err = bumpRevisionTx(ctx, tx, projectID); err != nil {
+			return x, err
+		}
+	}
+	if err = tx.Commit(); err != nil {
 		return x, err
 	}
 	return s.GetMessage(ctx, projectID, id)
@@ -478,6 +505,9 @@ func (s *Service) ReplyMessage(ctx context.Context, projectID, id, body string, 
 		if err = addAttentionTx(ctx, tx, projectID, "message_reply", reply.ID, reply.Subject, reply.Body); err != nil {
 			return reply, err
 		}
+	}
+	if err = bumpRevisionTx(ctx, tx, projectID); err != nil {
+		return reply, err
 	}
 	if err = tx.Commit(); err != nil {
 		return reply, err

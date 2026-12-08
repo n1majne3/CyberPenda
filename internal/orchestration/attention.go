@@ -62,7 +62,26 @@ func (s *Service) DismissAttention(ctx context.Context, projectID, id string) (A
 		return x, ErrConflict
 	}
 	t := now()
-	if _, err = s.db.ExecContext(ctx, `UPDATE orchestration_attention_items SET status='dismissed',updated_at=?,resolved_at=?,resolution='dismissed' WHERE id=?`, t, t, id); err != nil {
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return x, err
+	}
+	defer tx.Rollback()
+	result, err := tx.ExecContext(ctx, `UPDATE orchestration_attention_items SET status='dismissed',updated_at=?,resolved_at=?,resolution='dismissed' WHERE id=? AND status='open'`, t, t, id)
+	if err != nil {
+		return x, err
+	}
+	changed, err := result.RowsAffected()
+	if err != nil {
+		return x, err
+	}
+	if changed == 0 {
+		return x, ErrConflict
+	}
+	if err = bumpRevisionTx(ctx, tx, projectID); err != nil {
+		return x, err
+	}
+	if err = tx.Commit(); err != nil {
 		return x, err
 	}
 	rows, err = s.db.QueryContext(ctx, `SELECT `+attentionCols+` FROM orchestration_attention_items WHERE id=?`, id)

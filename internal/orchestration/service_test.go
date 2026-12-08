@@ -321,3 +321,57 @@ func TestOperatorDirectedRuntimeMessageDropsSessionRecipient(t *testing.T) {
 		t.Fatalf("session messages: %#v err=%v", items, err)
 	}
 }
+
+func TestRevisionAdvancesForOrchestrationMutations(t *testing.T) {
+	ctx := context.Background()
+	service, assets, created, db := newTestService(t)
+	insertRuntimeTask(t, db, created.ID, "runtime-task-1")
+	item := addAsset(t, assets, created.ID, "example.com")
+	assertRevision := func(want int) {
+		t.Helper()
+		got, err := service.Revision(ctx, created.ID)
+		if err != nil || got != want {
+			t.Fatalf("revision=%d err=%v want %d", got, err, want)
+		}
+	}
+	assertRevision(0)
+	message, err := service.CreateMessage(ctx, created.ID, MessageInput{Type: "question", Subject: "May I probe?", RecipientKind: "operator"}, testActor())
+	if err != nil {
+		t.Fatal(err)
+	}
+	assertRevision(1)
+	if _, err = service.ReadMessage(ctx, created.ID, message.ID); err != nil {
+		t.Fatal(err)
+	}
+	assertRevision(2)
+	if _, err = service.ReplyMessage(ctx, created.ID, message.ID, "Approved", testActor()); err != nil {
+		t.Fatal(err)
+	}
+	assertRevision(3)
+	if _, err = service.ReadMessage(ctx, created.ID, message.ID); err != nil {
+		t.Fatal(err)
+	}
+	assertRevision(3)
+	gate, err := service.CreateGate(ctx, created.ID, GateInput{TaskID: "runtime-task-1", AssetID: item.ID, Action: "test"}, testActor())
+	if err != nil {
+		t.Fatal(err)
+	}
+	assertRevision(4)
+	if _, err = service.DecideGate(ctx, created.ID, gate.ID, "approved", "", testActor()); err != nil {
+		t.Fatal(err)
+	}
+	assertRevision(5)
+	gate, err = service.CreateGate(ctx, created.ID, GateInput{TaskID: "runtime-task-1", AssetID: item.ID, Action: "retest"}, testActor())
+	if err != nil {
+		t.Fatal(err)
+	}
+	assertRevision(6)
+	open, err := service.ListAttention(ctx, created.ID, "open")
+	if err != nil || len(open) != 1 {
+		t.Fatalf("attention: %#v err=%v", open, err)
+	}
+	if _, err = service.DismissAttention(ctx, created.ID, open[0].ID); err != nil {
+		t.Fatal(err)
+	}
+	assertRevision(7)
+}

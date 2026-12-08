@@ -23,6 +23,9 @@ func ensureOrchestrationSchema(db *sql.DB) error {
 	created_at TEXT NOT NULL, updated_at TEXT NOT NULL, resolved_at TEXT NOT NULL DEFAULT '', resolution TEXT NOT NULL DEFAULT '',
 	UNIQUE(kind,source_id)
 )`,
+		`CREATE TABLE IF NOT EXISTS orchestration_project_revisions (
+	project_id TEXT PRIMARY KEY, revision INTEGER NOT NULL CHECK(revision >= 0)
+)`,
 	}
 	for _, statement := range statements {
 		if _, err := db.Exec(statement); err != nil {

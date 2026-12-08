@@ -20,6 +20,7 @@ func (server *Server) registerOrchestrationV2Routes() {
 	server.mux.HandleFunc("POST "+base+"/gates/{gate_id}/decision", server.handleOrchestrationGateDecisionV2)
 	server.mux.HandleFunc("GET "+base+"/attention", server.handleOrchestrationAttentionV2)
 	server.mux.HandleFunc("POST "+base+"/attention/{item_id}/dismiss", server.handleOrchestrationAttentionDismissV2)
+	server.mux.HandleFunc("GET "+base+"/wait", server.handleOrchestrationWaitV2)
 	sessionBase := "/api/v2/sessions/{id}/orchestration"
 	server.mux.HandleFunc("GET "+sessionBase+"/messages", server.handleSessionOrchestrationMessagesV2)
 	server.mux.HandleFunc("POST "+sessionBase+"/messages", server.handleSessionOrchestrationMessagesV2)
