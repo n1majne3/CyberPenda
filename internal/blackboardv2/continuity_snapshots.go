@@ -20,12 +20,17 @@ import (
 	"pentest/internal/task"
 )
 
-func restorePriorWorkingSnapshotFile(runtimeRoot, taskID, workingPath string, previousBytes []byte, previousExists bool) {
+func restorePriorWorkingSnapshotFile(runtimeRoot, taskID, workingPath string, previousBytes []byte, previousExists bool) error {
 	if previousExists {
-		_ = materializeWorkingSnapshot(runtimeRoot, taskID, previousBytes)
-		return
+		if err := materializeWorkingSnapshot(runtimeRoot, taskID, previousBytes); err != nil {
+			return fmt.Errorf("restore prior Working Snapshot: %w", err)
+		}
+		return nil
 	}
-	_ = os.Remove(workingPath)
+	if err := os.Remove(workingPath); err != nil && !errors.Is(err, os.ErrNotExist) {
+		return fmt.Errorf("remove uncommitted Working Snapshot: %w", err)
+	}
+	return nil
 }
 
 func (s *ContinuityService) ReadLaunchPin(ctx context.Context, continuationID string) (LaunchPin, error) {
