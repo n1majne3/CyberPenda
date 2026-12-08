@@ -206,3 +206,45 @@ it("shows Restore session for an archived session", async () => {
   expect(await screen.findByText("Restore session")).toBeInTheDocument();
   expect(screen.queryByText("Archive session")).not.toBeInTheDocument();
 });
+
+it("does not offer task mutations on the Challenge history subpage", async () => {
+  const user = userEvent.setup();
+  vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} });
+  Element.prototype.scrollIntoView = vi.fn();
+  vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
+    const url = String(input);
+    if (url === "/api/projects/project-1/tasks/task-1") return Response.json({ status: "stopped", challenge_history_available: true });
+    if (url === "/api/projects/project-1") return Response.json({ kind: "pentest" });
+    return Response.json({});
+  }));
+  render(<Harness initialEntry="/projects/project-1/tasks/task-1/challenges" />);
+
+  await user.click(screen.getByRole("button", { name: "open palette" }));
+  expect(await screen.findByText("Open Challenge history")).toBeInTheDocument();
+  expect(screen.queryByText("Resume task")).not.toBeInTheDocument();
+  expect(screen.queryByText("Stop task")).not.toBeInTheDocument();
+});
+
+it("does not offer session mutations on the Blackboard subpage", async () => {
+  const user = userEvent.setup();
+  vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} });
+  Element.prototype.scrollIntoView = vi.fn();
+  vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
+    if (String(input) === "/api/sessions/session-1") {
+      return Response.json({
+        lifecycle: "open",
+        blackboard_protocol: "fgs",
+        run_controls: { blackboard_mode: "read_write" },
+        latest_continuation: { status: "stopped" },
+      });
+    }
+    return Response.json({});
+  }));
+  render(<Harness initialEntry="/sessions/session-1/blackboard" />);
+
+  await user.click(screen.getByRole("button", { name: "open palette" }));
+  expect(await screen.findByText("Show Blackboard")).toBeInTheDocument();
+  expect(screen.queryByText("Archive session")).not.toBeInTheDocument();
+  expect(screen.queryByText("Stop session")).not.toBeInTheDocument();
+});
+

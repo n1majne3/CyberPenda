@@ -300,3 +300,13 @@ test("mutation command failure shows the short backend error in the detail surfa
   await expect.poll(() => stopPosts).toBe(1);
   await expect(page.getByRole("alert").filter({ hasText: "runtime stop unavailable" })).toBeVisible();
 });
+
+test("task mutation commands are not offered on Challenge history", async ({ page }) => {
+  await installDetailRoutes(page, "task", { ...taskFixture("stopped"), challenge_history_available: true });
+
+  await page.goto("/projects/project-1/tasks/task-1/challenges");
+  await page.keyboard.press("Control+k");
+  await expect(page.getByRole("option", { name: "Open Challenge history" })).toBeVisible();
+  await expect(page.getByRole("option", { name: "Resume task" })).toHaveCount(0);
+  await expect(page.getByRole("option", { name: "Stop task" })).toHaveCount(0);
+});
