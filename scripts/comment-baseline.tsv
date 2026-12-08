@@ -371,7 +371,6 @@ internal/runtimeprofile/custom_config_file_test.go	2
 internal/runtimeprofile/profile_config_import.go	61
 internal/runtimeprofile/profile_config_import_mapping.go	60
 internal/runtimeprofile/profile_config_import_test.go	55
-internal/runtimeprofile/reasoning_effort.go	9
 internal/runtimeprofile/reasoning_effort_test.go	2
 internal/runtimeprofile/runtimeprofile.go	49
 internal/runtimeprofile/runtimeprofile_test.go	6
