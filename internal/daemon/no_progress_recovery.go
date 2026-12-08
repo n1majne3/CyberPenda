@@ -286,7 +286,7 @@ func (server *Server) hasNonTerminalNoProgressSteering(kind owner.Kind, ownerID 
 }
 
 func (server *Server) activeTurnSelectionForRecovery(found task.Task) (runtime.ProviderSessionRequest, error) {
-	convSelection, convAt, convOK := server.latestAppliedConversationTurnSelectionTimed(found.ID)
+	convSelection, convAt, convOK := server.latestAppliedConversationTurnSelectionTimed(found.ID, server.runtimeProviderForTaskSelection(found))
 	var version *task.RuntimeConfigVersion
 	active, err := server.tasks.ActiveContinuation(found.ID)
 	if err != nil {

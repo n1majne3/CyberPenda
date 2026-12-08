@@ -200,6 +200,49 @@ func TestCodexLaunchDefaultsRequestedReasoningEffortToHighWhenMissing(t *testing
 	server.harness.StopAndWait(created.ID, 2*time.Second)
 }
 
+func TestDSHLaunchLeavesRequestedReasoningEffortUnspecifiedWhenMissing(t *testing.T) {
+	root := t.TempDir()
+	server, err := NewServer(Config{
+		DBPath: filepath.Join(root, "pentest.db"), RuntimeRoot: filepath.Join(root, "runs"),
+		SandboxImage: "cyberpenda:test", DisableBuiltinSkills: true,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer server.Close()
+
+	projectRecord, err := server.projects.Create("Project", "", project.Scope{Domains: []string{"example.com"}}, project.Defaults{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	profile, err := server.profiles.Create("DSH", runtimeprofile.ProviderDSH, runtimeprofile.Fields{
+		SandboxImage: "cyberpenda:test",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	created, err := server.tasks.Create(task.CreateRequest{
+		ProjectID: projectRecord.ID,
+		Type:      task.TypePentest, Goal: "inspect example.com",
+		RuntimeProfileID: profile.ID, Runner: task.RunnerSandbox,
+		RuntimeConfig: testTaskRuntimeSnapshot(t, server, profile, task.RunnerSandbox),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	plan, err := server.buildTaskLaunchPlan(created, created.Goal, "", "", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	turn, _ := plan.CapturedRuntimeConfig["runtime_turn_selection"].(map[string]any)
+	if got := turn["requested_reasoning_effort"]; got != nil && got != "" {
+		t.Fatalf("DSH default requested effort = %#v, want unspecified", got)
+	}
+	if plan.LaunchReasoningEffort != "" {
+		t.Fatalf("DSH launch effort = %q, want unspecified", plan.LaunchReasoningEffort)
+	}
+}
+
 func TestTaskCreateHTTPAcceptsLaunchReasoningEffortOverrideWithoutMutatingProfile(t *testing.T) {
 	// HTTP path for launch override validation; uses fake provider so preflight/provider session stay lightweight.
 	session := fakeprovider.New(fakeprovider.Config{

@@ -165,6 +165,8 @@ func ProjectRuntimeConfig(layout Layout, profile runtimeprofile.Profile, req Pro
 		projection, err = projectCodexConfig(layout, profile, req)
 	case "pi_agent":
 		projection, err = projectPiConfig(layout, profile, req)
+	case "dsh_patch":
+		projection, err = projectDSHConfig(layout, profile, req)
 	case "none":
 		projection = ConfigProjection{Config: runtimeprofile.GeneratedConfig(profile)}
 	default:
@@ -233,6 +235,9 @@ func profileWithModelSnapshot(profile runtimeprofile.Profile, snapshot modelprov
 	case runtimeprofile.ProviderPi:
 		profile.Fields.Env["PI_PROVIDER_ID"] = snapshot.ModelProviderID
 		profile.Fields.Env["PI_API"] = piAPIForProtocol(snapshot.Protocol)
+	case runtimeprofile.ProviderDSH:
+		profile.Fields.Env["DSH_PROVIDER_ID"] = snapshot.ModelProviderID
+		profile.Fields.Env["DSH_API"] = piAPIForProtocol(snapshot.Protocol)
 	case runtimeprofile.ProviderClaudeCode:
 		profile.Fields.Env["ANTHROPIC_BASE_URL"] = snapshot.EndpointBaseURL
 		profile.Fields.Env["ANTHROPIC_MODEL"] = snapshot.Model

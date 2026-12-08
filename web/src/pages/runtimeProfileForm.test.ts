@@ -4,6 +4,7 @@ import {
   applyModelProviderSelection,
   buildProfileFields,
   displayReasoningEffort,
+  displayReasoningEffortForProvider,
   REASONING_EFFORT_VALUES,
   isModelProviderCompatibleWithRuntime,
   profileListModelHint,
@@ -191,6 +192,14 @@ describe("runtimeProfileForm", () => {
     expect(displayReasoningEffort("")).toBe("high");
     expect(displayReasoningEffort(undefined)).toBe("high");
     expect(displayReasoningEffort("xhigh")).toBe("xhigh");
+  });
+
+
+  it("keeps missing DSH reasoning effort unspecified while other runtimes default high", () => {
+    expect(displayReasoningEffortForProvider("dsh", "")).toBe("");
+    expect(displayReasoningEffortForProvider("dsh", undefined)).toBe("");
+    expect(displayReasoningEffortForProvider("codex", "")).toBe("high");
+    expect(displayReasoningEffortForProvider("dsh", "low")).toBe("low");
   });
 
   it("keeps the codex multi-agent control unset by default", () => {

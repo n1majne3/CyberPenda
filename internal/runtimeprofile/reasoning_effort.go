@@ -5,8 +5,6 @@ import (
 	"strings"
 )
 
-// ReasoningEffort is a structured CyberPenda choice for how much model
-// reasoning a Runtime should request on a Runtime Turn.
 type ReasoningEffort string
 
 const (
@@ -27,8 +25,6 @@ var reasoningEfforts = map[ReasoningEffort]bool{
 	ReasoningEffortMax:    true,
 }
 
-// NormalizeReasoningEffort validates a stored or requested value. Empty input
-// resolves to high without requiring a stored rewrite.
 func NormalizeReasoningEffort(value string) (ReasoningEffort, error) {
 	trimmed := strings.TrimSpace(value)
 	if trimmed == "" {
@@ -41,11 +37,18 @@ func NormalizeReasoningEffort(value string) (ReasoningEffort, error) {
 	return effort, nil
 }
 
-// ResolveRequestedReasoningEffort applies the documented precedence order for
-// Requested Reasoning Effort: current Runtime Turn Selection, Launch
-// Reasoning Effort Override, Runtime Profile default, then high.
-// Empty candidates are skipped. A non-empty invalid candidate fails clearly
-// instead of falling through to a lower-precedence value.
+func ResolveRequestedReasoningEffortForProvider(provider Provider, turnSelection, launchOverride, profileDefault string) (ReasoningEffort, error) {
+	for _, candidate := range []string{turnSelection, launchOverride, profileDefault} {
+		if strings.TrimSpace(candidate) != "" {
+			return ResolveRequestedReasoningEffort(turnSelection, launchOverride, profileDefault)
+		}
+	}
+	if provider == ProviderDSH {
+		return "", nil
+	}
+	return ReasoningEffortHigh, nil
+}
+
 func ResolveRequestedReasoningEffort(turnSelection, launchOverride, profileDefault string) (ReasoningEffort, error) {
 	for _, candidate := range []string{turnSelection, launchOverride, profileDefault} {
 		trimmed := strings.TrimSpace(candidate)

@@ -117,7 +117,7 @@ func (server *Server) discoverNativeResumeSession(found task.Task) (runtime.Nati
 }
 
 func (server *Server) discoverProviderNativeSession(taskID string, provider runtimeprofile.Provider) (runtime.NativeSessionMetadata, error) {
-	if provider != runtimeprofile.ProviderCodex && provider != runtimeprofile.ProviderPi {
+	if provider != runtimeprofile.ProviderCodex && provider != runtimeprofile.ProviderPi && provider != runtimeprofile.ProviderDSH {
 		return runtime.NativeSessionMetadata{}, nil
 	}
 	var layout runner.Layout
@@ -135,6 +135,8 @@ func (server *Server) discoverProviderNativeSession(taskID string, provider runt
 		return runtime.DiscoverCodexSession(layout.ProviderHome)
 	case runtimeprofile.ProviderPi:
 		return runtime.DiscoverPiSession(layout.ProviderHome)
+	case runtimeprofile.ProviderDSH:
+		return runtime.DiscoverDSHSessionForCWDs(layout.ProviderHome, layout.Workdir, "/task/workdir")
 	default:
 		return runtime.NativeSessionMetadata{}, nil
 	}

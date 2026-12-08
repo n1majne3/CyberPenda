@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Rocket, ShieldCheck } from "lucide-react";
 import { apiGet, type CredentialBinding, type Skill } from "@/lib/api";
 import { Button } from "@/components/ui";
-import { displayReasoningEffort } from "@/pages/runtimeProfileForm";
+import { displayReasoningEffortForProvider } from "@/pages/runtimeProfileForm";
 import type { RuntimeLaunchController } from "./useRuntimeLaunchControls";
 import { useTranslation } from "react-i18next";
 
@@ -64,7 +64,7 @@ export function LaunchSummaryRail({
         <dl className="space-y-3 text-[11px]">
           <div className="flex justify-between gap-3"><dt className="shrink-0 whitespace-nowrap text-muted-foreground">{t("launch.runtime")}</dt><dd className="min-w-0 truncate font-medium">{runtimeDisplay}</dd></div>
           <div className="flex justify-between gap-3"><dt className="shrink-0 whitespace-nowrap text-muted-foreground">{t("launch.model")}</dt><dd className="min-w-0 truncate font-mono">{modelDisplay}</dd></div>
-          <div className="flex justify-between gap-3"><dt className="shrink-0 whitespace-nowrap text-muted-foreground">{t("launch.effort")}</dt><dd className="font-medium">{displayReasoningEffort(form.reasoningEffort)}</dd></div>
+          <div className="flex justify-between gap-3"><dt className="shrink-0 whitespace-nowrap text-muted-foreground">{t("launch.effort")}</dt><dd className="font-medium">{displayReasoningEffortForProvider(form.runtime, form.reasoningEffort) || t("launch.defaultEffort")}</dd></div>
           <div className="flex justify-between gap-3"><dt className="shrink-0 whitespace-nowrap text-muted-foreground">{t("launch.runner")}</dt><dd className="font-medium">{runnerDisplay}</dd></div>
           <div className="flex justify-between gap-3"><dt className="shrink-0 whitespace-nowrap text-muted-foreground">{t("launch.blackboard")}</dt><dd className="font-medium">{blackboardDisplay}</dd></div>
           <div className="flex justify-between gap-3"><dt className="shrink-0 whitespace-nowrap text-muted-foreground">{t("launch.skills")}</dt><dd className="font-medium">{t("launch.enabledCount", { count: enabledSkillsPreview.length })}</dd></div>

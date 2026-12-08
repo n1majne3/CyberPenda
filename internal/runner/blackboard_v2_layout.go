@@ -93,6 +93,11 @@ func PrepareBlackboardV2TaskLayout(rootDir, taskID string, provider runtimeprofi
 			filepath.Join(taskID, "runtime-home", providerDir, "agent", "models.json"),
 			filepath.Join(taskID, "runtime-home", providerDir, "agent", "auth.json"),
 		)
+	case runtimeprofile.ProviderDSH:
+		rejectRelatives = append(rejectRelatives,
+			filepath.Join(taskID, "runtime-home", providerDir, "cyberpenda.patch.yml"),
+			filepath.Join(taskID, "runtime-home", providerDir, "mcp.json"),
+		)
 	}
 	for _, relative := range rejectRelatives {
 		if err := rejectBlackboardV2Symlink(root, relative); err != nil {
@@ -122,6 +127,8 @@ func ProjectBlackboardV2RuntimeConfig(layout Layout, profile runtimeprofile.Prof
 		projection, err = projectClaudeV2RuntimeConfig(layout, profile, req)
 	case runtimeprofile.ProviderPi:
 		projection, err = projectPiV2RuntimeConfig(layout, profile, req)
+	case runtimeprofile.ProviderDSH:
+		projection, err = projectDSHV2RuntimeConfig(layout, profile, req)
 	default:
 		return ConfigProjection{}, fmt.Errorf("Blackboard v2 projection is unsupported for provider %q", profile.Provider)
 	}
@@ -227,6 +234,30 @@ func projectPiV2RuntimeConfig(layout Layout, profile runtimeprofile.Profile, req
 	projectionRequest := req
 	projectionRequest.Owner = owner.Contract{}
 	projection, err := projectPiConfig(layout, profile, projectionRequest)
+	if err != nil {
+		return ConfigProjection{}, err
+	}
+	projection.ResolvedProfile = profile
+	projection.ModelSnapshot = req.ModelSnapshot
+	if err := projectRuntimeExtensions(layout, profile, req, &projection); err != nil {
+		return ConfigProjection{}, err
+	}
+	if len(req.SkillBundles) > 0 {
+		addSkillProjectionPreview(&projection, req.SkillBundles, layout)
+	}
+	return projection, nil
+}
+
+func projectDSHV2RuntimeConfig(layout Layout, profile runtimeprofile.Profile, req ProjectionRequest) (ConfigProjection, error) {
+	if profile.Provider != runtimeprofile.ProviderDSH {
+		return ConfigProjection{}, fmt.Errorf("DSH v2 projection requires the DSH provider")
+	}
+	if err := prepareBlackboardV2Skills(layout, profile, req); err != nil {
+		return ConfigProjection{}, err
+	}
+	projectionRequest := req
+	projectionRequest.Owner = owner.Contract{}
+	projection, err := projectDSHConfig(layout, profile, projectionRequest)
 	if err != nil {
 		return ConfigProjection{}, err
 	}

@@ -13,6 +13,15 @@ export function displayReasoningEffort(stored?: string | null): ReasoningEffortV
   return "high";
 }
 
+export function storedReasoningEffort(stored?: string | null): ReasoningEffortValue | "" {
+  const trimmed = stored?.trim() ?? "";
+  return (REASONING_EFFORT_VALUES as readonly string[]).includes(trimmed) ? trimmed as ReasoningEffortValue : "";
+}
+
+export function displayReasoningEffortForProvider(provider: string, stored?: string | null): ReasoningEffortValue | "" {
+  return storedReasoningEffort(stored) || (provider === "dsh" ? "" : "high");
+}
+
 export type RuntimeProfileFormInput = {
   name: string;
   provider: string;
@@ -43,6 +52,7 @@ const DEFAULT_API_KEY_ENV: Record<string, string> = {
   codex: "OPENAI_API_KEY",
   claude_code: "ANTHROPIC_AUTH_TOKEN",
   pi: "ANTHROPIC_API_KEY",
+  dsh: "DEEPSEEK_API_KEY",
 };
 
 function intersection(left: string[], right: string[]): string[] {
@@ -165,7 +175,8 @@ export function buildProfileFields(form: RuntimeProfileFormInput, plugins: Runti
   if (modelProviderID) fields.model_provider_id = modelProviderID;
   if (modelProviderProtocol) fields.model_provider_protocol = modelProviderProtocol;
   if (modelOverride) fields.model_override = modelOverride;
-  fields.reasoning_effort = displayReasoningEffort(form.reasoning_effort);
+  const reasoningEffort = displayReasoningEffortForProvider(form.provider, form.reasoning_effort);
+  if (reasoningEffort) fields.reasoning_effort = reasoningEffort;
   if (customArgs.length > 0) fields.custom_args = customArgs;
   if (Object.keys(env).length > 0) fields.env = env;
   if (mcpServers && mcpServers.length > 0) fields.mcp_servers = mcpServers;

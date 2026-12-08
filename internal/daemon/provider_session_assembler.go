@@ -123,7 +123,7 @@ func (f *ProductionProviderSessionFactory) openHostWithAssembler(ctx context.Con
 	var runAdapterMu sync.RWMutex
 	bridge, err := f.hostBridges.Bind(ctx, taskID, request.Continuation.ID, func() (*runtime.HostSessionBridge, error) {
 		bridge, err := runtime.NewHostSessionBridge(runtime.HostSessionBridgeConfig{
-			TaskID: taskID, Program: program, Args: args, Workdir: workdir, Env: request.Facts.Env,
+			TaskID: taskID, Program: program, Args: args, Workdir: workdir, Env: providerSessionBridgeEnv(request.Provider, request.Facts),
 			Diagnostics: f.config.Diagnostics, Starter: f.config.HostStarter,
 			ProtocolEmit: func(event runtime.SandboxBridgeEvent) {
 				runAdapterMu.RLock()

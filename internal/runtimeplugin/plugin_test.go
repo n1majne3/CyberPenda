@@ -64,7 +64,7 @@ func TestBuiltinRegistryContainsStableBuiltIns(t *testing.T) {
 		t.Fatalf("builtin registry: %v", err)
 	}
 	got := registry.IDs()
-	want := []string{"claude_code", "codex", "fake", "pi"}
+	want := []string{"claude_code", "codex", "dsh", "fake", "pi"}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("ids = %#v, want %#v", got, want)
 	}
@@ -80,7 +80,7 @@ func TestBuiltinPluginsExposeRuntimeExtensionProfileField(t *testing.T) {
 	if err != nil {
 		t.Fatalf("builtin registry: %v", err)
 	}
-	for _, id := range []string{"codex", "claude_code", "pi"} {
+	for _, id := range []string{"codex", "claude_code", "pi", "dsh"} {
 		t.Run(id, func(t *testing.T) {
 			plugin, ok := registry.Get(id)
 			if !ok {
@@ -120,6 +120,11 @@ func TestBuiltinPluginsDeclareModelProviderProtocols(t *testing.T) {
 			supported: []string{"openai_chat_completions", "openai_responses", "anthropic_messages"},
 			preferred: []string{"openai_chat_completions", "openai_responses", "anthropic_messages"},
 		},
+		"dsh": {
+			required:  "required",
+			supported: []string{"openai_chat_completions", "openai_responses", "anthropic_messages"},
+			preferred: []string{"openai_chat_completions", "openai_responses", "anthropic_messages"},
+		},
 	}
 	for id, want := range cases {
 		t.Run(id, func(t *testing.T) {
@@ -147,6 +152,7 @@ func TestBuiltinSupportsModelProtocolReadsBuiltinPluginCapabilities(t *testing.T
 		want      bool
 	}{
 		{runtimeID: "pi", protocol: "openai_chat_completions", want: true},
+		{runtimeID: "dsh", protocol: "openai_chat_completions", want: true},
 		{runtimeID: "codex", protocol: "openai_responses", want: true},
 		{runtimeID: "claude_code", protocol: "anthropic_messages", want: true},
 		{runtimeID: "codex", protocol: "anthropic_messages", want: false},
@@ -178,7 +184,7 @@ func TestBuiltinPluginsDeclareIndependentProviderSessionCapabilities(t *testing.
 		t.Fatalf("fake provider-session capabilities = %#v", fake.Capabilities)
 	}
 
-	for _, id := range []string{"claude_code", "codex", "pi"} {
+	for _, id := range []string{"claude_code", "codex", "pi", "dsh"} {
 		t.Run(id, func(t *testing.T) {
 			plugin, ok := registry.Get(id)
 			if !ok {
@@ -393,5 +399,44 @@ func testPlugin() runtimeplugin.Plugin {
 		Launch:           runtimeplugin.LaunchTemplate{Args: []string{"{{binary}}", "{{goal}}"}},
 		CredentialEnv:    []string{"TEST_API_KEY"},
 		Transcript:       runtimeplugin.Transcript{Parser: "plain_runtime_output"},
+	}
+}
+
+func TestDSHBuiltinDeclaresACPControlPlaneTruthfully(t *testing.T) {
+	registry, err := runtimeplugin.BuiltinRegistry()
+	if err != nil {
+		t.Fatalf("builtin registry: %v", err)
+	}
+	plugin, ok := registry.Get("dsh")
+	if !ok {
+		t.Fatal("missing dsh plugin")
+	}
+	if !plugin.Capabilities.PersistentSession || !plugin.Capabilities.SendTurn ||
+		!plugin.Capabilities.InterruptTurn || !plugin.Capabilities.InterruptThenReplace ||
+		!plugin.Capabilities.PermissionResponse || !plugin.Capabilities.ResumeSession {
+		t.Fatalf("dsh provider-session capabilities = %#v", plugin.Capabilities)
+	}
+	if plugin.Capabilities.InTurnSteer {
+		t.Fatal("DSH ACP rejects concurrent same-turn prompts; in-turn steering must stay false")
+	}
+	for _, field := range plugin.ProfileSchema.Fields {
+		if field.Name == "custom_args" {
+			t.Fatal("DSH ACP accepts no custom CLI arguments; profile schema must not offer custom_args")
+		}
+	}
+	if plugin.ConfigProjection.Primitive != "dsh_patch" {
+		t.Fatalf("projection primitive = %q", plugin.ConfigProjection.Primitive)
+	}
+	if plugin.Transcript.Parser != "dsh_acp_json" {
+		t.Fatalf("transcript parser = %q", plugin.Transcript.Parser)
+	}
+	if !slices.Contains(plugin.Launch.Args, "--patch") || !slices.Contains(plugin.Launch.Args, "--json") {
+		t.Fatalf("headless launch args must include patch and json: %#v", plugin.Launch.Args)
+	}
+	if plugin.NativeResume.SessionSource != "dsh_session" || !slices.Contains(plugin.NativeResume.Args, "--session-id") {
+		t.Fatalf("native resume metadata/args = %#v %#v", plugin.NativeResume.SessionSource, plugin.NativeResume.Args)
+	}
+	if !slices.Contains(plugin.CredentialEnv, "DEEPSEEK_API_KEY") {
+		t.Fatalf("credential env missing DEEPSEEK_API_KEY: %#v", plugin.CredentialEnv)
 	}
 }

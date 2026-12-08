@@ -201,7 +201,7 @@ func (server *Server) handleResumeTask(response http.ResponseWriter, request *ht
 			return
 		}
 	}
-	if input.hasSelection() {
+	if server.continuationSelectionInputHasSelection(found, input) {
 		if _, ok := server.recordSelectedRuntimeConfig(response, found, "", input); !ok {
 			return
 		}

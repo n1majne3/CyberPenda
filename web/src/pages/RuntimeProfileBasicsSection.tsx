@@ -1,5 +1,5 @@
 import type { ModelProvider, RuntimeExtension, RuntimePlugin } from "@/lib/api";
-import { applyModelProviderSelection, displayReasoningEffort, REASONING_EFFORT_VALUES, isModelProviderCompatibleWithRuntime, modelProviderSupportedProtocols } from "@/pages/runtimeProfileForm";
+import { applyModelProviderSelection, displayReasoningEffortForProvider, REASONING_EFFORT_VALUES, isModelProviderCompatibleWithRuntime, modelProviderSupportedProtocols } from "@/pages/runtimeProfileForm";
 import { cn } from "@/lib/utils";
 import { Input, Label, Chip, Select } from "@/components/ui";
 import { RUNNERS, type ProfileForm, defaultAPIKeyEnv, compatibleRuntimeExtensionRefs } from "./runtimeProfileEditorModel";
@@ -147,11 +147,11 @@ export function RuntimeProfileBasicsSection({
             <button
               key={effort}
               type="button"
-              aria-pressed={displayReasoningEffort(form.reasoning_effort) === effort}
+              aria-pressed={displayReasoningEffortForProvider(form.provider, form.reasoning_effort) === effort}
               onClick={() => onChange({ ...form, reasoning_effort: effort })}
               className={cn(
                 "flex-1 rounded-md px-2 py-1 text-xs transition-colors",
-                displayReasoningEffort(form.reasoning_effort) === effort
+                displayReasoningEffortForProvider(form.provider, form.reasoning_effort) === effort
                   ? "bg-primary font-medium text-primary-foreground"
                   : "text-muted-foreground hover:text-foreground",
               )}

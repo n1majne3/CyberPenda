@@ -26,12 +26,17 @@ var (
 )
 
 type taskContinuationSelectionInput struct {
-	RuntimeProfileID string         `json:"runtime_profile_id"`
-	ModelProviderID  string         `json:"model_provider_id"`
-	Model            string         `json:"model"`
-	ReasoningEffort  string         `json:"reasoning_effort"`
-	SubmittedBy      string         `json:"submitted_by"`
-	Config           map[string]any `json:"config"`
+	RuntimeProfileID       string         `json:"runtime_profile_id"`
+	ModelProviderID        string         `json:"model_provider_id"`
+	Model                  string         `json:"model"`
+	ReasoningEffort        string         `json:"reasoning_effort"`
+	ReasoningEffortPresent bool           `json:"-"`
+	SubmittedBy            string         `json:"submitted_by"`
+	Config                 map[string]any `json:"config"`
+}
+
+func (input *taskContinuationSelectionInput) markReasoningEffortPresent(present bool) {
+	input.ReasoningEffortPresent = present
 }
 
 func (input taskContinuationSelectionInput) hasSelection() bool {

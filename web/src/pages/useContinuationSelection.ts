@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import type { ModelProvider, RuntimePlugin, RuntimeProfile } from "@/lib/api";
 import type { RuntimeOwnerView } from "@/lib/runtimeOwner/types";
-import { displayReasoningEffort, selectableModelProviders } from "./runtimeProfileForm";
+import { displayReasoningEffortForProvider, selectableModelProviders } from "./runtimeProfileForm";
 import { modelsForProvider } from "./taskLaunchForm";
 
 export function useContinuationSelection({
@@ -17,7 +17,7 @@ export function useContinuationSelection({
 }) {
   const [continuationModelProvider, setContinuationModelProvider] = useState("");
   const [continuationModelOverride, setContinuationModelOverride] = useState("");
-  const [continuationReasoningEffort, setContinuationReasoningEffort] = useState("high");
+  const [continuationReasoningEffort, setContinuationReasoningEffort] = useState("");
   const [turnSelectionSeeded, setTurnSelectionSeeded] = useState(false);
 
   /* eslint-disable react-hooks/set-state-in-effect */
@@ -30,7 +30,8 @@ export function useContinuationSelection({
     }
     setContinuationModelProvider(preceding.model_provider_id?.trim() ?? "");
     setContinuationModelOverride(preceding.model?.trim() ?? "");
-    setContinuationReasoningEffort(displayReasoningEffort(preceding.reasoning_effort));
+    const provider = owner.runtimeControls?.runtime_provider ?? owner.activeContinuation?.runtimeProvider ?? owner.latestContinuation?.runtimeProvider ?? owner.runtimeConfiguration?.runtime_plugin_id ?? "";
+    setContinuationReasoningEffort(displayReasoningEffortForProvider(provider, preceding.reasoning_effort));
     setTurnSelectionSeeded(true);
   }, [owner, turnSelectionSeeded]);
   /* eslint-enable react-hooks/set-state-in-effect */
@@ -66,7 +67,7 @@ export function useContinuationSelection({
   function continuationModelPayload() {
     const providerID = continuationModelProvider.trim();
     const model = continuationModelOverride.trim();
-    const effort = displayReasoningEffort(continuationReasoningEffort);
+    const effort = displayReasoningEffortForProvider(currentRuntimeProvider ?? "", continuationReasoningEffort);
     const payload: {
       model_provider_id?: string;
       model?: string;

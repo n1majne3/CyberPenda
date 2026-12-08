@@ -24,6 +24,7 @@ const (
 	ProviderCodex      Provider = "codex"
 	ProviderClaudeCode Provider = "claude_code"
 	ProviderPi         Provider = "pi"
+	ProviderDSH        Provider = "dsh"
 	ProviderHermes     Provider = "hermes"
 )
 
@@ -503,7 +504,7 @@ func normalizeFields(provider Provider, fields Fields) (Fields, error) {
 }
 
 func defaultProviderSet() map[Provider]bool {
-	return providerSet([]Provider{ProviderFake, ProviderCodex, ProviderClaudeCode, ProviderPi})
+	return providerSet([]Provider{ProviderFake, ProviderCodex, ProviderClaudeCode, ProviderPi, ProviderDSH})
 }
 
 func providerSet(providerList []Provider) map[Provider]bool {

@@ -129,6 +129,7 @@ var projectionPrimitives = map[string]bool{
 	"codex_home":      true,
 	"claude_settings": true,
 	"pi_agent":        true,
+	"dsh_patch":       true,
 }
 
 var modelProviderRequirements = map[string]bool{
@@ -148,6 +149,7 @@ var transcriptParsers = map[string]bool{
 	"codex_json":           true,
 	"claude_stream_json":   true,
 	"pi_json_session":      true,
+	"dsh_acp_json":         true,
 }
 
 var managedKeyConditions = map[string]bool{

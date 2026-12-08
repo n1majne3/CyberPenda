@@ -1,7 +1,7 @@
 import type { ModelProvider, RuntimePlugin, RuntimeProfile } from "@/lib/api";
-import { displayReasoningEffort, selectableModelProviders } from "@/pages/runtimeProfileForm";
+import { displayReasoningEffortForProvider, selectableModelProviders } from "@/pages/runtimeProfileForm";
 
-export const LAUNCH_RUNTIME_IDS = ["codex", "claude_code", "pi"] as const;
+export const LAUNCH_RUNTIME_IDS = ["codex", "claude_code", "pi", "dsh"] as const;
 
 export const DEFAULT_LAUNCH_RUNTIME_ID = "pi";
 
@@ -51,7 +51,7 @@ export function launchSelectionFromProfile(profile: RuntimeProfile): Partial<Lau
     runtime: profile.provider,
     modelProviderId: profile.fields.model_provider_id?.trim() ?? "",
     modelOverride: profile.fields.model_override?.trim() ?? "",
-    reasoningEffort: displayReasoningEffort(profile.fields.reasoning_effort),
+    reasoningEffort: displayReasoningEffortForProvider(profile.provider, profile.fields.reasoning_effort),
     runner: profile.fields.default_runner?.trim() || "sandbox",
   };
 }
@@ -95,7 +95,7 @@ export function formFromPreset(
     runtime: selection.runtime ?? "",
     modelProviderId: selection.modelProviderId ?? "",
     modelOverride,
-    reasoningEffort: displayReasoningEffort(selection.reasoningEffort),
+    reasoningEffort: displayReasoningEffortForProvider(selection.runtime ?? profile.provider, selection.reasoningEffort),
     runner: projectRunner?.trim() || selection.runner || "sandbox",
   };
 }
@@ -103,21 +103,22 @@ export function formFromPreset(
 export function launchSelectionPayload(
   presetId: string,
   form: Pick<LaunchForm, "runtime" | "modelProviderId" | "modelOverride" | "reasoningEffort">,
-): { runtime_profile_id: string; model?: string; reasoning_effort: string } | { runtime_plugin_id: string; model_provider_id: string; model: string; reasoning_effort: string } {
+): { runtime_profile_id: string; model?: string; reasoning_effort?: string } | { runtime_plugin_id: string; model_provider_id: string; model: string; reasoning_effort?: string } {
   const profileId = presetId.trim();
+  const reasoningEffort = displayReasoningEffortForProvider(form.runtime, form.reasoningEffort);
   if (profileId) {
     const model = form.modelOverride.trim();
     return {
       runtime_profile_id: profileId,
       ...(model ? { model } : {}),
-      reasoning_effort: displayReasoningEffort(form.reasoningEffort),
+      ...(reasoningEffort ? { reasoning_effort: reasoningEffort } : {}),
     };
   }
   return {
     runtime_plugin_id: form.runtime.trim(),
     model_provider_id: form.modelProviderId.trim(),
     model: form.modelOverride.trim(),
-    reasoning_effort: displayReasoningEffort(form.reasoningEffort),
+    ...(reasoningEffort ? { reasoning_effort: reasoningEffort } : {}),
   };
 }
 
@@ -142,7 +143,7 @@ export function simpleLaunchFormForRuntime(
     runtime,
     modelProviderId: provider?.id ?? "",
     modelOverride: models[0] ?? "",
-    reasoningEffort: "high",
+    reasoningEffort: displayReasoningEffortForProvider(runtime, ""),
     runner: projectRunner?.trim() || "sandbox",
   };
 }
@@ -175,7 +176,7 @@ export function defaultLaunchForm(input: DefaultLaunchFormInput): LaunchForm {
     runtime,
     modelProviderId: provider?.id ?? "",
     modelOverride: models[0] ?? "",
-    reasoningEffort: "high",
+    reasoningEffort: displayReasoningEffortForProvider(runtime, ""),
     runner: input.projectRunner?.trim() || "sandbox",
   };
 }

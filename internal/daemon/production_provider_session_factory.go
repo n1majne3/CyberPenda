@@ -176,13 +176,16 @@ func NewProductionProviderSessionFactory(config ProductionProviderSessionFactory
 	factory.assemblers[runtimeprofile.ProviderPi] = piAssembler{
 		plugins: plugins, sandboxBridge: config.BridgeCommand, resolveHostBridge: factory.resolveHostBridgeCommand,
 	}
+	factory.assemblers[runtimeprofile.ProviderDSH] = dshAssembler{
+		plugins: plugins, sandboxBridge: config.BridgeCommand, resolveHostBridge: factory.resolveHostBridgeCommand,
+	}
 	return factory
 }
 
 func (f *ProductionProviderSessionFactory) assemblerFor(provider runtimeprofile.Provider) (providerSessionAssembler, error) {
 	assembler, ok := f.assemblers[provider]
 	if !ok {
-		return nil, fmt.Errorf("provider session factory supports codex, claude_code, and pi only")
+		return nil, fmt.Errorf("provider session factory supports codex, claude_code, pi, and dsh only")
 	}
 	return assembler, nil
 }
@@ -235,13 +238,13 @@ func (f *ProductionProviderSessionFactory) resolveHostBridgeCommand() (string, e
 	}
 	info, err := os.Stat(path)
 	if err != nil {
-		return "", fmt.Errorf("host pi provider bridge is unavailable at %q: %w", path, err)
+		return "", fmt.Errorf("host provider bridge is unavailable at %q: %w", path, err)
 	}
 	if info.IsDir() {
-		return "", fmt.Errorf("host pi provider bridge is unavailable at %q: path is a directory", path)
+		return "", fmt.Errorf("host provider bridge is unavailable at %q: path is a directory", path)
 	}
 	if info.Mode()&0o111 == 0 {
-		return "", fmt.Errorf("host pi provider bridge is unavailable at %q: not executable", path)
+		return "", fmt.Errorf("host provider bridge is unavailable at %q: not executable", path)
 	}
 	return path, nil
 }

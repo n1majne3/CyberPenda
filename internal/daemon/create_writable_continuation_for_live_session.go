@@ -107,7 +107,7 @@ func (server *Server) resolveNativeTurnSelection(response http.ResponseWriter, f
 			writeError(response, http.StatusInternalServerError, "resolve turn selection")
 			return runtime.ProviderSessionRequest{}, false
 		}
-		if profile.Provider != runtimeprofile.ProviderPi || !server.piProjectedProviderAllowed(found, requestedProvider) {
+		if !providerSupportsProjectedModelProviderSwitch(profile.Provider) || !server.piProjectedProviderAllowed(found, requestedProvider) {
 			// Codex/Claude (and Pi targets outside the projected set) require
 			// credential re-resolution and Config Projection via restart.
 			writeError(response, http.StatusConflict, "native steer cannot change model provider; restart the continuation")
@@ -122,13 +122,24 @@ func (server *Server) resolveNativeTurnSelection(response http.ResponseWriter, f
 	if model := input.selectedModel(); model != "" {
 		selection.Model = model
 	}
-	requested, err := runtimeprofile.ResolveRequestedReasoningEffort(input.ReasoningEffort, current.RequestedReasoningEffort, "")
-	if err != nil {
-		writeError(response, http.StatusBadRequest, err.Error())
-		return runtime.ProviderSessionRequest{}, false
+	provider := server.runtimeProviderForTaskSelection(found)
+	var requested runtimeprofile.ReasoningEffort
+	if provider == runtimeprofile.ProviderDSH && input.ReasoningEffortPresent && strings.TrimSpace(input.ReasoningEffort) == "" {
+		requested = ""
+	} else {
+		var err error
+		requested, err = runtimeprofile.ResolveRequestedReasoningEffortForProvider(provider, input.ReasoningEffort, current.RequestedReasoningEffort, "")
+		if err != nil {
+			writeError(response, http.StatusBadRequest, err.Error())
+			return runtime.ProviderSessionRequest{}, false
+		}
 	}
 	selection.RequestedReasoningEffort = string(requested)
 	return selection, true
+}
+
+func providerSupportsProjectedModelProviderSwitch(provider runtimeprofile.Provider) bool {
+	return provider == runtimeprofile.ProviderPi || provider == runtimeprofile.ProviderDSH
 }
 
 func (server *Server) piProjectedProviderAllowed(found task.Task, providerID string) bool {
@@ -190,7 +201,7 @@ func (server *Server) currentTurnSelection(found task.Task) (runtime.ProviderSes
 	// - Runtime Config Versions capture launch / resume / queue / restart
 	//   selections. After resume records xhigh, config must win over an older
 	//   conversation that still says high.
-	convSelection, convAt, convOK := server.precedingConversationTurnSelectionTimed(found.ID)
+	convSelection, convAt, convOK := server.precedingConversationTurnSelectionTimed(found.ID, server.runtimeProviderForTaskSelection(found))
 	configSelection, configAt, configErr := server.selectionFromCapturedRuntimeConfigTimed(found)
 	if configErr != nil {
 		if convOK {
@@ -224,7 +235,7 @@ func selectionFromRuntimeConfigSnapshot(config map[string]any, createdAt time.Ti
 	if err != nil {
 		return runtime.ProviderSessionRequest{}, time.Time{}, err
 	}
-	requested, err := runtimeprofile.ResolveRequestedReasoningEffort("", snapshot.TurnSelection.ReasoningEffort, "")
+	requested, err := runtimeprofile.ResolveRequestedReasoningEffortForProvider(runtimeprofile.Provider(snapshot.RuntimePluginID), "", snapshot.TurnSelection.ReasoningEffort, "")
 	if err != nil {
 		return runtime.ProviderSessionRequest{}, time.Time{}, err
 	}
@@ -235,7 +246,35 @@ func selectionFromRuntimeConfigSnapshot(config map[string]any, createdAt time.Ti
 	}, createdAt, nil
 }
 
-func (server *Server) precedingConversationTurnSelectionTimed(taskID string) (runtime.ProviderSessionRequest, time.Time, bool) {
+func (server *Server) runtimeProviderForTaskSelection(found task.Task) runtimeprofile.Provider {
+	if provider := runtimeProviderForTask(found); provider != "" {
+		return provider
+	}
+	latestVersion, err := server.tasks.LatestRuntimeConfig(found.ID)
+	if err != nil || latestVersion == nil {
+		return ""
+	}
+	snapshot, err := decodeRuntimeSnapshot(latestVersion.Config)
+	if err != nil {
+		return ""
+	}
+	return runtimeprofile.Provider(snapshot.RuntimePluginID)
+}
+
+func runtimeProviderForTask(found task.Task) runtimeprofile.Provider {
+	if provider := runtimeprofile.Provider(found.RuntimeControls.RuntimeProvider); provider != "" {
+		return provider
+	}
+	if found.ActiveContinuation != nil {
+		return runtimeprofile.Provider(found.ActiveContinuation.RuntimeProvider)
+	}
+	if found.LatestContinuation != nil {
+		return runtimeprofile.Provider(found.LatestContinuation.RuntimeProvider)
+	}
+	return ""
+}
+
+func (server *Server) precedingConversationTurnSelectionTimed(taskID string, provider runtimeprofile.Provider) (runtime.ProviderSessionRequest, time.Time, bool) {
 	latest, err := server.tasks.LatestTurnSelectionEvent(taskID)
 	if err != nil || latest == nil {
 		return runtime.ProviderSessionRequest{}, time.Time{}, false
@@ -258,7 +297,7 @@ func (server *Server) precedingConversationTurnSelectionTimed(taskID string) (ru
 		if event.Kind == task.EventKindSteering && strings.TrimSpace(providerID) == "" && strings.TrimSpace(model) == "" {
 			continue
 		}
-		requested, err := runtimeprofile.NormalizeReasoningEffort(effort)
+		requested, err := runtimeprofile.ResolveRequestedReasoningEffortForProvider(provider, effort, "", "")
 		if err != nil {
 			return runtime.ProviderSessionRequest{}, time.Time{}, false
 		}
@@ -271,7 +310,7 @@ func (server *Server) precedingConversationTurnSelectionTimed(taskID string) (ru
 	return runtime.ProviderSessionRequest{}, time.Time{}, false
 }
 
-func (server *Server) latestAppliedConversationTurnSelectionTimed(taskID string) (runtime.ProviderSessionRequest, time.Time, bool) {
+func (server *Server) latestAppliedConversationTurnSelectionTimed(taskID string, provider runtimeprofile.Provider) (runtime.ProviderSessionRequest, time.Time, bool) {
 	latest, err := server.tasks.LatestConversationTurnSelectionEvent(taskID)
 	if err != nil || latest == nil {
 		return runtime.ProviderSessionRequest{}, time.Time{}, false
@@ -285,7 +324,7 @@ func (server *Server) latestAppliedConversationTurnSelectionTimed(taskID string)
 	if strings.TrimSpace(providerID) == "" && strings.TrimSpace(model) == "" && strings.TrimSpace(effort) == "" {
 		return runtime.ProviderSessionRequest{}, time.Time{}, false
 	}
-	requested, err := runtimeprofile.NormalizeReasoningEffort(effort)
+	requested, err := runtimeprofile.ResolveRequestedReasoningEffortForProvider(provider, effort, "", "")
 	if err != nil {
 		return runtime.ProviderSessionRequest{}, time.Time{}, false
 	}

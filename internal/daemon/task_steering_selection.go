@@ -2,8 +2,10 @@ package daemon
 
 import (
 	"net/http"
+	"strings"
 
 	"pentest/internal/runtimeconfig"
+	"pentest/internal/runtimeprofile"
 	"pentest/internal/task"
 )
 
@@ -41,12 +43,18 @@ func (server *Server) prepareSelectedRuntimeConfig(response http.ResponseWriter,
 		writeError(response, http.StatusInternalServerError, err.Error())
 		return task.RuntimeConfigVersion{}, false
 	}
+	reasoningEffort := requestedProfile.Fields.ReasoningEffort
+	explicitEmptyDSHEffort := requestedProfile.Provider == runtimeprofile.ProviderDSH &&
+		input.ReasoningEffortPresent && strings.TrimSpace(input.ReasoningEffort) == ""
+	if input.ReasoningEffortPresent && (strings.TrimSpace(input.ReasoningEffort) != "" || explicitEmptyDSHEffort) {
+		reasoningEffort = input.ReasoningEffort
+	}
 	turn := runtimeconfig.RuntimeTurnSelection{
 		ModelProviderID: requestedProfile.Fields.ModelProviderID,
 		Model:           firstNonBlank(input.selectedModel(), requestedProfile.Fields.ModelOverride),
-		ReasoningEffort: firstNonBlank(input.ReasoningEffort, requestedProfile.Fields.ReasoningEffort),
+		ReasoningEffort: reasoningEffort,
 	}
-	cloned, err := server.cloneSnapshotForTurn(prior, found.ProjectID, turn)
+	cloned, err := server.cloneSnapshotForTurnPreservingEmptyEffort(prior, found.ProjectID, turn, explicitEmptyDSHEffort)
 	if err != nil {
 		writeError(response, http.StatusBadRequest, err.Error())
 		return task.RuntimeConfigVersion{}, false
@@ -58,9 +66,17 @@ func (server *Server) prepareSelectedRuntimeConfig(response http.ResponseWriter,
 	return task.RuntimeConfigVersion{TaskID: found.ID, RuntimeProfileID: provenance, Config: runtimeSnapshotMap(cloned)}, true
 }
 
+func (server *Server) continuationSelectionInputHasSelection(found task.Task, input taskContinuationSelectionInput) bool {
+	if input.hasSelection() {
+		return true
+	}
+	return server.runtimeProviderForTaskSelection(found) == runtimeprofile.ProviderDSH &&
+		input.ReasoningEffortPresent && strings.TrimSpace(input.ReasoningEffort) == ""
+}
+
 func (server *Server) appendTaskSteeringSelection(response http.ResponseWriter, found task.Task, payload task.EventPayload, input taskContinuationSelectionInput) (task.Event, *task.RuntimeConfigVersion, bool) {
 	var version *task.RuntimeConfigVersion
-	if input.hasSelection() {
+	if server.continuationSelectionInputHasSelection(found, input) {
 		prepared, ok := server.prepareSelectedRuntimeConfig(response, found, input)
 		if !ok {
 			return task.Event{}, nil, false

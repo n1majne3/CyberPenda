@@ -5,6 +5,8 @@ import (
 	"net/http"
 	"strings"
 
+	"gopkg.in/yaml.v3"
+
 	"pentest/internal/credential"
 	"pentest/internal/modelprovider"
 	"pentest/internal/runner"
@@ -84,6 +86,23 @@ func (server *Server) handleMergedConfigPreview(response http.ResponseWriter, re
 	}
 	if err != nil {
 		writeError(response, http.StatusInternalServerError, "load runtime profile")
+		return
+	}
+	if profile.Provider == runtimeprofile.ProviderDSH {
+		text, err := runner.ProjectedConfigTextWith(profile.Provider, profile, server.previewProjectionRequest(profile))
+		if err != nil {
+			writeError(response, http.StatusBadRequest, err.Error())
+			return
+		}
+		var merged any
+		if err := yaml.Unmarshal([]byte(text), &merged); err != nil {
+			writeError(response, http.StatusBadRequest, "parse DSH merged patch preview")
+			return
+		}
+		writeJSON(response, http.StatusOK, map[string]any{
+			"provider": string(profile.Provider),
+			"merged":   merged,
+		})
 		return
 	}
 	merged, err := runner.MergedProjectedConfigWith(profile.Provider, profile, server.previewProjectionRequest(profile))

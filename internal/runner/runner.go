@@ -86,6 +86,7 @@ type SandboxCommandRequest struct {
 	ContainerIDFile string
 	RuntimeCommand  []string
 	ProcessEnv      map[string]string
+	NonSecretEnv    map[string]string
 	NetworkMode     SandboxNetworkMode
 	// VPNTun mounts /dev/net/tun and grants CAP_NET_ADMIN so an in-sandbox
 	// OpenVPN client can create a TUN interface. It is incompatible with
@@ -315,6 +316,18 @@ func BuildSandboxCommand(request SandboxCommandRequest) (Command, error) {
 			}
 		}
 	}
+	if len(request.NonSecretEnv) > 0 {
+		keys := make([]string, 0, len(request.NonSecretEnv))
+		for key := range request.NonSecretEnv {
+			if strings.TrimSpace(key) != "" {
+				keys = append(keys, key)
+			}
+		}
+		sort.Strings(keys)
+		for _, key := range keys {
+			args = append(args, "-e", key+"="+request.NonSecretEnv[key])
+		}
+	}
 	for _, env := range sandboxProviderEnv(request.Provider, providerDir) {
 		args = append(args, "-e", env.Name+"="+env.Value)
 	}
@@ -418,6 +431,12 @@ func sandboxProviderEnv(provider runtimeprofile.Provider, providerDir string) []
 		}
 	}
 	providerHome := "/task/runtime-home/" + providerDir
+	if provider == runtimeprofile.ProviderDSH {
+		return []sandboxEnvVar{
+			{Name: providerHomeEnv(provider), Value: providerHome},
+			{Name: "HOME", Value: providerHome},
+		}
+	}
 	if provider == runtimeprofile.ProviderClaudeCode {
 		// Claude Code stores resumable conversations under HOME; keep it inside
 		// the task mount so sandbox container rebuilds can find native sessions.
@@ -460,6 +479,8 @@ func providerHomeEnv(provider runtimeprofile.Provider) string {
 		return "CLAUDE_HOME"
 	case runtimeprofile.ProviderPi:
 		return "PI_CODING_AGENT_DIR"
+	case runtimeprofile.ProviderDSH:
+		return "DSH_HOME"
 	default:
 		return "RUNTIME_HOME"
 	}

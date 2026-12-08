@@ -182,6 +182,53 @@ func BuiltinPlugins() []Plugin {
 		},
 		{
 			SchemaVersion: SchemaVersion,
+			ID:            "dsh",
+			Name:          "DeepSeek Harness",
+			Description:   "DeepSeek Harness runtime provider through the Agent Client Protocol.",
+			Binary:        Binary{Default: "dsh", ProfileField: "binary_path"},
+			Capabilities: Capabilities{
+				Sandbox:              true,
+				Host:                 true,
+				MCPConfig:            true,
+				StreamingTranscript:  true,
+				Resume:               true,
+				PersistentSession:    true,
+				SendTurn:             true,
+				InterruptTurn:        true,
+				InterruptThenReplace: true,
+				InTurnSteer:          false,
+				PermissionResponse:   true,
+				ResumeSession:        true,
+			},
+			ModelProvider: ModelProvider{
+				Requirement:        "required",
+				SupportedProtocols: []string{"openai_chat_completions", "openai_responses", "anthropic_messages"},
+				ProtocolPreference: []string{"openai_chat_completions", "openai_responses", "anthropic_messages"},
+			},
+			ProfileSchema: dshProfileSchema(commonFields),
+			ConfigProjection: ConfigProjection{
+				Primitive:     "dsh_patch",
+				ConfigPath:    "runtime-home/dsh/cyberpenda.patch.yml",
+				MCPConfigPath: "runtime-home/dsh/mcp.json",
+			},
+			Launch: LaunchTemplate{
+				Args: []string{"{{binary}}", "--patch", "{{config_path}}", "--profile", "headless", "--json", "{{custom_args}}", "{{goal}}"},
+				SingletonOptions: []SingletonOption{
+					{Options: []string{"--profile"}, Arity: 1},
+					{Options: []string{"--patch"}, Arity: 1},
+				},
+			},
+			NativeResume: NativeResume{
+				Supported:     true,
+				SessionSource: "dsh_session",
+				Args:          []string{"{{binary}}", "--patch", "{{config_path}}", "--profile", "headless", "--json", "--session-id", "{{native_session}}", "{{custom_args}}", "{{resumed_message}}"},
+			},
+			ProcessEnv:    map[string]string{"DSH_HOME": "{{runtime_home}}/dsh"},
+			CredentialEnv: []string{"DEEPSEEK_API_KEY", "OPENAI_API_KEY", "ANTHROPIC_API_KEY"},
+			Transcript:    Transcript{Parser: "dsh_acp_json"},
+		},
+		{
+			SchemaVersion: SchemaVersion,
 			ID:            "pi",
 			Name:          "Pi",
 			Description:   "Pi coding agent runtime provider.",
@@ -247,6 +294,16 @@ func BuiltinPlugins() []Plugin {
 func commonProfileSchema(fields []ProfileField) ProfileSchema {
 	out := make([]ProfileField, len(fields))
 	copy(out, fields)
+	return ProfileSchema{Fields: out}
+}
+
+func dshProfileSchema(fields []ProfileField) ProfileSchema {
+	out := make([]ProfileField, 0, len(fields)-1)
+	for _, field := range fields {
+		if field.Name != "custom_args" {
+			out = append(out, field)
+		}
+	}
 	return ProfileSchema{Fields: out}
 }
 

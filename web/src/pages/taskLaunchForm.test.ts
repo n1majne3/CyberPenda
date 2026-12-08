@@ -41,6 +41,12 @@ const piPlugin: RuntimePlugin = {
   },
 };
 
+const dshPlugin: RuntimePlugin = {
+  ...codexPlugin,
+  id: "dsh",
+  name: "DeepSeek Harness",
+};
+
 const hermesPlugin: RuntimePlugin = {
   ...codexPlugin,
   id: "hermes",
@@ -74,9 +80,9 @@ const anthropicProvider: ModelProvider = {
 };
 
 describe("taskLaunchForm", () => {
-  it("excludes fake and retired Hermes runtimes from launch runtimes", () => {
-    const runtimes = launchRuntimes([codexPlugin, piPlugin, hermesPlugin, fakePlugin]);
-    expect(runtimes.map((plugin) => plugin.id)).toEqual(["codex", "pi"]);
+  it("excludes fake and retired Hermes runtimes and includes DSH from launch runtimes", () => {
+    const runtimes = launchRuntimes([codexPlugin, piPlugin, dshPlugin, hermesPlugin, fakePlugin]);
+    expect(runtimes.map((plugin) => plugin.id)).toEqual(["codex", "pi", "dsh"]);
   });
 
   it("requires goal, runtime, and model provider for auto-resolved launches", () => {
@@ -139,6 +145,32 @@ describe("taskLaunchForm", () => {
       runtime_profile_id: "profile-1",
       model: "mimo-v2-pro",
       reasoning_effort: "xhigh",
+    });
+  });
+
+
+  it("keeps DSH reasoning effort unspecified unless selected", () => {
+    const dshProfile: RuntimeProfile = {
+      id: "dsh-profile",
+      name: "DSH",
+      provider: "dsh",
+      fields: { model_provider_id: "mimo" },
+      created_at: "",
+      updated_at: "",
+    };
+    expect(launchSelectionFromProfile(dshProfile).reasoningEffort).toBe("");
+    expect(formFromPreset(dshProfile, [mimoProvider], "sandbox").reasoningEffort).toBe("");
+    expect(
+      launchSelectionPayload("", {
+        runtime: "dsh",
+        modelProviderId: "mimo",
+        modelOverride: "mimo-v2-pro",
+        reasoningEffort: "",
+      }),
+    ).toEqual({
+      runtime_plugin_id: "dsh",
+      model_provider_id: "mimo",
+      model: "mimo-v2-pro",
     });
   });
 

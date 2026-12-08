@@ -270,7 +270,7 @@ func TestProductionProviderSessionFactoryRejectsUnsupportedHostProvider(t *testi
 		Provider: runtimeprofile.ProviderFake, Runner: task.RunnerHost,
 		Facts: legacy.facts(ProviderSessionLaunchFacts{}),
 	})
-	if err == nil || !strings.Contains(err.Error(), "codex, claude_code, and pi only") {
+	if err == nil || !strings.Contains(err.Error(), "codex, claude_code, pi, and dsh only") {
 		t.Fatalf("error = %v", err)
 	}
 }

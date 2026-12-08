@@ -65,6 +65,30 @@ func TestResolveRequestedReasoningEffortPrecedence(t *testing.T) {
 	}
 }
 
+func TestResolveRequestedReasoningEffortForProviderDefaultsDSHToUnspecified(t *testing.T) {
+	got, err := runtimeprofile.ResolveRequestedReasoningEffortForProvider(runtimeprofile.ProviderDSH, "", "", "")
+	if err != nil {
+		t.Fatalf("resolve DSH effort: %v", err)
+	}
+	if got != "" {
+		t.Fatalf("DSH default effort = %q, want unspecified", got)
+	}
+	got, err = runtimeprofile.ResolveRequestedReasoningEffortForProvider(runtimeprofile.ProviderCodex, "", "", "")
+	if err != nil {
+		t.Fatalf("resolve Codex effort: %v", err)
+	}
+	if got != runtimeprofile.ReasoningEffortHigh {
+		t.Fatalf("Codex default effort = %q, want high", got)
+	}
+	got, err = runtimeprofile.ResolveRequestedReasoningEffortForProvider(runtimeprofile.ProviderDSH, "", "low", "")
+	if err != nil {
+		t.Fatalf("resolve explicit DSH effort: %v", err)
+	}
+	if got != runtimeprofile.ReasoningEffortLow {
+		t.Fatalf("explicit DSH effort = %q, want low", got)
+	}
+}
+
 func TestResolveRequestedReasoningEffortRejectsInvalidNonEmptyCandidates(t *testing.T) {
 	// A non-empty invalid value must fail clearly, not fall through to a
 	// lower-precedence valid value or the high default.
