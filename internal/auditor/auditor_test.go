@@ -194,3 +194,36 @@ func TestScanReportsNoStallWhenAnAttemptSucceeded(t *testing.T) {
 		t.Fatalf("stalled hint must not fire after a success: %#v", hints)
 	}
 }
+
+func TestScanReportsFactRevalidationDueForContradictedConfirmedFact(t *testing.T) {
+	fixture := newAuditFixture(t, "Fact revalidation due")
+	if _, err := fixture.board.Apply(context.Background(), fixture.projectID, blackboardv2.ChangeBatch{
+		Schema: "semantic-change-batch/v2", IdempotencyKey: "seed-contested-memory",
+		Changes: []blackboardv2.Change{
+			{Op: "create", Key: "fact:confirmed", Type: "fact", Record: blackboardv2.FactRecord{Category: "auth", Summary: "The API accepts unauthenticated reads", Confidence: "confirmed", ScopeStatus: "in_scope"}},
+			{Op: "create", Key: "fact:counter", Type: "fact", Record: blackboardv2.FactRecord{Category: "auth", Summary: "The API rejects unauthenticated reads", Confidence: "tentative", ScopeStatus: "in_scope"}},
+			{Op: "relate", From: "fact:counter", Relation: "contradicts", To: "fact:confirmed", Reason: "The later observation disagrees"},
+		},
+	}); err != nil {
+		t.Fatalf("seed contested memory: %v", err)
+	}
+	hint, ok := findHint(fixture.scan(t, auditor.NewService(fixture.db)), auditor.RuleFactRevalidationDue)
+	if !ok {
+		t.Fatalf("contradicted confirmed Fact did not raise %s", auditor.RuleFactRevalidationDue)
+	}
+	if hint.SourceID != "fact:confirmed" {
+		t.Fatalf("revalidation hint source = %q, want fact:confirmed", hint.SourceID)
+	}
+}
+
+func TestScanSkipsFactRevalidationForContradictedTentativeFact(t *testing.T) {
+	fixture := newAuditFixture(t, "Tentative contradiction")
+	fixture.apply(t, "seed-tentative-conflict",
+		blackboardv2.Change{Op: "create", Key: "fact:one", Type: "fact", Record: blackboardv2.FactRecord{Category: "auth", Summary: "First guess", Confidence: "tentative", ScopeStatus: "in_scope"}},
+		blackboardv2.Change{Op: "create", Key: "fact:two", Type: "fact", Record: blackboardv2.FactRecord{Category: "auth", Summary: "Second guess", Confidence: "tentative", ScopeStatus: "in_scope"}},
+		blackboardv2.Change{Op: "relate", From: "fact:one", Relation: "contradicts", To: "fact:two", Reason: "Guesses disagree"},
+	)
+	if hint, ok := findHint(fixture.scan(t, auditor.NewService(fixture.db)), auditor.RuleFactRevalidationDue); ok {
+		t.Fatalf("tentative contradiction must not require revalidation: %#v", hint)
+	}
+}

@@ -171,8 +171,15 @@ func applyTransition(ctx context.Context, tx *sql.Tx, projectID string, revision
 }
 
 func (s *Service) runtimeFactConfirmationHasBasis(ctx context.Context, tx *sql.Tx, projectID, continuationID, factKey string) (bool, error) {
+	disputed, err := factCurrentlyContradicted(ctx, tx, projectID, factKey)
+	if err != nil {
+		return false, err
+	}
+	if disputed {
+		return false, nil
+	}
 	rows, err := tx.QueryContext(ctx, `
-		SELECT source.record_json
+		SELECT source.key, source.record_json
 		FROM blackboard_v2_relationships AS rel
 		JOIN blackboard_v2_records AS source
 		  ON source.project_id = rel.project_id AND source.key = rel.from_key
@@ -184,8 +191,8 @@ func (s *Service) runtimeFactConfirmationHasBasis(ctx context.Context, tx *sql.T
 		return false, fmt.Errorf("read supporting Facts for confirmation: %w", err)
 	}
 	for rows.Next() {
-		var raw string
-		if err := rows.Scan(&raw); err != nil {
+		var key, raw string
+		if err := rows.Scan(&key, &raw); err != nil {
 			rows.Close()
 			return false, fmt.Errorf("scan supporting Fact for confirmation: %w", err)
 		}
@@ -194,10 +201,19 @@ func (s *Service) runtimeFactConfirmationHasBasis(ctx context.Context, tx *sql.T
 			rows.Close()
 			return false, fmt.Errorf("decode supporting Fact for confirmation: %w", err)
 		}
-		if source.Confidence == "confirmed" {
-			rows.Close()
-			return true, nil
+		if source.Confidence != "confirmed" {
+			continue
 		}
+		supportDisputed, err := factCurrentlyContradicted(ctx, tx, projectID, key)
+		if err != nil {
+			rows.Close()
+			return false, err
+		}
+		if supportDisputed {
+			continue
+		}
+		rows.Close()
+		return true, nil
 	}
 	if err := rows.Err(); err != nil {
 		rows.Close()

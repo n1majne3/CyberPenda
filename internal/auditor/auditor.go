@@ -26,6 +26,10 @@ const (
 	// RuleAttemptRepetition reports attempts on one objective that repeat the
 	// same summary text.
 	RuleAttemptRepetition = "attempt_repetition"
+	// RuleFactRevalidationDue reports a confirmed Fact that another current
+	// conclusion contradicts. The conclusion may not keep guiding new work
+	// until it is revalidated or demoted to tentative.
+	RuleFactRevalidationDue = "fact_revalidation_due"
 
 	stalledAfterTerminal = 3
 	unclaimedAfter       = 30 * time.Minute
@@ -93,6 +97,11 @@ type objectiveRecord struct {
 type attemptRecord struct {
 	Status  string `json:"status"`
 	Summary string `json:"summary"`
+}
+
+type factRecord struct {
+	Summary    string `json:"summary"`
+	Confidence string `json:"confidence"`
 }
 
 // Scan returns every current hint for one Project.
@@ -166,7 +175,65 @@ func (s *Service) Report(ctx context.Context, projectID string) (Report, error) 
 		}
 		return hints[i].SourceID < hints[j].SourceID
 	})
+	revalidation, err := s.revalidationHints(ctx, projectID)
+	if err != nil {
+		return Report{}, err
+	}
+	hints = append(hints, revalidation...)
+	sort.Slice(hints, func(i, j int) bool {
+		if hints[i].Rule != hints[j].Rule {
+			return hints[i].Rule < hints[j].Rule
+		}
+		return hints[i].SourceID < hints[j].SourceID
+	})
 	return Report{Hints: hints, Metrics: metrics}, nil
+}
+
+// revalidationHints reports confirmed Facts that a current contradiction
+// disputes. Such a Fact must be revalidated or demoted before it can guide
+// new work; the hint names the disputed Fact so a resumed Runtime can act.
+func (s *Service) revalidationHints(ctx context.Context, projectID string) ([]Hint, error) {
+	rows, err := s.db.QueryContext(ctx, `
+		SELECT fact.key, fact.record_json
+		FROM blackboard_v2_records AS fact
+		WHERE fact.project_id = ? AND fact.type = 'fact'
+		  AND json_extract(fact.record_json, '$.confidence') = 'confirmed'
+		  AND EXISTS(
+			SELECT 1 FROM blackboard_v2_relationships AS dispute
+			WHERE dispute.project_id = fact.project_id AND dispute.relation = 'contradicts'
+			  AND (dispute.from_key = fact.key OR dispute.to_key = fact.key)
+		  )
+		ORDER BY fact.key ASC`, projectID)
+	if err != nil {
+		return nil, fmt.Errorf("read disputed confirmed Facts for audit: %w", err)
+	}
+	defer rows.Close()
+	hints := make([]Hint, 0)
+	for rows.Next() {
+		var key, raw string
+		if err := rows.Scan(&key, &raw); err != nil {
+			return nil, fmt.Errorf("scan disputed confirmed Fact: %w", err)
+		}
+		var record factRecord
+		if err := json.Unmarshal([]byte(raw), &record); err != nil {
+			return nil, fmt.Errorf("decode disputed confirmed Fact %s: %w", key, err)
+		}
+		hints = append(hints, Hint{
+			Rule:     RuleFactRevalidationDue,
+			SourceID: key,
+			Title:    fmt.Sprintf("Confirmed Fact %q has a current contradiction", key),
+			Summary: fmt.Sprintf("Fact %q is confirmed but another current conclusion contradicts it. Revalidate it or demote it to tentative before it guides new work: %s",
+				key, truncate(record.Summary, 160)),
+		})
+	}
+	return hints, rows.Err()
+}
+
+func truncate(text string, limit int) string {
+	if len(text) <= limit {
+		return text
+	}
+	return text[:limit] + "…"
 }
 
 func (s *Service) stalledHints(objective objectiveRow, list []attemptRow) []Hint {
