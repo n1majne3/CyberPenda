@@ -121,6 +121,23 @@ describe("ProjectDashboardPage", () => {
     expect(await screen.findByRole("link", { name: "New task" })).toHaveFocus();
   });
 
+  it("focuses Add scope when a Scope save leaves setup incomplete", async () => {
+    mockApi({
+      "/api/projects/project-1/dashboard": dashboard,
+      "/api/projects/project-1/tasks": tasks,
+      "/api/projects/project-1": project,
+    });
+    render(
+      <MemoryRouter initialEntries={[{ pathname: "/projects/project-1", state: { mutationFocus: { target: "project-next-action" } } }]}>
+        <Routes>
+          <Route path="/projects/:projectId" element={<ProjectDashboardPage />} />
+        </Routes>
+      </MemoryRouter>,
+    );
+
+    expect(await screen.findByRole("link", { name: "Add scope" })).toHaveFocus();
+  });
+
   it.each([
     ["pentest", "working_graph", "report"],
     ["pentest", "fgs", "report"],

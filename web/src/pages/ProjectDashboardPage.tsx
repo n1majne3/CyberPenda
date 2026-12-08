@@ -150,11 +150,11 @@ export function ProjectDashboardPage() {
       actions={
         <div className="flex flex-wrap items-center gap-2">
           {!scopeReady && (
-            <Link to={`${base}/scope`} className={buttonVariants()}>
+            <Link id={scopeReady ? undefined : "project-next-action"} to={`${base}/scope`} className={buttonVariants()}>
               <ShieldCheck className="size-3.5" />{t("dashboard.addScope")}
             </Link>
           )}
-          <Link id="project-next-action" to={`${base}/tasks/new`} className={buttonVariants({ variant: scopeReady ? "default" : "outline" })}>
+          <Link id={scopeReady ? "project-next-action" : undefined} to={`${base}/tasks/new`} className={buttonVariants({ variant: scopeReady ? "default" : "outline" })}>
             <Plus className="size-3.5" />{t("tasks.new")}
           </Link>
         </div>
