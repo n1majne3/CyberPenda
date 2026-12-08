@@ -270,6 +270,20 @@ func TestSessionOperatorReplacementPinsRequestedTurnSelection(t *testing.T) {
 		t.Fatalf("active continuation = %#v, err=%v", active, err)
 	}
 	initialConfigID := active.RuntimeConfigID
+	selection, err := server.sessionCurrentSelection(*active)
+	if err != nil {
+		t.Fatalf("read active selection: %v", err)
+	}
+	selection.Model = "gpt-queued"
+	queuedConfig, err := server.sessionTurnSelectionConfig(created.ID, *active, selection)
+	if err != nil {
+		t.Fatalf("build queued config: %v", err)
+	}
+	settings, _ := queuedConfig["settings"].(map[string]any)
+	settings["binary_path"] = "/tmp/queued-binary"
+	if _, err := server.sessions.RecordRuntimeConfig(created.ID, active.RuntimeProfileID, queuedConfig); err != nil {
+		t.Fatalf("record queued config: %v", err)
+	}
 	response := httptest.NewRecorder()
 	request := httptest.NewRequest(http.MethodPost, "/api/sessions/"+created.ID+"/steer", strings.NewReader(`{"message":"switch model","model":"gpt-operator"}`))
 	request.Header.Set("Content-Type", "application/json")
@@ -297,12 +311,30 @@ func TestSessionOperatorReplacementPinsRequestedTurnSelection(t *testing.T) {
 	if err != nil || version == nil {
 		t.Fatalf("replacement config version = %#v, err=%v", version, err)
 	}
-	selection, _, err := selectionFromRuntimeConfigSnapshot(version.Config, version.CreatedAt)
+	replacementSelection, _, err := selectionFromRuntimeConfigSnapshot(version.Config, version.CreatedAt)
 	if err != nil {
 		t.Fatalf("decode replacement config selection: %v", err)
 	}
-	if selection.Model != "gpt-operator" {
-		t.Fatalf("replacement config model = %q, want gpt-operator", selection.Model)
+	if replacementSelection.Model != "gpt-operator" {
+		t.Fatalf("replacement config model = %q, want gpt-operator", replacementSelection.Model)
+	}
+	settings, _ = version.Config["settings"].(map[string]any)
+	if settings["binary_path"] != "/bin/sh" {
+		t.Fatalf("replacement config applied queued binary_path %q", settings["binary_path"])
+	}
+	deadline = time.Now().Add(2 * time.Second)
+	for {
+		record, recordErr := server.steering.Latest(owner.KindSession, created.ID)
+		if recordErr != nil {
+			t.Fatalf("read operator steering settlement: %v", recordErr)
+		}
+		if record != nil && record.State == owner.SteeringApplied {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("operator steering did not settle applied: %#v", record)
+		}
+		time.Sleep(5 * time.Millisecond)
 	}
 }
 
