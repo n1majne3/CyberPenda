@@ -2,7 +2,7 @@ import { Outlet, useRouteError } from "react-router-dom";
 import { createBrowserRouter, RouterProvider } from "react-router-dom";
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { ShieldAlert } from "lucide-react";
-import { Logo } from "@/components/Logo";
+import { Logo, LogoWordmark } from "@/components/Logo";
 import { OperatorCredentialGate } from "@/components/OperatorCredentialGate";
 import { WorkspaceSidebar } from "@/components/WorkspaceSidebar";
 import { WorkspaceTopbar } from "@/components/WorkspaceTopbar";
@@ -190,7 +190,10 @@ export function ShellLayout() {
         >
           <div className="flex h-[93px] shrink-0 items-center gap-2.5 px-[27px]">
             <Logo className="h-7 w-7" />
-            <h2 className="text-[17px] font-semibold tracking-[-0.6px]">CyberPenda</h2>
+            <h2 className="flex items-center text-[17px] font-semibold tracking-[-0.6px]">
+              <span className="sr-only">CyberPenda</span>
+              <LogoWordmark className="h-[19px] w-auto translate-y-[1.5px]" />
+            </h2>
           </div>
           <WorkspaceSidebar onNavigate={() => closeMobileNav({ restoreFocus: false })} />
         </aside>

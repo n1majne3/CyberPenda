@@ -1,13 +1,13 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" fill="none" viewBox="0 0 48 48">
-  <circle cx="13.8" cy="14.2" r="7.4" fill="#1687FF"/>
-  <circle cx="34.2" cy="14.2" r="7.4" fill="#1687FF"/>
-  <path d="M8.2 26.4C8.2 16.4 14.8 10.2 24 10.2s15.8 6.2 15.8 16.2C39.8 35.9 33.2 41.6 24 41.6S8.2 35.9 8.2 26.4Z" fill="#FFFFFF" stroke="#1687FF" stroke-width="2.6" stroke-linejoin="round"/>
-  <ellipse cx="18.7" cy="25.4" rx="4.2" ry="5.9" fill="#1687FF" transform="rotate(20 18.7 25.4)"/>
-  <ellipse cx="29.3" cy="25.4" rx="4.2" ry="5.9" fill="#1687FF" transform="rotate(-20 29.3 25.4)"/>
-  <circle cx="19.5" cy="25.8" r="1.1" fill="#FFFFFF"/>
-  <circle cx="28.5" cy="25.8" r="1.1" fill="#FFFFFF"/>
-  <path d="M21.6 31.1h4.8a1 1 0 0 1 .7 1.7L24 35.3l-3.1-2.5a1 1 0 0 1 .7-1.7Z" fill="#1687FF"/>
-  <path d="M24 34.7v2.3" stroke="#1687FF" stroke-width="2.1" stroke-linecap="round"/>
-  <path d="M19.4 36c1 1.45 2.7 2.2 4.6 2.2s3.6-.75 4.6-2.2" stroke="#1687FF" stroke-width="2.1" stroke-linecap="round"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 27 27" fill="none">
+  <style>
+    .accent { fill: #0969CE; }
+    @media (prefers-color-scheme: dark) {
+      .accent { fill: #66B1FF; }
+    }
+  </style>
+  <path d="M3 1.5h5v1h1v1h1v1h7v-1h1v-1h1v-1h5v1h1v1h1v1h1v4h-1v1h-1v2h1v1h1v6h-1v2h-1v1h-1v1h-1v1h-2v1h-3v1h-9v-1h-3v-1h-2v-1h-1v-1h-1v-1h-1v-2h-1v-6h1v-1h1v-2h-1v-1h-1v-4h1v-1h1v-1h1Z" fill="#16191E"/>
+  <path d="M3 2.5h5v1h1v2h9v-2h1v-1h5v1h1v1h1v4h-1v1h-1v2h1v1h1v6h-1v2h-1v1h-1v1h-2v1h-3v1h-9v-1h-3v-1h-2v-1h-1v-1h-1v-2h-1v-6h1v-1h1v-2h-1v-1h-1v-4h1v-1h1Z" fill="#FFFFFF"/>
+  <path d="M7 9.5h13v1h2v1h1v1h1v4h-1v1h-1v1h-5v-1h-7v1h-5v-1h-1v-1h-1v-4h1v-1h1v-1h2Z M11 19.5h5v1h-1v1h-3v-1h-1Z" fill="#16191E"/>
+  <path class="accent" d="M9 11.5h2v1h-1v1h-1v1h1v1h1v1h-2v-1h-1v-1h-1v-1h1v-1h1Z M14 11.5h1v2h-1v2h-1v1h-1v-2h1v-2h1Z" fill="#1687FF"/>
+  <path d="M16 11.5h2v1h1v1h1v1h-1v1h-1v1h-2v-1h1v-1h1v-1h-1v-1h-1Z" fill="#8A38F2"/>
 </svg>
-
