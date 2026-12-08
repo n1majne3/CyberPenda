@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { Command } from "cmdk";
 import { useTranslation } from "react-i18next";
-import { apiGet, type Session, type Task } from "@/lib/api";
+import { apiGet, type Project, type Session, type Task } from "@/lib/api";
 
 type CommandAction = {
   id: string;
@@ -54,14 +54,24 @@ export function WorkspaceCommandPalette({ open, onOpenChange }: { open: boolean;
   const taskId = projectId && parts[2] === "tasks" && parts[3] !== "new" ? parts[3] : undefined;
   const sessionId = parts[0] === "sessions" && parts[1] !== "archived" ? parts[1] : undefined;
   const contextKey = projectId && taskId ? `task:${projectId}:${taskId}` : sessionId ? `session:${sessionId}` : "";
+  const projectContextKey = projectId ? `project:${projectId}` : "";
   const [contextCapabilities, setContextCapabilities] = useState({ key: "", challengeHistory: false, sessionBlackboard: false });
+  const [projectContext, setProjectContext] = useState({ key: "", kind: "pentest", usesFgs: false, loaded: false });
   const capabilitiesCurrent = contextCapabilities.key === contextKey;
+  const projectContextCurrent = projectContext.key === projectContextKey && projectContext.loaded;
   const challengeHistoryAvailable = capabilitiesCurrent && contextCapabilities.challengeHistory;
   const sessionBlackboardAvailable = capabilitiesCurrent && contextCapabilities.sessionBlackboard;
 
   useEffect(() => {
-    if (!open || !contextKey) return;
+    if (!open) return;
     let cancelled = false;
+    if (projectId) {
+      apiGet<Project>(`/api/projects/${projectId}`).then((project) => {
+        if (!cancelled) {
+          setProjectContext({ key: projectContextKey, kind: project.kind || "pentest", usesFgs: project.blackboard_protocol === "fgs", loaded: true });
+        }
+      }).catch(() => {});
+    }
     if (projectId && taskId) {
       apiGet<Task>(`/api/projects/${projectId}/tasks/${taskId}`).then((task) => {
         if (!cancelled) {
@@ -80,7 +90,7 @@ export function WorkspaceCommandPalette({ open, onOpenChange }: { open: boolean;
       }).catch(() => {});
     }
     return () => { cancelled = true; };
-  }, [open, contextKey, projectId, taskId, sessionId]);
+  }, [open, contextKey, projectContextKey, projectId, taskId, sessionId]);
 
   const contextualCommands = useMemo<CommandAction[]>(() => {
     if (projectId) {
@@ -92,10 +102,22 @@ export function WorkspaceCommandPalette({ open, onOpenChange }: { open: boolean;
         { id: "tasks", label: t("navigation.tasks"), keywords: ["tasks"], to: `${base}/tasks` },
         { id: "needs-you", label: t("navigation.needsYou"), keywords: ["orchestration", "attention"], to: `${base}/orchestration` },
         { id: "blackboard", label: t("navigation.blackboard"), keywords: ["fgs", "graph"], to: `${base}/blackboard` },
-        { id: "findings", label: t("navigation.findings"), keywords: ["results"], to: `${base}/findings` },
-        { id: "evidence", label: t("navigation.evidence"), keywords: ["proof", "artifacts"], to: `${base}/evidence` },
-        { id: "report", label: t("navigation.report"), keywords: ["summary"], to: `${base}/report` },
+        { id: "assets", label: t("navigation.assets"), keywords: ["asset", "inventory"], to: `${base}/assets` },
+        { id: "traffic", label: t("navigation.traffic"), keywords: ["traffic", "network"], to: `${base}/traffic` },
       ];
+      if (projectContextCurrent) {
+        const isCTF = projectContext.kind === "ctf_challenge";
+        if (projectContext.usesFgs) {
+          if (!isCTF) commands.push({ id: "findings", label: t("navigation.findings"), keywords: ["results"], to: `${base}/findings` });
+          commands.push({ id: "report", label: t("navigation.report"), keywords: ["summary"], to: `${base}/report` });
+        } else {
+          commands.push(isCTF
+            ? { id: "solution", label: t("navigation.solution"), keywords: ["solution", "ctf"], to: `${base}/solution` }
+            : { id: "findings", label: t("navigation.findings"), keywords: ["results"], to: `${base}/findings` });
+          commands.push({ id: "evidence", label: t("navigation.evidence"), keywords: ["proof", "artifacts"], to: `${base}/evidence` });
+          if (!isCTF) commands.push({ id: "report", label: t("navigation.report"), keywords: ["summary"], to: `${base}/report` });
+        }
+      }
       if (taskId) {
         commands.unshift(
           { id: "task-conversation", label: t("commands.showConversation"), keywords: ["task", "conversation"], to: `${base}/tasks/${taskId}?view=conversation` },
@@ -120,7 +142,7 @@ export function WorkspaceCommandPalette({ open, onOpenChange }: { open: boolean;
       return commands;
     }
     return [];
-  }, [projectId, taskId, sessionId, challengeHistoryAvailable, sessionBlackboardAvailable, t]);
+  }, [projectId, taskId, sessionId, challengeHistoryAvailable, sessionBlackboardAvailable, projectContext, projectContextCurrent, t]);
 
   const workspaceCommands = useMemo<CommandAction[]>(() => [
     { id: "projects", label: t("navigation.projects"), keywords: ["home", "overview"], to: "/" },

@@ -87,3 +87,20 @@ it("shows capability-aware challenge and blackboard commands", async () => {
   await user.click(screen.getByText("Show Blackboard"));
   await waitFor(() => expect(screen.getByTestId("location")).toHaveTextContent("/sessions/session-1?view=blackboard"));
 });
+
+it("filters project result commands by project kind", async () => {
+  const user = userEvent.setup();
+  vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} });
+  vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
+    if (String(input) === "/api/projects/project-1") return Response.json({ kind: "ctf_challenge" });
+    return Response.json({});
+  }));
+  Element.prototype.scrollIntoView = vi.fn();
+  render(<Harness initialEntry="/projects/project-1/tasks" />);
+
+  await user.click(screen.getByRole("button", { name: "open palette" }));
+  expect(await screen.findByText("Solution")).toBeInTheDocument();
+  expect(screen.getByText("Evidence")).toBeInTheDocument();
+  expect(screen.queryByText("Findings")).not.toBeInTheDocument();
+  expect(screen.queryByText("Report")).not.toBeInTheDocument();
+});
