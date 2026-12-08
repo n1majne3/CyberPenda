@@ -41,6 +41,12 @@ const piPlugin: RuntimePlugin = {
   },
 };
 
+const dshPlugin: RuntimePlugin = {
+  ...codexPlugin,
+  id: "dsh",
+  name: "DeepSeek Harness",
+};
+
 const hermesPlugin: RuntimePlugin = {
   ...codexPlugin,
   id: "hermes",
@@ -74,9 +80,9 @@ const anthropicProvider: ModelProvider = {
 };
 
 describe("taskLaunchForm", () => {
-  it("excludes fake and retired Hermes runtimes from launch runtimes", () => {
-    const runtimes = launchRuntimes([codexPlugin, piPlugin, hermesPlugin, fakePlugin]);
-    expect(runtimes.map((plugin) => plugin.id)).toEqual(["codex", "pi"]);
+  it("excludes fake and retired Hermes runtimes and includes DSH from launch runtimes", () => {
+    const runtimes = launchRuntimes([codexPlugin, piPlugin, dshPlugin, hermesPlugin, fakePlugin]);
+    expect(runtimes.map((plugin) => plugin.id)).toEqual(["codex", "pi", "dsh"]);
   });
 
   it("requires goal, runtime, and model provider for auto-resolved launches", () => {

@@ -52,6 +52,9 @@ func (e *CustomArgConflictError) Is(target error) bool {
 // aliases that the corresponding runtime CLI/argv surface actually uses are
 // rejected. The input slice is never modified, stripped, or reordered.
 func ValidateCustomArgs(provider Provider, args []string) error {
+	if provider == ProviderDSH && len(args) != 0 {
+		return fmt.Errorf("DSH ACP accepts no custom CLI arguments; use the DSH custom configuration instead")
+	}
 	rules := customArgRulesFor(provider)
 	if len(rules.flags) == 0 && len(rules.configKeys) == 0 && len(rules.featureNames) == 0 {
 		return nil

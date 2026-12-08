@@ -115,10 +115,27 @@ RUN bash /tmp/install-knowledge-baseline.sh && rm -f /tmp/install-knowledge-base
 COPY docker/knowledge-baseline/pentest-knowledge-lookup.sh /usr/local/bin/pentest-knowledge-lookup
 RUN chmod 0755 /usr/local/bin/pentest-knowledge-lookup
 
-# Pi is pinned to the latest verified release. Other Runtime CLIs resolve
+# Pi and DSH are pinned to verified releases. Other Runtime CLIs resolve
 # current releases when the image is built; exact resolved versions are
 # captured below for the delivery inventory.
+ARG NODE_VERSION=24.22.3
+RUN set -eux; \
+    case "$(dpkg --print-architecture)" in \
+      amd64) NODE_ARCH=x64 ;; \
+      arm64) NODE_ARCH=arm64 ;; \
+      *) echo "unsupported node arch: $(dpkg --print-architecture)" >&2; exit 1 ;; \
+    esac; \
+    curl -fsSL "https://nodejs.org/dist/v${NODE_VERSION}/node-v${NODE_VERSION}-linux-${NODE_ARCH}.tar.xz" -o /tmp/node.tar.xz; \
+    mkdir -p /opt/node-v${NODE_VERSION}; \
+    tar -xJf /tmp/node.tar.xz -C /opt/node-v${NODE_VERSION} --strip-components=1; \
+    rm /tmp/node.tar.xz; \
+    ln -sf /opt/node-v${NODE_VERSION}/bin/node /usr/local/bin/node; \
+    ln -sf /opt/node-v${NODE_VERSION}/bin/npm /usr/local/bin/npm; \
+    ln -sf /opt/node-v${NODE_VERSION}/bin/npx /usr/local/bin/npx; \
+    node --version | grep -Fx "v${NODE_VERSION}"
+
 ARG PI_VERSION=1.6.1
+ARG DSH_VERSION=0.2.3-alpha.4
 ARG RUNTIME_RELEASE_CACHE_BUST=local
 RUN --mount=type=cache,target=/root/.npm \
     test -n "${RUNTIME_RELEASE_CACHE_BUST}" \
@@ -128,6 +145,7 @@ RUN --mount=type=cache,target=/root/.npm \
       pi-web-access@latest \
       @openai/codex@latest \
       @anthropic-ai/claude-code@latest \
+      @deepseek-ai/dsh@${DSH_VERSION} \
       agent-browser@latest
 
 ARG RTK_VERSION=v1.2.1
@@ -183,12 +201,14 @@ RUN mkdir -p /root/.agent-browser /opt/cyberpenda /data /root/.pi/agent \
   && PI_VERSION="$(node -p "require('$(npm root -g)/@earendil-works/pi-coding-agent/package.json').version")" \
      CODEX_VERSION="$(node -p "require('$(npm root -g)/@openai/codex/package.json').version")" \
      CLAUDE_VERSION="$(node -p "require('$(npm root -g)/@anthropic-ai/claude-code/package.json').version")" \
+     DSH_VERSION="$(node -p "require('$(npm root -g)/@deepseek-ai/dsh/package.json').version")" \
      CLAUDE_AGENT_SDK_VERSION="$(node -p "require('/opt/pentest/claude-sdk-bridge/node_modules/@anthropic-ai/claude-agent-sdk/package.json').version")" \
-     node -e 'const fs=require("fs"); fs.writeFileSync("/opt/cyberpenda/runtime-versions.json", JSON.stringify({schema:"cyberpenda-hosted-runtime-versions/v1",runtimes:{pi:{package:"@earendil-works/pi-coding-agent",version:process.env.PI_VERSION,binary:"pi"},codex:{package:"@openai/codex",version:process.env.CODEX_VERSION,binary:"codex"},claude_code:{package:"@anthropic-ai/claude-code",version:process.env.CLAUDE_VERSION,binary:"claude"}},components:{claude_agent_sdk:{package:"@anthropic-ai/claude-agent-sdk",version:process.env.CLAUDE_AGENT_SDK_VERSION}}},null,2)+"\n")' \
+     node -e 'const fs=require("fs"); fs.writeFileSync("/opt/cyberpenda/runtime-versions.json", JSON.stringify({schema:"cyberpenda-hosted-runtime-versions/v1",runtimes:{pi:{package:"@earendil-works/pi-coding-agent",version:process.env.PI_VERSION,binary:"pi"},codex:{package:"@openai/codex",version:process.env.CODEX_VERSION,binary:"codex"},claude_code:{package:"@anthropic-ai/claude-code",version:process.env.CLAUDE_VERSION,binary:"claude"},dsh:{package:"@deepseek-ai/dsh",version:process.env.DSH_VERSION,binary:"dsh"}},components:{claude_agent_sdk:{package:"@anthropic-ai/claude-agent-sdk",version:process.env.CLAUDE_AGENT_SDK_VERSION}}},null,2)+"\n")' \
   && missing_hosted_tool() { echo "missing hosted tool: $1" >&2; exit 1; } \
   && command -v pi || missing_hosted_tool pi \
   && command -v codex || missing_hosted_tool codex \
   && command -v claude || missing_hosted_tool claude \
+  && command -v dsh || missing_hosted_tool dsh \
   && command -v rtk || missing_hosted_tool rtk \
   && command -v bash || missing_hosted_tool bash \
   && command -v git || missing_hosted_tool git \

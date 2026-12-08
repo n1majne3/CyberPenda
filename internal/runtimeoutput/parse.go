@@ -60,6 +60,9 @@ func ParseRecordWithMeta(record map[string]any, meta RecordMeta, opts ParseOptio
 		}
 	}
 	recordType := strings.ToLower(stringValue(record, "type"))
+	if recordType == "dsh_acp_update" {
+		return parseDSHACPUpdate(record, opts, createdAt)
+	}
 	// Subagent activity is recognized before the generic message and item
 	// handling so a wrapped {"item": {...}} record dispatches on its inner type.
 	switch recordType {
@@ -109,7 +112,7 @@ func ParseRecordWithMeta(record map[string]any, meta RecordMeta, opts ParseOptio
 			return nil
 		}
 		return parseMessageRecord(record, opts, roleFromType(recordType), createdAt)
-	case "assistant", "user", "message", "message_end", "assistant_message", "agent_message", "agentmessage", "response.output_text", "output_text", "message_delta", "content_block_delta", "toolresult":
+	case "assistant", "user", "message", "message_end", "assistant_message", "agent_message", "agentmessage", "response.output_text", "output_text", "message_delta", "content_block_delta", "toolresult", "text":
 		// "toolresult" is the pi-subagents child transcript spelling; its
 		// message role ("toolResult") selects the tool-result projection.
 		return stampAgentIdentity(parseMessageRecord(record, opts, roleFromType(recordType), createdAt), record)
@@ -119,6 +122,15 @@ func ParseRecordWithMeta(record map[string]any, meta RecordMeta, opts ParseOptio
 		return parseCodexMCPToolCall(record, meta, createdAt)
 	case "reasoning":
 		return parseCodexReasoning(record, meta, opts, createdAt)
+	case "thinking":
+		if !opts.IncludeThinking {
+			return nil
+		}
+		text := firstText(record, "thinking", "text", "content")
+		if text == "" {
+			return nil
+		}
+		return []Turn{{Kind: KindReasoning, Role: roleAssistant, Text: stripANSI(text), LifecyclePhase: ReasoningPhaseCompleted, ContentIndex: -1, CreatedAt: createdAt}}
 	case "usermessage":
 		return nil
 	case "tool_call", "function_call", "tool_use":
@@ -338,7 +350,7 @@ func toolUseTurn(record map[string]any, createdAt time.Time) Turn {
 		Kind:         KindToolUse,
 		Role:         roleAssistant,
 		Tool:         toolName(record),
-		ToolCallID:   firstText(record, "tool_call_id", "tool_use_id", "call_id", "id"),
+		ToolCallID:   firstText(record, "tool_call_id", "tool_use_id", "call_id", "callId", "id"),
 		Input:        nilIfEmpty(input),
 		Details:      nilIfEmpty(details),
 		ContentIndex: -1,
@@ -358,7 +370,7 @@ func toolResultTurn(record map[string]any, createdAt time.Time) Turn {
 		Role:         roleTool,
 		Tool:         firstText(record, "tool_name", "toolName", "name"),
 		Output:       firstText(record, "output", "content", "result", "text"),
-		ToolCallID:   firstText(record, "tool_call_id", "tool_use_id", "call_id", "toolCallId", "id"),
+		ToolCallID:   firstText(record, "tool_call_id", "tool_use_id", "call_id", "callId", "toolCallId", "id"),
 		Details:      nilIfEmpty(details),
 		ContentIndex: -1,
 		CreatedAt:    createdAt,
@@ -388,7 +400,7 @@ func roleFromType(recordType string) string {
 }
 
 func toolName(record map[string]any) string {
-	if name := firstText(record, "name", "tool_name"); name != "" {
+	if name := firstText(record, "name", "tool_name", "tool"); name != "" {
 		return name
 	}
 	if function, ok := mapValue(record, "function"); ok {

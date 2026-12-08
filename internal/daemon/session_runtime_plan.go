@@ -137,12 +137,13 @@ func (server *Server) buildSessionRuntimePlanForOwnerContext(found session.Sessi
 		return sessionRuntimePlan{}, err
 	}
 	launchFacts := ProviderSessionLaunchFacts{
-		ProviderBinary: providerBinary,
-		CustomArgs:     append([]string(nil), launchProfile.Fields.CustomArgs...),
-		SettingsPath:   configPath,
-		Workdir:        "/task/workdir",
-		HostTaskRoot:   layout.TaskRoot,
-		Env:            processEnv,
+		ProviderBinary:     providerBinary,
+		CustomArgs:         append([]string(nil), launchProfile.Fields.CustomArgs...),
+		SettingsPath:       configPath,
+		Workdir:            "/task/workdir",
+		HostTaskRoot:       layout.TaskRoot,
+		Env:                processEnv,
+		CredentialEnvNames: sortedMapKeys(prepared.Credentials()),
 	}
 	if run != session.RunnerSandbox {
 		launchFacts.Workdir = found.Workdir
@@ -174,9 +175,10 @@ func (server *Server) buildSessionRuntimePlanForOwnerContext(found session.Sessi
 			Layout: layout, Provider: profile.Provider, Image: image,
 			ContainerCLI: containerCLI, ContainerIDFile: containerIDFile,
 			RuntimeCommand: []string{providerBinary}, ProcessEnv: processEnv,
-			NetworkMode: networkMode,
-			VPNTun:      input.SandboxVPNTun,
-			TaskVolume:  server.taskVolume, TaskVolumeRoot: server.taskVolumeRoot,
+			NonSecretEnv: providerSessionNonSecretEnv(launchProfile.Provider, sortedMapKeys(prepared.Credentials())),
+			NetworkMode:  networkMode,
+			VPNTun:       input.SandboxVPNTun,
+			TaskVolume:   server.taskVolume, TaskVolumeRoot: server.taskVolumeRoot,
 		})
 		if err != nil {
 			return sessionRuntimePlan{}, err

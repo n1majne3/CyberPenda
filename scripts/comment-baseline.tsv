@@ -1,5 +1,5 @@
 internal/adapters/adapters.go	29
-internal/adapters/adapters_test.go	21
+internal/adapters/adapters_test.go	17
 internal/adapters/blackboard_v2_resume.go	2
 internal/blackboardconclusion/result.go	27
 internal/blackboardv2/affected_validation.go	4
@@ -368,7 +368,8 @@ internal/runtimeprofile/codex_multi_agent.go	19
 internal/runtimeprofile/codex_multi_agent_test.go	7
 internal/runtimeprofile/custom_args_conflict.go	34
 internal/runtimeprofile/custom_config_file_test.go	2
-internal/runtimeprofile/profile_config_import.go	121
+internal/runtimeprofile/profile_config_import.go	61
+internal/runtimeprofile/profile_config_import_mapping.go	60
 internal/runtimeprofile/profile_config_import_test.go	55
 internal/runtimeprofile/reasoning_effort.go	9
 internal/runtimeprofile/reasoning_effort_test.go	2

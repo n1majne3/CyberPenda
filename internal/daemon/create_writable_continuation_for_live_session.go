@@ -107,7 +107,7 @@ func (server *Server) resolveNativeTurnSelection(response http.ResponseWriter, f
 			writeError(response, http.StatusInternalServerError, "resolve turn selection")
 			return runtime.ProviderSessionRequest{}, false
 		}
-		if profile.Provider != runtimeprofile.ProviderPi || !server.piProjectedProviderAllowed(found, requestedProvider) {
+		if !providerSupportsProjectedModelProviderSwitch(profile.Provider) || !server.piProjectedProviderAllowed(found, requestedProvider) {
 			// Codex/Claude (and Pi targets outside the projected set) require
 			// credential re-resolution and Config Projection via restart.
 			writeError(response, http.StatusConflict, "native steer cannot change model provider; restart the continuation")
@@ -129,6 +129,10 @@ func (server *Server) resolveNativeTurnSelection(response http.ResponseWriter, f
 	}
 	selection.RequestedReasoningEffort = string(requested)
 	return selection, true
+}
+
+func providerSupportsProjectedModelProviderSwitch(provider runtimeprofile.Provider) bool {
+	return provider == runtimeprofile.ProviderPi || provider == runtimeprofile.ProviderDSH
 }
 
 func (server *Server) piProjectedProviderAllowed(found task.Task, providerID string) bool {

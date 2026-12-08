@@ -427,7 +427,7 @@ func (server *Server) captureDiscoverableNativeSession(found task.Task, latest *
 	if err != nil {
 		return nil, err
 	}
-	if profile.Provider != runtimeprofile.ProviderCodex && profile.Provider != runtimeprofile.ProviderPi {
+	if profile.Provider != runtimeprofile.ProviderCodex && profile.Provider != runtimeprofile.ProviderPi && profile.Provider != runtimeprofile.ProviderDSH {
 		return latest, nil
 	}
 	metadata, err := server.discoverProviderNativeSession(found.ID, profile.Provider)

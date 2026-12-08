@@ -227,7 +227,7 @@ func TestProductionProviderSessionFactoryHostPiFailsWhenBridgeUnavailable(t *tes
 		Provider: runtimeprofile.ProviderPi, Runner: task.RunnerHost,
 		Facts: legacy.facts(ProviderSessionLaunchFacts{}),
 	})
-	if err == nil || !strings.Contains(err.Error(), "host pi provider bridge is unavailable") {
+	if err == nil || !strings.Contains(err.Error(), "host provider bridge is unavailable") {
 		t.Fatalf("error = %v", err)
 	}
 }

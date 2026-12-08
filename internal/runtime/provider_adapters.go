@@ -5,6 +5,7 @@ import (
 	"strings"
 	"sync"
 
+	"pentest/internal/adapters"
 	"pentest/internal/runtimeplugin"
 	"pentest/internal/task"
 )
@@ -92,6 +93,7 @@ type providerSessionAdapter struct {
 	pendingStartTerminalTurns map[string]struct{}
 	settlementSeq             uint64
 	settlementChanged         chan struct{}
+	redactor                  *adapters.Redactor
 }
 
 func newProviderSessionAdapter(provider string, transport ProviderSessionTransport, sessionID, activeTurnID string, capabilities runtimeplugin.Capabilities, methods providerWireMethods) *providerSessionAdapter {
@@ -209,6 +211,27 @@ func (s *providerSessionAdapter) SendTurn(ctx context.Context, request ProviderS
 func (s *providerSessionAdapter) InterruptTurn(ctx context.Context, request ProviderSessionRequest, emit ProviderSessionEmit) (ProviderSessionResult, error) {
 	return s.run(ctx, ProviderSessionModeInterruptTurn, ProviderSessionCapabilityInterruptTurn, request, emit, s.methods.interrupt)
 }
+func (s *providerSessionAdapter) setRedactorSecrets(secretValues []string) {
+	s.mu.Lock()
+	s.redactor = adapters.NewExactRedactor(secretValues)
+	s.mu.Unlock()
+}
+
+func (s *providerSessionAdapter) redactEventPayload(payload task.EventPayload) task.EventPayload {
+	s.mu.Lock()
+	redactor := s.redactor
+	s.mu.Unlock()
+	if redactor == nil {
+		return payload
+	}
+	redacted := redactor.RedactKnownSecrets(map[string]any(payload))
+	out := make(task.EventPayload, len(redacted))
+	for key, value := range redacted {
+		out[key] = value
+	}
+	return out
+}
+
 func (s *providerSessionAdapter) forwardEvent(emit ProviderSessionEmit, kind task.EventKind, payload task.EventPayload) {
 	if emit == nil {
 		s.mu.Lock()
@@ -216,7 +239,7 @@ func (s *providerSessionAdapter) forwardEvent(emit ProviderSessionEmit, kind tas
 		s.mu.Unlock()
 	}
 	if emit != nil {
-		emit(kind, payload)
+		emit(kind, s.redactEventPayload(payload))
 	}
 }
 

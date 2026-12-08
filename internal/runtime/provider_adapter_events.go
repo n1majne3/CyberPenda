@@ -38,11 +38,11 @@ func (s *providerSessionAdapter) HandleEvent(event SandboxBridgeEvent, emit Prov
 			turnID = s.currentTurn()
 		}
 		if emit != nil {
-			emit(task.EventKindRuntimeOutput, task.EventPayload{
+			emit(task.EventKindRuntimeOutput, s.redactEventPayload(task.EventPayload{
 				"provider": s.provider, "provider_event": event.Method,
 				"session_id": sessionID, "provider_turn_id": turnID,
 				"stream": providerJSONValue(params, "stream"), "text": text,
-			})
+			}))
 		}
 		return
 	}
@@ -88,7 +88,7 @@ func (s *providerSessionAdapter) HandleEvent(event SandboxBridgeEvent, emit Prov
 		payload["phase"] = "provider_permission_requested"
 	}
 	if emit != nil {
-		emit(kind, payload)
+		emit(kind, s.redactEventPayload(payload))
 	}
 }
 

@@ -1,7 +1,7 @@
 import type { ModelProvider, RuntimeExtension, RuntimePlugin, RuntimeProfile } from "@/lib/api";
 import { displayReasoningEffort } from "@/pages/runtimeProfileForm";
 
-export const FALLBACK_PROVIDER_IDS = ["codex", "claude_code", "pi", "fake"] as const;
+export const FALLBACK_PROVIDER_IDS = ["codex", "claude_code", "pi", "dsh", "fake"] as const;
 
 export const HIDDEN_PROVIDER_IDS = new Set(["fake"]);
 
@@ -11,6 +11,7 @@ export const PROVIDER_LABELS: Record<string, string> = {
   codex: "Codex",
   claude_code: "Claude Code",
   pi: "Pi",
+  dsh: "DeepSeek Harness",
   fake: "Fake harness",
 };
 
@@ -18,6 +19,7 @@ export const DEFAULT_API_KEY_ENV: Record<string, string> = {
   codex: "OPENAI_API_KEY",
   claude_code: "ANTHROPIC_AUTH_TOKEN",
   pi: "ANTHROPIC_API_KEY",
+  dsh: "DEEPSEEK_API_KEY",
 };
 
 export const API_KEY_CONFIGURED = "[configured]";
@@ -96,7 +98,7 @@ export function fallbackRuntimePlugins(): RuntimePlugin[] {
         "binary_path",
         "model",
         "endpoint",
-        "custom_args",
+        ...(id === "dsh" ? [] : ["custom_args"]),
         "env",
         "api_keys",
         "credential_refs",
@@ -118,7 +120,9 @@ export function fallbackRuntimePlugins(): RuntimePlugin[] {
           ? { primitive: "codex_home", config_path: "runtime-home/codex/config.toml" }
           : id === "pi"
             ? { primitive: "pi_agent", config_path: "runtime-home/pi/agent/models.json", mcp_config_path: "runtime-home/pi/agent/mcp.json" }
-            : { primitive: "none" },
+            : id === "dsh"
+              ? { primitive: "dsh_patch", config_path: "runtime-home/dsh/cyberpenda.patch.yml", mcp_config_path: "runtime-home/dsh/mcp.json" }
+              : { primitive: "none" },
     launch: { args: [] },
     process_env: fallbackProcessEnv(id),
     credential_env: DEFAULT_API_KEY_ENV[id] ? [DEFAULT_API_KEY_ENV[id]] : [],
@@ -130,6 +134,7 @@ export function fallbackProcessEnv(provider: string): Record<string, string> | u
   if (provider === "claude_code") return { CLAUDE_HOME: "{{runtime_home}}/claude" };
   if (provider === "codex") return { CODEX_HOME: "{{runtime_home}}/codex" };
   if (provider === "pi") return { PI_CODING_AGENT_DIR: "{{runtime_home}}/pi/agent" };
+  if (provider === "dsh") return { DSH_HOME: "{{runtime_home}}/dsh" };
   return undefined;
 }
 
@@ -137,6 +142,7 @@ export function fallbackTranscriptParser(provider: string): string {
   if (provider === "claude_code") return "claude_stream_json";
   if (provider === "codex") return "codex_json";
   if (provider === "pi") return "pi_json_session";
+  if (provider === "dsh") return "dsh_acp_json";
   return "plain_runtime_output";
 }
 

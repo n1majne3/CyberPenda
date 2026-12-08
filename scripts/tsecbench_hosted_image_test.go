@@ -88,6 +88,9 @@ func TestTSecBenchHostedDockerfileInstallsAndChecksTheBoundedToolBaseline(t *tes
 		`"npm:pi-rtk-optimizer"`,
 		"@openai/codex@latest",
 		"@anthropic-ai/claude-code@latest",
+		"ARG DSH_VERSION=0.2.3-alpha.4",
+		"@deepseek-ai/dsh@${DSH_VERSION}",
+		"ARG NODE_VERSION=24.22.3",
 		"agent-browser@latest",
 		"python3-pwntools",
 		"python3-pil",
@@ -273,7 +276,7 @@ func TestTSecBenchHostedImageSmokeWhenAnImageIsConfigured(t *testing.T) {
 
 	smoke := `set -eu
 test "$(id -u)" = 0
-	for command in pi codex claude bash git curl jq rg tmux python3 go gcc g++ make gdb radare2 strace ltrace patchelf checksec nmap nc socat dig ip ss ping ssh openssl chromium agent-browser tesseract java jadx apktool column ffuf gobuster sqlmap hydra john smbclient php exiftool binwalk steghide convert tcpdump redis-cli mysql psql 7z gdb-multiarch nasm upx yara foremost xxd qemu-x86_64 qemu-x86_64-static ropper ROPgadget smali vol uncompyle6 pydisasm pyi-archive_viewer pyinstxtractor-ng pentest-provider-bridge pentest-claude-sdk-bridge pentest-tsecbench-hosted pentest-tsecbench-client pentest-challenge-client pentest-knowledge-lookup; do
+	for command in pi codex claude dsh bash git curl jq rg tmux python3 go gcc g++ make gdb radare2 strace ltrace patchelf checksec nmap nc socat dig ip ss ping ssh openssl chromium agent-browser tesseract java jadx apktool column ffuf gobuster sqlmap hydra john smbclient php exiftool binwalk steghide convert tcpdump redis-cli mysql psql 7z gdb-multiarch nasm upx yara foremost xxd qemu-x86_64 qemu-x86_64-static ropper ROPgadget smali vol uncompyle6 pydisasm pyi-archive_viewer pyinstxtractor-ng pentest-provider-bridge pentest-claude-sdk-bridge pentest-tsecbench-hosted pentest-tsecbench-client pentest-challenge-client pentest-knowledge-lookup; do
   command -v "$command" >/dev/null
 done
 python3 -c 'import pwn, capstone, pefile, yara, unicorn, volatility3, xdis, uncompyle6, PyInstaller; from PIL import Image'
@@ -319,7 +322,7 @@ pentest-knowledge-lookup ssrf | head -n 1 | grep -qi ssrf
 	if inventory.Schema != "cyberpenda-hosted-runtime-versions/v1" {
 		t.Fatalf("Runtime inventory schema = %q", inventory.Schema)
 	}
-	for _, runtimeName := range []string{"pi", "codex", "claude_code"} {
+	for _, runtimeName := range []string{"pi", "codex", "claude_code", "dsh"} {
 		entry, ok := inventory.Runtimes[runtimeName]
 		if !ok || entry.Package == "" || entry.Version == "" || entry.Binary == "" {
 			t.Fatalf("Runtime inventory %s = %#v", runtimeName, entry)

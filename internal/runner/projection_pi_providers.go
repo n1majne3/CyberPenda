@@ -23,7 +23,7 @@ type piProjectedProvider struct {
 
 func listPiLaunchReadyProviders(profile runtimeprofile.Profile, req ProjectionRequest) ([]piProjectedProvider, error) {
 	switch profile.Provider {
-	case runtimeprofile.ProviderPi:
+	case runtimeprofile.ProviderPi, runtimeprofile.ProviderDSH:
 	default:
 		return nil, nil
 	}

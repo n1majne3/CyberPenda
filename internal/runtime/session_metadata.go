@@ -11,11 +11,12 @@ import (
 // session_meta payload record.
 func NativeSessionMetadataFromRuntimeLine(line string) NativeSessionMetadata {
 	var record struct {
-		ID        string `json:"id"`
-		Type      string `json:"type"`
-		Subtype   string `json:"subtype"`
-		SessionID string `json:"session_id"`
-		Payload   struct {
+		ID             string `json:"id"`
+		Type           string `json:"type"`
+		Subtype        string `json:"subtype"`
+		SessionID      string `json:"session_id"`
+		SessionIDCamel string `json:"sessionId"`
+		Payload        struct {
 			SessionID string `json:"session_id"`
 		} `json:"payload"`
 	}
@@ -23,6 +24,9 @@ func NativeSessionMetadataFromRuntimeLine(line string) NativeSessionMetadata {
 		return NativeSessionMetadata{}
 	}
 	sessionID := strings.TrimSpace(record.SessionID)
+	if sessionID == "" {
+		sessionID = strings.TrimSpace(record.SessionIDCamel)
+	}
 	if sessionID == "" {
 		sessionID = strings.TrimSpace(record.Payload.SessionID)
 	}

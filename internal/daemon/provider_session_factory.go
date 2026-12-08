@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"path/filepath"
+	"sort"
 	"strings"
 
 	"pentest/internal/owner"
@@ -25,6 +26,7 @@ type ProviderSessionLaunchFacts struct {
 	Workdir             string
 	HostTaskRoot        string
 	Env                 map[string]string
+	CredentialEnvNames  []string
 	SandboxContainerCLI string
 	SandboxCreateArgs   []string
 	SandboxCreateEnv    map[string]string
@@ -108,7 +110,7 @@ func (e *providerSessionFactoryError) Unwrap() error { return e.cause }
 
 func supportedProviderSessionFactoryProvider(provider runtimeprofile.Provider) bool {
 	switch provider {
-	case runtimeprofile.ProviderCodex, runtimeprofile.ProviderClaudeCode, runtimeprofile.ProviderPi:
+	case runtimeprofile.ProviderCodex, runtimeprofile.ProviderClaudeCode, runtimeprofile.ProviderPi, runtimeprofile.ProviderDSH:
 		return true
 	default:
 		return false
@@ -120,7 +122,7 @@ func supportsPersistentProviderSession(runner task.Runner, provider runtimeprofi
 	case task.RunnerSandbox:
 		return supportedProviderSessionFactoryProvider(provider)
 	case task.RunnerHost:
-		return provider == runtimeprofile.ProviderCodex || provider == runtimeprofile.ProviderClaudeCode || provider == runtimeprofile.ProviderPi
+		return provider == runtimeprofile.ProviderCodex || provider == runtimeprofile.ProviderClaudeCode || provider == runtimeprofile.ProviderPi || provider == runtimeprofile.ProviderDSH
 	default:
 		return false
 	}
@@ -146,6 +148,38 @@ func validateProviderSessionBinding(binding ProviderSessionBinding) error {
 	}
 	if binding.Adapter == nil {
 		return fmt.Errorf("provider session factory returned no session adapter")
+	}
+	return nil
+}
+
+func sortedMapKeys(values map[string]string) []string {
+	keys := make([]string, 0, len(values))
+	for key := range values {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	return keys
+}
+
+func providerSessionBridgeEnv(provider runtimeprofile.Provider, facts ProviderSessionLaunchFacts) map[string]string {
+	env := make(map[string]string, len(facts.Env)+1)
+	for key, value := range facts.Env {
+		env[key] = value
+	}
+	if provider == runtimeprofile.ProviderDSH {
+		if encoded := runtime.EncodeCredentialEnvNames(facts.CredentialEnvNames); encoded != "" {
+			env[runtime.CredentialEnvNamesMetadataEnv] = encoded
+		}
+	}
+	return env
+}
+
+func providerSessionNonSecretEnv(provider runtimeprofile.Provider, credentialNames []string) map[string]string {
+	if provider != runtimeprofile.ProviderDSH {
+		return nil
+	}
+	if encoded := runtime.EncodeCredentialEnvNames(credentialNames); encoded != "" {
+		return map[string]string{runtime.CredentialEnvNamesMetadataEnv: encoded}
 	}
 	return nil
 }

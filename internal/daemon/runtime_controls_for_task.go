@@ -38,7 +38,7 @@ func (server *Server) runtimeControlsForTask(found task.Task, latest *task.TaskC
 		SameRuntimeProviderOnly: true,
 		RuntimeProvider:         string(profile.Provider),
 	}
-	if profile.Provider == runtimeprofile.ProviderPi {
+	if profile.Provider == runtimeprofile.ProviderPi || profile.Provider == runtimeprofile.ProviderDSH {
 		if ids := server.projectedPiModelProviderIDs(found); len(ids) > 0 {
 			controls.ProjectedModelProviderIDs = ids
 		}

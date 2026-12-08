@@ -72,7 +72,7 @@ func resolveMaterializedCredentials(profile runtimeprofile.Profile, req Projecti
 	// environment, not only the profile-selected parent. models.json apiKey
 	// entries reference these generated env names, so a Pi child without them
 	// cannot authenticate to its additional providers.
-	if profile.Provider == runtimeprofile.ProviderPi {
+	if profile.Provider == runtimeprofile.ProviderPi || profile.Provider == runtimeprofile.ProviderDSH {
 		merged, err := mergePiGlobalProviderCredentials(env, profile, req)
 		if err != nil {
 			return nil, err
@@ -137,7 +137,7 @@ func isBlackboardAuthorityEnv(key string) bool {
 // MaterializeLaunchCredentials resolves every credential needed by one launch
 // before callers enter a Store transaction. The returned values are secret and
 // must remain in memory; they are never part of generated config previews.
-// For Pi, this includes API keys for every launch-ready global Model Provider
+// For Pi and DSH, this includes API keys for every launch-ready global Model Provider
 // so cross-provider turns can authenticate without restart.
 func MaterializeLaunchCredentials(profile runtimeprofile.Profile, req ProjectionRequest) (map[string]string, error) {
 	if err := validateProjectionOwner(req.Owner); err != nil {
@@ -147,7 +147,7 @@ func MaterializeLaunchCredentials(profile runtimeprofile.Profile, req Projection
 	if err != nil {
 		return nil, err
 	}
-	if profile.Provider == runtimeprofile.ProviderPi {
+	if profile.Provider == runtimeprofile.ProviderPi || profile.Provider == runtimeprofile.ProviderDSH {
 		materialized, err = mergePiGlobalProviderCredentials(materialized, profile, req)
 		if err != nil {
 			return nil, err

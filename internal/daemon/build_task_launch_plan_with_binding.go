@@ -145,12 +145,13 @@ func (server *Server) buildTaskLaunchPlanWithBinding(created task.Task, goal str
 	var commandArgs []string
 	workdir := layout.Workdir
 	launchFacts := ProviderSessionLaunchFacts{
-		ProviderBinary: providerBinary,
-		CustomArgs:     append([]string(nil), launchProfile.Fields.CustomArgs...),
-		SettingsPath:   configPath,
-		Workdir:        "/task/workdir",
-		HostTaskRoot:   layout.TaskRoot,
-		Env:            processEnv,
+		ProviderBinary:     providerBinary,
+		CustomArgs:         append([]string(nil), launchProfile.Fields.CustomArgs...),
+		SettingsPath:       configPath,
+		Workdir:            "/task/workdir",
+		HostTaskRoot:       layout.TaskRoot,
+		Env:                processEnv,
+		CredentialEnvNames: sortedMapKeys(prepared.Credentials()),
 	}
 	if !sandbox {
 		launchFacts.Workdir = workdir
@@ -186,6 +187,7 @@ func (server *Server) buildTaskLaunchPlanWithBinding(created task.Task, goal str
 			ContainerIDFile:  containerIDFile,
 			RuntimeCommand:   []string{providerBinary},
 			ProcessEnv:       processEnv,
+			NonSecretEnv:     providerSessionNonSecretEnv(launchProfile.Provider, sortedMapKeys(prepared.Credentials())),
 			NetworkMode:      sandboxNetwork,
 			VPNTun:           created.RunControls.SandboxVPNTun,
 			TaskVolume:       server.taskVolume,

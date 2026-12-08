@@ -43,6 +43,7 @@ const DEFAULT_API_KEY_ENV: Record<string, string> = {
   codex: "OPENAI_API_KEY",
   claude_code: "ANTHROPIC_AUTH_TOKEN",
   pi: "ANTHROPIC_API_KEY",
+  dsh: "DEEPSEEK_API_KEY",
 };
 
 function intersection(left: string[], right: string[]): string[] {

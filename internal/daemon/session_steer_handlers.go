@@ -102,7 +102,7 @@ func (server *Server) handleSessionSteer(response http.ResponseWriter, request *
 		return
 	}
 	if requestedProvider := strings.TrimSpace(input.ModelProviderID); requestedProvider != "" && requestedProvider != selection.ModelProviderID {
-		if runtimeprofile.Provider(active.RuntimeProvider) != runtimeprofile.ProviderPi || !server.sessionPiProjectedProviderAllowed(id, requestedProvider) {
+		if !providerSupportsProjectedModelProviderSwitch(runtimeprofile.Provider(active.RuntimeProvider)) || !server.sessionPiProjectedProviderAllowed(id, requestedProvider) {
 			writeError(response, http.StatusConflict, "Session Runtime model provider changes require a fresh continuation")
 			return
 		}

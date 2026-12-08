@@ -298,6 +298,14 @@ func (s *Service) Run(ctx context.Context, request Request) Result {
 		s.checkRuntimeExtensions(&result, profile, request)
 	}
 
+	if profileLoaded && profile.Provider == runtimeprofile.ProviderDSH {
+		if err := runner.ValidateDSHConfigurationInput(profile); err != nil {
+			result.add(Check{Name: "dsh_configuration", Status: CheckFail, Detail: err.Error()})
+		} else {
+			result.add(Check{Name: "dsh_configuration", Status: CheckPass})
+		}
+	}
+
 	if profileLoaded && shouldCheckModelProvider(profile, s.runtimePlugins) {
 		var snapshot modelprovider.Snapshot
 		var err error

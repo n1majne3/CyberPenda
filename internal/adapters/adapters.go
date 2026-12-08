@@ -1,6 +1,7 @@
 package adapters
 
 import (
+	"encoding/json"
 	"fmt"
 	"regexp"
 	"strings"
@@ -133,6 +134,13 @@ func appendRuntimeNonInteractiveArgs(provider runtimeprofile.Provider, args []st
 		if !hasCLIOption(args, "--permission-mode") {
 			args = append(args, "--permission-mode", "bypassPermissions")
 		}
+	case runtimeprofile.ProviderDSH:
+		if !hasCLIOption(args, "--permission-mode") {
+			args = append(args, "--permission-mode", "danger-full-access")
+		}
+		if !hasCLIOption(args, "--approval-policy") {
+			args = append(args, "--approval-policy", "never")
+		}
 
 	}
 	return args
@@ -217,11 +225,19 @@ var shapeOnlyRedactor = NewRedactor(nil)
 // values in addition to the shape-based patterns. Empty, duplicate, and
 // trivially short values are dropped to avoid over-redaction.
 func NewRedactor(secrets []string) *Redactor {
+	return newRedactor(secrets, minRedactableSecretLen)
+}
+
+func NewExactRedactor(secrets []string) *Redactor {
+	return newRedactor(secrets, 1)
+}
+
+func newRedactor(secrets []string, minimumLength int) *Redactor {
 	seen := make(map[string]struct{}, len(secrets))
 	kept := make([]string, 0, len(secrets))
 	for _, secret := range secrets {
 		secret = strings.TrimSpace(secret)
-		if len(secret) < minRedactableSecretLen {
+		if len(secret) < minimumLength {
 			continue
 		}
 		if _, dup := seen[secret]; dup {
@@ -229,6 +245,15 @@ func NewRedactor(secrets []string) *Redactor {
 		}
 		seen[secret] = struct{}{}
 		kept = append(kept, secret)
+		if encoded, err := json.Marshal(secret); err == nil && len(encoded) >= 2 {
+			jsonValue := string(encoded[1 : len(encoded)-1])
+			if jsonValue != secret {
+				if _, dup := seen[jsonValue]; !dup {
+					seen[jsonValue] = struct{}{}
+					kept = append(kept, jsonValue)
+				}
+			}
+		}
 	}
 	return &Redactor{secrets: kept}
 }

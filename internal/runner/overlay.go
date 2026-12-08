@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/BurntSushi/toml"
+	"gopkg.in/yaml.v3"
 
 	"pentest/internal/configtext"
 	"pentest/internal/runtimeprofile"
@@ -22,6 +23,8 @@ func overlayFormat(provider runtimeprofile.Provider) string {
 		return "toml"
 	case runtimeprofile.ProviderClaudeCode, runtimeprofile.ProviderPi:
 		return "json"
+	case runtimeprofile.ProviderDSH:
+		return "yaml"
 	default:
 		return ""
 	}
@@ -50,6 +53,8 @@ func parseOverlayDocument(provider runtimeprofile.Provider, raw string) (map[str
 	case "toml":
 		doc = map[string]any{}
 		err = toml.Unmarshal([]byte(raw), &doc)
+	default:
+		return nil, fmt.Errorf("provider %s config is not an object document", provider)
 	}
 	if err != nil {
 		return nil, fmt.Errorf("parse custom config file: %w", err)
@@ -134,6 +139,9 @@ func ProjectedConfigTextWith(provider runtimeprofile.Provider, profile runtimepr
 	remainder := profile.Fields.CustomConfigFile
 	if strings.TrimSpace(remainder) == "" {
 		return seed, nil
+	}
+	if provider == runtimeprofile.ProviderDSH {
+		return strings.TrimRight(seed, "\n") + "\n" + strings.TrimLeft(remainder, "\n"), nil
 	}
 	// Story 8: reopen keeps the remainder byte-for-byte, comments and JSON
 	// spacing included. JSON collision keys merge structurally; remainder-only
@@ -244,6 +252,19 @@ func StructuredProjectedConfigTextWith(provider runtimeprofile.Provider, profile
 			return "", err
 		}
 		return string(raw), nil
+	case runtimeprofile.ProviderDSH:
+		if err := ValidateDSHConfigurationInput(profile); err != nil {
+			return "", err
+		}
+		providerID, model, providers := dshProviderProjection(profile, projected, req)
+		if providerID == "" || model == "" {
+			return "", fmt.Errorf("DSH projection requires a resolved Model Provider and model")
+		}
+		raw, err := yaml.Marshal(dshGeneratedPatchEntries(providerID, model, providers))
+		if err != nil {
+			return "", err
+		}
+		return string(raw), nil
 	default:
 		return "", fmt.Errorf("provider %s has no config projection", provider)
 	}
@@ -273,6 +294,9 @@ func MergedProjectedConfig(provider runtimeprofile.Provider, profile runtimeprof
 }
 
 func MergedProjectedConfigWith(provider runtimeprofile.Provider, profile runtimeprofile.Profile, req ProjectionRequest) (map[string]any, error) {
+	if provider == runtimeprofile.ProviderDSH {
+		return nil, fmt.Errorf("DSH merged projection is a patch sequence, not an object")
+	}
 	seed, err := StructuredProjectedConfigTextWith(provider, profile, req)
 	if err != nil {
 		return nil, err

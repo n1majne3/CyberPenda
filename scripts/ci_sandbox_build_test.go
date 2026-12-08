@@ -55,6 +55,10 @@ func TestSandboxDockerfilePinsAndChecksPi(t *testing.T) {
 		"ARG PI_VERSION=1.6.1",
 		"@earendil-works/pi-coding-agent@${PI_VERSION}",
 		"command -v pi",
+		"ARG DSH_VERSION=0.2.3-alpha.4",
+		"@deepseek-ai/dsh@${DSH_VERSION}",
+		"command -v dsh",
+		"ARG NODE_VERSION=24.22.3",
 	} {
 		if !strings.Contains(dockerfile, required) {
 			t.Fatalf("sandbox Dockerfile must pin and check Pi; missing %q", required)
@@ -62,6 +66,9 @@ func TestSandboxDockerfilePinsAndChecksPi(t *testing.T) {
 	}
 	if strings.Contains(dockerfile, "@earendil-works/pi-coding-agent@latest") {
 		t.Fatal("sandbox Dockerfile must not resolve Pi from a mutable latest tag")
+	}
+	if strings.Contains(dockerfile, "@deepseek-ai/dsh@latest") {
+		t.Fatal("sandbox Dockerfile must not resolve DSH from a mutable latest tag")
 	}
 }
 
