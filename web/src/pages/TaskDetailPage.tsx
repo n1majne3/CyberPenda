@@ -190,7 +190,7 @@ function RuntimeOwnerWorkspace({ ownerKind }: { ownerKind: RuntimeOwnerKind }) {
     ownerKind,
     ownerID,
     owner,
-    stop,
+    requestStop: () => setConfirmAction("stop"),
     resumeNative,
     startLifecycle: (current, action) => lifecycleTransitions.start(current, action),
   });
