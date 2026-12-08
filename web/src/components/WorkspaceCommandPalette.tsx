@@ -3,12 +3,23 @@ import { useLocation, useNavigate } from "react-router-dom";
 import { Command } from "cmdk";
 import { useTranslation } from "react-i18next";
 import { apiGet, type Project, type Session, type Task } from "@/lib/api";
+import { ACTIVE_OWNER_STATUSES } from "@/lib/runtimeOwner/status";
+import { dispatchRuntimeOwnerCommand, type RuntimeOwnerCommand } from "@/lib/runtimeOwnerCommands";
 
 type CommandAction = {
   id: string;
   label: string;
   keywords: string[];
-  to: string;
+  to?: string;
+  mutation?: RuntimeOwnerCommand;
+};
+
+type OwnerMutationContext = {
+  key: string;
+  loaded: boolean;
+  running: boolean;
+  resumableTask: boolean;
+  lifecycle?: Session["lifecycle"];
 };
 
 function commandItemClass() {
@@ -72,9 +83,11 @@ export function WorkspaceCommandPalette({ open, onOpenChange }: { open: boolean;
   const contextKey = projectId && taskId ? `task:${projectId}:${taskId}` : sessionId ? `session:${sessionId}` : "";
   const projectContextKey = projectId ? `project:${projectId}` : "";
   const [contextCapabilities, setContextCapabilities] = useState({ key: "", challengeHistory: false, sessionBlackboard: false });
+  const [ownerMutationContext, setOwnerMutationContext] = useState<OwnerMutationContext>({ key: "", loaded: false, running: false, resumableTask: false });
   const [projectContext, setProjectContext] = useState({ key: "", kind: "pentest", usesFgs: false, loaded: false });
   const capabilitiesCurrent = contextCapabilities.key === contextKey;
   const projectContextCurrent = projectContext.key === projectContextKey && projectContext.loaded;
+  const mutationContextCurrent = ownerMutationContext.key === contextKey && ownerMutationContext.loaded;
   const challengeHistoryAvailable = capabilitiesCurrent && contextCapabilities.challengeHistory;
   const sessionBlackboardAvailable = capabilitiesCurrent && contextCapabilities.sessionBlackboard;
 
@@ -91,16 +104,26 @@ export function WorkspaceCommandPalette({ open, onOpenChange }: { open: boolean;
     if (projectId && taskId) {
       apiGet<Task>(`/api/projects/${projectId}/tasks/${taskId}`).then((task) => {
         if (!cancelled) {
+          const running = ACTIVE_OWNER_STATUSES.has(task.status ?? "");
           setContextCapabilities({ key: contextKey, challengeHistory: task.challenge_history_available === true, sessionBlackboard: false });
+          setOwnerMutationContext({ key: contextKey, loaded: true, running, resumableTask: typeof task.status === "string" && !running });
         }
       }).catch(() => {});
     } else if (sessionId) {
       apiGet<Session>(`/api/sessions/${sessionId}`).then((session) => {
         if (!cancelled) {
+          const continuationStatus = session.active_continuation?.status ?? session.latest_continuation?.status ?? "";
           setContextCapabilities({
             key: contextKey,
             challengeHistory: false,
             sessionBlackboard: session.blackboard_protocol === "fgs" && session.run_controls?.blackboard_mode !== "disabled",
+          });
+          setOwnerMutationContext({
+            key: contextKey,
+            loaded: true,
+            running: session.lifecycle === "open" && ACTIVE_OWNER_STATUSES.has(continuationStatus),
+            resumableTask: false,
+            lifecycle: session.lifecycle,
           });
         }
       }).catch(() => {});
@@ -135,22 +158,40 @@ export function WorkspaceCommandPalette({ open, onOpenChange }: { open: boolean;
         }
       }
       if (taskId) {
+        const mutations: CommandAction[] = [];
+        if (mutationContextCurrent && ownerMutationContext.running) {
+          mutations.push({ id: "stop-task", label: t("commands.stopTask"), keywords: ["stop", "runtime", "halt"], mutation: { action: "stop", ownerKind: "task", ownerId: taskId } });
+        }
+        if (mutationContextCurrent && ownerMutationContext.resumableTask) {
+          mutations.push({ id: "resume-task", label: t("commands.resumeTask"), keywords: ["resume", "continue", "runtime"], mutation: { action: "resume", ownerKind: "task", ownerId: taskId } });
+        }
         commands.unshift(
+          ...mutations,
           { id: "task-conversation", label: t("commands.showConversation"), keywords: ["task", "conversation"], to: `${base}/tasks/${taskId}?view=conversation` },
           { id: "task-timeline", label: t("commands.showTimeline"), keywords: ["task", "events", "timeline"], to: `${base}/tasks/${taskId}?view=timeline` },
         );
         if (challengeHistoryAvailable) {
-          commands.splice(2, 0, { id: "challenge-history", label: t("commands.challengeHistory"), keywords: ["challenge", "attempt", "history"], to: `${base}/tasks/${taskId}/challenges` });
+          commands.splice(mutations.length + 2, 0, { id: "challenge-history", label: t("commands.challengeHistory"), keywords: ["challenge", "attempt", "history"], to: `${base}/tasks/${taskId}/challenges` });
         }
       }
       return commands;
     }
     if (sessionId) {
       const base = `/sessions/${sessionId}`;
-      const commands: CommandAction[] = [
+      const commands: CommandAction[] = [];
+      if (mutationContextCurrent && ownerMutationContext.running) {
+        commands.push({ id: "stop-session", label: t("commands.stopSession"), keywords: ["stop", "runtime", "halt"], mutation: { action: "stop", ownerKind: "session", ownerId: sessionId } });
+      }
+      if (mutationContextCurrent && ownerMutationContext.lifecycle === "open") {
+        commands.push({ id: "archive-session", label: t("commands.archiveSession"), keywords: ["archive", "lifecycle"], mutation: { action: "archive", ownerKind: "session", ownerId: sessionId } });
+      }
+      if (mutationContextCurrent && ownerMutationContext.lifecycle === "archived") {
+        commands.push({ id: "restore-session", label: t("commands.restoreSession"), keywords: ["restore", "archive", "lifecycle"], mutation: { action: "restore", ownerKind: "session", ownerId: sessionId } });
+      }
+      commands.push(
         { id: "session-conversation", label: t("commands.showConversation"), keywords: ["session", "conversation"], to: `${base}?view=conversation` },
         { id: "session-timeline", label: t("commands.showTimeline"), keywords: ["session", "events", "timeline"], to: `${base}?view=timeline` },
-      ];
+      );
       if (sessionBlackboardAvailable) {
         commands.push({ id: "session-blackboard", label: t("commands.showBlackboard"), keywords: ["session", "blackboard", "fgs"], to: `${base}?view=blackboard` });
       }
@@ -158,7 +199,7 @@ export function WorkspaceCommandPalette({ open, onOpenChange }: { open: boolean;
       return commands;
     }
     return [];
-  }, [projectId, taskId, sessionId, challengeHistoryAvailable, sessionBlackboardAvailable, projectContext, projectContextCurrent, t]);
+  }, [projectId, taskId, sessionId, challengeHistoryAvailable, sessionBlackboardAvailable, projectContext, projectContextCurrent, mutationContextCurrent, ownerMutationContext, t]);
 
   const workspaceCommands = useMemo<CommandAction[]>(() => [
     { id: "projects", label: t("navigation.projects"), keywords: ["home", "overview"], to: "/" },
@@ -176,7 +217,11 @@ export function WorkspaceCommandPalette({ open, onOpenChange }: { open: boolean;
 
   function run(command: CommandAction) {
     onOpenChange(false);
-    navigate(command.to);
+    if (command.mutation) {
+      dispatchRuntimeOwnerCommand(command.mutation);
+      return;
+    }
+    if (command.to) navigate(command.to);
   }
 
   return (

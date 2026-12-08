@@ -87,6 +87,11 @@ export const navigationEn = {
   "commands.showBlackboard": "Show Blackboard",
   "commands.showConversation": "Show conversation",
   "commands.showTimeline": "Show timeline",
+  "commands.stopTask": "Stop task",
+  "commands.resumeTask": "Resume task",
+  "commands.stopSession": "Stop session",
+  "commands.archiveSession": "Archive session",
+  "commands.restoreSession": "Restore session",
 } as const;
 
 export const navigationZh: Record<keyof typeof navigationEn, string> = {
@@ -178,4 +183,9 @@ export const navigationZh: Record<keyof typeof navigationEn, string> = {
   "commands.showBlackboard": "显示黑板",
   "commands.showConversation": "显示对话",
   "commands.showTimeline": "显示时间线",
+  "commands.stopTask": "停止任务",
+  "commands.resumeTask": "恢复任务",
+  "commands.stopSession": "停止会话",
+  "commands.archiveSession": "归档会话",
+  "commands.restoreSession": "恢复会话",
 };

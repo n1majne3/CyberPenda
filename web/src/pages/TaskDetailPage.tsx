@@ -22,6 +22,8 @@ import { useContinuationSelection } from "./useContinuationSelection";
 import { RuntimeOwnerViewTabs } from "./RuntimeOwnerViewTabs";
 import { RuntimeOwnerShell } from "./RuntimeOwnerChrome";
 import { useUndoableSessionLifecycle } from "./useUndoableSessionLifecycle";
+import { useRuntimeOwnerCommandEvents } from "./useRuntimeOwnerCommandEvents";
+import { runtimeOwnerWithLifecycle } from "./runtimeOwnerLifecycle";
 
 export function TaskDetailPage() {
   return <RuntimeOwnerDetailPage ownerKind="task" />;
@@ -87,21 +89,7 @@ function RuntimeOwnerWorkspace({ ownerKind }: { ownerKind: RuntimeOwnerKind }) {
   const base = isSession ? `/api/sessions/${sessionId}` : `/api/projects/${projectId}/tasks/${taskId}`;
   const ownerAdapter: RuntimeOwnerAdapter = isSession ? sessionRuntimeOwnerAdapter(base) : taskRuntimeOwnerAdapter(base);
   const applyOwnerLifecycle = useCallback((sessionID: string, lifecycle: NonNullable<RuntimeOwnerView["lifecycle"]>) => {
-    setOwner((current) => {
-      if (!current || current.id !== sessionID) return current;
-      return {
-        ...current,
-        lifecycle,
-        status: lifecycle === "archived" ? "archived" : current.status === "archived" ? "stopped" : current.status,
-        runtimeControls: current.runtimeControls ? { ...current.runtimeControls, resume_available: lifecycle === "open" } : current.runtimeControls,
-        capabilities: {
-          ...current.capabilities,
-          archive: lifecycle === "open",
-          restore: lifecycle === "archived",
-          delete: lifecycle === "archived",
-        },
-      };
-    });
+    setOwner((current) => runtimeOwnerWithLifecycle(current, sessionID, lifecycle));
   }, []);
   const lifecycleTransitions = useUndoableSessionLifecycle(applyOwnerLifecycle);
 
@@ -196,6 +184,15 @@ function RuntimeOwnerWorkspace({ ownerKind }: { ownerKind: RuntimeOwnerKind }) {
     setPermissionBusy,
     titleDraft,
     setEditingTitle,
+  });
+
+  useRuntimeOwnerCommandEvents({
+    ownerKind,
+    ownerID,
+    owner,
+    stop,
+    resumeNative,
+    startLifecycle: (current, action) => lifecycleTransitions.start(current, action),
   });
 
   function changeSessionLifecycle(action: "archive" | "restore") {
