@@ -432,6 +432,7 @@ function RuntimeOwnerWorkspace({ ownerKind }: { ownerKind: RuntimeOwnerKind }) {
           continuationModelOverride={continuationModelOverride}
           continuationModelOptions={continuationModelOptions}
           continuationReasoningEffort={continuationReasoningEffort}
+          currentRuntimeProvider={currentRuntimeProvider}
           onSelectProvider={selectContinuationModelProvider}
           onSelectModel={setContinuationModelOverride}
           onSelectReasoningEffort={setContinuationReasoningEffort}

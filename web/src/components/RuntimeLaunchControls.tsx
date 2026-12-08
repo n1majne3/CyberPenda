@@ -4,7 +4,7 @@ import type { BlackboardMode } from "@/lib/api";
 import { Card, Label, Select, type SelectProps } from "@/components/ui";
 import { SectionLabel } from "@/components/shared";
 import { cn } from "@/lib/utils";
-import { displayReasoningEffort, REASONING_EFFORT_VALUES } from "@/pages/runtimeProfileForm";
+import { displayReasoningEffortForProvider, REASONING_EFFORT_VALUES } from "@/pages/runtimeProfileForm";
 import { canPreviewLaunchSkills } from "@/pages/taskLaunchSkills";
 import { type RuntimeLaunchController, launchUnavailableReason } from "./useRuntimeLaunchControls";
 import { PreflightCard } from "./LaunchPreflightCard";
@@ -138,11 +138,11 @@ export function RuntimeLaunchControls({
                 <button
                   key={effort}
                   type="button"
-                  aria-pressed={displayReasoningEffort(form.reasoningEffort) === effort}
+                  aria-pressed={displayReasoningEffortForProvider(form.runtime, form.reasoningEffort) === effort}
                   onClick={() => { setForm((current) => ({ ...current, reasoningEffort: effort })); setPreflight(null); }}
                   className={cn(
                     "flex-1 rounded-md px-2 py-1 text-xs transition-colors",
-                    displayReasoningEffort(form.reasoningEffort) === effort
+                    displayReasoningEffortForProvider(form.runtime, form.reasoningEffort) === effort
                       ? "bg-primary font-medium text-primary-foreground"
                       : "text-muted-foreground hover:text-foreground",
                   )}

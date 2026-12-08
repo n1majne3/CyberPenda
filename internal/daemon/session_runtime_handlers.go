@@ -218,7 +218,7 @@ func sessionSelection(profile runtimeprofile.Profile, config map[string]any, inp
 	if currentEffort == "" {
 		currentEffort = profile.Fields.ReasoningEffort
 	}
-	reasoning, err := runtimeprofile.ResolveRequestedReasoningEffort(input.ReasoningEffort, currentEffort, profile.Fields.ReasoningEffort)
+	reasoning, err := runtimeprofile.ResolveRequestedReasoningEffortForProvider(profile.Provider, input.ReasoningEffort, currentEffort, profile.Fields.ReasoningEffort)
 	if err != nil {
 		return runtime.ProviderSessionRequest{}, err
 	}

@@ -44,7 +44,7 @@ func (server *Server) capturedTaskRuntimeConfig(created task.Task, profile runti
 		Model:           firstNonBlank(launchModelOverride, provider.Model, profile.Fields.ModelOverride, prior.TurnSelection.Model),
 		ReasoningEffort: firstNonBlank(launchReasoningEffort, profile.Fields.ReasoningEffort, prior.TurnSelection.ReasoningEffort),
 	}
-	requested, err := runtimeprofile.ResolveRequestedReasoningEffort("", turn.ReasoningEffort, "")
+	requested, err := runtimeprofile.ResolveRequestedReasoningEffortForProvider(profile.Provider, "", turn.ReasoningEffort, "")
 	if err != nil {
 		return nil, err
 	}
@@ -84,7 +84,8 @@ func initialProviderTurnSelection(plan taskLaunchPlan) (runtime.ProviderSessionR
 	if model == "" {
 		model = strings.TrimSpace(plan.ResolvedProfile.Fields.ModelOverride)
 	}
-	requested, err := runtimeprofile.ResolveRequestedReasoningEffort(
+	requested, err := runtimeprofile.ResolveRequestedReasoningEffortForProvider(
+		plan.ResolvedProfile.Provider,
 		"",
 		plan.LaunchReasoningEffort,
 		plan.ResolvedProfile.Fields.ReasoningEffort,

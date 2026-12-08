@@ -1,5 +1,5 @@
 import type { ModelProvider, RuntimeExtension, RuntimePlugin, RuntimeProfile } from "@/lib/api";
-import { displayReasoningEffort } from "@/pages/runtimeProfileForm";
+import { storedReasoningEffort } from "@/pages/runtimeProfileForm";
 
 export const FALLBACK_PROVIDER_IDS = ["codex", "claude_code", "pi", "dsh", "fake"] as const;
 
@@ -65,7 +65,7 @@ export const emptyForm: ProfileForm = {
   model_provider_id: "",
   model_provider_protocol: "",
   model_override: "",
-  reasoning_effort: "high",
+  reasoning_effort: "",
   custom_args: "",
   env: "",
   api_key_env: "",
@@ -189,7 +189,7 @@ export function profileToForm(profile: RuntimeProfile, plugins: RuntimePlugin[])
     model_provider_id: profile.fields.model_provider_id ?? "",
     model_provider_protocol: profile.fields.model_provider_protocol ?? "",
     model_override: profile.fields.model_override ?? "",
-    reasoning_effort: displayReasoningEffort(profile.fields.reasoning_effort),
+    reasoning_effort: storedReasoningEffort(profile.fields.reasoning_effort),
     custom_args: (profile.fields.custom_args ?? []).join("\n"),
     env: formatEnv(profile.fields.env),
     api_key_env: profile.fields.model_provider_id ? "" : (apiKeyEnv || defaultAPIKeyEnv(profile.provider, plugins) || ""),

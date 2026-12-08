@@ -20,13 +20,13 @@ The bridge owns ACP process setup and the `initialize`, `session/new`, and `sess
 
 ACP updates are committed semantic updates, not token deltas. Runtime Output normalization treats agent text and reasoning chunks as completed items.
 
-Runtime Turn Selection uses ACP config options before `session/prompt`. The model option value is DSH's opaque JSON tuple of provider id and model id. When an endpoint-specific custom patch declares reasoning levels, Runtime Turn Selection sends CyberPenda's vocabulary unchanged because the declared levels use the same names.
+Runtime Turn Selection uses ACP config options before `session/prompt`. The model option value is DSH's opaque JSON tuple of provider id and model id. When an endpoint-specific custom patch declares reasoning levels, an explicit Runtime Turn Selection sends CyberPenda's vocabulary unchanged because the declared levels use the same names. An unspecified DSH selection stays absent; the generic high default applies only to Runtimes with a provider-independent reasoning default.
 
 DSH native Session discovery scans the DSH project-key directories for the owner workdir. Sandbox sessions use the container-visible `/task/workdir` key even though recovery reads artifacts through the host task mount. ACP resume needs only the durable Session id; the artifact path is operator metadata.
 
 Config Projection writes one DSH patch document. A DSH patch entry replaces the whole `config` object of its target row. Generated entries therefore stay before custom entries, so the advanced Runtime overlay can adapt vendor-specific provider rows. `!!js` expressions are rejected because CyberPenda cannot preserve their executable semantics through the Go YAML boundary. `apiKeyEnv` remains the credential reference; credential values are projected only through the existing environment boundary.
 
-MCP configuration is a separate ACP document. MCP stdio environment values and HTTP header values never enter the process environment. Provider event and diagnostic redaction reads those exact values at the projection boundary and applies the existing redactor.
+MCP configuration is a separate ACP document. MCP stdio environment values and HTTP header values never enter the process environment. Provider event and diagnostic redaction reads exact values for secret-shaped environment or header names at the projection boundary and applies the existing redactor length guard.
 
 ## Consequences
 
@@ -36,7 +36,7 @@ MCP configuration is a separate ACP document. MCP stdio environment values and H
 - The exact upstream pin and the ACP-only choice make future DSH upgrades explicit compatibility work.
 - The advanced Runtime overlay cannot use DSH `!!js` patch expressions. Configuration that needs environment data must use CyberPenda fields and credential references.
 
-- Generated pi-ai model entries do not declare `reasoningEfforts` because CyberPenda has no vendor-verified per-model reasoning capability data. DSH treats hand-declared models without that metadata as non-reasoning and rejects unsupported effort selection instead of silently falling back. Operators can declare accurate endpoint-specific levels in custom configuration; CyberPenda must not invent them.
+- Generated pi-ai model entries do not declare `reasoningEfforts` because CyberPenda has no vendor-verified per-model reasoning capability data. DSH treats hand-declared models without that metadata as non-reasoning and rejects unsupported effort selection instead of silently falling back. DSH therefore has no implicit reasoning-effort request; operators can declare accurate endpoint-specific levels in custom configuration and then select a level explicitly.
 - Profile Config Import treats the generated patch prefix as projection-owned. It stores only entries after that prefix as the Custom Config File. This preserves DSH patch ordering: operators customize behavior by appending later overriding entries rather than editing generated entries in place.
 - The bridge receives only the names of projected credential environment variables through non-secret metadata. It uses those names to collect exact values already present in the process environment for diagnostic redaction. The metadata never carries credential values in argv, configuration, snapshots, events, or transcripts.
 - Config Projection rejects exact materialized credential values copied into Custom Configuration. Credential references must stay references.

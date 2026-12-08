@@ -148,6 +148,32 @@ describe("taskLaunchForm", () => {
     });
   });
 
+
+  it("keeps DSH reasoning effort unspecified unless selected", () => {
+    const dshProfile: RuntimeProfile = {
+      id: "dsh-profile",
+      name: "DSH",
+      provider: "dsh",
+      fields: { model_provider_id: "mimo" },
+      created_at: "",
+      updated_at: "",
+    };
+    expect(launchSelectionFromProfile(dshProfile).reasoningEffort).toBe("");
+    expect(formFromPreset(dshProfile, [mimoProvider], "sandbox").reasoningEffort).toBe("");
+    expect(
+      launchSelectionPayload("", {
+        runtime: "dsh",
+        modelProviderId: "mimo",
+        modelOverride: "mimo-v2-pro",
+        reasoningEffort: "",
+      }),
+    ).toEqual({
+      runtime_plugin_id: "dsh",
+      model_provider_id: "mimo",
+      model: "mimo-v2-pro",
+    });
+  });
+
   it("derives launch selection from an existing profile", () => {
     const profile: RuntimeProfile = {
       id: "profile-1",

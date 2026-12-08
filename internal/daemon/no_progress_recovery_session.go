@@ -14,7 +14,7 @@ import (
 	"pentest/internal/steering"
 )
 
-func (server *Server) latestAppliedSessionTurnSelectionTimed(sessionID string) (runtime.ProviderSessionRequest, time.Time, bool) {
+func (server *Server) latestAppliedSessionTurnSelectionTimed(sessionID string, provider runtimeprofile.Provider) (runtime.ProviderSessionRequest, time.Time, bool) {
 	latest, err := server.sessions.LatestAppliedTurnSelectionEvent(sessionID)
 	if err != nil || latest == nil {
 		return runtime.ProviderSessionRequest{}, time.Time{}, false
@@ -28,7 +28,7 @@ func (server *Server) latestAppliedSessionTurnSelectionTimed(sessionID string) (
 	if strings.TrimSpace(providerID) == "" && strings.TrimSpace(model) == "" && strings.TrimSpace(effort) == "" {
 		return runtime.ProviderSessionRequest{}, time.Time{}, false
 	}
-	requested, err := runtimeprofile.NormalizeReasoningEffort(effort)
+	requested, err := runtimeprofile.ResolveRequestedReasoningEffortForProvider(provider, effort, "", "")
 	if err != nil {
 		return runtime.ProviderSessionRequest{}, time.Time{}, false
 	}
@@ -40,7 +40,7 @@ func (server *Server) latestAppliedSessionTurnSelectionTimed(sessionID string) (
 }
 
 func (server *Server) activeSessionTurnSelectionForRecovery(found session.Session) (runtime.ProviderSessionRequest, error) {
-	convSelection, convAt, convOK := server.latestAppliedSessionTurnSelectionTimed(found.ID)
+	convSelection, convAt, convOK := server.latestAppliedSessionTurnSelectionTimed(found.ID, runtimeprofile.Provider(found.RuntimeControls.RuntimeProvider))
 	var version *session.RuntimeConfigVersion
 	active, err := server.sessions.ActiveContinuation(found.ID)
 	if err != nil {

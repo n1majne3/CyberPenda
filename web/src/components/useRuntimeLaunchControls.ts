@@ -19,7 +19,7 @@ export function useRuntimeLaunchControls({ projectId, defaultBlackboardMode = "d
     runtime: "",
     modelProviderId: "",
     modelOverride: "",
-    reasoningEffort: "high",
+    reasoningEffort: "",
     runner: "sandbox",
   });
   const [presetId, setPresetId] = useState("");

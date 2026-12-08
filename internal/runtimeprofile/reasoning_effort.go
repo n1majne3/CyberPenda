@@ -41,6 +41,22 @@ func NormalizeReasoningEffort(value string) (ReasoningEffort, error) {
 	return effort, nil
 }
 
+// ResolveRequestedReasoningEffortForProvider applies Runtime Turn Selection
+// precedence with the provider's unspecified-selection default. DSH has no
+// provider-independent reasoning request: a hand-declared model may not expose
+// any reasoning levels, so an unspecified selection stays absent.
+func ResolveRequestedReasoningEffortForProvider(provider Provider, turnSelection, launchOverride, profileDefault string) (ReasoningEffort, error) {
+	for _, candidate := range []string{turnSelection, launchOverride, profileDefault} {
+		if strings.TrimSpace(candidate) != "" {
+			return ResolveRequestedReasoningEffort(turnSelection, launchOverride, profileDefault)
+		}
+	}
+	if provider == ProviderDSH {
+		return "", nil
+	}
+	return ReasoningEffortHigh, nil
+}
+
 // ResolveRequestedReasoningEffort applies the documented precedence order for
 // Requested Reasoning Effort: current Runtime Turn Selection, Launch
 // Reasoning Effort Override, Runtime Profile default, then high.
