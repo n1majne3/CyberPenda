@@ -126,6 +126,8 @@ Images default to:
 
 Compose mounts Docker socket so the app container can launch sandbox task containers. Task data uses the named `cyberpenda-data` volume, and child sandboxes mount each task subpath from that same volume. Set `PENTEST_AUTH_TOKEN` before starting; non-loopback binds require auth. Override the volume name with `CYBERPENDA_DATA_VOLUME` when needed.
 
+**Trust boundary.** Mounting `/var/run/docker.sock` gives the app container control of the host Docker daemon, which is effectively host-level access. Treat every operator and every Runtime that can use this deployment as trusted for the host as well. For untrusted users, use a dedicated host or VM, rootless Podman, or a restricted container-management proxy instead of the default Compose file. See [Docker Engine security](https://docs.docker.com/engine/security/).
+
 ### Sandbox image (from source)
 
 ```sh

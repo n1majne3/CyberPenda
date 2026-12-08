@@ -184,6 +184,16 @@ func (s *Service) apply(ctx context.Context, projectID, continuationID string, b
 					return Change{}, err
 				}
 			}
+			if change.Op == "relate" && change.Relation == "contradicts" {
+				// A contradiction removes the disputed Fact's authority as a
+				// supporting basis. Confirmed conclusions that rest on it must be
+				// revalidated in the same batch.
+				for _, key := range []string{change.From, change.To} {
+					if err := collectContradictedDependentConfirmedFacts(ctx, tx, projectID, key, fmt.Sprintf("changes[%d].relation", index), dependentConfirmedFacts); err != nil {
+						return Change{}, err
+					}
+				}
+			}
 			return change, nil
 		},
 		create: func(ctx context.Context, tx *sql.Tx, revision, index int, change Change, now string) (int, string, int, bool, error) {
@@ -300,8 +310,8 @@ func (s *Service) apply(ctx context.Context, projectID, continuationID string, b
 			if !hasBasis {
 				return ChangeResult{}, semanticError("semantic_validation", "Runtime Fact confirmation requires an accepted semantic basis", runtimeConfirmedFacts[key], map[string]any{
 					"key":            key,
-					"accepted_basis": []string{"available_evidence", "confirmed_supporting_fact", "succeeded_producing_attempt"},
-					"next_action":    "establish_basis_then_confirm",
+					"accepted_basis": []string{"live_evidence", "confirmed_supporting_fact", "succeeded_producing_attempt"},
+					"next_action":    "retain_evidence_with_captured_at_from_this_continuation",
 				})
 			}
 		}

@@ -113,6 +113,15 @@ func (s *Service) validateDependentConfirmedFactBases(ctx context.Context, tx *s
 }
 
 func (s *Service) factHasDurableBasis(ctx context.Context, tx *sql.Tx, projectID, factKey string) (bool, error) {
+	// A Fact another current Fact contradicts is under dispute and cannot back
+	// a confirmed conclusion. Revalidation must clear the contradiction first.
+	disputed, err := factCurrentlyContradicted(ctx, tx, projectID, factKey)
+	if err != nil {
+		return false, err
+	}
+	if disputed {
+		return false, nil
+	}
 	// Any confirmed supporting Fact is already a valid semantic basis. Check
 	// it before reading potentially large Evidence payloads under the writer lock.
 	var confirmedSupport int
@@ -122,7 +131,12 @@ func (s *Service) factHasDurableBasis(ctx context.Context, tx *sql.Tx, projectID
 		JOIN blackboard_v2_records AS support
 		  ON support.project_id=rel.project_id AND support.key=rel.from_key AND support.type='fact'
 		WHERE rel.project_id=? AND rel.relation='supports' AND rel.to_key=?
-		  AND json_extract(support.record_json,'$.confidence')='confirmed'`, projectID, factKey).Scan(&confirmedSupport); err != nil {
+		  AND json_extract(support.record_json,'$.confidence')='confirmed'
+		  AND NOT EXISTS(
+			SELECT 1 FROM blackboard_v2_relationships AS dispute
+			WHERE dispute.project_id=rel.project_id AND dispute.relation='contradicts'
+			  AND (dispute.from_key=support.key OR dispute.to_key=support.key)
+		  )`, projectID, factKey).Scan(&confirmedSupport); err != nil {
 		return false, fmt.Errorf("read durable confirmed Fact bases: %w", err)
 	}
 	if confirmedSupport != 0 {
@@ -194,4 +208,35 @@ func (s *Service) factHasDurableBasis(ctx context.Context, tx *sql.Tx, projectID
 		return false, fmt.Errorf("iterate durable producing Attempt bases: %w", err)
 	}
 	return false, nil
+}
+
+// factCurrentlyContradicted reports whether a current contradicts relationship
+// connects the Fact to another current conclusion in either direction. A
+// disputed Fact must be revalidated before it can back a confirmed conclusion.
+func factCurrentlyContradicted(ctx context.Context, tx *sql.Tx, projectID, factKey string) (bool, error) {
+	var exists int
+	if err := tx.QueryRowContext(ctx, `
+		SELECT EXISTS(
+			SELECT 1 FROM blackboard_v2_relationships
+			WHERE project_id = ? AND relation = 'contradicts'
+			  AND (from_key = ? OR to_key = ?)
+		)`, projectID, factKey, factKey).Scan(&exists); err != nil {
+		return false, fmt.Errorf("check Fact contradiction: %w", err)
+	}
+	return exists != 0, nil
+}
+
+// collectContradictedDependentConfirmedFacts treats a newly contradicted Fact
+// as a failed supporting premise. It adds every confirmed Fact that the
+// contradicted Fact supports, so the batch must revalidate the dependent
+// conclusion instead of letting the error-carrying memory propagate.
+func collectContradictedDependentConfirmedFacts(ctx context.Context, tx *sql.Tx, projectID, contradictedKey, path string, dependent map[string]string) error {
+	record, err := loadCurrentRecord(ctx, tx, projectID, contradictedKey)
+	if errors.Is(err, sql.ErrNoRows) || (err == nil && record.typ != "fact") {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	return collectSupportingFactDependentConfirmedFacts(ctx, tx, projectID, contradictedKey, path, dependent)
 }

@@ -5,7 +5,9 @@ import (
 	"errors"
 	"net/http"
 	"strings"
+	"time"
 
+	"pentest/internal/auditor"
 	"pentest/internal/orchestration"
 )
 
@@ -20,6 +22,10 @@ func (server *Server) registerOrchestrationV2Routes() {
 	server.mux.HandleFunc("POST "+base+"/gates/{gate_id}/decision", server.handleOrchestrationGateDecisionV2)
 	server.mux.HandleFunc("GET "+base+"/attention", server.handleOrchestrationAttentionV2)
 	server.mux.HandleFunc("POST "+base+"/attention/{item_id}/dismiss", server.handleOrchestrationAttentionDismissV2)
+	server.mux.HandleFunc("POST "+base+"/audit", server.handleOrchestrationAuditV2)
+	server.mux.HandleFunc("GET "+base+"/claims", server.handleOrchestrationClaimsV2)
+	server.mux.HandleFunc("POST "+base+"/claims", server.handleOrchestrationClaimsV2)
+	server.mux.HandleFunc("POST "+base+"/claims/{objective_key}/release", server.handleOrchestrationClaimReleaseV2)
 	sessionBase := "/api/v2/sessions/{id}/orchestration"
 	server.mux.HandleFunc("GET "+sessionBase+"/messages", server.handleSessionOrchestrationMessagesV2)
 	server.mux.HandleFunc("POST "+sessionBase+"/messages", server.handleSessionOrchestrationMessagesV2)
@@ -230,6 +236,88 @@ func (server *Server) handleOrchestrationAttentionDismissV2(response http.Respon
 		return
 	}
 	writeJSON(response, http.StatusOK, item)
+}
+
+// handleOrchestrationAuditV2 runs the read-only Auditor for one Project and
+// records its hints as attention items. The Auditor reads Blackboard state; it
+// never changes records and never dispatches work.
+func (server *Server) handleOrchestrationAuditV2(response http.ResponseWriter, request *http.Request) {
+	if _, ok := server.orchestrationActor(response, request, true); !ok {
+		return
+	}
+	report, err := auditor.NewService(server.db).Report(request.Context(), projectID(request))
+	if err != nil {
+		orchestrationError(response, err)
+		return
+	}
+	created := 0
+	for _, hint := range report.Hints {
+		newHint, err := server.orchestration.RecordAuditorHint(request.Context(), projectID(request), hint.SourceID, hint.Title, hint.Summary)
+		if err != nil {
+			orchestrationError(response, err)
+			return
+		}
+		if newHint {
+			created++
+		}
+	}
+	writeJSON(response, http.StatusOK, struct {
+		Hints   []auditor.Hint  `json:"hints"`
+		NewHint int             `json:"new_hints"`
+		Metrics auditor.Metrics `json:"metrics"`
+	}{report.Hints, created, report.Metrics})
+}
+
+// handleOrchestrationClaimsV2 lists Objective claims or takes one. A claim is
+// a time-bounded lease; the database primary key makes racing claims atomic.
+func (server *Server) handleOrchestrationClaimsV2(response http.ResponseWriter, request *http.Request) {
+	actor, ok := server.orchestrationActor(response, request, request.Method == http.MethodPost)
+	if !ok {
+		return
+	}
+	if request.Method == http.MethodGet {
+		claims, err := server.orchestration.ListClaims(request.Context(), projectID(request))
+		if err != nil {
+			orchestrationError(response, err)
+			return
+		}
+		writeJSON(response, http.StatusOK, struct {
+			Claims []orchestration.Claim `json:"claims"`
+		}{claims})
+		return
+	}
+	var input struct {
+		ObjectiveKey string `json:"objective_key"`
+		TTLSeconds   int    `json:"ttl_seconds"`
+	}
+	if err := decodeOrchestrationBody(response, request, &input); err != nil {
+		writeError(response, http.StatusBadRequest, "invalid JSON body")
+		return
+	}
+	claim, err := server.orchestration.ClaimObjective(request.Context(), projectID(request), input.ObjectiveKey, actor, time.Duration(input.TTLSeconds)*time.Second)
+	if errors.Is(err, orchestration.ErrClaimed) {
+		writeJSON(response, http.StatusConflict, claim)
+		return
+	}
+	if err != nil {
+		orchestrationError(response, err)
+		return
+	}
+	writeJSON(response, http.StatusCreated, claim)
+}
+
+func (server *Server) handleOrchestrationClaimReleaseV2(response http.ResponseWriter, request *http.Request) {
+	actor, ok := server.orchestrationActor(response, request, true)
+	if !ok {
+		return
+	}
+	if err := server.orchestration.ReleaseClaim(request.Context(), projectID(request), request.PathValue("objective_key"), actor); err != nil {
+		orchestrationError(response, err)
+		return
+	}
+	writeJSON(response, http.StatusOK, struct {
+		Released bool `json:"released"`
+	}{true})
 }
 
 func constrainSessionMessage(input *orchestration.MessageInput, sessionID string) bool {

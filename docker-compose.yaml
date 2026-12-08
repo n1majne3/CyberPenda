@@ -5,6 +5,11 @@
 # This compose file targets a Linux Docker host (or Linux VM) with a Unix
 # docker.sock. On Windows, prefer a native Windows pentestd + Docker/Podman
 # Desktop CLI instead (see docs/platform-engines.md and ADR 0025).
+#
+# Trust boundary: the docker.sock mount below gives this container control of
+# the host Docker daemon (host-level access). Use a dedicated host or VM, or a
+# restricted container-management proxy, when operators are not fully trusted.
+# See the Docker Compose section in README.md.
 name: cyberpenda
 
 services:

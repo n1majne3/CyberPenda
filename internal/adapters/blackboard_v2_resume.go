@@ -10,6 +10,10 @@ type BlackboardV2ResumeRequest struct {
 	TaskGoal            string
 	Steering            []string
 	InterruptedAttempts []blackboardv2.InterruptedAttemptCheckpoint
+	// AuditHints are server-derived observations about stalled, unclaimed, or
+	// repetitive work. They tell the resumed Runtime whether earlier progress
+	// exists or a new direction is needed.
+	AuditHints []string
 }
 
 // BuildBlackboardV2ResumePrompt carries only Task-owned goal and unconsumed
@@ -25,6 +29,14 @@ func BuildBlackboardV2ResumePrompt(request BlackboardV2ResumeRequest) string {
 			prompt.WriteString(checkpoint.Key)
 			prompt.WriteString(": ")
 			prompt.WriteString(checkpoint.Summary)
+			prompt.WriteByte('\n')
+		}
+	}
+	if len(request.AuditHints) != 0 {
+		prompt.WriteString("\n\nAuditor Hints (do not repeat a stalled direction):\n")
+		for _, hint := range request.AuditHints {
+			prompt.WriteString("- ")
+			prompt.WriteString(strings.TrimSpace(hint))
 			prompt.WriteByte('\n')
 		}
 	}
