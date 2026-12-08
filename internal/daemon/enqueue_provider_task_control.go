@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"pentest/internal/adapters"
+	"pentest/internal/auditor"
 	"pentest/internal/blackboardv2"
 
 	"pentest/internal/runner"
@@ -335,12 +336,32 @@ func (server *Server) buildResumeGoal(found task.Task) (string, error) {
 			return goal, err
 		}
 		directives := unconsumedHarnessSteering(events)
-		return adapters.BuildBlackboardV2ResumePrompt(adapters.BlackboardV2ResumeRequest{TaskGoal: found.Goal, Steering: directives}), nil
+		return adapters.BuildBlackboardV2ResumePrompt(adapters.BlackboardV2ResumeRequest{TaskGoal: found.Goal, Steering: directives, AuditHints: server.auditResumeHints(found.ProjectID)}), nil
 	}
 
 	return adapters.BuildBlackboardV2ResumePrompt(adapters.BlackboardV2ResumeRequest{
-		TaskGoal: found.Goal, Steering: unconsumedHarnessSteering(events),
+		TaskGoal: found.Goal, Steering: unconsumedHarnessSteering(events), AuditHints: server.auditResumeHints(found.ProjectID),
 	}), nil
+}
+
+// auditResumeHints renders current Auditor observations for a resume prompt.
+// The call is best effort: a resume proceeds even when the audit read fails.
+func (server *Server) auditResumeHints(projectID string) []string {
+	if strings.TrimSpace(projectID) == "" {
+		return nil
+	}
+	report, err := auditor.NewService(server.db).Report(context.Background(), projectID)
+	if err != nil || len(report.Hints) == 0 {
+		return nil
+	}
+	hints := make([]string, 0, 5)
+	for _, hint := range report.Hints {
+		if len(hints) == 5 {
+			break
+		}
+		hints = append(hints, hint.Title+": "+hint.Summary)
+	}
+	return hints
 }
 
 func (server *Server) taskResumeContextWithoutBlackboard(found task.Task) (string, []string, error) {
@@ -388,6 +409,6 @@ func (server *Server) blackboardV2ResumeContext(found task.Task) (string, []stri
 		eventIDs[index] = directive.EventID
 	}
 	return adapters.BuildBlackboardV2ResumePrompt(adapters.BlackboardV2ResumeRequest{
-		TaskGoal: found.Goal, Steering: directives, InterruptedAttempts: checkpoints,
+		TaskGoal: found.Goal, Steering: directives, InterruptedAttempts: checkpoints, AuditHints: server.auditResumeHints(found.ProjectID),
 	}), eventIDs, nil
 }
