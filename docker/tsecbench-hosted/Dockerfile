@@ -119,6 +119,7 @@ RUN chmod 0755 /usr/local/bin/pentest-knowledge-lookup
 # current releases when the image is built; exact resolved versions are
 # captured below for the delivery inventory.
 ARG NODE_VERSION=24.22.3
+ENV PATH=/opt/node-v${NODE_VERSION}/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 RUN set -eux; \
     case "$(dpkg --print-architecture)" in \
       amd64) NODE_ARCH=x64 ;; \
