@@ -245,6 +245,9 @@ func (server *Server) persistSessionProviderEventForContinuation(sessionID, cont
 			continuationID = continuation.ID
 		}
 	}
+	if strings.TrimSpace(continuationID) == "" {
+		return
+	}
 	mappedKind, filtered := sessionProviderEventPayload(kind, payload, continuationID)
 	_, _ = server.sessions.AppendEvent(sessionID, mappedKind, filtered)
 }

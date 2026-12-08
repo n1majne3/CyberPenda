@@ -28,15 +28,16 @@ func (s *Service) AppendProviderEvent(sessionID string, kind EventKind, payload 
 	if Lifecycle(lifecycle) != LifecycleOpen {
 		return Event{}, ErrSessionNotOpen
 	}
+	if continuationID == "" {
+		return Event{}, errors.New("provider event has no active continuation")
+	}
 	filtered := make(EventPayload, len(payload)+1)
 	for key, value := range payload {
 		if key != "continuation_id" {
 			filtered[key] = value
 		}
 	}
-	if continuationID != "" {
-		filtered["continuation_id"] = continuationID
-	}
+	filtered["continuation_id"] = continuationID
 	event, err := s.AppendEventTx(tx, sessionID, kind, filtered)
 	if err != nil {
 		return Event{}, err
