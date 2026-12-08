@@ -288,6 +288,15 @@ describe("taskLaunchForm", () => {
     expect(form.modelOverride).toBe("claude-sonnet-4");
   });
 
+  it("skips a compatible provider that has no selectable model", () => {
+    const form = defaultLaunchForm({
+      plugins: [piPlugin],
+      modelProviders: [{ ...anthropicProvider, id: "incomplete", catalog: {} }, anthropicProvider],
+    });
+    expect(form.modelProviderId).toBe("anthropic");
+    expect(form.modelOverride).toBe("claude-sonnet-4");
+  });
+
   it("falls back to the first launch runtime when Pi is unavailable", () => {
     const form = defaultLaunchForm({
       plugins: [codexPlugin],

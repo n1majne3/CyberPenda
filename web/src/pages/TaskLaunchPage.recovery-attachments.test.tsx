@@ -81,7 +81,7 @@ describe("TaskLaunchPage recovery and attachments", () => {
     renderPage();
 
     expect(await screen.findByText("No model provider is ready for this runtime")).toBeInTheDocument();
-    providers = [mimoProvider, { ...mimoProvider, id: "mimo-two", name: "MiMo Two" }];
+    providers = [{ ...mimoProvider, id: "incomplete", name: "Incomplete", catalog: {} }, mimoProvider];
     fireEvent.focus(window);
 
     expect(await screen.findByRole("option", { name: "MiMo" })).toBeInTheDocument();
