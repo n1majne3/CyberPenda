@@ -2,12 +2,20 @@ package preflight_test
 
 import (
 	"context"
+	goruntime "runtime"
 	"strings"
 	"testing"
 
 	"pentest/internal/preflight"
 	"pentest/internal/runtimeprofile"
 )
+
+func dshPreflightTestCommand() string {
+	if goruntime.GOOS == "windows" {
+		return `C:\dsh-test-tools\tool-server.exe`
+	}
+	return "/usr/local/bin/tool-server"
+}
 
 func TestDSHPreflightValidatesProjectedConfiguration(t *testing.T) {
 	svc := newTestServices(t)
@@ -42,7 +50,7 @@ func TestDSHPreflightRejectsJavaScriptPatchExpressions(t *testing.T) {
 func TestDSHPreflightPassesValidProjectedConfiguration(t *testing.T) {
 	svc := newTestServices(t)
 	profile, err := svc.createProfile(t, "dsh-valid", runtimeprofile.ProviderDSH, runtimeprofile.Fields{
-		MCPServers:       []runtimeprofile.MCPServer{{Name: "tools", Command: "/usr/local/bin/tool-server"}},
+		MCPServers:       []runtimeprofile.MCPServer{{Name: "tools", Command: dshPreflightTestCommand()}},
 		CustomConfigFile: "- id: approval\n  config:\n    policy: ask\n",
 	})
 	if err != nil {

@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	goruntime "runtime"
 	"strings"
 	"testing"
 
@@ -16,6 +17,13 @@ import (
 	"pentest/internal/runtimeprofile"
 	"pentest/internal/store"
 )
+
+func dshTestCommand(name string) string {
+	if goruntime.GOOS == "windows" {
+		return `C:\dsh-test-tools\` + name + `.exe`
+	}
+	return "/usr/local/bin/" + name
+}
 
 func TestProjectDSHConfigProjectsProvidersWithoutSecretValues(t *testing.T) {
 	db, err := store.Open(filepath.Join(t.TempDir(), "pentest.db"))
@@ -47,8 +55,8 @@ func TestProjectDSHConfigProjectsProvidersWithoutSecretValues(t *testing.T) {
 		Fields: runtimeprofile.Fields{
 			ModelProviderID: provider.ID,
 			MCPServers: []runtimeprofile.MCPServer{
-				{Name: "local-tools", Mode: runtimeprofile.MCPServerExternal, Command: "/usr/local/bin/tool-server", Args: []string{"--safe"}, Env: map[string]string{"Z_ENV": "z", "A_ENV": "a"}},
-				{Name: "empty-tools", Mode: runtimeprofile.MCPServerExternal, Command: "/usr/local/bin/empty-tool-server"},
+				{Name: "local-tools", Mode: runtimeprofile.MCPServerExternal, Command: dshTestCommand("tool-server"), Args: []string{"--safe"}, Env: map[string]string{"Z_ENV": "z", "A_ENV": "a"}},
+				{Name: "empty-tools", Mode: runtimeprofile.MCPServerExternal, Command: dshTestCommand("empty-tool-server")},
 				{Name: "remote-tools", Mode: runtimeprofile.MCPServerExternal, URL: "https://mcp.example.test/sse"},
 			},
 			CustomConfigFile: `- id: experimental-example
@@ -145,7 +153,11 @@ func TestProjectDSHConfigProjectsProvidersWithoutSecretValues(t *testing.T) {
 		t.Fatalf("read MCP config: %v", err)
 	}
 	mcpText := string(mcpRaw)
-	for _, required := range []string{`"name": "local-tools"`, `"command": "/usr/local/bin/tool-server"`, `"name": "A_ENV"`, `"name": "Z_ENV"`, `"type": "http"`, `"url": "https://mcp.example.test/sse"`} {
+	commandJSON, err := json.Marshal(dshTestCommand("tool-server"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, required := range []string{`"name": "local-tools"`, `"command": ` + string(commandJSON), `"name": "A_ENV"`, `"name": "Z_ENV"`, `"type": "http"`, `"url": "https://mcp.example.test/sse"`} {
 		if !strings.Contains(mcpText, required) {
 			t.Fatalf("MCP config missing %s: %s", required, mcpText)
 		}
