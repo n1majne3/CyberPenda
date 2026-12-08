@@ -1,5 +1,13 @@
 export const coreEn = {
   "app.errorTitle": "Something went wrong",
+  "app.errorDescription": "Reload the page. If the problem continues, restart the daemon.",
+  "app.errorDetails": "Technical details",
+  "operator.signInTitle": "Operator sign-in required",
+  "operator.signInDescription": "Paste the operator token from the daemon startup URL or the configured PENTEST_AUTH_TOKEN value.",
+  "operator.tokenLabel": "Operator token",
+  "operator.tokenPlaceholder": "Paste the operator token",
+  "operator.signingIn": "Signing in…",
+  "operator.signIn": "Sign in",
   "app.skipToMain": "Skip to main content",
   "app.loading": "Loading…",
   "language.label": "Language",
@@ -36,6 +44,14 @@ export const coreEn = {
 
 export const coreZh: Record<keyof typeof coreEn, string> = {
   "app.errorTitle": "出现错误",
+  "app.errorDescription": "重新加载页面。如果问题仍然存在，请重启守护进程。",
+  "app.errorDetails": "技术详情",
+  "operator.signInTitle": "需要操作员登录",
+  "operator.signInDescription": "粘贴守护进程启动链接中的操作员令牌，或配置的 PENTEST_AUTH_TOKEN 值。",
+  "operator.tokenLabel": "操作员令牌",
+  "operator.tokenPlaceholder": "粘贴操作员令牌",
+  "operator.signingIn": "正在登录…",
+  "operator.signIn": "登录",
   "app.skipToMain": "跳到主要内容",
   "app.loading": "正在加载…",
   "language.label": "语言",

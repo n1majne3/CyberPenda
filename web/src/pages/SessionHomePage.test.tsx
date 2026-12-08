@@ -80,7 +80,8 @@ describe("SessionHomePage", () => {
     const user = userEvent.setup();
     renderPage();
     await screen.findByRole("option", { name: "MiMo" });
-    const checkbox = screen.getByRole("checkbox", { name: "Enable Host Browser" });
+    await user.click(screen.getByRole("button", { name: /browser access/i }));
+    const checkbox = screen.getByRole("checkbox", { name: "Use this computer's browser session" });
     expect(checkbox).not.toBeChecked();
     await user.click(checkbox);
     await user.type(screen.getByLabelText("What do you want to explore?"), "Verify the browser");

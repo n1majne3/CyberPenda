@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { AlertTriangle, Ban, BookOpen, Bookmark, ChevronRight, ChevronsUpDown, Container, GitBranch, Sparkles, Terminal, type LucideIcon } from "lucide-react";
+import { AlertTriangle, Ban, BookOpen, Bookmark, ChevronRight, ChevronsUpDown, Container, GitBranch, Globe, Sparkles, Terminal, type LucideIcon } from "lucide-react";
 import type { BlackboardMode } from "@/lib/api";
 import { Card, Label, Select, type SelectProps } from "@/components/ui";
 import { SectionLabel } from "@/components/shared";
@@ -153,25 +153,18 @@ export function RuntimeLaunchControls({
             </div>
           </div>
         </div>
+        {!presetMode && form.runtime && compatibleProviders.length === 0 && (
+          <div className="border-t border-border px-4 py-3">
+            <p className="text-sm font-medium text-warning">{t("launch.noCompatibleProvidersTitle")}</p>
+            <p className="mt-1 text-xs text-muted-foreground">{t("launch.noCompatibleProvidersHelp")}</p>
+            <a href="/model-providers" target="_blank" rel="noreferrer" className="mt-2 inline-flex text-xs font-medium text-signal hover:underline">
+              {t("launch.addModelProvider")}
+            </a>
+          </div>
+        )}
       </section>
 
       <div>
-        <div className="mb-4 rounded-lg border border-border bg-card p-4">
-          <div className="flex items-center gap-2">
-            <input
-              type="checkbox"
-              id="launch-host-browser"
-              checked={controller.hostBrowserEnabled}
-              aria-describedby="launch-host-browser-boundary"
-              onChange={(event) => { controller.setHostBrowserEnabled(event.target.checked); setPreflight(null); }}
-              className="h-4 w-4 accent-primary"
-            />
-            <label htmlFor="launch-host-browser" className="text-sm font-medium">{t("launch.enableHostBrowser")}</label>
-          </div>
-          <p id="launch-host-browser-boundary" className="mt-2 text-xs text-muted-foreground">
-            {t("launch.hostBrowserHelp")}
-          </p>
-        </div>
         <SectionLabel className="mb-2 px-0.5">{t("launch.advancedConfiguration")}</SectionLabel>
         <div className="space-y-2">
           <ConfigAccordion icon={Container} title={t("launch.runnerAndNetwork")} summary={runnerSummary}>
@@ -246,6 +239,23 @@ export function RuntimeLaunchControls({
                 </span>
               </label>
             )}
+          </ConfigAccordion>
+
+          <ConfigAccordion icon={Globe} title={t("launch.browserAccess")} summary={controller.hostBrowserEnabled ? t("launch.on") : t("launch.off")}>
+            <div className="flex items-center gap-2">
+              <input
+                type="checkbox"
+                id="launch-host-browser"
+                checked={controller.hostBrowserEnabled}
+                aria-describedby="launch-host-browser-boundary"
+                onChange={(event) => { controller.setHostBrowserEnabled(event.target.checked); setPreflight(null); }}
+                className="h-4 w-4 accent-primary"
+              />
+              <label htmlFor="launch-host-browser" className="text-sm font-medium">{t("launch.enableHostBrowser")}</label>
+            </div>
+            <p id="launch-host-browser-boundary" className="mt-2 text-xs text-muted-foreground">
+              {t("launch.hostBrowserHelp")}
+            </p>
           </ConfigAccordion>
 
           <ConfigAccordion icon={GitBranch} title={t("launch.blackboardMode")} summary={blackboardMode === "disabled" ? t("launch.disabled") : "FGS"}>

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { NavLink } from "react-router-dom";
-import { Archive, ChevronRight, MoreHorizontal } from "lucide-react";
+import { Archive, ChevronRight, FolderOpen, MoreHorizontal } from "lucide-react";
 import { type Project, type RuntimeActivity, type Session, type Task } from "@/lib/api";
 import { sessionContinuationStatus } from "@/lib/runtimeOwner/status";
 import { cn } from "@/lib/utils";
@@ -62,7 +62,7 @@ export function ProjectRow({
           onClick={onNavigate}
           className={navItemClasses(projectSelected, "min-w-0 flex-1")}
         >
-          <span className="flex size-[17px] shrink-0 items-center justify-center rounded border border-signal/15 bg-signal/5 text-[9px] text-signal" aria-hidden="true">{project.name.slice(0, 1).toUpperCase()}</span>
+          <span className="flex size-[17px] shrink-0 items-center justify-center rounded border border-signal/15 bg-signal/5 text-signal" aria-hidden="true"><FolderOpen className="size-2.5" /></span>
           <span className="truncate">{project.name}</span>
           <span className="sr-only"> {t("navigation.projectDashboard")}</span>
           <ActiveIndicator active={projectSelected} />

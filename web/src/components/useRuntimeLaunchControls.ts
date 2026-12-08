@@ -88,6 +88,37 @@ export function useRuntimeLaunchControls({ projectId, defaultBlackboardMode = "d
     };
   }, [projectId]);
 
+  useEffect(() => {
+    let cancelled = false;
+    async function refreshModelProviders() {
+      try {
+        const providerData = await apiGet<{ providers: ModelProvider[] }>("/api/model-providers");
+        if (cancelled) return;
+        const loadedProviders = providerData.providers ?? [];
+        setModelProviders(loadedProviders);
+        setForm((current) => {
+          if (!current.runtime || current.modelProviderId || presetId) return current;
+          const selectedPlugin = plugins.find((plugin) => plugin.id === current.runtime);
+          const nextCompatibleProviders = selectableModelProviders(loadedProviders, selectedPlugin, current.modelProviderId);
+          if (nextCompatibleProviders.length !== 1) return current;
+          const provider = nextCompatibleProviders[0];
+          return {
+            ...current,
+            modelProviderId: provider.id,
+            modelOverride: modelsForProvider(provider)[0] ?? current.modelOverride,
+          };
+        });
+      } catch {
+        return;
+      }
+    }
+    window.addEventListener("focus", refreshModelProviders);
+    return () => {
+      cancelled = true;
+      window.removeEventListener("focus", refreshModelProviders);
+    };
+  }, [plugins, presetId]);
+
   const presetMode = presetId.trim() !== "";
   const skillsProfileId = launchProfileIdForSkillsPreview(presetId, "");
   const enabledSkillsPreview = useMemo(

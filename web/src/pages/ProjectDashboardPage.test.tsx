@@ -91,6 +91,18 @@ const tasks = {
 };
 
 describe("ProjectDashboardPage", () => {
+  it("makes Scope the primary next action when Scope is missing", async () => {
+    mockApi({
+      "/api/projects/project-1/dashboard": dashboard,
+      "/api/projects/project-1/tasks": tasks,
+      "/api/projects/project-1": project,
+    });
+    renderPage();
+    await screen.findByRole("heading", { name: project.name });
+    expect(screen.getByRole("link", { name: "Add scope" })).toHaveAttribute("href", "/projects/project-1/scope");
+    expect(screen.getByRole("link", { name: "New task" })).toHaveAttribute("href", "/projects/project-1/tasks/new");
+  });
+
   it.each([
     ["pentest", "working_graph", "report"],
     ["pentest", "fgs", "report"],
@@ -274,7 +286,8 @@ describe("ProjectDashboardPage", () => {
     expect(await screen.findByRole("heading", { level: 1, name: "Acme External" })).toBeInTheDocument();
     expect(screen.getByTestId("project-page-shell-header").parentElement?.parentElement).toHaveClass("mx-auto", "max-w-[1280px]", "lg:px-[45px]");
     expect(screen.queryByRole("link", { name: /All projects/i })).not.toBeInTheDocument();
-    expect(screen.getByRole("link", { name: /new task/i })).toHaveClass("rounded-md", "bg-primary");
+    expect(screen.getByRole("link", { name: /add scope/i })).toHaveClass("rounded-md", "bg-primary");
+    expect(screen.getByRole("link", { name: /new task/i })).not.toHaveClass("bg-primary");
     expect(screen.getByRole("link", { name: /open report/i })).toHaveClass("text-signal");
     expect(screen.getByRole("link", { name: "Blackboard" })).toHaveAttribute(
       "href",
@@ -298,11 +311,11 @@ describe("ProjectDashboardPage", () => {
     );
 
     const totals = screen.getByLabelText("Project totals");
-    const tasksTotal = within(totals).getByRole("link", { name: /view 3 tasks/i });
+    const tasksTotal = within(totals).getByRole("link", { name: /tasks 3/i });
     expect(within(tasksTotal).getByText("1 running")).toBeVisible();
-    expect(screen.getByRole("link", { name: /view 8 facts/i })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: /view 1 finding/i })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: /view 5 evidence items/i })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /facts 8/i })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /findings 1/i })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /evidence 5/i })).toBeInTheDocument();
     const activeTasks = screen.getByRole("region", { name: "Active Tasks" });
     expect(within(activeTasks).getByRole("link", { name: /Enumerate api.acme.example running/i })).toHaveAttribute("href", "/projects/project-1/tasks/task-1");
     expect(within(activeTasks).queryByText("Exploration objectives")).not.toBeInTheDocument();

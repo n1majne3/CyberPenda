@@ -87,7 +87,11 @@ export function ShellErrorBoundary() {
           <ShieldAlert className="h-5 w-5" aria-hidden="true" />
           <h2 className="text-lg font-semibold">{t("app.errorTitle")}</h2>
         </div>
-        <pre className="whitespace-pre-wrap text-sm text-muted-foreground">{err?.message ?? String(err)}</pre>
+        <p className="text-sm text-muted-foreground">{t("app.errorDescription")}</p>
+        <details className="mt-3">
+          <summary className="cursor-pointer text-sm font-medium">{t("app.errorDetails")}</summary>
+          <pre className="mt-2 whitespace-pre-wrap text-sm text-muted-foreground">{err?.message ?? String(err)}</pre>
+        </details>
       </div>
     </div>
   );
