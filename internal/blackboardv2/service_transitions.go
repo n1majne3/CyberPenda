@@ -6,7 +6,9 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"path/filepath"
 	"sort"
+	"time"
 )
 
 type terminalAttemptValidation struct {
@@ -229,12 +231,12 @@ func (s *Service) runtimeFactConfirmationHasBasis(ctx context.Context, tx *sql.T
 			return false, fmt.Errorf("decode Evidence for confirmation: %w", err)
 		}
 		if source.Status == "available" {
-			valid, err := s.evidenceIntegrityValid(projectID, source)
+			live, err := s.liveEvidenceConfirmationBasis(ctx, tx, projectID, continuationID, source)
 			if err != nil {
 				rows.Close()
 				return false, err
 			}
-			if valid {
+			if live {
 				rows.Close()
 				return true, nil
 			}
@@ -280,6 +282,63 @@ func (s *Service) runtimeFactConfirmationHasBasis(ctx context.Context, tx *sql.T
 		return false, fmt.Errorf("iterate producing Attempts for confirmation: %w", err)
 	}
 	return false, nil
+}
+
+// liveEvidenceConfirmationBasis reports whether one Evidence artifact may back
+// a Runtime Fact confirmation. The artifact must pass integrity checks, be
+// retained by the confirming Continuation, and have an effective capture time
+// no earlier than that Continuation started. The effective capture time is the
+// Runtime-reported captured_at when present, else the server-side retention
+// time. The five-minute allowance absorbs clock drift between the Runtime and
+// the daemon.
+func (s *Service) liveEvidenceConfirmationBasis(ctx context.Context, tx *sql.Tx, projectID, continuationID string, record EvidenceRecord) (bool, error) {
+	if record.Status != "available" {
+		return false, nil
+	}
+	valid, err := s.evidenceIntegrityValid(projectID, record)
+	if err != nil {
+		return false, err
+	}
+	if !valid {
+		return false, nil
+	}
+	internalPath, err := plannedEvidenceInternalPath(projectID, record.SHA256, filepath.Base(record.ManagedPath))
+	if err != nil {
+		return false, nil
+	}
+	var retainedBy, retainedAt, startedAt string
+	err = tx.QueryRowContext(ctx, `
+		SELECT request.continuation_id, request.created_at, continuation.started_at
+		FROM blackboard_v2_evidence_requests AS request
+		JOIN task_continuations AS continuation
+		  ON continuation.id = request.continuation_id
+		WHERE request.project_id = ? AND request.managed_internal_path = ? AND request.status = 'completed'
+		ORDER BY request.created_at DESC
+		LIMIT 1`,
+		projectID, internalPath,
+	).Scan(&retainedBy, &retainedAt, &startedAt)
+	if errors.Is(err, sql.ErrNoRows) {
+		return false, nil
+	}
+	if err != nil {
+		return false, fmt.Errorf("read Evidence retention origin: %w", err)
+	}
+	if retainedBy != continuationID {
+		return false, nil
+	}
+	capturedAt := record.CapturedAt
+	if capturedAt == "" {
+		capturedAt = retainedAt
+	}
+	captured, err := time.Parse(time.RFC3339Nano, capturedAt)
+	if err != nil {
+		return false, nil
+	}
+	started, err := time.Parse(time.RFC3339Nano, startedAt)
+	if err != nil {
+		return false, nil
+	}
+	return !captured.Before(started.Add(-5 * time.Minute)), nil
 }
 
 func validateFinalAbandonedObjectives(ctx context.Context, tx *sql.Tx, projectID string, objectives map[string]abandonedObjectiveValidation) error {
