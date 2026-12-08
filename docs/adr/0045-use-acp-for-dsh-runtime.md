@@ -20,7 +20,7 @@ The bridge owns ACP process setup and the `initialize`, `session/new`, and `sess
 
 ACP updates are committed semantic updates, not token deltas. Runtime Output normalization treats agent text and reasoning chunks as completed items.
 
-Runtime Turn Selection uses ACP config options before `session/prompt`. The model option value is DSH's opaque JSON tuple of provider id and model id. When an endpoint-specific custom patch declares reasoning levels, an explicit Runtime Turn Selection sends CyberPenda's vocabulary unchanged because the declared levels use the same names. An unspecified DSH selection stays absent; the generic high default applies only to Runtimes with a provider-independent reasoning default.
+Runtime Turn Selection uses ACP config options before `session/prompt`. The model option value is DSH's opaque JSON tuple of provider id and model id. When an endpoint-specific custom patch declares reasoning levels, an explicit Runtime Turn Selection sends CyberPenda's vocabulary unchanged because the declared levels use the same names. An unspecified DSH selection stays absent; the generic high default applies only to Runtimes with a provider-independent reasoning default. An empty DSH continuation selection, when the request key is present, is the provider-default selection; it clears a previous explicit effort instead of inheriting it. An omitted key remains a no-change selection.
 
 DSH native Session discovery scans the DSH project-key directories for the owner workdir. Sandbox sessions use the container-visible `/task/workdir` key even though recovery reads artifacts through the host task mount. ACP resume needs only the durable Session id; the artifact path is operator metadata.
 

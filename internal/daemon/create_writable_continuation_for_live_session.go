@@ -123,10 +123,16 @@ func (server *Server) resolveNativeTurnSelection(response http.ResponseWriter, f
 		selection.Model = model
 	}
 	provider := server.runtimeProviderForTaskSelection(found)
-	requested, err := runtimeprofile.ResolveRequestedReasoningEffortForProvider(provider, input.ReasoningEffort, current.RequestedReasoningEffort, "")
-	if err != nil {
-		writeError(response, http.StatusBadRequest, err.Error())
-		return runtime.ProviderSessionRequest{}, false
+	var requested runtimeprofile.ReasoningEffort
+	if provider == runtimeprofile.ProviderDSH && input.ReasoningEffortPresent && strings.TrimSpace(input.ReasoningEffort) == "" {
+		requested = ""
+	} else {
+		var err error
+		requested, err = runtimeprofile.ResolveRequestedReasoningEffortForProvider(provider, input.ReasoningEffort, current.RequestedReasoningEffort, "")
+		if err != nil {
+			writeError(response, http.StatusBadRequest, err.Error())
+			return runtime.ProviderSessionRequest{}, false
+		}
 	}
 	selection.RequestedReasoningEffort = string(requested)
 	return selection, true

@@ -2,6 +2,7 @@ package daemon
 
 import (
 	"net/http"
+	"strings"
 
 	"pentest/internal/runtimeconfig"
 	"pentest/internal/task"
@@ -41,12 +42,16 @@ func (server *Server) prepareSelectedRuntimeConfig(response http.ResponseWriter,
 		writeError(response, http.StatusInternalServerError, err.Error())
 		return task.RuntimeConfigVersion{}, false
 	}
+	reasoningEffort := requestedProfile.Fields.ReasoningEffort
+	if input.ReasoningEffortPresent {
+		reasoningEffort = input.ReasoningEffort
+	}
 	turn := runtimeconfig.RuntimeTurnSelection{
 		ModelProviderID: requestedProfile.Fields.ModelProviderID,
 		Model:           firstNonBlank(input.selectedModel(), requestedProfile.Fields.ModelOverride),
-		ReasoningEffort: firstNonBlank(input.ReasoningEffort, requestedProfile.Fields.ReasoningEffort),
+		ReasoningEffort: reasoningEffort,
 	}
-	cloned, err := server.cloneSnapshotForTurn(prior, found.ProjectID, turn)
+	cloned, err := server.cloneSnapshotForTurnPreservingEmptyEffort(prior, found.ProjectID, turn, input.ReasoningEffortPresent && strings.TrimSpace(input.ReasoningEffort) == "")
 	if err != nil {
 		writeError(response, http.StatusBadRequest, err.Error())
 		return task.RuntimeConfigVersion{}, false

@@ -302,6 +302,10 @@ func (server *Server) latestSessionRuntimeSnapshot(sessionID string) (*runtimeco
 }
 
 func (server *Server) cloneSnapshotForTurn(prior runtimeconfig.RuntimeConfigurationSnapshot, projectID string, turn runtimeconfig.RuntimeTurnSelection) (runtimeconfig.RuntimeConfigurationSnapshot, error) {
+	return server.cloneSnapshotForTurnPreservingEmptyEffort(prior, projectID, turn, false)
+}
+
+func (server *Server) cloneSnapshotForTurnPreservingEmptyEffort(prior runtimeconfig.RuntimeConfigurationSnapshot, projectID string, turn runtimeconfig.RuntimeTurnSelection, preserveEmptyEffort bool) (runtimeconfig.RuntimeConfigurationSnapshot, error) {
 	profileMap := runtimeSnapshotMap(prior)
 	profile, err := runtimeProfileFromSnapshot(profileMap)
 	if err != nil {
@@ -309,7 +313,9 @@ func (server *Server) cloneSnapshotForTurn(prior runtimeconfig.RuntimeConfigurat
 	}
 	turn.ModelProviderID = firstNonBlank(turn.ModelProviderID, prior.TurnSelection.ModelProviderID)
 	turn.Model = firstNonBlank(turn.Model, prior.TurnSelection.Model)
-	turn.ReasoningEffort = firstNonBlank(turn.ReasoningEffort, prior.TurnSelection.ReasoningEffort)
+	if !preserveEmptyEffort || strings.TrimSpace(turn.ReasoningEffort) != "" {
+		turn.ReasoningEffort = firstNonBlank(turn.ReasoningEffort, prior.TurnSelection.ReasoningEffort)
+	}
 	profile.Fields.ModelProviderID = turn.ModelProviderID
 	profile.Fields.ModelOverride = turn.Model
 	profile.Fields.ReasoningEffort = turn.ReasoningEffort

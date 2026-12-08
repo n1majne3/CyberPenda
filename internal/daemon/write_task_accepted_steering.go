@@ -231,7 +231,23 @@ func decodeOptionalJSON(request *http.Request, target any) error {
 	if errors.Is(err, io.EOF) {
 		return nil
 	}
+	if err == nil {
+		markReasoningEffortFieldPresence(raw, target)
+	}
 	return err
+}
+
+func markReasoningEffortFieldPresence(raw []byte, target any) {
+	marker, ok := target.(interface{ markReasoningEffortPresent(bool) })
+	if !ok {
+		return
+	}
+	var object map[string]json.RawMessage
+	if err := json.Unmarshal(raw, &object); err != nil {
+		return
+	}
+	_, present := object["reasoning_effort"]
+	marker.markReasoningEffortPresent(present)
 }
 
 // advanceNativeSteerContinuation performs the old-turn settlement boundary

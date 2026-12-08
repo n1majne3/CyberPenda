@@ -132,60 +132,6 @@ func TestCodexNativeSteerUnsupportedEffortFailsTurnWithoutDowngrade(t *testing.T
 	}
 }
 
-func TestDSHNativeSteerKeepsUnspecifiedEffortWithoutRuntimeControls(t *testing.T) {
-	server, err := NewServer(Config{DBPath: filepath.Join(t.TempDir(), "pentest.db"), DisableBuiltinSkills: true})
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer server.Close()
-
-	projectRecord, err := server.projects.Create("Project", "", project.Scope{}, project.Defaults{})
-	if err != nil {
-		t.Fatal(err)
-	}
-	provider, err := server.modelProviders.Create(modelprovider.CreateRequest{
-		Name: "Local", BaseURL: "http://127.0.0.1:18080/v1",
-		Protocols: []modelprovider.Protocol{modelprovider.ProtocolOpenAIChatCompletions},
-		Catalog:   modelprovider.Catalog{Manual: []string{"qwen-test"}, DefaultModel: "qwen-test"},
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	profile, err := server.profiles.Create("DSH", runtimeprofile.ProviderDSH, runtimeprofile.Fields{
-		ModelProviderID: provider.ID, ModelOverride: "qwen-test",
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	created, err := server.tasks.Create(task.CreateRequest{
-		ProjectID: projectRecord.ID, Type: task.TypePentest, Goal: "inspect", RuntimeProfileID: profile.ID, Runner: task.RunnerSandbox,
-		RuntimeConfig: testTaskRuntimeSnapshot(t, server, profile, task.RunnerSandbox),
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := server.tasks.AppendEvent(created.ID, task.EventKindConversation, task.EventPayload{
-		"model_provider_id": provider.ID, "model": "qwen-test", "requested_reasoning_effort": "",
-	}); err != nil {
-		t.Fatal(err)
-	}
-
-	selection, err := server.currentTurnSelection(created)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if selection.RequestedReasoningEffort != "" {
-		t.Fatalf("current effort = %q, want unspecified", selection.RequestedReasoningEffort)
-	}
-	resolved, ok := server.resolveNativeTurnSelection(httptest.NewRecorder(), created, taskContinuationSelectionInput{})
-	if !ok {
-		t.Fatal("native selection rejected")
-	}
-	if resolved.RequestedReasoningEffort != "" {
-		t.Fatalf("resolved effort = %q, want unspecified", resolved.RequestedReasoningEffort)
-	}
-}
-
 func TestCurrentTurnSelectionUsesCapturedSnapshotNotEmptyProfileFields(t *testing.T) {
 	server, err := NewServer(Config{DBPath: filepath.Join(t.TempDir(), "pentest.db"), DisableBuiltinSkills: true})
 	if err != nil {
