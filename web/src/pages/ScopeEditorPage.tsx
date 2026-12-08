@@ -6,6 +6,7 @@ import { apiGet, apiPatch, apiPost, type Project, type Scope, type ScopeExpansio
 import { ProjectPageShell } from "@/components/ProjectPageShell";
 import { Button, Card, CardTitle, CardHeader, Input, Label, Textarea, Badge, Select } from "@/components/ui";
 import { ErrorState, LoadingState } from "@/components/shared";
+import { mutationFocusState } from "@/lib/mutationFocus";
 
 type ScopeDraft = {
   capabilities: string;
@@ -106,7 +107,7 @@ export function ScopeEditorPage() {
         },
       });
       setError(null);
-      navigate(`/projects/${projectId}`);
+      navigate(`/projects/${projectId}`, { state: mutationFocusState("project-next-action") });
     } catch (e) {
       setError((e as Error).message);
     } finally {

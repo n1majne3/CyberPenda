@@ -103,6 +103,24 @@ describe("ProjectDashboardPage", () => {
     expect(screen.getByRole("link", { name: "New task" })).toHaveAttribute("href", "/projects/project-1/tasks/new");
   });
 
+
+  it("focuses the New task action after a Scope save navigation", async () => {
+    mockApi({
+      "/api/projects/project-1/dashboard": { ...dashboard, scope: { ...dashboard.scope, ready: true } },
+      "/api/projects/project-1/tasks": tasks,
+      "/api/projects/project-1": project,
+    });
+    render(
+      <MemoryRouter initialEntries={[{ pathname: "/projects/project-1", state: { mutationFocus: { target: "project-next-action" } } }]}>
+        <Routes>
+          <Route path="/projects/:projectId" element={<ProjectDashboardPage />} />
+        </Routes>
+      </MemoryRouter>,
+    );
+
+    expect(await screen.findByRole("link", { name: "New task" })).toHaveFocus();
+  });
+
   it.each([
     ["pentest", "working_graph", "report"],
     ["pentest", "fgs", "report"],

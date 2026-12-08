@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { AlertTriangle, FolderOpen, Globe, Plus, Search, Server, ShieldAlert } from "lucide-react";
 import { apiGet, apiPost, type Project, type ProjectKind } from "@/lib/api";
@@ -16,6 +16,8 @@ export function ProjectListPage() {
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [creating, setCreating] = useState(false);
+  const [focusProjectID, setFocusProjectID] = useState<string | null>(null);
+  const focusedProjectRef = useRef<string | null>(null);
   const [name, setName] = useState("");
   const [query, setQuery] = useState("");
 	const [kind, setKind] = useState<ProjectKind | "">("");
@@ -46,15 +48,25 @@ export function ProjectListPage() {
   }, []);
   /* eslint-enable react-hooks/set-state-in-effect */
 
+  useEffect(() => {
+    if (!focusProjectID || focusedProjectRef.current === focusProjectID) return;
+    const card = document.getElementById(`project-card-${focusProjectID}`);
+    if (!(card instanceof HTMLElement)) return;
+    card.focus();
+    if (typeof card.scrollIntoView === "function") card.scrollIntoView({ block: "nearest" });
+    focusedProjectRef.current = focusProjectID;
+  }, [focusProjectID, projects]);
+
   async function create() {
 	if (!name.trim() || !kind) return;
     try {
-      await apiPost<Project>("/api/projects", { name, kind, scope: {} });
+      const created = await apiPost<Project>("/api/projects", { name, kind, scope: {} });
+      setFocusProjectID(created.id);
       notifyWorkspaceNavigationChanged();
       setName("");
 	  setKind("");
       dismissCreateForm();
-      load();
+      await load();
     } catch (e) {
       setError((e as Error).message);
     }
@@ -172,7 +184,7 @@ function ProjectCard({ project }: { project: Project }) {
   const scope = projectScopeSummary(project, t);
   const kindLabel = project.kind === "ctf_challenge" ? t("projects.ctfChallenge") : t("projects.pentest");
   return (
-    <Link to={`/projects/${project.id}`} aria-label={t("projects.openDashboard", { name: project.name })}
+    <Link id={`project-card-${project.id}`} to={`/projects/${project.id}`} aria-label={t("projects.openDashboard", { name: project.name })}
       className="group block rounded-lg border border-border bg-card p-[22px] transition-colors hover:border-signal/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-signal/40">
       <div className="flex items-center justify-between gap-3">
         <span className="flex size-[30px] items-center justify-center rounded border border-signal/15 bg-signal/5 text-[13px] text-signal">{project.name.slice(0, 1).toUpperCase()}</span>

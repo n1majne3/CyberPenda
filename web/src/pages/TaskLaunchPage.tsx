@@ -8,6 +8,7 @@ import { useRuntimeLaunchControls } from "@/components/useRuntimeLaunchControls"
 import { ProjectPageShell } from "@/components/ProjectPageShell";
 import { Label, Textarea } from "@/components/ui";
 import { apiPost, apiPostForm } from "@/lib/api";
+import { mutationFocusState } from "@/lib/mutationFocus";
 import { useTranslation } from "react-i18next";
 
 export function TaskLaunchPage() {
@@ -45,7 +46,7 @@ export function TaskLaunchPage() {
       } else {
         created = await apiPost<{ id: string }>(taskPath, payload);
       }
-      navigate(`/projects/${projectId}/tasks/${created.id}`);
+      navigate(`/projects/${projectId}/tasks/${created.id}`, { state: mutationFocusState("runtime-composer") });
     } catch (cause) {
       launchControls.setError((cause as Error).message);
     } finally {

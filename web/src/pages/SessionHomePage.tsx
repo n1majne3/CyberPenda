@@ -4,6 +4,7 @@ import { Archive, Plus, Search } from "lucide-react";
 import { LaunchSummaryRail } from "@/components/LaunchSummaryRail";
 import { RuntimeLaunchControls } from "@/components/RuntimeLaunchControls";
 import { useRuntimeLaunchControls } from "@/components/useRuntimeLaunchControls";
+import { mutationFocusState } from "@/lib/mutationFocus";
 import { AttachmentPicker } from "@/components/AttachmentPicker";
 import { createSession, deleteSession, listSessions, renameSession, type Session } from "@/lib/api";
 import { PageContainer, SettingsAlert } from "@/components/shared";
@@ -96,7 +97,7 @@ export function SessionHomePage({ view = "open" }: { view?: "open" | "archived" 
       const created = await createSession(draft, attachments, launchControls.launchPayload());
       setDraft("");
       setAttachments([]);
-      navigate(`/sessions/${encodeURIComponent(created.id)}`);
+      navigate(`/sessions/${encodeURIComponent(created.id)}`, { state: mutationFocusState("runtime-composer") });
     } catch (cause) {
       launchControls.setError((cause as Error).message);
     } finally {

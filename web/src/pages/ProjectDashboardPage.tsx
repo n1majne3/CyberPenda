@@ -1,5 +1,5 @@
-import { useEffect, useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import { useEffect, useRef, useState } from "react";
+import { Link, useLocation, useParams } from "react-router-dom";
 import {
   AlertTriangle,
   ArrowUpRight,
@@ -18,12 +18,15 @@ import { formatRelativeTime } from "@/lib/format";
 import { ProjectKindConversionCard } from "./ProjectKindConversionCard";
 import { cn } from "@/lib/utils";
 import { useTranslation } from "react-i18next";
+import { mutationFocusTarget } from "@/lib/mutationFocus";
 
 const OPEN_TASK_STATUSES: Record<string, true> = { pending: true, running: true, paused: true };
 
 export function ProjectDashboardPage() {
   const { t } = useTranslation();
   const { projectId } = useParams<{ projectId: string }>();
+  const location = useLocation();
+  const mutationFocusConsumedRef = useRef(false);
   const [dash, setDash] = useState<Dashboard | null>(null);
   const [project, setProject] = useState<Project | null>(null);
   const [tasks, setTasks] = useState<Task[]>([]);
@@ -56,6 +59,12 @@ export function ProjectDashboardPage() {
       cancelled = true;
     };
   }, [projectId]);
+
+  useEffect(() => {
+    if (loading || mutationFocusConsumedRef.current || mutationFocusTarget(location.state) !== "project-next-action") return;
+    document.getElementById("project-next-action")?.focus();
+    mutationFocusConsumedRef.current = true;
+  }, [loading, location.state]);
 
   if (loading) {
     return (
@@ -145,7 +154,7 @@ export function ProjectDashboardPage() {
               <ShieldCheck className="size-3.5" />{t("dashboard.addScope")}
             </Link>
           )}
-          <Link to={`${base}/tasks/new`} className={buttonVariants({ variant: scopeReady ? "default" : "outline" })}>
+          <Link id="project-next-action" to={`${base}/tasks/new`} className={buttonVariants({ variant: scopeReady ? "default" : "outline" })}>
             <Plus className="size-3.5" />{t("tasks.new")}
           </Link>
         </div>

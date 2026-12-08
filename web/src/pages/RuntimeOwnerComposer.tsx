@@ -1,4 +1,5 @@
 import { useEffect, useRef, type KeyboardEvent } from "react";
+import { useLocation } from "react-router-dom";
 import { Square, ChevronsUpDown, ArrowUp, CheckCircle2, CircleX, KeyRound, ListPlus, Loader2, Flag, Paperclip, PlugZap } from "lucide-react";
 import { type ModelProvider, type ProviderPermissionRequest } from "@/lib/api";
 import { Button, Badge, Select, Textarea } from "@/components/ui";
@@ -6,6 +7,7 @@ import { displayReasoningEffort, REASONING_EFFORT_VALUES } from "./runtimeProfil
 import { conversationModeText } from "@/lib/runtimeOwner/conversationKernel";
 import { type ConversationSendMode } from "@/lib/runtimeOwner/types";
 import { conversationStatus, type ConversationState } from "@/lib/runtimeOwner/conversationState";
+import { mutationFocusTarget } from "@/lib/mutationFocus";
 
 export function ProviderPermissionRequests({
   permissions,
@@ -124,6 +126,14 @@ export function RuntimeOwnerComposer({
   onAttachmentsChange?: (files: File[]) => void;
 }) {
   const attachmentInputRef = useRef<HTMLInputElement>(null);
+  const messageInputRef = useRef<HTMLTextAreaElement>(null);
+  const location = useLocation();
+  const mutationFocusConsumedRef = useRef(false);
+  useEffect(() => {
+    if (mutationFocusConsumedRef.current || mutationFocusTarget(location.state) !== "runtime-composer") return;
+    messageInputRef.current?.focus();
+    mutationFocusConsumedRef.current = true;
+  }, [location.state]);
   useEffect(() => {
     if (!attachments?.length && attachmentInputRef.current) attachmentInputRef.current.value = "";
   }, [attachments]);
@@ -159,6 +169,7 @@ export function RuntimeOwnerComposer({
         )}
         <div className="overflow-hidden rounded-lg border border-border/80 bg-card shadow-sm focus-within:border-ring">
           <Textarea
+            ref={messageInputRef}
             aria-label={`${ownerLabel} message`}
             name="task_message"
             value={value}

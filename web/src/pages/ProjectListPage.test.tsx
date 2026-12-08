@@ -53,21 +53,24 @@ describe("ProjectListPage", () => {
 	expect(screen.getByRole("button", { name: /^create$/i })).toBeDisabled();
   });
 
-  it("creates a CTF Challenge Project with an explicit Project kind", async () => {
+  it("creates a CTF Challenge Project with an explicit Project kind and focuses its card", async () => {
     const user = userEvent.setup();
     const requests: Array<{ url: string; body: unknown }> = [];
+    const projects: Array<Record<string, unknown>> = [];
     vi.stubGlobal(
       "fetch",
       vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
         const url = typeof input === "string" ? input : input.toString();
         if (init?.method === "POST") {
           requests.push({ url, body: JSON.parse(String(init.body)) as unknown });
-          return new Response(JSON.stringify({ id: "ctf-1", name: "Arena", kind: "ctf_challenge", scope: {} }), {
+          const created = { id: "ctf-1", name: "Arena", kind: "ctf_challenge", scope: {}, defaults: {}, created_at: "2026-01-02T00:00:00Z", updated_at: "2026-01-02T00:00:00Z" };
+          projects.push(created);
+          return new Response(JSON.stringify(created), {
             status: 201,
             headers: { "Content-Type": "application/json" },
           });
         }
-        return new Response(JSON.stringify({ projects: [] }), {
+        return new Response(JSON.stringify({ projects }), {
           status: 200,
           headers: { "Content-Type": "application/json" },
         });
@@ -89,6 +92,7 @@ describe("ProjectListPage", () => {
       url: "/api/projects",
       body: { name: "Arena", kind: "ctf_challenge", scope: {} },
     });
+    expect(await screen.findByRole("link", { name: /open arena project dashboard/i })).toHaveFocus();
   });
 
   it("refreshes the Workspace Sidebar Projects after a Project is created", async () => {
