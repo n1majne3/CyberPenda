@@ -1,7 +1,10 @@
-import { screen, within } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { MemoryRouter, Route, Routes, useNavigate } from "react-router-dom";
+import { StrictMode } from "react";
 import { renderPage, stubTaskDetailApi } from "./TaskDetailPage.testSupport";
+import { TaskDetailPage } from "./TaskDetailPage";
 
 describe("TaskDetailPage", () => {
 
@@ -171,6 +174,29 @@ describe("TaskDetailPage", () => {
 
     await user.click(screen.getByRole("button", { name: "Timeline" }));
     expect(searches.at(-1)).toBe("?view=timeline");
+  });
+
+  it("follows external navigation to a detail view", async () => {
+    function Harness() {
+      const navigate = useNavigate();
+      return (
+        <>
+          <button type="button" onClick={() => navigate("/projects/project-1/tasks/task-1?view=timeline")}>open timeline command</button>
+          <Routes>
+            <Route path="/projects/:projectId/tasks/:taskId" element={<TaskDetailPage />} />
+          </Routes>
+        </>
+      );
+    }
+    const user = userEvent.setup();
+    stubTaskDetailApi();
+    render(<StrictMode><MemoryRouter initialEntries={["/projects/project-1/tasks/task-1?view=conversation"]}><Harness /></MemoryRouter></StrictMode>);
+
+    expect(await screen.findByText("Conversation should be hidden by default")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "open timeline command" }));
+
+    expect(await screen.findByText("Timeline opened first")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Timeline" })).toHaveAttribute("aria-pressed", "true");
   });
 
   it("switches into a compact focus view without project chrome", async () => {

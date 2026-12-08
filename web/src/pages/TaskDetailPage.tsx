@@ -41,9 +41,8 @@ function RuntimeOwnerWorkspace({ ownerKind }: { ownerKind: RuntimeOwnerKind }) {
   const isVisible = useDocumentVisibility();
   const [owner, setOwner] = useState<RuntimeOwnerView | null>(null);
   const [finishReadiness, setFinishReadiness] = useState<FinishReadiness | null>(null);
-  const [requestedView, setActiveView] = useState<"conversation" | "timeline" | "blackboard">(
-    () => searchParams.get("view") === "blackboard" ? "blackboard" : searchParams.get("view") === "timeline" ? "timeline" : "conversation",
-  );
+  const viewParam = searchParams.get("view");
+  const requestedView: "conversation" | "timeline" | "blackboard" = viewParam === "blackboard" ? "blackboard" : viewParam === "timeline" ? "timeline" : "conversation";
   const hasSessionBlackboard = isSession && owner !== null && owner.id === ownerID && owner.blackboardProtocol === "fgs" && runtimeOwnerBlackboardMode(owner) !== "disabled";
   const activeView = requestedView === "blackboard" && !hasSessionBlackboard ? "conversation" : requestedView;
   const { historyRef, history, commitHistory } = useOwnerHistoryState();
@@ -204,7 +203,6 @@ function RuntimeOwnerWorkspace({ ownerKind }: { ownerKind: RuntimeOwnerKind }) {
   }
 
   function selectView(view: "conversation" | "timeline" | "blackboard") {
-    setActiveView(view);
     const next = new URLSearchParams(searchParams);
     next.set("view", view);
     setSearchParams(next, { replace: true });
