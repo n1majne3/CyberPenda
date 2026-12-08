@@ -394,6 +394,21 @@ func TestDiscoverCodexSessionFallsBackToNewestSQLiteThread(t *testing.T) {
 	}
 }
 
+func TestDiscoverCodexSessionReportsUnreadableSQLiteThread(t *testing.T) {
+	providerHome := filepath.Join(t.TempDir(), "codex")
+	if err := os.MkdirAll(providerHome, 0o700); err != nil {
+		t.Fatalf("mkdir provider home: %v", err)
+	}
+	if err := os.WriteFile(filepath.Join(providerHome, "state_1.sqlite"), []byte("not sqlite"), 0o600); err != nil {
+		t.Fatalf("write invalid sqlite: %v", err)
+	}
+
+	_, err := runtime.DiscoverCodexSession(providerHome)
+	if err == nil {
+		t.Fatal("unreadable Codex sqlite state was silently discarded")
+	}
+}
+
 func TestDiscoverPiSessionReturnsNewestPersistedSession(t *testing.T) {
 	providerHome := filepath.Join(t.TempDir(), "pi")
 	oldPath := filepath.Join(providerHome, "agent", "sessions", "--task-workdir--", "2026-07-03T00-00-00-000Z_old.jsonl")
