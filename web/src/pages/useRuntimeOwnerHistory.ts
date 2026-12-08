@@ -59,9 +59,9 @@ export function useRuntimeOwnerHistory({
   });
 
 
-  async function loadAll(mode: "initial" | "poll") {
+  async function loadAll(mode: "initial" | "poll", options?: { force?: boolean }) {
     if (!ownerID || (!isSession && !projectId)) return;
-    if (mode === "poll" && abortRef.current) return;
+    if (mode === "poll" && abortRef.current && !options?.force) return;
     abortRef.current?.abort();
     const controller = new AbortController();
     abortRef.current = controller;
@@ -98,6 +98,7 @@ export function useRuntimeOwnerHistory({
       );
       setError(null);
       setPollError(null);
+      return loaded.owner;
     } catch (e) {
       if (controller.signal.aborted || generation !== loadGeneration.current || requestOwner !== ownerIDRef.current) {
         return;

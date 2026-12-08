@@ -180,7 +180,7 @@ export function RuntimeOwnerHeader({
             </Button>
           )}
           {owner.capabilities.resumeWithoutMessage && !running && (
-            <Button size="sm" variant="ghost" onClick={resumeNative} disabled={!resumeAvailable} aria-label="Resume" title={nativeResumeAvailable ? "Resume native session" : "Start a fresh continuation from the current Task state"}>
+            <Button size="sm" variant="ghost" onClick={resumeNative} disabled={!resumeAvailable} aria-label="Resume" title={nativeResumeAvailable ? "Resume native session" : "Start a fresh continuation from the current Task state"} data-focus-key="runtime-resume">
               <Play className="h-4 w-4" /> <span className="hidden sm:inline">Resume</span>
             </Button>
           )}

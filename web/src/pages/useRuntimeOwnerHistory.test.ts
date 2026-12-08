@@ -63,6 +63,22 @@ describe("useRuntimeOwnerHistory", () => {
     expect(loadWorkspace).toHaveBeenCalledTimes(2);
   });
 
+  it("a forced mutation refresh supersedes a slow poll", () => {
+    const signals: AbortSignal[] = [];
+    const loadWorkspace = vi.fn((signal: AbortSignal) => {
+      signals.push(signal);
+      return new Promise(() => {});
+    });
+    const { result } = renderHistory(loadWorkspace);
+
+    act(() => { void result.current.loadAll("poll"); });
+    act(() => { void result.current.loadAll("poll", { force: true }); });
+
+    expect(loadWorkspace).toHaveBeenCalledTimes(2);
+    expect(signals[0].aborted).toBe(true);
+    expect(signals[1].aborted).toBe(false);
+  });
+
   it("starts an initial load even while a poll is in flight", () => {
     const signals: AbortSignal[] = [];
     const loadWorkspace = vi.fn((signal: AbortSignal) => {
