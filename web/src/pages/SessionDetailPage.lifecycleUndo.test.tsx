@@ -50,3 +50,37 @@ it("archives and undoes a Session detail inline with focus recovery", async () =
   await waitFor(() => expect(calls).toEqual(["archive", "restore"]));
   await waitFor(() => expect(screen.getByText("More actions")).toHaveFocus());
 });
+
+it("continues polling after restore becomes undoable", async () => {
+  const archivedSession = {
+    id: "session-1",
+    title: "Investigate service",
+    lifecycle: "archived",
+    created_at: "2026-08-01T01:00:00Z",
+    updated_at: "2026-08-01T01:00:00Z",
+    last_activity_at: "2026-08-01T01:00:00Z",
+  };
+  let detailGets = 0;
+  vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
+    const url = String(input);
+    if (url === "/api/sessions/session-1/restore") return json({ ...archivedSession, lifecycle: "open" });
+    if (url === "/api/sessions/session-1/transcript") return json({ entries: [] });
+    if (url === "/api/sessions/session-1/timeline") return json({ items: [] });
+    if (url === "/api/sessions/session-1") {
+      detailGets += 1;
+      return json(archivedSession);
+    }
+    return json({});
+  }));
+  const user = userEvent.setup();
+  render(<MemoryRouter initialEntries={["/sessions/session-1"]}><Routes>
+    <Route path="/sessions/:sessionId" element={<SessionDetailPage />} />
+  </Routes></MemoryRouter>);
+
+  await user.click(await screen.findByText("More actions"));
+  await user.click(screen.getByRole("button", { name: "Restore" }));
+  expect(await screen.findByRole("button", { name: /undo restore/i })).toHaveFocus();
+
+  const completedLoads = detailGets;
+  await waitFor(() => expect(detailGets).toBeGreaterThan(completedLoads), { timeout: 4500 });
+});

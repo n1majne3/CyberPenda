@@ -42,7 +42,7 @@ function RuntimeOwnerWorkspace({ ownerKind }: { ownerKind: RuntimeOwnerKind }) {
   const [owner, setOwner] = useState<RuntimeOwnerView | null>(null);
   const [finishReadiness, setFinishReadiness] = useState<FinishReadiness | null>(null);
   const viewParam = searchParams.get("view");
-  const requestedView: "conversation" | "timeline" | "blackboard" = viewParam === "blackboard" ? "blackboard" : viewParam === "timeline" ? "timeline" : "conversation";
+  const requestedView = viewParam === "blackboard" ? "blackboard" : viewParam === "timeline" ? "timeline" : "conversation";
   const hasSessionBlackboard = isSession && owner !== null && owner.id === ownerID && owner.blackboardProtocol === "fgs" && runtimeOwnerBlackboardMode(owner) !== "disabled";
   const activeView = requestedView === "blackboard" && !hasSessionBlackboard ? "conversation" : requestedView;
   const { historyRef, history, commitHistory } = useOwnerHistoryState();
@@ -156,7 +156,8 @@ function RuntimeOwnerWorkspace({ ownerKind }: { ownerKind: RuntimeOwnerKind }) {
   useEffect(() => {
     if (!isVisible || !ownerID) return;
     const delay = owner && ACTIVE_OWNER_STATUSES.has(owner.status) ? 1000 : 3000;
-    if (lifecycleTransitions.transitions[ownerID]) return;
+    const lifecycleTransition = lifecycleTransitions.transitions[ownerID];
+    if (lifecycleTransition?.phase === "forward-pending" || lifecycleTransition?.phase === "undo-pending") return;
     const id = setInterval(() => void loadAll("poll"), delay);
     return () => clearInterval(id);
   }, [owner?.status, isVisible, ownerID, lifecycleTransitions.transitions]);
