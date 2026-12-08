@@ -178,6 +178,62 @@ func TestPiTaskDetailDiscoversPersistedNativeSession(t *testing.T) {
 	}
 }
 
+func TestCodexTaskDetailToleratesUnreadableSQLiteDiscovery(t *testing.T) {
+	runtimeRoot := t.TempDir()
+	server := newDaemonWithConfig(t, daemon.Config{
+		Version:              "test-version",
+		DBPath:               filepath.Join(t.TempDir(), "pentest.db"),
+		RuntimeRoot:          runtimeRoot,
+		DisableBuiltinSkills: true,
+	})
+	projectID := createProject(t, server, `{"name":"Acme","scope":{"domains":["example.com"]}}`)
+	binary := filepath.Join(t.TempDir(), "codex-test")
+	if err := os.WriteFile(binary, []byte("#!/bin/sh\nexit 0\n"), 0o700); err != nil {
+		t.Fatalf("write provider binary: %v", err)
+	}
+	profileID := createLocalRuntimeProfile(t, server, "Codex Test", runtimeprofile.ProviderCodex, runtimeprofile.Fields{
+		BinaryPath: binary,
+		Model:      "gpt-test",
+	})
+	taskID := createTask(t, server, projectID, `{
+		"type":"pentest","goal":"enumerate example.com",
+		"runtime_profile_id":`+quoteJSON(profileID)+`,
+		"runner":"host",
+		"run_controls":{"host_activated":true}
+	}`)
+	waitForTaskStatus(t, server, projectID, taskID, "completed")
+
+	providerHome := filepath.Join(runtimeRoot, taskID, "runtime-home", "codex")
+	if err := os.MkdirAll(providerHome, 0o700); err != nil {
+		t.Fatalf("mkdir provider home: %v", err)
+	}
+	if err := os.WriteFile(filepath.Join(providerHome, "state_1.sqlite"), []byte("not sqlite"), 0o600); err != nil {
+		t.Fatalf("write invalid sqlite: %v", err)
+	}
+
+	resp := httptest.NewRecorder()
+	req := httptest.NewRequest(http.MethodGet, "/api/projects/"+projectID+"/tasks/"+taskID, nil)
+	server.ServeHTTP(resp, req)
+	if resp.Code != http.StatusOK {
+		t.Fatalf("expected get task status 200, got %d with body %s", resp.Code, resp.Body.String())
+	}
+	var found struct {
+		RuntimeControls struct {
+			NativeSessionCaptured bool   `json:"native_session_captured"`
+			NativeResumeReason    string `json:"native_resume_reason"`
+		} `json:"runtime_controls"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&found); err != nil {
+		t.Fatalf("decode task detail: %v", err)
+	}
+	if found.RuntimeControls.NativeSessionCaptured {
+		t.Fatalf("unreadable sqlite must not capture native session: %#v", found.RuntimeControls)
+	}
+	if !strings.Contains(found.RuntimeControls.NativeResumeReason, "discovery failed") {
+		t.Fatalf("expected discovery failure reason, got %#v", found.RuntimeControls)
+	}
+}
+
 func TestRunningNativeRuntimeWithoutSessionDisablesInterruptSteer(t *testing.T) {
 	runtimeRoot := t.TempDir()
 	server := newDaemonWithConfig(t, daemon.Config{
