@@ -6,6 +6,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"pentest/internal/project"
@@ -56,6 +57,32 @@ func TestCreateContinuationRestoresSnapshotAfterPublicationError(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+func TestCreateContinuationReportsSnapshotRestoreFailure(t *testing.T) {
+	_, continuity, request := newPublicationErrorFixture(t)
+	prior := []byte(`{"revision":99}`)
+	if err := materializeWorkingSnapshot(continuity.runtimeRoot, request.TaskID, prior); err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(continuity.runtimeRoot, request.TaskID, "workdir", ".pentest", "blackboard.json")
+	publicationFailure := errors.New("publication failed after replacement")
+	continuity.publishWorkingSnapshot = func(root, taskID string, data []byte) error {
+		if err := os.Remove(path); err != nil {
+			t.Fatalf("remove prior Working Snapshot: %v", err)
+		}
+		if err := os.Mkdir(path, 0o700); err != nil {
+			t.Fatalf("replace Working Snapshot with directory: %v", err)
+		}
+		return publicationFailure
+	}
+	_, err := continuity.CreateContinuation(context.Background(), request)
+	if !errors.Is(err, publicationFailure) {
+		t.Fatalf("publication failure was lost: %v", err)
+	}
+	if err == nil || !strings.Contains(err.Error(), "restore prior Working Snapshot") {
+		t.Fatalf("restore failure is not operator-visible: %v", err)
 	}
 }
 
