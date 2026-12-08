@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { Command } from "cmdk";
 import { useTranslation } from "react-i18next";
@@ -37,6 +37,17 @@ export function WorkspaceCommandPalette({ open, onOpenChange }: { open: boolean;
   const { t } = useTranslation();
   const navigate = useNavigate();
   const { pathname } = useLocation();
+  const restoreFocusRef = useRef<HTMLElement | null>(null);
+
+  useEffect(() => {
+    if (open) {
+      restoreFocusRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+      return;
+    }
+    const restoreFocus = restoreFocusRef.current;
+    restoreFocusRef.current = null;
+    if (restoreFocus?.isConnected) queueMicrotask(() => restoreFocus.focus());
+  }, [open]);
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {

@@ -104,3 +104,17 @@ it("filters project result commands by project kind", async () => {
   expect(screen.queryByText("Findings")).not.toBeInTheDocument();
   expect(screen.queryByText("Report")).not.toBeInTheDocument();
 });
+
+it("restores the invoking control focus on Escape", async () => {
+  const user = userEvent.setup();
+  vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} });
+  Element.prototype.scrollIntoView = vi.fn();
+  render(<Harness initialEntry="/projects/project-1/tasks" />);
+
+  const openButton = screen.getByRole("button", { name: "open palette" });
+  await user.click(openButton);
+  expect(await screen.findByRole("combobox", { name: /command palette/i })).toHaveFocus();
+  await user.keyboard("{Escape}");
+
+  await waitFor(() => expect(openButton).toHaveFocus());
+});
