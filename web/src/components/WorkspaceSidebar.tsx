@@ -116,6 +116,12 @@ export function WorkspaceSidebar({ onNavigate }: WorkspaceSidebarProps) {
     }
   }, []);
 
+  const applySessionLifecycle = useCallback((sessionId: string, lifecycle: Session["lifecycle"]) => {
+    setSessions((current) => current.map((session) => session.id === sessionId ? { ...session, lifecycle } : session));
+  }, []);
+  const lifecycleTransitions = useUndoableSessionLifecycle(applySessionLifecycle);
+  const hasLifecycleTransition = lifecycleTransitions.hasTransition;
+
   const loadSessions = useCallback(async (showLoading = true) => {
     if (showLoading) setSessionLoading(true);
     try {
@@ -129,14 +135,23 @@ export function WorkspaceSidebar({ onNavigate }: WorkspaceSidebarProps) {
           void 0
         }
       }
-      setSessions(loaded);
+      setSessions((current) => {
+        const loadedIds = new Set(loaded.map((session) => session.id));
+        const merged = [...loaded];
+        current.forEach((session, index) => {
+          if (!loadedIds.has(session.id) && hasLifecycleTransition(session.id)) {
+            merged.splice(Math.min(index, merged.length), 0, session);
+          }
+        });
+        return merged;
+      });
       setSessionError(null);
     } catch (reason) {
       setSessionError((reason as Error).message);
     } finally {
       if (showLoading) setSessionLoading(false);
     }
-  }, [currentSessionId]);
+  }, [currentSessionId, hasLifecycleTransition]);
 
   const loadTasks = useCallback(async (projectId: string, showLoading = true) => {
     setExpandedTasks((previous) => ({
@@ -252,11 +267,6 @@ export function WorkspaceSidebar({ onNavigate }: WorkspaceSidebarProps) {
     },
     [loadSessions],
   );
-
-  const applySessionLifecycle = useCallback((sessionId: string, lifecycle: Session["lifecycle"]) => {
-    setSessions((current) => current.map((session) => session.id === sessionId ? { ...session, lifecycle } : session));
-  }, []);
-  const lifecycleTransitions = useUndoableSessionLifecycle(applySessionLifecycle);
 
   const handleSessionArchive = useCallback(
     (session: Session) => lifecycleTransitions.start(session, "archive"),

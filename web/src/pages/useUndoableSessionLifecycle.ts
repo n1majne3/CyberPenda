@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { ApiError, archiveSession, restoreSession, type Session } from "@/lib/api";
 
 export type SessionLifecycleSubject = Pick<Session, "id">;
@@ -120,8 +120,11 @@ export function useUndoableSessionLifecycle(
     writeTransition(sessionId, null);
   }
 
+  const hasTransition = useCallback((sessionId: string) => Boolean(transitionsRef.current[sessionId]), []);
+
   return {
     transitions,
+    hasTransition,
     start: (session: SessionLifecycleSubject, action: SessionLifecycleAction) => void start(session, action),
     undo,
     dismiss,
