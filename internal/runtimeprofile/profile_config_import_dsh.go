@@ -36,7 +36,7 @@ func (s *Service) importDSHConfig(existing Profile, rawText string) (ImportConfi
 			return ImportConfigResult{}, dshImportRefusal(existing.Provider, fmt.Sprintf("patch[%d]", index), "generated patch entries are projection-owned; change structured profile fields or append a later overriding patch entry")
 		}
 	}
-	remainder := dshPatchRemainder(rawText, editedRoot, len(baselineEntries))
+	remainder := dshPatchRemainder(rawText, editedRoot, len(baselineEntries), editedEntries)
 	fields := existing.Fields
 	fields.CustomConfigFile = remainder
 	normalized, err := normalizeFields(existing.Provider, fields)
@@ -75,7 +75,7 @@ func parseDSHImportPatch(raw string) ([]any, *yaml.Node, error) {
 	return entries, &root, nil
 }
 
-func dshPatchRemainder(raw string, root *yaml.Node, generatedCount int) string {
+func dshPatchRemainder(raw string, root *yaml.Node, generatedCount int, entries []any) string {
 	if root == nil || len(root.Content) == 0 {
 		return ""
 	}
@@ -88,6 +88,16 @@ func dshPatchRemainder(raw string, root *yaml.Node, generatedCount int) string {
 	start := firstCustom.Line - 1
 	if start < 0 || start >= len(lines) {
 		return ""
+	}
+	if !strings.HasPrefix(strings.TrimSpace(lines[start]), "-") {
+		if generatedCount >= len(entries) {
+			return ""
+		}
+		rawEntries, err := yaml.Marshal(entries[generatedCount:])
+		if err != nil {
+			return ""
+		}
+		return string(rawEntries)
 	}
 	for start > 0 {
 		previous := strings.TrimSpace(lines[start-1])

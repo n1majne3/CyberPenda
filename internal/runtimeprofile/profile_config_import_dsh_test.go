@@ -47,6 +47,22 @@ func TestImportDSHConfigStoresOnlyEntriesAfterGeneratedBaseline(t *testing.T) {
 	}
 }
 
+func TestImportDSHConfigFlowSequenceDoesNotRetainGeneratedEntries(t *testing.T) {
+	service, created := newDSHImportService(t)
+	edited := `[{id: sandbox-policy, config: {mode: danger-full-access}}, {id: approval, config: {policy: never}}, {id: approval, config: {policy: ask}}]`
+	result, err := service.ImportConfig(created.ID, runtimeprofile.ImportConfigRequest{ConfigText: edited})
+	if err != nil {
+		t.Fatalf("import: %v", err)
+	}
+	custom := result.Profile.Fields.CustomConfigFile
+	if strings.Contains(custom, "sandbox-policy") || strings.Contains(custom, "policy: never") {
+		t.Fatalf("generated entries persisted into flow-style remainder: %q", custom)
+	}
+	if !strings.Contains(custom, "policy: ask") {
+		t.Fatalf("custom override missing from flow-style remainder: %q", custom)
+	}
+}
+
 func TestImportDSHConfigRefusesEditedGeneratedEntry(t *testing.T) {
 	service, created := newDSHImportService(t)
 	edited := strings.Replace(dshImportBaseline, "policy: never", "policy: ask", 1)
