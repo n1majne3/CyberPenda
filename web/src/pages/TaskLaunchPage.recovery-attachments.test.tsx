@@ -81,12 +81,14 @@ describe("TaskLaunchPage recovery and attachments", () => {
     renderPage();
 
     expect(await screen.findByText("No model provider is ready for this runtime")).toBeInTheDocument();
-    providers = [mimoProvider];
+    providers = [mimoProvider, { ...mimoProvider, id: "mimo-two", name: "MiMo Two" }];
     fireEvent.focus(window);
 
     expect(await screen.findByRole("option", { name: "MiMo" })).toBeInTheDocument();
     expect(screen.queryByText("No model provider is ready for this runtime")).not.toBeInTheDocument();
     expect(screen.getByLabelText("Model provider")).toHaveValue("mimo");
+    await userEvent.type(screen.getByLabelText("What do you want to explore?"), "Inspect the target");
+    expect(screen.getByRole("button", { name: /^Launch$/i })).toBeEnabled();
   });
 
   it("uploads attachments as multipart form-data on launch", async () => {

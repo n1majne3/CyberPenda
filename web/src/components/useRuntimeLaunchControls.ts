@@ -100,8 +100,8 @@ export function useRuntimeLaunchControls({ projectId, defaultBlackboardMode = "d
           if (!current.runtime || current.modelProviderId || presetId) return current;
           const selectedPlugin = plugins.find((plugin) => plugin.id === current.runtime);
           const nextCompatibleProviders = selectableModelProviders(loadedProviders, selectedPlugin, current.modelProviderId);
-          if (nextCompatibleProviders.length !== 1) return current;
           const provider = nextCompatibleProviders[0];
+          if (!provider) return current;
           return {
             ...current,
             modelProviderId: provider.id,
