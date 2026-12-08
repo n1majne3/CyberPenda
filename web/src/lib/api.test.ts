@@ -124,6 +124,48 @@ describe("api client auth", () => {
     );
     expect(window.sessionStorage.getItem("pentest.authToken")).toBe("secret");
   });
+
+  it("finishes a pending URL-token sign-in before sign-out", async () => {
+    window.history.replaceState(null, "", "/?token=secret");
+    let releaseBootstrap!: () => void;
+    const bootstrapResponse = new Promise<Response>((resolve) => {
+      releaseBootstrap = () => resolve(new Response(null, { status: 204 }));
+    });
+    const fetchMock = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+      const url = typeof input === "string" ? input : input.toString();
+      const method = init?.method ?? "GET";
+      if (url === "/api/operator-session" && method === "POST" && init?.headers?.Authorization) {
+        return bootstrapResponse;
+      }
+      if (url === "/api/operator-session" && method === "POST") {
+        return Promise.resolve(new Response(null, { status: 401 }));
+      }
+      if (url === "/api/operator-session" && method === "DELETE") {
+        return Promise.resolve(new Response(null, { status: 204 }));
+      }
+      return Promise.resolve(new Response(JSON.stringify({ projects: [] }), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      }));
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const dashboardRequest = apiGet("/api/projects");
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    const signOut = clearOperatorCredential();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    expect(fetchMock.mock.calls.some(([url, init]) => url === "/api/operator-session" && init?.method === "DELETE")).toBe(false);
+
+    releaseBootstrap();
+    await signOut;
+    await dashboardRequest;
+
+    const postIndex = fetchMock.mock.calls.findIndex(([url, init]) => url === "/api/operator-session" && init?.method === "POST" && init?.headers?.Authorization);
+    const deleteIndex = fetchMock.mock.calls.findIndex(([url, init]) => url === "/api/operator-session" && init?.method === "DELETE");
+    expect(postIndex).toBeGreaterThanOrEqual(0);
+    expect(deleteIndex).toBeGreaterThan(postIndex);
+  });
 });
 
 describe("operator credential state", () => {

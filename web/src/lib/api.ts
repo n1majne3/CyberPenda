@@ -16,6 +16,7 @@ const authTokenParam = "token";
 const authTokenStorageKey = "pentest.authToken";
 let browserSessionRequest: Promise<boolean> | undefined;
 let browserSessionBootstrapToken = "";
+let browserSessionBootstrap: Promise<void> | undefined;
 
 let operatorCredentialNeeded = false;
 const operatorCredentialListeners = new Set<() => void>();
@@ -47,6 +48,8 @@ export function operatorCredentialIsNeeded(): boolean {
 
 export function resetOperatorCredentialStateForTests(): void {
   deniedRequestRetry = null;
+  browserSessionBootstrapToken = "";
+  browserSessionBootstrap = undefined;
   setOperatorCredentialNeeded(false);
 }
 
@@ -67,7 +70,7 @@ function refreshBrowserSession(): Promise<boolean> {
 function bootstrapOperatorBrowserSession(token: string): void {
   if (!token || browserSessionBootstrapToken === token) return;
   browserSessionBootstrapToken = token;
-  void fetch("/api/operator-session", {
+  const pending = fetch("/api/operator-session", {
     method: "POST",
     credentials: "same-origin",
     headers: { Authorization: `Bearer ${token}` },
@@ -75,6 +78,10 @@ function bootstrapOperatorBrowserSession(token: string): void {
     if (!response.ok && browserSessionBootstrapToken === token) browserSessionBootstrapToken = "";
   }).catch(() => {
     if (browserSessionBootstrapToken === token) browserSessionBootstrapToken = "";
+  });
+  browserSessionBootstrap = pending;
+  void pending.finally(() => {
+    if (browserSessionBootstrap === pending) browserSessionBootstrap = undefined;
   });
 }
 
@@ -109,6 +116,7 @@ export async function clearOperatorCredential(): Promise<void> {
   } catch {
       void 0
     }
+  if (browserSessionBootstrap) await browserSessionBootstrap;
   try {
     await fetch("/api/operator-session", { method: "DELETE", credentials: "same-origin" });
   } catch {
