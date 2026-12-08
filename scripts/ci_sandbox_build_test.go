@@ -52,7 +52,7 @@ func TestSandboxDockerfilePinsAndChecksPi(t *testing.T) {
 	dockerfile := string(dockerfileBytes)
 
 	for _, required := range []string{
-		"ARG PI_VERSION=1.6.1",
+		"ARG PI_VERSION=1.8.0",
 		"@earendil-works/pi-coding-agent@${PI_VERSION}",
 		"command -v pi",
 		"ARG DSH_VERSION=0.2.3-alpha.4",
