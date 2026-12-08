@@ -45,7 +45,7 @@ function ownerFixture(owner: "task" | "session", status: string): JsonBody {
   return { ...base, id: "session-1", title: "Focus mutation session", lifecycle: "open", last_activity_at: "2026-08-01T00:01:00Z" };
 }
 
-async function installOwnerRoutes(page: Page, owner: "task" | "session", state: { status: string; failStop?: boolean; stopDelayMs?: number; failNextOwnerGet?: boolean; failOwnerGetAfterStop?: boolean }) {
+async function installOwnerRoutes(page: Page, owner: "task" | "session", state: { status: string; failStop?: boolean; stopDelayMs?: number; ownerGetFailuresRemaining?: number; ownerGetFailuresAfterStop?: number }) {
   const ownerPath = owner === "task" ? "/api/projects/project-1/tasks/task-1" : "/api/sessions/session-1";
   await page.route("**/api/**", async (route) => {
     const url = new URL(route.request().url());
@@ -56,15 +56,15 @@ async function installOwnerRoutes(page: Page, owner: "task" | "session", state: 
       if (state.failStop) await json(route, { error: "runtime stop unavailable" }, 503);
       else {
         state.status = "stopped";
-        if (state.failOwnerGetAfterStop) state.failNextOwnerGet = true;
+        if (state.ownerGetFailuresAfterStop) state.ownerGetFailuresRemaining = state.ownerGetFailuresAfterStop;
         await json(route, {});
       }
     } else if (path === `${ownerPath}/resume` && method === "POST") {
       state.status = "running";
       await json(route, {});
     } else if (path === ownerPath) {
-      if (state.failNextOwnerGet) {
-        state.failNextOwnerGet = false;
+      if (state.ownerGetFailuresRemaining) {
+        state.ownerGetFailuresRemaining -= 1;
         await json(route, { error: "refresh unavailable" }, 503);
       } else {
         await json(route, ownerFixture(owner, state.status));
@@ -175,7 +175,7 @@ test("does not steal intentional composer focus while a stop settles", async ({ 
 });
 
 test("mutation refresh failure focuses the live-refresh retry action", async ({ page }) => {
-  const state = { status: "running", failOwnerGetAfterStop: true };
+  const state = { status: "running", ownerGetFailuresAfterStop: 2 };
   await installOwnerRoutes(page, "task", state);
   await page.goto("/projects/project-1/tasks/task-1");
   await expect(page.getByRole("heading", { name: "Focus mutation owner" })).toBeVisible();
