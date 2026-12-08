@@ -27,7 +27,7 @@ async function fulfill(route: Parameters<Parameters<Page["route"]>[1]>[0], body:
 }
 
 test("created project card receives focus after creation", async ({ page }) => {
-  const projects: Record<string, unknown>[] = [];
+  const projects: Record<string, unknown>[] = [{ id: "existing-project", name: "Existing Project", kind: "pentest", description: "", scope: {}, defaults: {}, created_at: "2026-08-01T00:00:00Z", updated_at: "2026-08-01T00:00:00Z" }];
   await page.route("**/api/**", async (route) => {
     const url = new URL(route.request().url());
     const path = url.pathname;
@@ -57,11 +57,13 @@ test("created project card receives focus after creation", async ({ page }) => {
   });
 
   await page.goto("/?new=1");
+  await page.getByLabel("Search Projects").fill("no-match");
   await page.getByLabel("Project name").fill("Focus project");
   await page.getByLabel("Project kind").selectOption("pentest");
   await page.getByRole("button", { name: "Create" }).click();
 
   await expect(page.getByRole("link", { name: /open focus project project dashboard/i })).toBeFocused();
+  await expect(page.getByLabel("Search Projects")).toHaveValue("");
 });
 
 test("saving Scope focuses the dashboard New task action", async ({ page }) => {

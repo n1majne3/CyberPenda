@@ -65,6 +65,7 @@ export function ProjectListPage() {
       notifyWorkspaceNavigationChanged();
       setName("");
 	  setKind("");
+      setQuery("");
       dismissCreateForm();
       await load();
     } catch (e) {

@@ -95,6 +95,36 @@ describe("ProjectListPage", () => {
     expect(await screen.findByRole("link", { name: /open arena project dashboard/i })).toHaveFocus();
   });
 
+  it("clears an active search so the created Project card can receive focus", async () => {
+    const user = userEvent.setup();
+    const projects: Array<Record<string, unknown>> = [
+      { id: "existing", name: "Existing Project", kind: "pentest", description: "", scope: {}, defaults: {}, created_at: "2026-01-01T00:00:00Z", updated_at: "2026-01-01T00:00:00Z" },
+    ];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+        if (init?.method === "POST") {
+          const body = JSON.parse(String(init.body)) as { name: string; kind: string };
+          const created = { id: "created", name: body.name, kind: body.kind, description: "", scope: {}, defaults: {}, created_at: "2026-01-02T00:00:00Z", updated_at: "2026-01-02T00:00:00Z" };
+          projects.push(created);
+          return new Response(JSON.stringify(created), { status: 201, headers: { "Content-Type": "application/json" } });
+        }
+        return new Response(JSON.stringify({ projects }), { headers: { "Content-Type": "application/json" } });
+      }),
+    );
+
+    renderPage();
+    const search = await screen.findByRole("searchbox", { name: /search projects/i });
+    await user.type(search, "no-match");
+    await user.click(screen.getByRole("button", { name: /new project/i }));
+    await user.type(await screen.findByLabelText("Project name"), "Created Project");
+    await user.selectOptions(screen.getByLabelText("Project kind"), "pentest");
+    await user.click(screen.getByRole("button", { name: /^create$/i }));
+
+    expect(await screen.findByRole("link", { name: /open created project project dashboard/i })).toHaveFocus();
+    expect(screen.getByRole("searchbox", { name: /search projects/i })).toHaveValue("");
+  });
+
   it("refreshes the Workspace Sidebar Projects after a Project is created", async () => {
     const user = userEvent.setup();
     const projects: Array<Record<string, unknown>> = [];
