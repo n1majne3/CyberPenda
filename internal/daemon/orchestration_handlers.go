@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"strings"
 
+	"pentest/internal/auditor"
 	"pentest/internal/orchestration"
 )
 
@@ -20,6 +21,7 @@ func (server *Server) registerOrchestrationV2Routes() {
 	server.mux.HandleFunc("POST "+base+"/gates/{gate_id}/decision", server.handleOrchestrationGateDecisionV2)
 	server.mux.HandleFunc("GET "+base+"/attention", server.handleOrchestrationAttentionV2)
 	server.mux.HandleFunc("POST "+base+"/attention/{item_id}/dismiss", server.handleOrchestrationAttentionDismissV2)
+	server.mux.HandleFunc("POST "+base+"/audit", server.handleOrchestrationAuditV2)
 	sessionBase := "/api/v2/sessions/{id}/orchestration"
 	server.mux.HandleFunc("GET "+sessionBase+"/messages", server.handleSessionOrchestrationMessagesV2)
 	server.mux.HandleFunc("POST "+sessionBase+"/messages", server.handleSessionOrchestrationMessagesV2)
@@ -230,6 +232,35 @@ func (server *Server) handleOrchestrationAttentionDismissV2(response http.Respon
 		return
 	}
 	writeJSON(response, http.StatusOK, item)
+}
+
+// handleOrchestrationAuditV2 runs the read-only Auditor for one Project and
+// records its hints as attention items. The Auditor reads Blackboard state; it
+// never changes records and never dispatches work.
+func (server *Server) handleOrchestrationAuditV2(response http.ResponseWriter, request *http.Request) {
+	if _, ok := server.orchestrationActor(response, request, true); !ok {
+		return
+	}
+	hints, err := auditor.NewService(server.db).Scan(request.Context(), projectID(request))
+	if err != nil {
+		orchestrationError(response, err)
+		return
+	}
+	created := 0
+	for _, hint := range hints {
+		newHint, err := server.orchestration.RecordAuditorHint(request.Context(), projectID(request), hint.SourceID, hint.Title, hint.Summary)
+		if err != nil {
+			orchestrationError(response, err)
+			return
+		}
+		if newHint {
+			created++
+		}
+	}
+	writeJSON(response, http.StatusOK, struct {
+		Hints   []auditor.Hint `json:"hints"`
+		NewHint int            `json:"new_hints"`
+	}{hints, created})
 }
 
 func constrainSessionMessage(input *orchestration.MessageInput, sessionID string) bool {
