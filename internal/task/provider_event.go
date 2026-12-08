@@ -24,6 +24,9 @@ func (s *Service) AppendProviderEvent(taskID string, kind EventKind, payload Eve
 	if err != nil {
 		return Event{}, fmt.Errorf("resolve provider event owner: %w", err)
 	}
+	if continuationID == "" {
+		return Event{}, errors.New("provider event has no active continuation")
+	}
 	event, err := appendTaskContinuationEventTx(tx, taskID, continuationID, kind, payload, time.Now().UTC())
 	if err != nil {
 		return Event{}, err

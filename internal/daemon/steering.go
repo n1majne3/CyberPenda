@@ -123,7 +123,7 @@ func taskSteeringAdapter(server *Server, taskID string, settlement providerContr
 		fresh, err := server.createWritableContinuationForLiveSession(found, boundSession)
 		if err != nil {
 			if errors.Is(err, errNoContinuationToContinue) {
-				return "", false, nil
+				return "", false, errSteeringContinuationUnavailable
 			}
 			return "", false, err
 		}

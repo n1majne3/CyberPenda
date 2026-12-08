@@ -68,11 +68,10 @@ func appliedSteeringPayload(record owner.SteeringRecord, result map[string]any, 
 func projectTaskSteeringApplied(server *Server, record owner.SteeringRecord, continuationID string, result map[string]any) {
 	payload := appliedSteeringPayload(record, result, taskSteerEventVocabulary.appliedPhase)
 	payload["conversation_event_id"] = record.ConversationEventID
-	if continuationID != "" {
-		_, _ = server.tasks.AppendContinuationEvent(record.OwnerID, continuationID, taskSteerEventVocabulary.appliedKind, payload)
+	if continuationID == "" {
 		return
 	}
-	_, _ = server.tasks.AppendEvent(record.OwnerID, taskSteerEventVocabulary.appliedKind, payload)
+	_, _ = server.tasks.AppendContinuationEvent(record.OwnerID, continuationID, taskSteerEventVocabulary.appliedKind, payload)
 }
 
 func projectSessionSteeringApplied(server *Server, record owner.SteeringRecord, continuationID string, result map[string]any) {
