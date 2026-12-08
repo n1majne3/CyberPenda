@@ -85,6 +85,8 @@ export function WorkspaceSidebar({ onNavigate }: WorkspaceSidebarProps) {
   const [renameTarget, setRenameTarget] = useState<Session | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
   const [showFilter, setShowFilter] = useState(false);
+  const sessionsShowMoreRef = useRef<HTMLAnchorElement>(null);
+  const recentSessionsSummaryRef = useRef<HTMLElement>(null);
   const normalizedQuery = searchQuery.trim().toLowerCase();
   const isVisible = useDocumentVisibility();
   const hasActive = useMemo(
@@ -277,6 +279,7 @@ export function WorkspaceSidebar({ onNavigate }: WorkspaceSidebarProps) {
     lifecycleTransitions.dismiss(session.id);
     if (session.lifecycle === "archived") {
       setSessions((current) => current.filter((item) => item.id !== session.id));
+      queueMicrotask(() => (sessionsShowMoreRef.current ?? recentSessionsSummaryRef.current)?.focus());
     }
   }, [lifecycleTransitions]);
 
@@ -327,7 +330,7 @@ export function WorkspaceSidebar({ onNavigate }: WorkspaceSidebarProps) {
           )}
         </section>
         <details aria-labelledby="non-project-navigation" className="mt-5 px-2" open={currentSessionId || normalizedQuery ? true : undefined}>
-          <summary id="non-project-navigation" className="cursor-pointer text-[11px] text-muted-foreground">
+          <summary ref={recentSessionsSummaryRef} id="non-project-navigation" className="cursor-pointer text-[11px] text-muted-foreground">
             {t("navigation.recentSessions")} <span className="ml-1 tabular-nums">{filteredSessions.length}</span>
           </summary>
           <div id="non-project-work" className="mt-2 space-y-1">
@@ -343,7 +346,7 @@ export function WorkspaceSidebar({ onNavigate }: WorkspaceSidebarProps) {
                     onLifecycleDismiss={dismissSessionLifecycle}
                     onRename={(session) => setRenameTarget(session)} onArchive={handleSessionArchive} />
                 ))}
-                <NavLink to="/sessions" onClick={onNavigate} className={cn("inline-flex h-8 w-full items-center px-2 text-xs text-muted-foreground hover:text-foreground", sidebarFocusClass)}>{t("common.showMore")}</NavLink>
+                <NavLink ref={sessionsShowMoreRef} to="/sessions" onClick={onNavigate} className={cn("inline-flex h-8 w-full items-center px-2 text-xs text-muted-foreground hover:text-foreground", sidebarFocusClass)}>{t("common.showMore")}</NavLink>
               </>
             )}
           </div>

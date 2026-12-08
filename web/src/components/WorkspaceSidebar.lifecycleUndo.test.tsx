@@ -84,3 +84,30 @@ it("keeps sidebar archive Undo available after automatic refresh", async () => {
   await waitFor(() => expect(listGets).toBeGreaterThan(loadsAtUndo), { timeout: 3500 });
   expect(screen.getByRole("button", { name: /undo archive/i })).toBeInTheDocument();
 });
+
+it("moves focus to the sessions outlet after dismissing an archived row", async () => {
+  const openSession = {
+    id: "session-1",
+    title: "Investigate service",
+    lifecycle: "open",
+    created_at: "2026-08-01T01:00:00Z",
+    updated_at: "2026-08-01T01:00:00Z",
+    last_activity_at: "2026-08-01T01:00:00Z",
+  };
+  vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
+    const url = String(input);
+    if (url === "/api/workspace/navigation") return json({ projects: [] });
+    if (url === "/api/sessions?limit=5") return json({ sessions: [openSession] });
+    if (url === "/api/sessions/session-1/archive") return json({ ...openSession, lifecycle: "archived" });
+    return json({});
+  }));
+  const user = userEvent.setup();
+  render(<MemoryRouter initialEntries={["/sessions"]}><WorkspaceSidebar /></MemoryRouter>);
+
+  await user.click(await screen.findByRole("button", { name: /more actions for investigate service/i }));
+  await user.click(screen.getByRole("menuitem", { name: /archive/i }));
+  await user.click(await screen.findByRole("button", { name: /dismiss/i }));
+
+  await waitFor(() => expect(document.activeElement).toBe(screen.getByText(/recent sessions/i)));
+  expect(screen.queryByRole("button", { name: /more actions for investigate service/i })).not.toBeInTheDocument();
+});
