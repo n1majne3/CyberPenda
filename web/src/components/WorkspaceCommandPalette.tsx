@@ -80,6 +80,8 @@ export function WorkspaceCommandPalette({ open, onOpenChange }: { open: boolean;
   const projectId = parts[0] === "projects" ? parts[1] : undefined;
   const taskId = projectId && parts[2] === "tasks" && parts[3] !== "new" ? parts[3] : undefined;
   const sessionId = parts[0] === "sessions" && parts[1] !== "archived" ? parts[1] : undefined;
+  const taskDetailRoute = Boolean(projectId && taskId && parts.length === 4);
+  const sessionDetailRoute = Boolean(sessionId && parts.length === 2);
   const contextKey = projectId && taskId ? `task:${projectId}:${taskId}` : sessionId ? `session:${sessionId}` : "";
   const projectContextKey = projectId ? `project:${projectId}` : "";
   const [contextCapabilities, setContextCapabilities] = useState({ key: "", challengeHistory: false, sessionBlackboard: false });
@@ -159,10 +161,10 @@ export function WorkspaceCommandPalette({ open, onOpenChange }: { open: boolean;
       }
       if (taskId) {
         const mutations: CommandAction[] = [];
-        if (mutationContextCurrent && ownerMutationContext.running) {
+        if (taskDetailRoute && mutationContextCurrent && ownerMutationContext.running) {
           mutations.push({ id: "stop-task", label: t("commands.stopTask"), keywords: ["stop", "runtime", "halt"], mutation: { action: "stop", ownerKind: "task", ownerId: taskId } });
         }
-        if (mutationContextCurrent && ownerMutationContext.resumableTask) {
+        if (taskDetailRoute && mutationContextCurrent && ownerMutationContext.resumableTask) {
           mutations.push({ id: "resume-task", label: t("commands.resumeTask"), keywords: ["resume", "continue", "runtime"], mutation: { action: "resume", ownerKind: "task", ownerId: taskId } });
         }
         commands.unshift(
@@ -179,13 +181,13 @@ export function WorkspaceCommandPalette({ open, onOpenChange }: { open: boolean;
     if (sessionId) {
       const base = `/sessions/${sessionId}`;
       const commands: CommandAction[] = [];
-      if (mutationContextCurrent && ownerMutationContext.running) {
+      if (sessionDetailRoute && mutationContextCurrent && ownerMutationContext.running) {
         commands.push({ id: "stop-session", label: t("commands.stopSession"), keywords: ["stop", "runtime", "halt"], mutation: { action: "stop", ownerKind: "session", ownerId: sessionId } });
       }
-      if (mutationContextCurrent && ownerMutationContext.lifecycle === "open") {
+      if (sessionDetailRoute && mutationContextCurrent && ownerMutationContext.lifecycle === "open") {
         commands.push({ id: "archive-session", label: t("commands.archiveSession"), keywords: ["archive", "lifecycle"], mutation: { action: "archive", ownerKind: "session", ownerId: sessionId } });
       }
-      if (mutationContextCurrent && ownerMutationContext.lifecycle === "archived") {
+      if (sessionDetailRoute && mutationContextCurrent && ownerMutationContext.lifecycle === "archived") {
         commands.push({ id: "restore-session", label: t("commands.restoreSession"), keywords: ["restore", "archive", "lifecycle"], mutation: { action: "restore", ownerKind: "session", ownerId: sessionId } });
       }
       commands.push(
@@ -199,7 +201,7 @@ export function WorkspaceCommandPalette({ open, onOpenChange }: { open: boolean;
       return commands;
     }
     return [];
-  }, [projectId, taskId, sessionId, challengeHistoryAvailable, sessionBlackboardAvailable, projectContext, projectContextCurrent, mutationContextCurrent, ownerMutationContext, t]);
+  }, [projectId, taskId, sessionId, challengeHistoryAvailable, sessionBlackboardAvailable, projectContext, projectContextCurrent, mutationContextCurrent, ownerMutationContext, taskDetailRoute, sessionDetailRoute, t]);
 
   const workspaceCommands = useMemo<CommandAction[]>(() => [
     { id: "projects", label: t("navigation.projects"), keywords: ["home", "overview"], to: "/" },
