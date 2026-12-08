@@ -139,7 +139,8 @@ export function WorkspaceSidebar({ onNavigate }: WorkspaceSidebarProps) {
       }
       setSessions((current) => {
         const loadedIds = new Set(loaded.map((session) => session.id));
-        const merged = [...loaded];
+        const currentById = new Map(current.map((session) => [session.id, session]));
+        const merged = loaded.map((session) => hasLifecycleTransition(session.id) ? currentById.get(session.id) ?? session : session);
         current.forEach((session, index) => {
           if (!loadedIds.has(session.id) && hasLifecycleTransition(session.id)) {
             merged.splice(Math.min(index, merged.length), 0, session);
