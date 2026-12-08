@@ -108,7 +108,9 @@ describe("api client auth", () => {
 
     await apiGet("/api/projects");
 
-    expect(fetchMock).toHaveBeenCalledWith(
+    expect(fetchMock.mock.calls[0][0]).toBe("/api/operator-session");
+    expect(fetchMock.mock.calls[0][1].headers.Authorization).toBe("Bearer secret");
+    expect(fetchMock.mock.calls[1]).toEqual([
       "/api/projects",
       expect.objectContaining({
         headers: expect.objectContaining({
@@ -116,7 +118,7 @@ describe("api client auth", () => {
           "Content-Type": "application/json",
         }),
       }),
-    );
+    ]);
     expect(window.location.pathname + window.location.search + window.location.hash).toBe(
       "/?view=tasks#activity",
     );

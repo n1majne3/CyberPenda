@@ -15,6 +15,7 @@ const base = "";
 const authTokenParam = "token";
 const authTokenStorageKey = "pentest.authToken";
 let browserSessionRequest: Promise<boolean> | undefined;
+let browserSessionBootstrapToken = "";
 
 let operatorCredentialNeeded = false;
 const operatorCredentialListeners = new Set<() => void>();
@@ -61,6 +62,20 @@ function refreshBrowserSession(): Promise<boolean> {
     });
   }
   return browserSessionRequest;
+}
+
+function bootstrapOperatorBrowserSession(token: string): void {
+  if (!token || browserSessionBootstrapToken === token) return;
+  browserSessionBootstrapToken = token;
+  void fetch("/api/operator-session", {
+    method: "POST",
+    credentials: "same-origin",
+    headers: { Authorization: `Bearer ${token}` },
+  }).then((response) => {
+    if (!response.ok && browserSessionBootstrapToken === token) browserSessionBootstrapToken = "";
+  }).catch(() => {
+    if (browserSessionBootstrapToken === token) browserSessionBootstrapToken = "";
+  });
 }
 
 export async function submitOperatorToken(token: string): Promise<void> {
@@ -201,6 +216,7 @@ function dashboardAuthToken(): string {
     } catch {
       void 0
     }
+    bootstrapOperatorBrowserSession(token);
     return token;
   }
   try {
