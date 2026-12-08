@@ -226,7 +226,7 @@ export function RuntimeOwnerNotices({
             <span className="min-w-0 break-words">Live refresh failed: {pollError}</span>
           </div>
           {onRetryPoll && (
-            <Button size="sm" variant="ghost" onClick={onRetryPoll} className="h-6 shrink-0 px-2 text-xs">
+            <Button size="sm" variant="ghost" onClick={onRetryPoll} className="h-6 shrink-0 px-2 text-xs" data-focus-key="runtime-poll-retry">
               Retry
             </Button>
           )}

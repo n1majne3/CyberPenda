@@ -45,7 +45,7 @@ export function useRuntimeOwnerActions({
   owner: RuntimeOwnerView | null;
   ownerAdapter: RuntimeOwnerAdapter;
   pollError?: string | null;
-  loadAll: (mode: "initial" | "poll", options?: { force?: boolean }) => Promise<RuntimeOwnerView | undefined>;
+  loadAll: (mode: "initial" | "poll", options?: { force?: boolean }) => Promise<RuntimeOwnerView | null | undefined>;
   setActionError: Dispatch<SetStateAction<string | null>>;
   navigate: NavigateFunction;
   projectId: string | undefined;
@@ -86,7 +86,8 @@ export function useRuntimeOwnerActions({
       const refreshedOwner = await loadAll("poll", { force: true });
       if (isCurrent()) {
         operation.refreshed(requestID);
-        focusAfterRuntimeMutation(kind, "success", refreshedOwner);
+        if (refreshedOwner === null) focusRuntimeMutationTarget("runtime-poll-retry");
+        else focusAfterRuntimeMutation(kind, "success", refreshedOwner);
       }
     } catch (e) {
       if (!isCurrent()) return;
