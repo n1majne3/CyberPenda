@@ -58,7 +58,7 @@ export function LaunchSummaryRail({
   const credentialConfigured = bindings !== null && bindings.some((binding) => binding.credential_ref === apiKeyEnv && !binding.disabled);
 
   return (
-    <aside className="h-fit lg:sticky lg:top-6">
+    <aside className="h-fit pb-24 lg:sticky lg:top-6 lg:pb-0">
       <div className="rounded-lg border border-border bg-card p-[19px]">
         <div className="mb-4"><span className="text-sm font-medium">{t("launch.summaryTitle")}</span></div>
         <dl className="space-y-3 text-[11px]">
@@ -69,7 +69,7 @@ export function LaunchSummaryRail({
           <div className="flex justify-between gap-3"><dt className="shrink-0 whitespace-nowrap text-muted-foreground">{t("launch.blackboard")}</dt><dd className="font-medium">{blackboardDisplay}</dd></div>
           <div className="flex justify-between gap-3"><dt className="shrink-0 whitespace-nowrap text-muted-foreground">{t("launch.skills")}</dt><dd className="font-medium">{t("launch.enabledCount", { count: enabledSkillsPreview.length })}</dd></div>
         </dl>
-        <div className="mt-5 border-t border-border pt-4">
+        <div className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-background/95 px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] backdrop-blur lg:static lg:z-auto lg:mt-5 lg:bg-transparent lg:px-0 lg:pt-4 lg:pb-0 lg:backdrop-blur-none">
           <Button type={submit ? "submit" : "button"} onClick={onClick} disabled={disabled} className="w-full">
             <Rocket className="h-4 w-4" /> {busy ? (busyLabel ?? t("launch.launching")) : label}
           </Button>

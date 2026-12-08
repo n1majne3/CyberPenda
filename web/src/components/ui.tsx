@@ -45,8 +45,8 @@ export function Card({ as = "div", className, variant, size, ...props }: CardPro
 export function CardHeader({ className, ...props }: HTMLAttributes<HTMLDivElement>) {
   return <div className={cn("flex flex-col", className)} {...props} />;
 }
-export function CardTitle({ className, ...props }: HTMLAttributes<HTMLHeadingElement>) {
-  return <h3 className={cn("text-base font-medium leading-snug", className)} {...props} />;
+export function CardTitle({ as = "h3", className, ...props }: HTMLAttributes<HTMLHeadingElement> & { as?: "h2" | "h3" }) {
+  return createElement(as, { className: cn("text-base font-medium leading-snug", className), ...props });
 }
 export function CardDescription({ className, ...props }: HTMLAttributes<HTMLParagraphElement>) {
   return <p className={cn("text-sm text-muted-foreground", className)} {...props} />;

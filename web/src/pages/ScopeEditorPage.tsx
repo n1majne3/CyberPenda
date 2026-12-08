@@ -1,10 +1,12 @@
 import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
+import { useTranslation } from "react-i18next";
 import { AlertTriangle, Plus, Save } from "lucide-react";
 import { apiGet, apiPatch, apiPost, type Project, type Scope, type ScopeExpansion } from "@/lib/api";
 import { ProjectPageShell } from "@/components/ProjectPageShell";
 import { Button, Card, CardTitle, CardHeader, Input, Label, Textarea, Badge, Select } from "@/components/ui";
 import { ErrorState, LoadingState } from "@/components/shared";
+import { mutationFocusState } from "@/lib/mutationFocus";
 
 type ScopeDraft = {
   capabilities: string;
@@ -53,6 +55,7 @@ function fromDraft(d: ScopeDraft): Scope {
 }
 
 export function ScopeEditorPage() {
+  const { t } = useTranslation();
   const { projectId } = useParams<{ projectId: string }>();
   const navigate = useNavigate();
   const [project, setProject] = useState<Project | null>(null);
@@ -104,7 +107,7 @@ export function ScopeEditorPage() {
         },
       });
       setError(null);
-      navigate(`/projects/${projectId}`);
+      navigate(`/projects/${projectId}`, { state: mutationFocusState("project-next-action") });
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -156,14 +159,14 @@ export function ScopeEditorPage() {
   if (error) {
     return (
       <ProjectPageShell>
-        <ErrorState error={error} title="Couldn't load scope" className="max-w-2xl" />
+        <ErrorState error={error} title={t("scope.loadErrorTitle")} className="max-w-2xl" />
       </ProjectPageShell>
     );
   }
   if (!project || !draft) {
     return (
       <ProjectPageShell>
-        <LoadingState label="Loading scope" className="max-w-2xl" />
+        <LoadingState label={t("scope.loading")} className="max-w-2xl" />
       </ProjectPageShell>
     );
   }
@@ -173,7 +176,7 @@ export function ScopeEditorPage() {
       <Label htmlFor={`scope-${key}`} className={warning ? "flex items-center gap-2 text-warning" : undefined}>
         {warning && <AlertTriangle className="h-3.5 w-3.5" />}
         {label}
-        {warning && <Badge variant="warning">safety limit</Badge>}
+        {warning && <Badge variant="warning">{t("scope.safetyLimit")}</Badge>}
       </Label>
       <Textarea
         id={`scope-${key}`}
@@ -189,101 +192,101 @@ export function ScopeEditorPage() {
 
   return (
     <ProjectPageShell
-      title="Scope"
-      description="Define the authorization boundary before testing. Exclusions and Testing limits apply to every Task."
+      title={t("scope.title")}
+      description={t("scope.description")}
       actions={
         <Button size="sm" onClick={save} disabled={saving}>
-          <Save className="h-4 w-4 mr-1" /> {saving ? "Saving…" : "Save"}
+          <Save className="h-4 w-4 mr-1" /> {saving ? t("common.saving") : t("common.save")}
         </Button>
       }
       bodyClassName="space-y-6"
     >
 
       <section className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-        {field("capabilities", "Authorized capabilities", "challenge_platform\nnetwork_access")}
-        {field("domains", "Domains", "example.com\napi.example.com")}
-        {field("ips", "IP addresses", "203.0.113.5")}
-        {field("cidrs", "CIDRs", "203.0.113.0/24")}
-        {field("urls", "URLs", "https://example.com/admin")}
-        {field("ports", "Ports", "443\n8443")}
+        {field("capabilities", t("scope.capabilities"), "challenge_platform\nnetwork_access")}
+        {field("domains", t("scope.domains"), "example.com\napi.example.com")}
+        {field("ips", t("scope.ips"), "203.0.113.5")}
+        {field("cidrs", t("scope.cidrs"), "203.0.113.0/24")}
+        {field("urls", t("scope.urls"), "https://example.com/admin")}
+        {field("ports", t("scope.ports"), "443\n8443")}
       </section>
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <Card as="section" className="rounded-none border-0 border-t border-border bg-transparent px-0 pt-6">
           <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-warning">
-              <AlertTriangle className="h-4 w-4" /> Exclusions
-              <Badge variant="warning">non-actionable</Badge>
+            <CardTitle as="h2" className="flex items-center gap-2 text-warning">
+              <AlertTriangle className="h-4 w-4" /> {t("scope.exclusions")}
+              <Badge variant="warning">{t("scope.nonActionable")}</Badge>
             </CardTitle>
           </CardHeader>
-          <div>{field("excluded", "Out-of-scope assets", "admin.example.com\nmail.example.com")}</div>
+          <div>{field("excluded", t("scope.excluded"), "admin.example.com\nmail.example.com")}</div>
         </Card>
         <Card as="section" className="rounded-none border-0 border-t border-border bg-transparent px-0 pt-6">
           <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-warning">
-              <AlertTriangle className="h-4 w-4" /> Testing limits
+            <CardTitle as="h2" className="flex items-center gap-2 text-warning">
+              <AlertTriangle className="h-4 w-4" /> {t("scope.testingLimitsTitle")}
             </CardTitle>
           </CardHeader>
-          <div>{field("testing_limits", "Authorized limits", "No destructive payloads\nBusiness hours only", true)}</div>
+          <div>{field("testing_limits", t("scope.testingLimits"), "No destructive payloads\nBusiness hours only", true)}</div>
         </Card>
       </div>
 
       <section className="space-y-2">
-          <Label htmlFor="scope-notes">Scope notes</Label>
+          <Label htmlFor="scope-notes">{t("scope.notes")}</Label>
           <Textarea
             id="scope-notes"
             name="notes"
             value={draft.notes}
             onChange={(e) => setDraft({ ...draft, notes: e.target.value })}
-            placeholder="Free-form context for the runtime…"
+            placeholder={`${t("scope.notesPlaceholder")}…`}
             autoComplete="off"
           />
       </section>
 
-      <Card as="section" aria-label="Scope Expansion proposals" className="rounded-none border-0 border-t border-border bg-transparent px-0 pt-6">
+      <Card as="section" aria-label={t("scope.expansionTitle")} className="rounded-none border-0 border-t border-border bg-transparent px-0 pt-6">
         <CardHeader>
-          <CardTitle>Scope Expansion proposals</CardTitle>
+          <CardTitle as="h2">{t("scope.expansionTitle")}</CardTitle>
         </CardHeader>
         <details>
-          <summary className="cursor-pointer text-sm text-muted-foreground hover:text-foreground">New Scope Expansion</summary>
+          <summary className="cursor-pointer text-sm text-muted-foreground hover:text-foreground">{t("scope.newExpansion")}</summary>
           <div className="mt-4">
         <p className="mb-4 text-sm text-muted-foreground">
-          Propose a discovered addition. It does not become authorized Scope until an operator approves it.
+          {t("scope.expansionHelp")}
         </p>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <div>
-            <Label htmlFor="expansion-field">Expansion field</Label>
+            <Label htmlFor="expansion-field">{t("scope.expansionField")}</Label>
             <Select id="expansion-field" value={expansionField} onChange={(event) => setExpansionField(event.target.value as Exclude<keyof Scope, "notes">)}>
-              <option value="capabilities">Authorized capabilities</option>
-              <option value="domains">Domains</option>
-              <option value="ips">IP addresses</option>
-              <option value="cidrs">CIDRs</option>
-              <option value="urls">URLs</option>
-              <option value="ports">Ports</option>
-              <option value="excluded">Exclusions</option>
-              <option value="testing_limits">Testing limits</option>
+              <option value="capabilities">{t("scope.capabilities")}</option>
+              <option value="domains">{t("scope.domains")}</option>
+              <option value="ips">{t("scope.ips")}</option>
+              <option value="cidrs">{t("scope.cidrs")}</option>
+              <option value="urls">{t("scope.urls")}</option>
+              <option value="ports">{t("scope.ports")}</option>
+              <option value="excluded">{t("scope.exclusions")}</option>
+              <option value="testing_limits">{t("scope.testingLimitsTitle")}</option>
             </Select>
           </div>
           <div>
-            <Label htmlFor="expansion-value">Proposed addition</Label>
+            <Label htmlFor="expansion-value">{t("scope.proposedAddition")}</Label>
             <Input id="expansion-value" value={expansionValue} onChange={(event) => setExpansionValue(event.target.value)} autoComplete="off" />
           </div>
           <div>
-            <Label htmlFor="expansion-source">Discovery source</Label>
+            <Label htmlFor="expansion-source">{t("scope.discoverySource")}</Label>
             <Input id="expansion-source" value={discoverySource} onChange={(event) => setDiscoverySource(event.target.value)} autoComplete="off" />
           </div>
           <div>
-            <Label htmlFor="expansion-risk">Expansion risk</Label>
+            <Label htmlFor="expansion-risk">{t("scope.expansionRisk")}</Label>
             <Input id="expansion-risk" value={expansionRisk} onChange={(event) => setExpansionRisk(event.target.value)} autoComplete="off" />
           </div>
           <div className="sm:col-span-2">
-            <Label htmlFor="expansion-reason">Expansion reason</Label>
+            <Label htmlFor="expansion-reason">{t("scope.expansionReason")}</Label>
             <Textarea id="expansion-reason" value={expansionReason} onChange={(event) => setExpansionReason(event.target.value)} autoComplete="off" />
           </div>
         </div>
         <div className="mt-3 flex justify-end">
           <Button onClick={proposeExpansion} disabled={proposing || !expansionValue.trim() || !discoverySource.trim() || !expansionReason.trim() || !expansionRisk.trim()}>
-            <Plus className="mr-1 h-4 w-4" /> {proposing ? "Proposing…" : "Propose Scope Expansion"}
+            <Plus className="mr-1 h-4 w-4" /> {proposing ? t("scope.proposing") : t("scope.proposeExpansion")}
           </Button>
         </div>
           </div>
@@ -295,14 +298,14 @@ export function ScopeEditorPage() {
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div>
                     <p className="text-sm font-medium">{scopeAdditionLabel(expansion.addition)}</p>
-                    <p className="text-xs text-muted-foreground">{expansion.discovery_source} · {expansion.reason} · Risk: {expansion.risk}</p>
+                    <p className="text-xs text-muted-foreground">{expansion.discovery_source} · {expansion.reason} · {t("scope.riskPrefix")}: {expansion.risk}</p>
                   </div>
                   <Badge variant="outline">{expansion.status}</Badge>
                 </div>
                 {expansion.status === "proposed" && (
                   <div className="flex gap-2">
-                    <Button size="sm" onClick={() => decideExpansion(expansion.id, "approve")} disabled={deciding === expansion.id}>Approve</Button>
-                    <Button size="sm" variant="outline" onClick={() => decideExpansion(expansion.id, "reject")} disabled={deciding === expansion.id}>Reject</Button>
+                    <Button size="sm" onClick={() => decideExpansion(expansion.id, "approve")} disabled={deciding === expansion.id}>{t("scope.approve")}</Button>
+                    <Button size="sm" variant="outline" onClick={() => decideExpansion(expansion.id, "reject")} disabled={deciding === expansion.id}>{t("scope.reject")}</Button>
                   </div>
                 )}
               </li>
@@ -313,11 +316,11 @@ export function ScopeEditorPage() {
 
 
       <details className="rounded-lg border border-border p-4">
-        <summary className="cursor-pointer text-sm font-medium">Project defaults</summary>
+        <summary className="cursor-pointer text-sm font-medium">{t("scope.projectDefaults")}</summary>
         <div className="mt-4">
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <div>
-            <Label htmlFor="scope-default-runner">Default runner</Label>
+            <Label htmlFor="scope-default-runner">{t("scope.defaultRunner")}</Label>
             <Select
               id="scope-default-runner"
               name="default_runner"

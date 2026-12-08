@@ -1,13 +1,14 @@
 import { useState } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { useNavigate, useParams } from "react-router-dom";
 import { Rocket } from "lucide-react";
 import { AttachmentPicker } from "@/components/AttachmentPicker";
 import { LaunchSummaryRail } from "@/components/LaunchSummaryRail";
 import { RuntimeLaunchControls } from "@/components/RuntimeLaunchControls";
 import { useRuntimeLaunchControls } from "@/components/useRuntimeLaunchControls";
 import { ProjectPageShell } from "@/components/ProjectPageShell";
-import { Label, Select, Textarea } from "@/components/ui";
+import { Label, Textarea } from "@/components/ui";
 import { apiPost, apiPostForm } from "@/lib/api";
+import { mutationFocusState } from "@/lib/mutationFocus";
 import { useTranslation } from "react-i18next";
 
 export function TaskLaunchPage() {
@@ -15,7 +16,6 @@ export function TaskLaunchPage() {
   const { projectId } = useParams<{ projectId: string }>();
   const navigate = useNavigate();
   const launchControls = useRuntimeLaunchControls({ projectId, defaultBlackboardMode: "working_graph" });
-  const [taskType, setTaskType] = useState("");
   const [goal, setGoal] = useState("");
   const [launching, setLaunching] = useState(false);
   const [attachments, setAttachments] = useState<File[]>([]);
@@ -46,7 +46,7 @@ export function TaskLaunchPage() {
       } else {
         created = await apiPost<{ id: string }>(taskPath, payload);
       }
-      navigate(`/projects/${projectId}/tasks/${created.id}`);
+      navigate(`/projects/${projectId}/tasks/${created.id}`, { state: mutationFocusState("runtime-composer") });
     } catch (cause) {
       launchControls.setError((cause as Error).message);
     } finally {
@@ -56,7 +56,8 @@ export function TaskLaunchPage() {
 
   const hostBlocked = launchControls.form.runner === "host" && !launchControls.hostActivated;
   const projectKind = launchControls.project?.kind === "ctf_challenge" ? "ctf_challenge" : "pentest";
-  const taskTypeMatchesProject = taskType !== "" && taskType === projectKind;
+  const taskType = launchControls.project ? projectKind : "";
+  const taskTypeSelected = taskType !== "";
 
   return (
     <ProjectPageShell
@@ -97,17 +98,10 @@ export function TaskLaunchPage() {
 
           <div>
             <Label htmlFor="task-type">{t("taskLaunch.type")}</Label>
-            <Select id="task-type" name="task_type" value={taskType} onChange={(event) => setTaskType(event.target.value)}>
-              <option value="" disabled>{t("taskLaunch.selectType")}</option>
-              <option value="pentest">{t("projects.pentest")}</option>
-              <option value="ctf_challenge">{t("projects.ctfChallenge")}</option>
-            </Select>
+            <output id="task-type" className="mt-1 block rounded-md border border-border bg-muted px-3 py-2 text-sm">
+              {taskType === "ctf_challenge" ? t("projects.ctfChallenge") : taskType === "pentest" ? t("projects.pentest") : t("common.loading")}
+            </output>
             <p className="mt-1 text-xs text-muted-foreground">{t("taskLaunch.typeHelp")}</p>
-            {taskType !== "" && !taskTypeMatchesProject && (
-              <p role="alert" className="mt-2 rounded-md border border-warning/30 bg-warning/10 p-3 text-sm text-warning">
-                {t("taskLaunch.typeMismatch")} <Link className="underline underline-offset-2" to={`/projects/${projectId}`}>{t("taskLaunch.convertProject")}</Link>
-              </p>
-            )}
           </div>
 
         <RuntimeLaunchControls controller={launchControls} ownerLabel="task" initialInput={goal} />
@@ -117,7 +111,7 @@ export function TaskLaunchPage() {
 
 <LaunchSummaryRail
         controller={launchControls}
-        disabled={!taskTypeMatchesProject || !launchControls.launchReady(goal) || launching || hostBlocked}
+        disabled={!taskTypeSelected || !launchControls.launchReady(goal) || launching || hostBlocked}
         busy={launching}
         label={t("taskLaunch.launch")}
         onClick={launchTask}

@@ -7,6 +7,7 @@ import {
   takeDeniedRequestRetry,
 } from "@/lib/api";
 import { Logo } from "@/components/Logo";
+import { useTranslation } from "react-i18next";
 import {
   Button,
   Card,
@@ -30,6 +31,7 @@ export function OperatorCredentialGate({ children }: { children: ReactNode }) {
 }
 
 function OperatorSignInPage() {
+  const { t } = useTranslation();
   const [token, setToken] = useState("");
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -52,16 +54,13 @@ function OperatorSignInPage() {
       <Card size="spacious" className="w-full max-w-sm">
         <CardHeader className="items-center gap-2 text-center">
           <Logo className="h-8 w-8" spin />
-          <CardTitle>Operator sign-in required</CardTitle>
-          <CardDescription>
-            This daemon could not authorize the browser session. Paste the operator token from the
-            daemon startup URL or the configured PENTEST_AUTH_TOKEN value.
-          </CardDescription>
+          <CardTitle>{t("operator.signInTitle")}</CardTitle>
+          <CardDescription>{t("operator.signInDescription")}</CardDescription>
         </CardHeader>
         <CardContent>
           <form onSubmit={onSubmit} className="flex flex-col gap-3">
             <div className="flex flex-col gap-1.5">
-              <Label htmlFor="operator-token">Operator token</Label>
+              <Label htmlFor="operator-token">{t("operator.tokenLabel")}</Label>
               <Input
                 id="operator-token"
                 type="password"
@@ -70,7 +69,7 @@ function OperatorSignInPage() {
                 value={token}
                 variant={error ? "invalid" : "default"}
                 onChange={(event) => setToken(event.target.value)}
-                placeholder="Paste the operator token"
+                placeholder={t("operator.tokenPlaceholder")}
               />
             </div>
             {error && (
@@ -79,7 +78,7 @@ function OperatorSignInPage() {
               </p>
             )}
             <Button type="submit" disabled={pending || !token.trim()}>
-              {pending ? "Signing in…" : "Sign in"}
+              {pending ? t("operator.signingIn") : t("operator.signIn")}
             </Button>
           </form>
         </CardContent>

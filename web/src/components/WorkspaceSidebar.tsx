@@ -19,7 +19,6 @@ import {
 } from "lucide-react";
 import {
   apiGet,
-  archiveSession,
   clearOperatorCredential,
   getSession,
   listSessions,
@@ -35,6 +34,7 @@ import { useDocumentVisibility } from "@/lib/useDocumentVisibility";
 import { WORKSPACE_NAVIGATION_CHANGED_EVENT } from "@/lib/workspaceNavigation";
 import { cn } from "@/lib/utils";
 import { sidebarFocusClass } from "@/components/workspaceSidebarStyles";
+import { useUndoableSessionLifecycle } from "@/pages/useUndoableSessionLifecycle";
 import {
   ProjectRow,
   SessionRow,
@@ -85,6 +85,8 @@ export function WorkspaceSidebar({ onNavigate }: WorkspaceSidebarProps) {
   const [renameTarget, setRenameTarget] = useState<Session | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
   const [showFilter, setShowFilter] = useState(false);
+  const sessionsShowMoreRef = useRef<HTMLAnchorElement>(null);
+  const recentSessionsSummaryRef = useRef<HTMLElement>(null);
   const normalizedQuery = searchQuery.trim().toLowerCase();
   const isVisible = useDocumentVisibility();
   const hasActive = useMemo(
@@ -116,6 +118,12 @@ export function WorkspaceSidebar({ onNavigate }: WorkspaceSidebarProps) {
     }
   }, []);
 
+  const applySessionLifecycle = useCallback((sessionId: string, lifecycle: Session["lifecycle"]) => {
+    setSessions((current) => current.map((session) => session.id === sessionId ? { ...session, lifecycle } : session));
+  }, []);
+  const lifecycleTransitions = useUndoableSessionLifecycle(applySessionLifecycle);
+  const hasLifecycleTransition = lifecycleTransitions.hasTransition;
+
   const loadSessions = useCallback(async (showLoading = true) => {
     if (showLoading) setSessionLoading(true);
     try {
@@ -129,14 +137,24 @@ export function WorkspaceSidebar({ onNavigate }: WorkspaceSidebarProps) {
           void 0
         }
       }
-      setSessions(loaded);
+      setSessions((current) => {
+        const loadedIds = new Set(loaded.map((session) => session.id));
+        const currentById = new Map(current.map((session) => [session.id, session]));
+        const merged = loaded.map((session) => hasLifecycleTransition(session.id) ? currentById.get(session.id) ?? session : session);
+        current.forEach((session, index) => {
+          if (!loadedIds.has(session.id) && hasLifecycleTransition(session.id)) {
+            merged.splice(Math.min(index, merged.length), 0, session);
+          }
+        });
+        return merged;
+      });
       setSessionError(null);
     } catch (reason) {
       setSessionError((reason as Error).message);
     } finally {
       if (showLoading) setSessionLoading(false);
     }
-  }, [currentSessionId]);
+  }, [currentSessionId, hasLifecycleTransition]);
 
   const loadTasks = useCallback(async (projectId: string, showLoading = true) => {
     setExpandedTasks((previous) => ({
@@ -254,19 +272,17 @@ export function WorkspaceSidebar({ onNavigate }: WorkspaceSidebarProps) {
   );
 
   const handleSessionArchive = useCallback(
-    async (session: Session) => {
-      setSessionActionId(session.id);
-      try {
-        await archiveSession(session.id);
-        await loadSessions();
-      } catch (reason) {
-        setSessionError((reason as Error).message);
-      } finally {
-        setSessionActionId(null);
-      }
-    },
-    [loadSessions],
+    (session: Session) => lifecycleTransitions.start(session, "archive"),
+    [lifecycleTransitions],
   );
+
+  const dismissSessionLifecycle = useCallback((session: Session) => {
+    lifecycleTransitions.dismiss(session.id);
+    if (session.lifecycle === "archived") {
+      setSessions((current) => current.filter((item) => item.id !== session.id));
+      queueMicrotask(() => (sessionsShowMoreRef.current ?? recentSessionsSummaryRef.current)?.focus());
+    }
+  }, [lifecycleTransitions]);
 
   return (
     <>
@@ -315,7 +331,7 @@ export function WorkspaceSidebar({ onNavigate }: WorkspaceSidebarProps) {
           )}
         </section>
         <details aria-labelledby="non-project-navigation" className="mt-5 px-2" open={currentSessionId || normalizedQuery ? true : undefined}>
-          <summary id="non-project-navigation" className="cursor-pointer text-[11px] text-muted-foreground">
+          <summary ref={recentSessionsSummaryRef} id="non-project-navigation" className="cursor-pointer text-[11px] text-muted-foreground">
             {t("navigation.recentSessions")} <span className="ml-1 tabular-nums">{filteredSessions.length}</span>
           </summary>
           <div id="non-project-work" className="mt-2 space-y-1">
@@ -326,9 +342,12 @@ export function WorkspaceSidebar({ onNavigate }: WorkspaceSidebarProps) {
                 {visibleSessions.map((session) => (
                   <SessionRow key={session.id} session={session} current={session.id === currentSessionId}
                     busy={sessionActionId === session.id} onNavigate={onNavigate}
+                    transition={lifecycleTransitions.transitions[session.id]}
+                    onLifecycleUndo={lifecycleTransitions.undo}
+                    onLifecycleDismiss={dismissSessionLifecycle}
                     onRename={(session) => setRenameTarget(session)} onArchive={handleSessionArchive} />
                 ))}
-                <NavLink to="/sessions" onClick={onNavigate} className={cn("inline-flex h-8 w-full items-center px-2 text-xs text-muted-foreground hover:text-foreground", sidebarFocusClass)}>{t("common.showMore")}</NavLink>
+                <NavLink ref={sessionsShowMoreRef} to="/sessions" onClick={onNavigate} className={cn("inline-flex h-8 w-full items-center px-2 text-xs text-muted-foreground hover:text-foreground", sidebarFocusClass)}>{t("common.showMore")}</NavLink>
               </>
             )}
           </div>

@@ -80,7 +80,8 @@ describe("SessionHomePage", () => {
     const user = userEvent.setup();
     renderPage();
     await screen.findByRole("option", { name: "MiMo" });
-    const checkbox = screen.getByRole("checkbox", { name: "Enable Host Browser" });
+    await user.click(screen.getByRole("button", { name: /browser access/i }));
+    const checkbox = screen.getByRole("checkbox", { name: "Use this computer's browser session" });
     expect(checkbox).not.toBeChecked();
     await user.click(checkbox);
     await user.type(screen.getByLabelText("What do you want to explore?"), "Verify the browser");
@@ -228,6 +229,7 @@ describe("SessionHomePage", () => {
     expect(screen.queryByRole("button", { name: /restore archived notes/i })).not.toBeInTheDocument();
   });
 
+
   it("renders archived Sessions on the dedicated archive page", async () => {
     mockApi({
       "/api/sessions?lifecycle=archived": {
@@ -250,6 +252,8 @@ describe("SessionHomePage", () => {
     expect(screen.getByRole("button", { name: /delete archived notes/i })).toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: /new session/i })).not.toBeInTheDocument();
   });
+
+
 
   it("creates a session from the accessible goal form", async () => {
     const fetchMock = mockApi({

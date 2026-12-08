@@ -199,17 +199,6 @@ export function useRuntimeOwnerActions({
     }
   }
 
-  async function changeSessionLifecycle(action: "archive" | "restore") {
-    if (owner?.kind !== "session") return;
-    try {
-      await ownerAdapter.changeLifecycle(action);
-      setActionError(null);
-      await loadAll("poll");
-    } catch (e) {
-      setActionError((e as Error).message);
-    }
-  }
-
   return {
     sending,
     conversationState,
@@ -222,6 +211,5 @@ export function useRuntimeOwnerActions({
     handleComposerKeyDown,
     respondToPermission,
     saveSessionTitle,
-    changeSessionLifecycle,
   };
 }

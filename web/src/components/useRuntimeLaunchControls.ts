@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { apiGet, apiPost, type BlackboardMode, type Health, type ModelProvider, type PreflightResult, type Project, type RuntimePlugin, type RuntimeProfile, type Skill } from "@/lib/api";
 import { selectableModelProviders } from "@/pages/runtimeProfileForm";
-import { canLaunch, formFromPreset, initialLaunchState, launchSelectionPayload, launchRuntimes, launchableProfiles, modelsForProvider, presetMatchesRuntime, simpleLaunchFormForRuntime, type LaunchForm } from "@/pages/taskLaunchForm";
+import { canLaunch, formFromPreset, initialLaunchState, launchSelectionPayload, launchRuntimes, launchableProfiles, modelsForProvider, launchReadyModelProviders, preferredLaunchProvider, presetMatchesRuntime, simpleLaunchFormForRuntime, type LaunchForm } from "@/pages/taskLaunchForm";
 import { canPreviewLaunchSkills, enabledLaunchSkills, launchProfileIdForSkillsPreview } from "@/pages/taskLaunchSkills";
 
 export type RuntimeLaunchControlsOptions = {
@@ -88,6 +88,37 @@ export function useRuntimeLaunchControls({ projectId, defaultBlackboardMode = "d
     };
   }, [projectId]);
 
+  useEffect(() => {
+    let cancelled = false;
+    async function refreshModelProviders() {
+      try {
+        const providerData = await apiGet<{ providers: ModelProvider[] }>("/api/model-providers");
+        if (cancelled) return;
+        const loadedProviders = providerData.providers ?? [];
+        setModelProviders(loadedProviders);
+        setForm((current) => {
+          if (!current.runtime || current.modelProviderId || presetId) return current;
+          const selectedPlugin = plugins.find((plugin) => plugin.id === current.runtime);
+          const nextCompatibleProviders = selectableModelProviders(loadedProviders, selectedPlugin, current.modelProviderId);
+          const provider = preferredLaunchProvider(nextCompatibleProviders);
+          if (!provider) return current;
+          return {
+            ...current,
+            modelProviderId: provider.id,
+            modelOverride: modelsForProvider(provider)[0] ?? current.modelOverride,
+          };
+        });
+      } catch {
+        return;
+      }
+    }
+    window.addEventListener("focus", refreshModelProviders);
+    return () => {
+      cancelled = true;
+      window.removeEventListener("focus", refreshModelProviders);
+    };
+  }, [plugins, presetId]);
+
   const presetMode = presetId.trim() !== "";
   const skillsProfileId = launchProfileIdForSkillsPreview(presetId, "");
   const enabledSkillsPreview = useMemo(
@@ -101,7 +132,7 @@ export function useRuntimeLaunchControls({ projectId, defaultBlackboardMode = "d
     [plugins, form.runtime],
   );
   const compatibleProviders = useMemo(
-    () => selectableModelProviders(modelProviders, selectedPlugin, form.modelProviderId),
+    () => launchReadyModelProviders(selectableModelProviders(modelProviders, selectedPlugin, form.modelProviderId)),
     [modelProviders, selectedPlugin, form.modelProviderId],
   );
   const selectedProvider = useMemo(

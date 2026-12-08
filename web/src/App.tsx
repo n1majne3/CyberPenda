@@ -6,6 +6,7 @@ import { Logo, LogoWordmark } from "@/components/Logo";
 import { OperatorCredentialGate } from "@/components/OperatorCredentialGate";
 import { WorkspaceSidebar } from "@/components/WorkspaceSidebar";
 import { WorkspaceTopbar } from "@/components/WorkspaceTopbar";
+import { WorkspaceCommandPalette } from "@/components/WorkspaceCommandPalette";
 import { cn } from "@/lib/utils";
 import { useTranslation } from "react-i18next";
 
@@ -87,7 +88,11 @@ export function ShellErrorBoundary() {
           <ShieldAlert className="h-5 w-5" aria-hidden="true" />
           <h2 className="text-lg font-semibold">{t("app.errorTitle")}</h2>
         </div>
-        <pre className="whitespace-pre-wrap text-sm text-muted-foreground">{err?.message ?? String(err)}</pre>
+        <p className="text-sm text-muted-foreground">{t("app.errorDescription")}</p>
+        <details className="mt-3">
+          <summary className="cursor-pointer text-sm font-medium">{t("app.errorDetails")}</summary>
+          <pre className="mt-2 whitespace-pre-wrap text-sm text-muted-foreground">{err?.message ?? String(err)}</pre>
+        </details>
       </div>
     </div>
   );
@@ -114,6 +119,7 @@ function useIsDesktopMd() {
 export function ShellLayout() {
   const { t } = useTranslation();
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const [commandPaletteOpen, setCommandPaletteOpen] = useState(false);
   const isDesktop = useIsDesktopMd();
   const menuButtonRef = useRef<HTMLButtonElement>(null);
   const sidebarRef = useRef<HTMLElement>(null);
@@ -198,7 +204,7 @@ export function ShellLayout() {
           <WorkspaceSidebar onNavigate={() => closeMobileNav({ restoreFocus: false })} />
         </aside>
         <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-        <WorkspaceTopbar navigationOpen={mobileNavOpen} onToggleNavigation={toggleMobileNav} menuButtonRef={menuButtonRef} />
+        <WorkspaceTopbar navigationOpen={mobileNavOpen} onToggleNavigation={toggleMobileNav} menuButtonRef={menuButtonRef} onOpenCommandPalette={() => setCommandPaletteOpen(true)} />
         <main
           id="main-content"
           tabIndex={-1}
@@ -210,6 +216,7 @@ export function ShellLayout() {
         </main>
         </div>
       </div>
+      <WorkspaceCommandPalette open={commandPaletteOpen} onOpenChange={setCommandPaletteOpen} />
     </>
   );
 }

@@ -1,5 +1,5 @@
-import { useEffect, useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import { useEffect, useRef, useState } from "react";
+import { Link, useLocation, useParams } from "react-router-dom";
 import {
   AlertTriangle,
   ArrowUpRight,
@@ -18,12 +18,15 @@ import { formatRelativeTime } from "@/lib/format";
 import { ProjectKindConversionCard } from "./ProjectKindConversionCard";
 import { cn } from "@/lib/utils";
 import { useTranslation } from "react-i18next";
+import { mutationFocusTarget } from "@/lib/mutationFocus";
 
 const OPEN_TASK_STATUSES: Record<string, true> = { pending: true, running: true, paused: true };
 
 export function ProjectDashboardPage() {
   const { t } = useTranslation();
   const { projectId } = useParams<{ projectId: string }>();
+  const location = useLocation();
+  const mutationFocusConsumedRef = useRef(false);
   const [dash, setDash] = useState<Dashboard | null>(null);
   const [project, setProject] = useState<Project | null>(null);
   const [tasks, setTasks] = useState<Task[]>([]);
@@ -56,6 +59,12 @@ export function ProjectDashboardPage() {
       cancelled = true;
     };
   }, [projectId]);
+
+  useEffect(() => {
+    if (loading || mutationFocusConsumedRef.current || mutationFocusTarget(location.state) !== "project-next-action") return;
+    document.getElementById("project-next-action")?.focus();
+    mutationFocusConsumedRef.current = true;
+  }, [loading, location.state]);
 
   if (loading) {
     return (
@@ -138,7 +147,18 @@ export function ProjectDashboardPage() {
   return (
     <ProjectPageShell title={project.name}
       description={project.description || t("dashboard.defaultDescription")}
-      actions={<Link to={`${base}/tasks/new`} className={buttonVariants()}><Plus className="size-3.5" />{t("tasks.new")}</Link>}
+      actions={
+        <div className="flex flex-wrap items-center gap-2">
+          {!scopeReady && (
+            <Link id={scopeReady ? undefined : "project-next-action"} to={`${base}/scope`} className={buttonVariants()}>
+              <ShieldCheck className="size-3.5" />{t("dashboard.addScope")}
+            </Link>
+          )}
+          <Link id={scopeReady ? "project-next-action" : undefined} to={`${base}/tasks/new`} className={buttonVariants({ variant: scopeReady ? "default" : "outline" })}>
+            <Plus className="size-3.5" />{t("tasks.new")}
+          </Link>
+        </div>
+      }
       bodyClassName="min-w-0">
       <div className="mb-6 flex flex-wrap items-center gap-2.5 text-xs text-muted-foreground">
         <span className="inline-flex items-center gap-2 text-signal"><span className="size-1.5 rounded-full bg-current" />{runningCount > 0 ? t("dashboard.inProgress") : scopeReady ? t("dashboard.ready") : t("dashboard.scopeNeeded")}</span>
@@ -242,12 +262,10 @@ function StatCard({
   chip?: string;
   detail: string;
 }) {
-  const { t } = useTranslation();
   const empty = n === 0;
   return (
     <Link
       to={to}
-      aria-label={t("dashboard.viewCount", { count: n, label: countLabel(label, n) })}
       className="group min-w-0 px-4 first:pl-0 sm:px-[25px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
     >
       <div className="flex items-center justify-between text-xs text-muted-foreground">
@@ -306,10 +324,4 @@ function activityStatusText(task: Task, t: ReturnType<typeof useTranslation>["t"
     default:
       return t("dashboard.activityStopped");
   }
-}
-
-function countLabel(label: string, count: number) {
-  if (label === "Evidence") return count === 1 ? "evidence item" : "evidence items";
-  const singular = label.toLowerCase().replace(/s$/, "");
-  return count === 1 ? singular : label.toLowerCase();
 }

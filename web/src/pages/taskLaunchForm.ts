@@ -46,6 +46,14 @@ export function modelsForProvider(provider: ModelProvider | undefined): string[]
   return models;
 }
 
+export function launchReadyModelProviders(providers: ModelProvider[]): ModelProvider[] {
+  return providers.filter((provider) => modelsForProvider(provider).length > 0);
+}
+
+export function preferredLaunchProvider(providers: ModelProvider[]): ModelProvider | undefined {
+  return launchReadyModelProviders(providers)[0];
+}
+
 export function launchSelectionFromProfile(profile: RuntimeProfile): Partial<LaunchForm> {
   return {
     runtime: profile.provider,
@@ -137,7 +145,7 @@ export function simpleLaunchFormForRuntime(
 ): LaunchForm {
   const plugin = plugins.find((candidate) => candidate.id === runtime);
   const compatible = selectableModelProviders(modelProviders, plugin);
-  const provider = compatible[0];
+  const provider = preferredLaunchProvider(compatible);
   const models = modelsForProvider(provider);
   return {
     runtime,
@@ -170,7 +178,7 @@ export function defaultLaunchForm(input: DefaultLaunchFormInput): LaunchForm {
     runtimes.find((plugin) => plugin.id === DEFAULT_LAUNCH_RUNTIME_ID)?.id ?? runtimes[0]?.id ?? "";
   const plugin = input.plugins.find((candidate) => candidate.id === runtime);
   const compatible = selectableModelProviders(input.modelProviders, plugin);
-  const provider = compatible[0];
+  const provider = preferredLaunchProvider(compatible);
   const models = modelsForProvider(provider);
   return {
     runtime,

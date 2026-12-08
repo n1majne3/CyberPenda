@@ -1,6 +1,6 @@
 import { useEffect, useState, type RefObject } from "react";
 import { Link, useLocation } from "react-router-dom";
-import { ChevronRight, Menu, X } from "lucide-react";
+import { ChevronRight, Command as CommandIcon, Menu, X } from "lucide-react";
 import { apiGet, type Project } from "@/lib/api";
 import { ThemeToggle } from "@/components/ThemeProvider";
 import { LanguageSwitcher } from "@/components/LanguageSwitcher";
@@ -14,11 +14,12 @@ const pageNameKeys: Record<string, string> = {
 };
 
 export function WorkspaceTopbar({
-  navigationOpen, onToggleNavigation, menuButtonRef,
+  navigationOpen, onToggleNavigation, menuButtonRef, onOpenCommandPalette,
 }: {
   navigationOpen: boolean;
   onToggleNavigation: () => void;
   menuButtonRef: RefObject<HTMLButtonElement | null>;
+  onOpenCommandPalette?: () => void;
 }) {
   const { t } = useTranslation();
   const { pathname, hash } = useLocation();
@@ -39,6 +40,7 @@ export function WorkspaceTopbar({
   if (parts.at(-1) === "challenges") title = t("topbar.challengeHistory");
   if (parts[0] === "sessions" && parts[1]) title = parts[1] === "archived" ? t("topbar.archivedSessions") : t("topbar.session");
   if (hash === "#new-session") title = t("topbar.newSession");
+  const commandShortcut = typeof navigator !== "undefined" && /mac/i.test(navigator.platform) ? "⌘K" : "Ctrl K";
 
   return (
     <header className="flex h-[58px] shrink-0 sm:h-[68px] items-center justify-between gap-4 border-b border-border bg-card px-5 sm:px-9 lg:px-10">
@@ -56,6 +58,18 @@ export function WorkspaceTopbar({
         </nav>
       </div>
       <div className="flex shrink-0 items-center gap-2">
+        {onOpenCommandPalette && (
+          <button
+            type="button"
+            aria-label={t("commands.open")}
+            onClick={onOpenCommandPalette}
+            className="inline-flex h-8 items-center gap-1.5 rounded-md border border-border px-2 text-xs text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-signal"
+          >
+            <CommandIcon className="size-3.5" aria-hidden="true" />
+            <span className="hidden sm:inline">{t("commands.label")}</span>
+            <kbd className="hidden rounded border border-border px-1 font-mono text-[10px] sm:inline">{commandShortcut}</kbd>
+          </button>
+        )}
         <LanguageSwitcher />
         <ThemeToggle />
       </div>

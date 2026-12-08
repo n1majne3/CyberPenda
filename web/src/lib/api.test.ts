@@ -108,7 +108,9 @@ describe("api client auth", () => {
 
     await apiGet("/api/projects");
 
-    expect(fetchMock).toHaveBeenCalledWith(
+    expect(fetchMock.mock.calls[0][0]).toBe("/api/operator-session");
+    expect(fetchMock.mock.calls[0][1].headers.Authorization).toBe("Bearer secret");
+    expect(fetchMock.mock.calls[1]).toEqual([
       "/api/projects",
       expect.objectContaining({
         headers: expect.objectContaining({
@@ -116,11 +118,53 @@ describe("api client auth", () => {
           "Content-Type": "application/json",
         }),
       }),
-    );
+    ]);
     expect(window.location.pathname + window.location.search + window.location.hash).toBe(
       "/?view=tasks#activity",
     );
     expect(window.sessionStorage.getItem("pentest.authToken")).toBe("secret");
+  });
+
+  it("finishes a pending URL-token sign-in before sign-out", async () => {
+    window.history.replaceState(null, "", "/?token=secret");
+    let releaseBootstrap!: () => void;
+    const bootstrapResponse = new Promise<Response>((resolve) => {
+      releaseBootstrap = () => resolve(new Response(null, { status: 204 }));
+    });
+    const fetchMock = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+      const url = typeof input === "string" ? input : input.toString();
+      const method = init?.method ?? "GET";
+      if (url === "/api/operator-session" && method === "POST" && init?.headers?.Authorization) {
+        return bootstrapResponse;
+      }
+      if (url === "/api/operator-session" && method === "POST") {
+        return Promise.resolve(new Response(null, { status: 401 }));
+      }
+      if (url === "/api/operator-session" && method === "DELETE") {
+        return Promise.resolve(new Response(null, { status: 204 }));
+      }
+      return Promise.resolve(new Response(JSON.stringify({ projects: [] }), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      }));
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const dashboardRequest = apiGet("/api/projects");
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    const signOut = clearOperatorCredential();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    expect(fetchMock.mock.calls.some(([url, init]) => url === "/api/operator-session" && init?.method === "DELETE")).toBe(false);
+
+    releaseBootstrap();
+    await signOut;
+    await dashboardRequest;
+
+    const postIndex = fetchMock.mock.calls.findIndex(([url, init]) => url === "/api/operator-session" && init?.method === "POST" && init?.headers?.Authorization);
+    const deleteIndex = fetchMock.mock.calls.findIndex(([url, init]) => url === "/api/operator-session" && init?.method === "DELETE");
+    expect(postIndex).toBeGreaterThanOrEqual(0);
+    expect(deleteIndex).toBeGreaterThan(postIndex);
   });
 });
 
