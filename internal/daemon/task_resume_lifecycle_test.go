@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -145,6 +147,13 @@ func TestFailedTaskHTTPResumeQueuesOnceAndLaunchesFreshRuntime(t *testing.T) {
 
 	found, err := server.tasks.Get(created.ID)
 	if err != nil {
+		t.Fatal(err)
+	}
+	providerHome := filepath.Join(server.runtimeRoot, created.ID, "runtime-home", "codex")
+	if err := os.MkdirAll(providerHome, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(providerHome, "state_1.sqlite"), []byte("not sqlite"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	prepared, goal, plan, err := server.prepareResumeContinuation(found, "")
