@@ -46,8 +46,12 @@ export function modelsForProvider(provider: ModelProvider | undefined): string[]
   return models;
 }
 
+export function launchReadyModelProviders(providers: ModelProvider[]): ModelProvider[] {
+  return providers.filter((provider) => modelsForProvider(provider).length > 0);
+}
+
 export function preferredLaunchProvider(providers: ModelProvider[]): ModelProvider | undefined {
-  return providers.find((provider) => modelsForProvider(provider).length > 0);
+  return launchReadyModelProviders(providers)[0];
 }
 
 export function launchSelectionFromProfile(profile: RuntimeProfile): Partial<LaunchForm> {

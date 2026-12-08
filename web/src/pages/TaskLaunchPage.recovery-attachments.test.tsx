@@ -67,6 +67,23 @@ describe("TaskLaunchPage recovery and attachments", () => {
     expect(screen.getByRole("link", { name: /set up model provider/i })).toHaveAttribute("target", "_blank");
   });
 
+  it("keeps the provider recovery path visible when compatible providers have no models", async () => {
+    vi.stubGlobal("fetch", vi.fn((input: RequestInfo | URL) => {
+      const url = typeof input === "string" ? input : input.toString();
+      if (url.includes("/api/runtime-plugins")) return Promise.resolve(new Response(JSON.stringify({ plugins: [codexPlugin] })));
+      if (url.includes("/api/model-providers")) return Promise.resolve(new Response(JSON.stringify({ providers: [{ ...mimoProvider, id: "incomplete", name: "Incomplete", catalog: {} }] })));
+      if (url.includes("/api/runtime-profiles")) return Promise.resolve(new Response(JSON.stringify({ profiles: [] })));
+      if (url.includes("/api/projects/project-1")) return Promise.resolve(new Response(JSON.stringify({ id: "project-1", kind: "pentest", scope: {}, defaults: { runner: "sandbox" }, created_at: "", updated_at: "" })));
+      return Promise.resolve(new Response(JSON.stringify({})));
+    }));
+
+    renderPage();
+
+    expect(await screen.findByText("No model provider is ready for this runtime")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /set up model provider/i })).toBeInTheDocument();
+    expect(screen.getByLabelText("Model provider")).toHaveValue("");
+  });
+
   it("refreshes model providers when the operator returns to the launch tab", async () => {
     let providers: unknown[] = [];
     vi.stubGlobal("fetch", vi.fn((input: RequestInfo | URL) => {

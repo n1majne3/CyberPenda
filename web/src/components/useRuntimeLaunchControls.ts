@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { apiGet, apiPost, type BlackboardMode, type Health, type ModelProvider, type PreflightResult, type Project, type RuntimePlugin, type RuntimeProfile, type Skill } from "@/lib/api";
 import { selectableModelProviders } from "@/pages/runtimeProfileForm";
-import { canLaunch, formFromPreset, initialLaunchState, launchSelectionPayload, launchRuntimes, launchableProfiles, modelsForProvider, preferredLaunchProvider, presetMatchesRuntime, simpleLaunchFormForRuntime, type LaunchForm } from "@/pages/taskLaunchForm";
+import { canLaunch, formFromPreset, initialLaunchState, launchSelectionPayload, launchRuntimes, launchableProfiles, modelsForProvider, launchReadyModelProviders, preferredLaunchProvider, presetMatchesRuntime, simpleLaunchFormForRuntime, type LaunchForm } from "@/pages/taskLaunchForm";
 import { canPreviewLaunchSkills, enabledLaunchSkills, launchProfileIdForSkillsPreview } from "@/pages/taskLaunchSkills";
 
 export type RuntimeLaunchControlsOptions = {
@@ -132,7 +132,7 @@ export function useRuntimeLaunchControls({ projectId, defaultBlackboardMode = "d
     [plugins, form.runtime],
   );
   const compatibleProviders = useMemo(
-    () => selectableModelProviders(modelProviders, selectedPlugin, form.modelProviderId),
+    () => launchReadyModelProviders(selectableModelProviders(modelProviders, selectedPlugin, form.modelProviderId)),
     [modelProviders, selectedPlugin, form.modelProviderId],
   );
   const selectedProvider = useMemo(
