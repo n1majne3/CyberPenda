@@ -25,6 +25,12 @@ function reverseAction(action: SessionLifecycleAction): SessionLifecycleAction {
   return action === "archive" ? "restore" : "archive";
 }
 
+function isAlreadyInTargetError(cause: unknown, action: SessionLifecycleAction): boolean {
+  if (!(cause instanceof ApiError) || cause.status !== 409) return false;
+  const expected = action === "archive" ? "session is already archived" : "session is not archived";
+  return cause.message === expected;
+}
+
 async function runLifecycleMutation(sessionId: string, action: SessionLifecycleAction) {
   if (action === "archive") await archiveSession(sessionId);
   else await restoreSession(sessionId);
@@ -52,7 +58,7 @@ export function useUndoableSessionLifecycle(
       await runLifecycleMutation(session.id, reverse);
       writeTransition(session.id, null);
     } catch (cause) {
-      if (cause instanceof ApiError && cause.status === 409) {
+      if (isAlreadyInTargetError(cause, reverse)) {
         applyLifecycle(session.id, targetLifecycle(reverse));
         writeTransition(session.id, null);
         return;
@@ -81,7 +87,7 @@ export function useUndoableSessionLifecycle(
         writeTransition(session.id, { action, phase: "target-undoable", undoRequested: false });
       }
     } catch (cause) {
-      if (cause instanceof ApiError && cause.status === 409) {
+      if (isAlreadyInTargetError(cause, action)) {
         applyLifecycle(session.id, targetLifecycle(action));
         writeTransition(session.id, { action, phase: "target-undoable", undoRequested: false, alreadyInTarget: true });
         return;

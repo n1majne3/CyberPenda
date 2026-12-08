@@ -148,7 +148,7 @@ describe("SessionHomePage lifecycle undo", () => {
       const url = typeof input === "string" ? input : input.toString();
       if (url === "/api/sessions" || url === "/api/sessions?lifecycle=open") return json({ sessions: [openSession] });
       if (url.includes("/api/sessions/session-open/archive")) {
-        return new Response(JSON.stringify({ error: "session already archived" }), { status: 409, headers: { "Content-Type": "application/json" } });
+        return new Response(JSON.stringify({ error: "session is already archived" }), { status: 409, headers: { "Content-Type": "application/json" } });
       }
       return json({});
     });
@@ -160,6 +160,35 @@ describe("SessionHomePage lifecycle undo", () => {
     expect(await screen.findByRole("button", { name: /undo archive/i })).toBeInTheDocument();
     expect(screen.getByRole("status")).toHaveTextContent(/already archived/i);
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+
+  it("treats a runtime stop conflict as an archive failure", async () => {
+    const openSession = {
+      id: "session-open",
+      title: "Investigate a host",
+      lifecycle: "open",
+      created_at: "2026-08-01T01:00:00Z",
+      updated_at: "2026-08-01T01:00:00Z",
+      last_activity_at: "2026-08-01T01:00:00Z",
+    };
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      const url = typeof input === "string" ? input : input.toString();
+      if (url === "/api/sessions" || url === "/api/sessions?lifecycle=open") return json({ sessions: [openSession] });
+      if (url.includes("/api/sessions/session-open/archive")) {
+        return new Response(JSON.stringify({ error: "runtime failed to stop" }), { status: 409, headers: { "Content-Type": "application/json" } });
+      }
+      return json({});
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    const user = userEvent.setup();
+    renderPage(["/sessions"]);
+
+    await user.click(await screen.findByRole("button", { name: /archive investigate a host/i }));
+    const retry = await screen.findByRole("button", { name: /retry archive/i });
+    expect(retry).toHaveFocus();
+    expect(screen.getByRole("alert")).toHaveTextContent(/archive failed/i);
+    expect(screen.queryByRole("button", { name: /undo archive/i })).not.toBeInTheDocument();
   });
 
 

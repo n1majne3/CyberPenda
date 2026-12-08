@@ -29,7 +29,7 @@ async function routeSessions(page: Page, mode: "success" | "failure" | "conflict
         return;
       }
       if (mode === "conflict") {
-        await route.fulfill({ status: 409, contentType: "application/json", body: JSON.stringify({ error: "session already archived" }) });
+        await route.fulfill({ status: 409, contentType: "application/json", body: JSON.stringify({ error: "session is already archived" }) });
         return;
       }
       await route.fulfill({ json: { ...openSession, lifecycle: "archived" } });
