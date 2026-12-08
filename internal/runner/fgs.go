@@ -72,6 +72,12 @@ When using multiple agents, Decide publishes updates. Execute writes a Step-spec
 Use graph/ for drafts and Step result files. Blackboard state is the last accepted report, not Runtime liveness. For a Project Task, read .pentest/scope.json and stay within its limits.
 `
 
+const fgsProjectWaitInstructions = `
+### Waiting for coordinated state
+
+For a Project Task, use ` + "`pentestctl orchestration wait --timeout 25s`" + ` when the next decision depends on another worker, an operator reply, a Gate decision, or a newly accepted graph update. The command returns when either the accepted graph revision or the Project orchestration revision changes, or when the timeout ends with ` + "`changed:false`" + `. Treat this as a wake-up signal only: after it returns, read the accepted graph, messages, Gates, or attention items and decide the next action yourself. For a precise wait loop, first take a snapshot with ` + "`pentestctl orchestration wait --timeout 0`" + `, read the current state, and then pass the observed cursors with ` + "`--fgs-revision N`" + ` and ` + "`--orchestration-revision N`" + `. Without cursors, the wait uses the revisions current when it starts and can only report a later change. Do not use repeated short sleeps in place of this bounded wait.
+`
+
 func writeFGSInstructions(workdir string, ctx RuntimeOwnerContext) error {
 	if ctx.Owner.ID == "" {
 		return nil
@@ -85,7 +91,11 @@ func writeFGSInstructions(workdir string, ctx RuntimeOwnerContext) error {
 	}
 	const start = "<!-- cyberpenda:fgs:start -->"
 	const end = "<!-- cyberpenda:fgs:end -->"
-	section := start + "\n" + fgsInstructions + "\n" + end
+	instructions := fgsInstructions
+	if ctx.Owner.IsTask() {
+		instructions += fgsProjectWaitInstructions
+	}
+	section := start + "\n" + instructions + "\n" + end
 	for _, name := range []string{"AGENTS.md", "CLAUDE.md"} {
 		path := filepath.Join(workdir, name)
 		info, err := os.Lstat(path)

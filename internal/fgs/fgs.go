@@ -127,6 +127,15 @@ type Service struct {
 
 func NewService(db *store.DB) *Service { return &Service{db: db} }
 
+func (s *Service) ProjectRevision(ctx context.Context, projectID string) (int, error) {
+	var revision int
+	err := s.db.QueryRowContext(ctx, `SELECT revision FROM fgs_boards WHERE kind='project' AND owner_id=?`, projectID).Scan(&revision)
+	if errors.Is(err, sql.ErrNoRows) {
+		return 0, nil
+	}
+	return revision, err
+}
+
 func boardIdentity(c owner.Contract) (string, string, error) {
 	if err := c.Validate(); err != nil {
 		return "", "", err
