@@ -7,21 +7,21 @@ export function useRuntimeOwnerCommandEvents({
   ownerKind,
   ownerID,
   owner,
-  stop,
+  requestStop,
   resumeNative,
   startLifecycle,
 }: {
   ownerKind: RuntimeOwnerKind;
   ownerID: string | undefined;
   owner: RuntimeOwnerView | null;
-  stop: () => Promise<void>;
+  requestStop: () => void;
   resumeNative: () => Promise<void>;
   startLifecycle: (owner: RuntimeOwnerView, action: "archive" | "restore") => void;
 }) {
-  const handlersRef = useRef({ owner, stop, resumeNative, startLifecycle });
+  const handlersRef = useRef({ owner, requestStop, resumeNative, startLifecycle });
   const pendingCommandRef = useRef<RuntimeOwnerCommand | null>(null);
   useEffect(() => {
-    handlersRef.current = { owner, stop, resumeNative, startLifecycle };
+    handlersRef.current = { owner, requestStop, resumeNative, startLifecycle };
   });
 
   useEffect(() => listenRuntimeOwnerCommand((command) => {
@@ -46,14 +46,14 @@ function runOwnerCommand(
   action: RuntimeOwnerCommandAction,
   owner: RuntimeOwnerView,
   handlers: {
-    stop: () => Promise<void>;
+    requestStop: () => void;
     resumeNative: () => Promise<void>;
     startLifecycle: (owner: RuntimeOwnerView, action: "archive" | "restore") => void;
   },
 ) {
   const running = ACTIVE_OWNER_STATUSES.has(owner.status);
   if (action === "stop" && running) {
-    void handlers.stop();
+    handlers.requestStop();
     return;
   }
   if (action === "resume" && owner.kind === "task" && !running) {

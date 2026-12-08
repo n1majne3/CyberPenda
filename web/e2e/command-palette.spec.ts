@@ -215,7 +215,7 @@ test("Restore session command mutates an archived session and shows inline undo"
   await expect(page.getByRole("button", { name: "Undo restore" })).toBeFocused();
 });
 
-test("Stop task command uses the detail controller without a second confirmation", async ({ page }) => {
+test("Stop task command opens the existing consequence dialog before mutation", async ({ page }) => {
   let stopPosts = 0;
   await installDetailRoutes(page, "task", taskFixture("running"), {
     path: "/api/projects/project-1/tasks/task-1/stop",
@@ -230,8 +230,11 @@ test("Stop task command uses the detail controller without a second confirmation
   await expect(page.getByRole("option", { name: "Stop task" })).toBeVisible();
   await page.keyboard.press("Enter");
 
+  await expect(page.getByRole("alertdialog", { name: "Stop task?" })).toBeVisible();
+  expect(stopPosts).toBe(0);
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Enter");
   await expect.poll(() => stopPosts).toBe(1);
-  await expect(page.getByText("Stop task?")).toHaveCount(0);
 });
 
 
@@ -249,6 +252,10 @@ test("Stop session command posts to the current session runtime", async ({ page 
   await expect(page.getByRole("option", { name: "Stop session" })).toBeVisible();
   await page.keyboard.press("Enter");
 
+  await expect(page.getByRole("alertdialog", { name: "Stop session?" })).toBeVisible();
+  expect(stopPosts).toBe(0);
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Enter");
   await expect.poll(() => stopPosts).toBe(1);
 });
 
@@ -285,6 +292,9 @@ test("mutation command failure shows the short backend error in the detail surfa
   await page.keyboard.press("Control+k");
   await page.getByRole("combobox", { name: "Command palette" }).fill("stop");
   await expect(page.getByRole("option", { name: "Stop task" })).toBeVisible();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("alertdialog", { name: "Stop task?" })).toBeVisible();
+  await page.keyboard.press("Tab");
   await page.keyboard.press("Enter");
 
   await expect.poll(() => stopPosts).toBe(1);
