@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"database/sql"
 	"encoding/json"
+	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -101,7 +102,10 @@ func discoverCodexSQLiteSession(providerHome string) (NativeSessionMetadata, err
 	var newestUpdated int64
 	for _, path := range paths {
 		sessionID, updated, err := readCodexSQLiteThread(path)
-		if err != nil || strings.TrimSpace(sessionID) == "" {
+		if err != nil {
+			return NativeSessionMetadata{}, fmt.Errorf("read Codex sqlite thread %s: %w", path, err)
+		}
+		if strings.TrimSpace(sessionID) == "" {
 			continue
 		}
 		if newest.NativeSessionID == "" || updated > newestUpdated {
@@ -128,6 +132,7 @@ func readCodexSQLiteThread(path string) (string, int64, error) {
 		`SELECT id, created_at FROM threads WHERE trim(id) <> '' ORDER BY created_at DESC LIMIT 1`,
 		`SELECT id, 0 FROM threads WHERE trim(id) <> '' LIMIT 1`,
 	}
+	var lastErr error
 	for _, query := range queries {
 		var sessionID string
 		var updated int64
@@ -138,6 +143,10 @@ func readCodexSQLiteThread(path string) (string, int64, error) {
 		if err == sql.ErrNoRows {
 			return "", 0, nil
 		}
+		lastErr = err
+	}
+	if lastErr != nil {
+		return "", 0, lastErr
 	}
 	return "", 0, nil
 }
