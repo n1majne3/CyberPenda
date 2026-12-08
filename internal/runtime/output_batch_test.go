@@ -6,6 +6,7 @@ import (
 	"pentest/internal/task"
 	"reflect"
 	"strconv"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -136,6 +137,43 @@ func TestOwnerHarnessFlushesOutputBeforePermissionAndFinalization(t *testing.T) 
 	}
 	if batches == 0 {
 		t.Fatal("output batch callback was not used")
+	}
+}
+
+func TestOwnerHarnessRecordsMetadataDiscoveryFailure(t *testing.T) {
+	metadataFailure := errors.New("native session discovery failed")
+	var statuses []string
+	var lifecycleErrors []string
+	h := NewOwnerHarness(OwnerHarnessConfig{
+		VerifyOwner: func(string) error { return nil },
+		AppendEvent: func(_, _ string, kind task.EventKind, payload task.EventPayload) error {
+			if kind == task.EventKindLifecycle && payload["phase"] == "runtime_metadata_discovery_failed" {
+				if text, ok := payload["error"].(string); ok {
+					lifecycleErrors = append(lifecycleErrors, text)
+				}
+			}
+			return nil
+		},
+		UpdateContinuationRuntimeMetadata: func(_, _, _, _ string) error { return nil },
+		Finalize: func(_, _, status string) error {
+			statuses = append(statuses, status)
+			return nil
+		},
+	})
+	err := h.Launch(context.Background(), OwnerLaunchRequest{
+		OwnerID: "one", ContinuationID: "continuation", Adapter: batchOrderAdapter{},
+		Metadata: func() (NativeSessionMetadata, error) {
+			return NativeSessionMetadata{}, metadataFailure
+		},
+	})
+	if err != nil {
+		t.Fatalf("metadata discovery failure changed Runtime result: %v", err)
+	}
+	if len(statuses) != 1 || statuses[0] != "completed" {
+		t.Fatalf("final statuses = %#v, want completed", statuses)
+	}
+	if len(lifecycleErrors) != 1 || !strings.Contains(lifecycleErrors[0], metadataFailure.Error()) {
+		t.Fatalf("lifecycle errors = %#v, want metadata failure", lifecycleErrors)
 	}
 }
 
