@@ -300,8 +300,8 @@ func (s *Service) apply(ctx context.Context, projectID, continuationID string, b
 			if !hasBasis {
 				return ChangeResult{}, semanticError("semantic_validation", "Runtime Fact confirmation requires an accepted semantic basis", runtimeConfirmedFacts[key], map[string]any{
 					"key":            key,
-					"accepted_basis": []string{"available_evidence", "confirmed_supporting_fact", "succeeded_producing_attempt"},
-					"next_action":    "establish_basis_then_confirm",
+					"accepted_basis": []string{"live_evidence", "confirmed_supporting_fact", "succeeded_producing_attempt"},
+					"next_action":    "retain_evidence_with_captured_at_from_this_continuation",
 				})
 			}
 		}
