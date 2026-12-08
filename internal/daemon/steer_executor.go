@@ -45,10 +45,8 @@ type steerEmitProtocolSpec struct {
 	// advanceOnSettled is false when the Continuation was created fresh by this
 	// dispatch and must not be advanced again.
 	advanceOnSettled bool
-	// persistEvent stores one event bound to the given Continuation id. The
-	// empty id means the owner has no Continuation.
-	persistEvent      func(continuationID string, kind task.EventKind, payload task.EventPayload)
-	persistOwnerEvent func(kind task.EventKind, payload task.EventPayload)
+	// persistEvent stores one event bound to the given non-empty Continuation id.
+	persistEvent func(continuationID string, kind task.EventKind, payload task.EventPayload)
 	// advance settles the old Continuation and returns the replacement id.
 	advance func(currentID string, request runtime.ProviderSessionRequest) (string, error)
 	// onAdvanceSettled projects the owner's replacement boundary events; it
@@ -89,9 +87,6 @@ func newSteerEmitProtocol(initialContinuationID string, spec steerEmitProtocolSp
 			}
 		}
 		continuationMu.Unlock()
-		if current == "" && spec.persistOwnerEvent != nil {
-			spec.persistOwnerEvent(kind, payload)
-		}
 	}
 	return steerEmitProtocol{
 		emit: emit, currentID: currentID,
@@ -117,12 +112,10 @@ type steerExecutionSpec struct {
 	initialContinuationID string
 	advanceOnSettled      bool
 	vocabulary            steerEventVocabulary
-	// persistEvent stores one event bound to the given Continuation; an empty
-	// id falls back to persistOwnerEvent.
-	persistEvent      func(continuationID string, kind task.EventKind, payload task.EventPayload)
-	persistOwnerEvent func(kind task.EventKind, payload task.EventPayload)
-	advance           func(currentID string, request runtime.ProviderSessionRequest) (string, error)
-	onAdvanceSettled  func(currentID, replacementID string, advanceErr error)
+	// persistEvent stores one event bound to the given non-empty Continuation.
+	persistEvent     func(continuationID string, kind task.EventKind, payload task.EventPayload)
+	advance          func(currentID string, request runtime.ProviderSessionRequest) (string, error)
+	onAdvanceSettled func(currentID, replacementID string, advanceErr error)
 	// failClosed closes the owner's provider session and fails the Continuation
 	// (and the owner itself when it has a lifecycle status) after a transition
 	// failure.
@@ -136,6 +129,12 @@ type steerExecutionSpec struct {
 // owner-neutral protocol and returns the durable terminal outcome. The caller
 // owns provider control for the whole operation.
 func runNativeSteerTurn(ctx context.Context, spec steerExecutionSpec) steeringExecution {
+	if strings.TrimSpace(spec.initialContinuationID) == "" {
+		return steeringExecution{
+			state: owner.SteeringFailed, reason: owner.SteeringReasonContinuationUnavailable,
+			message: errSteeringContinuationUnavailable.Error(),
+		}
+	}
 	// The Harness owns the closed work|control Runtime Turn kind and assigns it
 	// from request lineage; provider payloads cannot choose or override it
 	// (ADR 0018).
@@ -148,11 +147,10 @@ func runNativeSteerTurn(ctx context.Context, spec steerExecutionSpec) steeringEx
 	}
 
 	protocol := newSteerEmitProtocol(spec.initialContinuationID, steerEmitProtocolSpec{
-		advanceOnSettled:  spec.advanceOnSettled,
-		persistEvent:      spec.persistEvent,
-		persistOwnerEvent: spec.persistOwnerEvent,
-		advance:           spec.advance,
-		onAdvanceSettled:  spec.onAdvanceSettled,
+		advanceOnSettled: spec.advanceOnSettled,
+		persistEvent:     spec.persistEvent,
+		advance:          spec.advance,
+		onAdvanceSettled: spec.onAdvanceSettled,
 	}, request)
 	result, operationErr := spec.operation(ctx, request, protocol.emit)
 	// A failed Continuation transition is fail-closed even when the provider

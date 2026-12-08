@@ -4,7 +4,7 @@ Status: Accepted
 
 ## Context
 
-Code comments recorded important decisions, but nobody reviewed them as decisions. They became stale, and they let shortcuts stay in the code. The `/delete-comment` process (`.claude/skills/delete-comment/SKILL.md`) removes comments. This ADR keeps the decisions that those comments recorded. A lint ratchet now rejects new comments.
+Code comments recorded decisions without review. They became stale and preserved shortcuts. The `/delete-comment` process (`.claude/skills/delete-comment/SKILL.md`) removes comments. This ADR keeps their decisions. A lint ratchet rejects new comments.
 
 ## Decisions
 
@@ -13,7 +13,7 @@ Code comments recorded important decisions, but nobody reviewed them as decision
 - The Redactor masks secrets only on non-content surfaces: launch and lifecycle diagnostics, configuration previews, error text, and daemon logs.
 - LLM output is persisted byte-for-byte. This includes assistant messages, reasoning, tool-call content, runtime stdout and stderr, Pi session tail lines, subagent transcript lines, and provider-session notifications.
 - The Redactor always applies the shape-based patterns. When it gets known secret values (resolved runtime env values, the operator token), it also masks them by exact match. It ignores values shorter than `minRedactableSecretLen`, so that ordinary text is not changed.
-- `persistProviderSessionEvent` is the only entry point for unsolicited provider notifications. It copies a fixed correlation allowlist and selects the current Continuation at receipt time. Raw protocol payload is never persisted.
+- `persistProviderSessionEvent` is the only entry point for unsolicited provider notifications. It copies a fixed correlation allowlist and requires an active Continuation at receipt time. Raw protocol payload is never persisted.
 - Raw reasoning content is durable transcript content. It is preferred over a provider summary, because a third-party summary is not the real reasoning. The summary is the fallback.
 
 ### Local security boundaries
@@ -50,11 +50,12 @@ Code comments recorded important decisions, but nobody reviewed them as decision
 ### Steering and turns
 
 - Accepted Steering commits the operator message and the dispatch record atomically before the 202 response (#194, #200). The owner-neutral FIFO queue dispatches it. The Conversation Event is a projection, not the dispatch source of truth.
+- Provider control requires an active Runtime Continuation. Without one, fail closed before provider I/O; owner-level Events are no substitutes (#348).
 - After a steer replaces the session, an in-flight assisted-conclusion obligation gets a new Conclusion Dispatch for the replacement Continuation. Historical dispatch identity is not changed (ADR 0021).
 - A same-turn steer is Harness control. Its fallback starts a replacement Turn, which is Work (ADR 0018). The successful fallback replaces the cached method-unavailable outcome, so a retry of the same request stays idempotent.
 - A same-turn steer does not take ownership of the Turn identity. The Turn stays fenced on the prompt request id that started it.
 - Pi RPC reports `willRetry` on `agent_end`; `agent_settled` reports only `aborted`. The Pi adapter retains the outcome across these notifications, so settlement after failed retries cannot imply success.
-- Adapters wait on `FirstSignal` of the bridge `Closed` and `Terminated` signals, so explicit cleanup and an unexpected exit both end the Task-scoped run.
+- Adapters wait on `FirstSignal` of bridge `Closed` and `Terminated`; explicit cleanup and unexpected exit both end the Task-scoped run.
 
 ### Navigation and history bounds (ADR 0024)
 
@@ -66,9 +67,9 @@ Code comments recorded important decisions, but nobody reviewed them as decision
 
 - `pentest-provider-bridge` keeps stderr for diagnostics. Diagnostics never enter the protocol stream.
 - `piWire` translates the CyberPenda JSON-RPC envelope to the Pi `{type,id,...}` RPC protocol. A Pi permission or UI response is a separate frame without its own response; the translator acknowledges the outer request after it writes the frame.
-- The Pi RPC stream has no child-agent content. The bridge tails the pi-subagents transcript files and forwards each line as `pi/subagent_output`. It watches every candidate temp directory, because Node and Go select the temp directory from different environment variables.
-- At start, the bridge primes each existing transcript to its end, because an earlier bridge lifetime forwarded it. When the provider exits, one final pass drains the last lines. A session id is never used as a glob pattern.
-- A line longer than `maxSubagentOutputLineBytes` is dropped, because the daemon bridge scanner (4 MiB) cannot read it and one large frame stops the provider session. `maxSubagentOutputReadBytes` bounds the memory of one pass.
+- The Pi RPC stream has no child-agent content. The bridge tails the pi-subagents transcript files and forwards each line as `pi/subagent_output`. It watches every candidate temp directory because Node and Go use different environment variables.
+- At start, the bridge primes each existing transcript to its end because an earlier bridge lifetime forwarded it. When the provider exits, one final pass drains remaining lines. A session id is never a glob pattern.
+- A line longer than `maxSubagentOutputLineBytes` is dropped because the daemon bridge scanner (4 MiB) cannot read it and one large frame stops the provider session. `maxSubagentOutputReadBytes` bounds one pass.
 - A provider exit closes daemon stdin forwarding, so the daemon does not wait forever.
 
 ### Daemon startup

@@ -62,13 +62,7 @@ func (server *Server) executeNativeSteerOperation(ctx context.Context, found tas
 		vocabulary:            taskSteerEventVocabulary,
 		persistEvent: func(current string, kind task.EventKind, payload task.EventPayload) {
 			payload["conversation_event_id"] = conversation.ID
-			if current != "" {
-				_, _ = server.tasks.AppendContinuationEvent(found.ID, current, kind, payload)
-			}
-		},
-		persistOwnerEvent: func(kind task.EventKind, payload task.EventPayload) {
-			payload["conversation_event_id"] = conversation.ID
-			_, _ = server.tasks.AppendEvent(found.ID, kind, payload)
+			_, _ = server.tasks.AppendContinuationEvent(found.ID, current, kind, payload)
 		},
 		advance: func(current string, _ runtime.ProviderSessionRequest) (string, error) {
 			next := current
@@ -146,16 +140,14 @@ func (server *Server) handleProviderPermissionResponse(response http.ResponseWri
 		writeTaskError(response, err)
 		return
 	}
-	continuationID := ""
-	if active != nil {
-		continuationID = active.ID
+	if active == nil {
+		server.releaseProviderTaskControl(found.ID)
+		writeError(response, http.StatusConflict, "provider control requires an active Runtime Continuation")
+		return
 	}
+	continuationID := active.ID
 	requestedPayload := permissionResponseRequestedPayload(input, permissionID, session.SessionID())
-	if continuationID != "" {
-		_, err = server.tasks.AppendContinuationEvent(found.ID, continuationID, task.EventKindLifecycle, requestedPayload)
-	} else {
-		_, err = server.tasks.AppendEvent(found.ID, task.EventKindLifecycle, requestedPayload)
-	}
+	_, err = server.tasks.AppendContinuationEvent(found.ID, continuationID, task.EventKindLifecycle, requestedPayload)
 	if err != nil {
 		server.releaseProviderTaskControl(found.ID)
 		writeTaskError(response, err)
@@ -163,11 +155,7 @@ func (server *Server) handleProviderPermissionResponse(response http.ResponseWri
 	}
 	taskCtx := server.providerTaskContext(found.ID)
 	persistLadderEvent := func(kind task.EventKind, payload task.EventPayload) {
-		if continuationID != "" {
-			_, _ = server.tasks.AppendContinuationEvent(found.ID, continuationID, kind, payload)
-		} else {
-			_, _ = server.tasks.AppendEvent(found.ID, kind, payload)
-		}
+		_, _ = server.tasks.AppendContinuationEvent(found.ID, continuationID, kind, payload)
 	}
 	emit := newPermissionResponseEmit(input, permissionID, persistLadderEvent)
 	go func() {
