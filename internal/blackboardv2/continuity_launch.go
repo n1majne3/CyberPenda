@@ -100,36 +100,37 @@ func (s *ContinuityService) CreateContinuation(ctx context.Context, req Continua
 	if previousErr != nil && !errors.Is(previousErr, os.ErrNotExist) {
 		return ContinuationLaunch{}, fmt.Errorf("read prior Working Snapshot before resume publication: %w", previousErr)
 	}
-	restoreWorkingSnapshot := func() {
-		restorePriorWorkingSnapshotFile(s.runtimeRoot, req.TaskID, workingPath, previousBytes, previousExists)
+	failWithRollback := func(cause error) error {
+		if rollbackErr := restorePriorWorkingSnapshotFile(s.runtimeRoot, req.TaskID, workingPath, previousBytes, previousExists); rollbackErr != nil {
+			return errors.Join(cause, rollbackErr)
+		}
+		return cause
 	}
 	if err := s.publishWorkingSnapshot(s.runtimeRoot, req.TaskID, projection.Bytes); err != nil {
-		restoreWorkingSnapshot()
-		return ContinuationLaunch{}, fmt.Errorf("publish initial Working Blackboard Snapshot: %w", err)
+		return ContinuationLaunch{}, failWithRollback(fmt.Errorf("publish initial Working Blackboard Snapshot: %w", err))
 	}
 	grantBound := false
 	if req.BindGrant != nil {
 		if err := req.BindGrant(token, continuation); err != nil {
-			restoreWorkingSnapshot()
-			return ContinuationLaunch{}, err
+			return ContinuationLaunch{}, failWithRollback(err)
 		}
 		grantBound = true
 	}
 	if s.fail != nil {
 		if err := s.fail(ContinuityFailureAfterBindGrant); err != nil {
-			restoreWorkingSnapshot()
+			launchErr := failWithRollback(err)
 			if grantBound && req.UnbindGrant != nil {
 				req.UnbindGrant()
 			}
-			return ContinuationLaunch{}, err
+			return ContinuationLaunch{}, launchErr
 		}
 	}
 	if err := tx.Commit(); err != nil {
-		restoreWorkingSnapshot()
+		launchErr := failWithRollback(fmt.Errorf("commit atomic Blackboard v2 Continuation launch: %w", err))
 		if grantBound && req.UnbindGrant != nil {
 			req.UnbindGrant()
 		}
-		return ContinuationLaunch{}, fmt.Errorf("commit atomic Blackboard v2 Continuation launch: %w", err)
+		return ContinuationLaunch{}, launchErr
 	}
 	return ContinuationLaunch{
 		RuntimeConfig: config, Continuation: continuation, Token: token,
