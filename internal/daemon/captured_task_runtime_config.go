@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"sort"
 	"strings"
@@ -388,8 +389,12 @@ func (server *Server) decorateTask(found task.Task) (task.Task, error) {
 		return task.Task{}, err
 	}
 	latest, err = server.captureDiscoverableNativeSession(found, latest)
+	nativeDiscoveryFailed := false
 	if err != nil {
-		return task.Task{}, err
+		if !errors.Is(err, errNativeSessionUnavailable) {
+			return task.Task{}, err
+		}
+		nativeDiscoveryFailed = true
 	}
 	if active != nil && latest != nil && active.ID == latest.ID {
 		active = latest
@@ -403,6 +408,10 @@ func (server *Server) decorateTask(found task.Task) (task.Task, error) {
 	controls, err := server.runtimeControlsForTask(found, latest)
 	if err != nil {
 		return task.Task{}, err
+	}
+	if nativeDiscoveryFailed {
+		controls.NativeResumeReason = "native session discovery failed"
+		controls.InterruptSteerReason = controls.NativeResumeReason
 	}
 	found.RuntimeControls = controls
 	found.ChallengeHistoryAvailable, err = server.challengeWorkflow.HasHistory(context.Background(), found.ID)
@@ -433,7 +442,7 @@ func (server *Server) captureDiscoverableNativeSession(found task.Task, latest *
 	}
 	metadata, err := server.discoverProviderNativeSession(found.ID, profile.Provider)
 	if err != nil {
-		return nil, err
+		return latest, fmt.Errorf("%w: %v", errNativeSessionUnavailable, err)
 	}
 	if strings.TrimSpace(metadata.NativeSessionID) == "" {
 		return latest, nil
