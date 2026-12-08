@@ -146,6 +146,46 @@ func TestSessionNoProgressRecoveryProgressKeepsOwnerIdle(t *testing.T) {
 	}
 }
 
+func TestSessionNoProgressRecoveryUsesAppliedTurnSelection(t *testing.T) {
+	server, provider, created := newNoProgressSessionFixture(t, 3600)
+	response := httptest.NewRecorder()
+	request := httptest.NewRequest(http.MethodPost, "/api/sessions/"+created.ID+"/messages", strings.NewReader(`{"message":"use the active model","model":"gpt-active"}`))
+	request.Header.Set("Content-Type", "application/json")
+	server.ServeHTTP(response, request)
+	if response.Code != http.StatusAccepted {
+		t.Fatalf("Session message status = %d, body=%s", response.Code, response.Body.String())
+	}
+	waitForProviderRequests(t, provider, 2)
+
+	deadline := time.Now().Add(2 * time.Second)
+	var selection runtime.ProviderSessionRequest
+	for {
+		var err error
+		selection, err = server.activeSessionTurnSelectionForRecovery(created)
+		if err == nil && selection.Model == "gpt-active" {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("applied recovery selection = %#v, err=%v; want gpt-active", selection, err)
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+	if _, err := server.sessions.AppendEvent(created.ID, session.EventKindConversation, session.EventPayload{
+		"role": "user", "text": "pending selection", "outcome": "pending",
+		"model_provider_id": selection.ModelProviderID, "model": "gpt-pending",
+		"requested_reasoning_effort": selection.RequestedReasoningEffort,
+	}); err != nil {
+		t.Fatalf("append pending selection projection: %v", err)
+	}
+	selection, err := server.activeSessionTurnSelectionForRecovery(created)
+	if err != nil {
+		t.Fatalf("read recovery selection after pending projection: %v", err)
+	}
+	if selection.Model != "gpt-active" {
+		t.Fatalf("pending projection changed recovery selection to %q, want applied gpt-active", selection.Model)
+	}
+}
+
 func TestSessionNoProgressRecoveryPreconditionFlushesBufferedOutput(t *testing.T) {
 	server, _, created := newNoProgressSessionFixture(t, 3600)
 	cleanup := server.sessions.RegisterRuntimeOutputFlush(created.ID, func() error {

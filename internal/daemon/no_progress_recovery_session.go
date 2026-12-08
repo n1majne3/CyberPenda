@@ -14,8 +14,8 @@ import (
 	"pentest/internal/steering"
 )
 
-func (server *Server) latestAppliedSessionConversationTurnSelectionTimed(sessionID string) (runtime.ProviderSessionRequest, time.Time, bool) {
-	latest, err := server.sessions.LatestConversationTurnSelectionEvent(sessionID)
+func (server *Server) latestAppliedSessionTurnSelectionTimed(sessionID string) (runtime.ProviderSessionRequest, time.Time, bool) {
+	latest, err := server.sessions.LatestAppliedTurnSelectionEvent(sessionID)
 	if err != nil || latest == nil {
 		return runtime.ProviderSessionRequest{}, time.Time{}, false
 	}
@@ -40,7 +40,7 @@ func (server *Server) latestAppliedSessionConversationTurnSelectionTimed(session
 }
 
 func (server *Server) activeSessionTurnSelectionForRecovery(found session.Session) (runtime.ProviderSessionRequest, error) {
-	convSelection, convAt, convOK := server.latestAppliedSessionConversationTurnSelectionTimed(found.ID)
+	convSelection, convAt, convOK := server.latestAppliedSessionTurnSelectionTimed(found.ID)
 	var version *session.RuntimeConfigVersion
 	active, err := server.sessions.ActiveContinuation(found.ID)
 	if err != nil {

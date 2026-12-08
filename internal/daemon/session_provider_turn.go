@@ -88,6 +88,9 @@ func (server *Server) enqueueSessionProviderTurn(sessionID string, provider runt
 		payload := result.Payload()
 		payload["phase"] = "provider_turn_applied"
 		payload["outcome"] = "applied"
+		payload["model_provider_id"] = selection.ModelProviderID
+		payload["model"] = selection.Model
+		payload["requested_reasoning_effort"] = selection.RequestedReasoningEffort
 		// The provider result is a structured Runtime turn result, not a
 		// transcript message. Conversation contains only explicit user/runtime
 		// messages; provider control/result data stays on the Session Timeline.
