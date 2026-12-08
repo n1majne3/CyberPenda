@@ -229,6 +229,7 @@ describe("SessionHomePage", () => {
     expect(screen.queryByRole("button", { name: /restore archived notes/i })).not.toBeInTheDocument();
   });
 
+
   it("renders archived Sessions on the dedicated archive page", async () => {
     mockApi({
       "/api/sessions?lifecycle=archived": {
@@ -251,6 +252,8 @@ describe("SessionHomePage", () => {
     expect(screen.getByRole("button", { name: /delete archived notes/i })).toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: /new session/i })).not.toBeInTheDocument();
   });
+
+
 
   it("creates a session from the accessible goal form", async () => {
     const fetchMock = mockApi({
