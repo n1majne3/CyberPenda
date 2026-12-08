@@ -173,6 +173,19 @@ func TestOrchestrationWaitTimesOutWithoutChanges(t *testing.T) {
 	}
 }
 
+func TestOrchestrationWaitHonorsShortTimeout(t *testing.T) {
+	server, created := newOrchestrationWaitServer(t)
+	started := time.Now()
+	status, payload := readOrchestrationWait(t, server, "/api/v2/projects/"+created.ID+"/orchestration/wait?timeout_ms=1")
+	elapsed := time.Since(started)
+	if status != http.StatusOK || payload.Changed {
+		t.Fatalf("short timeout status=%d response=%+v", status, payload)
+	}
+	if elapsed >= 50*time.Millisecond || payload.WaitedMS >= 50 {
+		t.Fatalf("short timeout elapsed=%s response=%+v", elapsed, payload)
+	}
+}
+
 func TestOrchestrationWaitRejectsInvalidQuery(t *testing.T) {
 	server, created := newOrchestrationWaitServer(t)
 	for _, query := range []string{

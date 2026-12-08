@@ -97,10 +97,14 @@ func (server *Server) handleOrchestrationWaitV2(response http.ResponseWriter, re
 			writeJSON(response, http.StatusOK, result)
 			return
 		}
+		delay := 50 * time.Millisecond
+		if remaining := time.Until(deadline); remaining < delay {
+			delay = remaining
+		}
 		select {
 		case <-request.Context().Done():
 			return
-		case <-time.After(50 * time.Millisecond):
+		case <-time.After(delay):
 		}
 	}
 }
