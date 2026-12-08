@@ -3,13 +3,12 @@ import { render } from "@testing-library/react";
 import { Logo } from "./Logo";
 
 describe("Logo", () => {
-  it("renders the CyberPenda image", () => {
+  it("renders the CyberPenda SVG mark using the primary theme color", () => {
     const { getByRole } = render(<Logo />);
-    const img = getByRole("img", { name: /cyberpenda/i });
-    expect(img).toHaveAttribute("src", "/cyberpenda-logo.png");
-    expect(img).toHaveAttribute("width", "96");
-    expect(img).toHaveAttribute("height", "96");
-    expect(img).toHaveAttribute("fetchpriority", "high");
+    const svg = getByRole("img", { name: /cyberpenda/i });
+    expect(svg.tagName.toLowerCase()).toBe("svg");
+    expect(svg).toHaveAttribute("viewBox", "0 0 27 27");
+    expect(svg.querySelector('path[fill="hsl(var(--primary))"]')).not.toBeNull();
   });
 
   it("respects a custom size", () => {
@@ -21,5 +20,10 @@ describe("Logo", () => {
     const { container, getByRole } = render(<Logo bordered />);
     expect(container.firstChild).not.toBeNull();
     expect(getByRole("img", { name: /cyberpenda/i })).toBeInTheDocument();
+  });
+
+  it("applies the entrance spin class when spin is enabled", () => {
+    const { getByRole } = render(<Logo spin />);
+    expect(getByRole("img", { name: /cyberpenda/i })).toHaveClass("logo-entrance-spin");
   });
 });
