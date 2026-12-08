@@ -174,6 +174,7 @@ export function RuntimeOwnerComposer({
             ref={messageInputRef}
             aria-label={`${ownerLabel} message`}
             name="task_message"
+            data-focus-key="runtime-message-input"
             value={value}
             onChange={(event) => onChange(event.target.value)}
             onKeyDown={onKeyDown}
@@ -298,7 +299,7 @@ export function RuntimeOwnerComposer({
                 </Button>
               )}
               {running && (
-                <Button size="icon-xl" variant="destructive" onClick={onStop} disabled={stopping} aria-label={`Stop ${ownerLabel.toLowerCase()}`} title={`Stop ${ownerLabel}`}>
+                <Button size="icon-xl" variant="destructive" onClick={onStop} disabled={stopping} aria-label={`Stop ${ownerLabel.toLowerCase()}`} title={`Stop ${ownerLabel}`} data-focus-key="runtime-stop">
                   <Square className="h-4 w-4" />
                 </Button>
               )}

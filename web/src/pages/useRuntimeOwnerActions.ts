@@ -8,6 +8,18 @@ import { conversationBusy, type ConversationOperation } from "@/lib/runtimeOwner
 import type { useContinuationSelection } from "./useContinuationSelection";
 import { deriveConversationControls } from "./runtimeOwnerConversationControls";
 import { useConversationOperation } from "./useConversationOperation";
+import { focusRuntimeMutationTarget, runtimeMutationFocusKey, type RuntimeMutationFocusOperation } from "./runtimeMutationFocus";
+
+function focusAfterRuntimeMutation(kind: ConversationOperation, outcome: "success" | "failure", owner: RuntimeOwnerView | null | undefined) {
+  if ((kind !== "stop" && kind !== "resume") || !owner) return;
+  const resumeAvailable = !ACTIVE_OWNER_STATUSES.has(owner.status) || owner.runtimeControls?.resume_available === true;
+  const key = runtimeMutationFocusKey(
+    { operation: kind as RuntimeMutationFocusOperation, outcome },
+    owner,
+    resumeAvailable,
+  );
+  focusRuntimeMutationTarget(key);
+}
 
 export function useRuntimeOwnerActions({
   owner,
@@ -33,7 +45,7 @@ export function useRuntimeOwnerActions({
   owner: RuntimeOwnerView | null;
   ownerAdapter: RuntimeOwnerAdapter;
   pollError?: string | null;
-  loadAll: (mode: "initial" | "poll") => Promise<void>;
+  loadAll: (mode: "initial" | "poll", options?: { force?: boolean }) => Promise<RuntimeOwnerView | undefined>;
   setActionError: Dispatch<SetStateAction<string | null>>;
   navigate: NavigateFunction;
   projectId: string | undefined;
@@ -61,21 +73,27 @@ export function useRuntimeOwnerActions({
     const requestID = operation.begin(kind);
     if (!requestID) return;
     const isCurrent = () => operation.isCurrent(requestID);
+    let mutationAccepted = false;
     setActionError(null);
     try {
       const request = run(isCurrent, requestID);
       if (kind !== "stop") operation.track(request);
       await request;
+      mutationAccepted = true;
       if (operation.isActive()) accepted?.();
       if (!isCurrent()) return;
       operation.accepted(requestID);
-      await loadAll("poll");
-      if (isCurrent()) operation.refreshed(requestID);
+      const refreshedOwner = await loadAll("poll", { force: true });
+      if (isCurrent()) {
+        operation.refreshed(requestID);
+        focusAfterRuntimeMutation(kind, "success", refreshedOwner);
+      }
     } catch (e) {
       if (!isCurrent()) return;
       const error = e instanceof Error ? e.message : String(e);
       operation.rejected(requestID, error);
       setActionError(error);
+      if (!mutationAccepted) focusAfterRuntimeMutation(kind, "failure", owner);
     }
   }
 
