@@ -64,28 +64,13 @@ func TestDomainDocumentationLayout(t *testing.T) {
 	}
 }
 
-func TestVerificationLayerDocumentationCoversDecisionOrder(t *testing.T) {
-	data, err := os.ReadFile(filepath.Join(repoRoot(t), "docs", "agents", "verification-layers.md"))
+func TestAgentInstructionRootDoesNotEmbedTaskDocs(t *testing.T) {
+	data, err := os.ReadFile(filepath.Join(repoRoot(t), "AGENTS.md"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	text := strings.Join(strings.Fields(string(data)), " ")
-	for _, required := range []string{
-		"Codebase shape",
-		"Static analysis",
-		"Testing",
-		"Formal methods",
-		"Runtime evidence",
-		"Feedback loop",
-		"Agent judgment",
-		"When a tool can decide a rule, put the rule in that tool",
-		"exact ratchet",
-		"mutation sensitivity",
-		"cmd/pentest-provider-bridge/main.go",
-	} {
-		if !strings.Contains(text, required) {
-			t.Fatalf("verification layer documentation missing %q", required)
-		}
+	if strings.Contains(string(data), "docs/") {
+		t.Fatal("AGENTS.md must not load task-specific documents into every task; use on-demand references")
 	}
 }
 
