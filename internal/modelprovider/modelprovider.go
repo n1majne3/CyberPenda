@@ -323,7 +323,11 @@ func APIKeyEnv(providerID string) string {
 	if len(nonEmpty) == 0 {
 		return "MODEL_PROVIDER_API_KEY"
 	}
-	return strings.Join(nonEmpty, "_") + "_API_KEY"
+	name := strings.Join(nonEmpty, "_")
+	if name[0] >= '0' && name[0] <= '9' {
+		name = "_" + name
+	}
+	return name + "_API_KEY"
 }
 
 func mergeCatalog(existing, incoming Catalog) (Catalog, error) {

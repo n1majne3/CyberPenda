@@ -244,6 +244,35 @@ func TestApplyCreateClearsLegacyFieldsAndMigratesAPIKey(t *testing.T) {
 	}
 }
 
+func TestApplyCreateDigitLeadingProviderNameMigratesAPIKey(t *testing.T) {
+	svc := newServices(t)
+	profile, err := svc.Profiles.Create("Pi Local", runtimeprofile.ProviderPi, runtimeprofile.Fields{
+		Endpoint: "https://api.mimo.test/v1",
+		Model:    "mimo-v2",
+		APIKeys:  map[string]string{"ANTHROPIC_API_KEY": "sk-pi-secret"},
+	})
+	if err != nil {
+		t.Fatalf("create profile: %v", err)
+	}
+
+	result, err := svc.Migrator.Apply(modelprovidermigrate.ApplyRequest{
+		ProfileID:     profile.ID,
+		Action:        modelprovidermigrate.ActionCreate,
+		ProviderName:  "123 Pi",
+		MigrateAPIKey: true,
+	})
+	if err != nil {
+		t.Fatalf("apply: %v", err)
+	}
+	if result.Profile.Fields.ModelProviderID != result.Provider.ID {
+		t.Fatalf("profile provider id = %q", result.Profile.Fields.ModelProviderID)
+	}
+	resolution, err := svc.Creds.Resolve(result.Provider.APIKeyEnv, "")
+	if err != nil || !resolution.Found {
+		t.Fatalf("credential binding missing: %#v err=%v", resolution, err)
+	}
+}
+
 func TestApplyReuseExistingProvider(t *testing.T) {
 	svc := newServices(t)
 	provider, err := svc.Providers.Create(modelprovider.CreateRequest{
