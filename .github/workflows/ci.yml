@@ -100,6 +100,23 @@ jobs:
       - name: Runtime concurrency contracts
         run: make test-concurrency
 
+  formal-verification:
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Accepted Steering model, crash-cut, and mutation checks
+        run: python3 -I verification/accepted-steering/check.py --self-test
+
   web:
     needs: changes
     if: needs.changes.outputs.code == 'true'
@@ -269,6 +286,7 @@ jobs:
       - test-rest
       - test-daemon
       - concurrency
+      - formal-verification
       - web
       - web-browser
       - windows-build
@@ -286,6 +304,7 @@ jobs:
           TEST_REST: ${{ needs.test-rest.result }}
           TEST_DAEMON: ${{ needs.test-daemon.result }}
           CONCURRENCY: ${{ needs.concurrency.result }}
+          FORMAL_VERIFICATION: ${{ needs.formal-verification.result }}
           WEB: ${{ needs.web.result }}
           WEB_BROWSER: ${{ needs.web-browser.result }}
           WINDOWS: ${{ needs.windows-build.result }}
@@ -312,6 +331,7 @@ jobs:
             "test-rest:$TEST_REST" \
             "test-daemon:$TEST_DAEMON" \
             "concurrency:$CONCURRENCY" \
+            "formal-verification:$FORMAL_VERIFICATION" \
             "web:$WEB" \
             "web-browser:$WEB_BROWSER" \
             "windows-build:$WINDOWS" \

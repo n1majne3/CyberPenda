@@ -64,6 +64,16 @@ func TestDomainDocumentationLayout(t *testing.T) {
 	}
 }
 
+func TestAgentInstructionRootDoesNotEmbedTaskDocs(t *testing.T) {
+	data, err := os.ReadFile(filepath.Join(repoRoot(t), "AGENTS.md"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(data), "docs/") {
+		t.Fatal("AGENTS.md must not load task-specific documents into every task; use on-demand references")
+	}
+}
+
 func TestGlossaryStructure(t *testing.T) {
 	root := repoRoot(t)
 	data, err := os.ReadFile(filepath.Join(root, "GLOSSARY.md"))

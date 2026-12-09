@@ -12,7 +12,7 @@ An accepted HTTP response starts background work. It does not prove that the wor
 
 Do not change `IsActive` to mean readiness. The Harness registers ownership before it writes `running` so Stop and daemon shutdown can cancel a launch in progress. It can also retain ownership while terminal state is being settled.
 
-Use a bounded condition wait with the last observed state in its failure message. Polling a durable condition is valid. A fixed sleep followed by an assertion is not synchronization. Use explicit timestamps when ordering time-based records.
+Use a bounded condition wait with the last observed state in its failure message. Polling a durable condition is valid. Use explicit timestamps when ordering time-based records.
 
 For subprocess deadlock tests, separate fixture startup from the operation under test. Do not treat the process-wide deadline as an HTTP latency requirement. A watchdog must report goroutine stacks and terminate the isolated helper if the operation stays blocked.
 
@@ -28,4 +28,4 @@ Run the affected tests, then `make test-concurrency` for lifecycle changes. This
 
 For changes to shared waiting, launch, or shutdown code, also run the complete daemon suite with `-shuffle=on -count=2`. Record the seed printed on failure. Use that seed to reproduce the same order.
 
-Do not accept a race fix solely because repeated runs happen to pass. Keep a regression test for the disputed state boundary. Do not increase sleeps, silently retry failed tests, or skip assertions to obtain a green check.
+Do not accept a race fix solely because repeated runs happen to pass. Keep a regression test for the disputed state boundary. Do not silently retry failed tests or skip assertions to obtain a green check.
