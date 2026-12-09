@@ -33,7 +33,7 @@ internal/daemon/session_stop_lifecycle_test.go	1
 internal/daemon/task_helpers_test.go	4
 internal/daemon/task_sandbox_launch_test.go	2
 internal/daemon/task_steer_resume_test.go	1
-internal/daemon/workspace_navigation_test.go	2
+internal/daemon/workspace_navigation_helpers_test.go	2
 internal/execution/service_test.go	1
 internal/hostedcontroller/hosted_acceptance_e2e_test.go	1
 internal/hostedcontroller/hosted_real_codex_acceptance_test.go	2
