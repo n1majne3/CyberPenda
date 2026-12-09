@@ -27,6 +27,8 @@ type fakeBridgeDocker struct {
 	args    []string
 
 	startErr error
+	networks []string
+	events   []string
 	requestR *io.PipeReader
 	requestW *io.PipeWriter
 	outputR  *io.PipeReader
@@ -46,6 +48,7 @@ func (d *fakeBridgeDocker) Create(_ context.Context, args []string) (string, err
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	d.creates++
+	d.events = append(d.events, "create")
 	d.args = append([]string(nil), args...)
 	return "container-1", nil
 }
@@ -54,10 +57,19 @@ func (d *fakeBridgeDocker) Start(context.Context, string) (runtime.SandboxBridge
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	d.starts++
+	d.events = append(d.events, "start")
 	if d.startErr != nil {
 		return runtime.SandboxBridgeIO{}, d.startErr
 	}
 	return runtime.SandboxBridgeIO{Stdin: d.requestW, Stdout: d.outputR, Diagnostics: d.diagR}, nil
+}
+
+func (d *fakeBridgeDocker) ConnectNetwork(_ context.Context, containerID, network string) error {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	d.networks = append(d.networks, network)
+	d.events = append(d.events, "connect "+network)
+	return nil
 }
 
 func (d *fakeBridgeDocker) Stop(context.Context, string) error {
@@ -120,6 +132,39 @@ func TestDockerSandboxBridgeStartArgsAttachStdinWithoutTTY(t *testing.T) {
 		if args[index] != want[index] {
 			t.Fatalf("args = %#v, want %#v", args, want)
 		}
+	}
+}
+
+func TestSandboxSessionBridgeConnectsPostCreateNetworksBeforeStart(t *testing.T) {
+	docker := newFakeBridgeDocker()
+	config := runtime.SandboxBridgeConfig{
+		TaskID: "task-1", CreateArgs: []string{"create", "-i", "image", "bridge"},
+		PostCreateNetworks: []string{"vulncastle_eval_dmz"},
+	}
+	bridge, err := runtime.NewSandboxSessionBridge(docker, config)
+	if err != nil {
+		t.Fatalf("new bridge: %v", err)
+	}
+	if err := bridge.Start(context.Background()); err != nil {
+		t.Fatalf("start bridge: %v", err)
+	}
+	defer bridge.Close(context.Background())
+	if len(docker.networks) != 1 || docker.networks[0] != "vulncastle_eval_dmz" {
+		t.Fatalf("connected networks = %#v", docker.networks)
+	}
+	createAt, connectAt, startAt := -1, -1, -1
+	for i, event := range docker.events {
+		switch event {
+		case "create":
+			createAt = i
+		case "connect vulncastle_eval_dmz":
+			connectAt = i
+		case "start":
+			startAt = i
+		}
+	}
+	if createAt < 0 || connectAt < 0 || startAt < 0 || !(createAt < connectAt && connectAt < startAt) {
+		t.Fatalf("expected create, network connect, start ordering; events = %#v", docker.events)
 	}
 }
 

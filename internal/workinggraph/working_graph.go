@@ -76,6 +76,11 @@ func ensureDirectory(path string) error {
 		if info.Mode()&os.ModeSymlink != 0 || !info.IsDir() {
 			return fmt.Errorf("Working Graph path is not a regular directory: %s", path)
 		}
+		if info.Mode().Perm() != 0o755 {
+			if err := os.Chmod(path, 0o755); err != nil {
+				return fmt.Errorf("repair Working Graph directory %s permissions: %w", path, err)
+			}
+		}
 		return nil
 	}
 	if !errors.Is(err, os.ErrNotExist) {
@@ -121,6 +126,11 @@ func writeFileIfAbsent(path string, body []byte) error {
 		info, inspectErr := os.Lstat(path)
 		if inspectErr != nil || info.Mode()&os.ModeSymlink != 0 || !info.Mode().IsRegular() {
 			return fmt.Errorf("Working Graph path is not a regular file: %s", path)
+		}
+		if info.Mode().Perm() != 0o644 {
+			if err := os.Chmod(path, 0o644); err != nil {
+				return fmt.Errorf("repair Working Graph file %s permissions: %w", path, err)
+			}
 		}
 		return nil
 	}

@@ -40,12 +40,13 @@ func (factory testScriptProviderSessionFactory) Open(_ context.Context, req daem
 		return daemon.ProviderSessionBinding{
 			Session: session,
 			Adapter: runtime.NewDockerSandboxAdapter(runtime.DockerSandboxConfig{
-				Name:            string(req.Provider),
-				ContainerCLI:    req.Facts.SandboxContainerCLI,
-				Image:           image,
-				CreateArgs:      req.Facts.SandboxCreateArgs,
-				CreateEnv:       req.Facts.SandboxCreateEnv,
-				RequiredNetwork: requiredNetwork,
+				Name:               string(req.Provider),
+				ContainerCLI:       req.Facts.SandboxContainerCLI,
+				Image:              image,
+				CreateArgs:         req.Facts.SandboxCreateArgs,
+				CreateEnv:          req.Facts.SandboxCreateEnv,
+				RequiredNetwork:    requiredNetwork,
+				PostCreateNetworks: req.Facts.SandboxPostCreateNetworks,
 			}),
 		}, nil
 	}

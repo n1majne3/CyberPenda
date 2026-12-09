@@ -396,3 +396,40 @@ func TestDockerSandboxContainerCLIRejectsNonDockerAdapter(t *testing.T) {
 		t.Fatal("host command adapter must not report a container CLI")
 	}
 }
+
+func TestDockerSandboxAdapterConnectsPostCreateNetworkBeforeStart(t *testing.T) {
+	skipUnlessPOSIXProcessDoubles(t)
+	dir := t.TempDir()
+	logPath := filepath.Join(dir, "docker.log")
+	docker := filepath.Join(dir, "docker")
+	script := "#!/bin/sh\n" +
+		"echo \"$*\" >> " + shellQuote(logPath) + "\n" +
+		"if [ \"$1 $2\" = \"image inspect\" ]; then exit 0; fi\n" +
+		"if [ \"$1\" = \"create\" ]; then echo ctr-networked; exit 0; fi\n" +
+		"if [ \"$1 $2\" = \"network connect\" ]; then exit 0; fi\n" +
+		"if [ \"$1\" = \"start\" ]; then echo sandbox-started; exit 0; fi\n" +
+		"if [ \"$1\" = \"rm\" ]; then exit 0; fi\n" +
+		"exit 1\n"
+	if err := os.WriteFile(docker, []byte(script), 0o700); err != nil {
+		t.Fatalf("write docker stub: %v", err)
+	}
+	adapter := runtime.NewDockerSandboxAdapter(runtime.DockerSandboxConfig{
+		Name: "pi", ContainerCLI: docker, Image: "registry.example/cyberpenda:test",
+		CreateArgs:         []string{"create", "-i", "registry.example/cyberpenda:test", "pi", "goal"},
+		PostCreateNetworks: []string{"vulncastle_eval_dmz"},
+	})
+	if err := adapter.Run(context.Background(), "sandbox task", func(task.EventKind, task.EventPayload) {}); err != nil {
+		t.Fatalf("run docker sandbox: %v", err)
+	}
+	raw, err := os.ReadFile(logPath)
+	if err != nil {
+		t.Fatalf("read docker log: %v", err)
+	}
+	commands := string(raw)
+	createAt := strings.Index(commands, "create -i registry.example/cyberpenda:test")
+	connectAt := strings.Index(commands, "network connect vulncastle_eval_dmz ctr-networked")
+	startAt := strings.Index(commands, "start -a ctr-networked")
+	if createAt < 0 || connectAt < 0 || startAt < 0 || !(createAt < connectAt && connectAt < startAt) {
+		t.Fatalf("expected create, network connect, start ordering, got:\n%s", commands)
+	}
+}

@@ -200,7 +200,8 @@ func (f *ProductionProviderSessionFactory) openSandboxWithAssembler(ctx context.
 	bridgeDocker := sandboxBridgeDockerForLaunch(f.config.Docker, request.Facts)
 	bridge, err := f.bridges.Bind(ctx, taskID, request.Continuation.ID, func() (*runtime.SandboxSessionBridge, error) {
 		bridge, err := runtime.NewSandboxSessionBridge(bridgeDocker, runtime.SandboxBridgeConfig{
-			TaskID: taskID, CreateArgs: createArgs, Diagnostics: f.config.Diagnostics,
+			TaskID: taskID, CreateArgs: createArgs, PostCreateNetworks: request.Facts.SandboxPostCreateNetworks,
+			Diagnostics: f.config.Diagnostics,
 			ProtocolEmit: func(event runtime.SandboxBridgeEvent) {
 				runAdapterMu.RLock()
 				adapter := runAdapter

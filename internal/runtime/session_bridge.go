@@ -32,13 +32,18 @@ type SandboxBridgeDocker interface {
 	Remove(context.Context, string) error
 }
 
+type SandboxBridgeNetworkConnector interface {
+	ConnectNetwork(context.Context, string, string) error
+}
+
 // SandboxBridgeConfig describes a Task-owned provider container. CreateArgs
 // must be docker create arguments and include -i/--interactive, but never -t.
 type SandboxBridgeConfig struct {
-	TaskID       string
-	CreateArgs   []string
-	Diagnostics  func(string)
-	ProtocolEmit func(SandboxBridgeEvent)
+	TaskID             string
+	CreateArgs         []string
+	PostCreateNetworks []string
+	Diagnostics        func(string)
+	ProtocolEmit       func(SandboxBridgeEvent)
 }
 
 // SandboxBridgeRequest is one task-bound JSON-RPC control frame. Params may
@@ -320,6 +325,25 @@ func (b *SandboxSessionBridge) Start(ctx context.Context) error {
 		b.state = "idle"
 		b.mu.Unlock()
 		return fmt.Errorf("create sandbox bridge container returned empty id")
+	}
+	if len(b.config.PostCreateNetworks) != 0 {
+		connector, ok := b.docker.(SandboxBridgeNetworkConnector)
+		if !ok {
+			_ = b.docker.Remove(context.Background(), id)
+			b.mu.Lock()
+			b.state = "idle"
+			b.mu.Unlock()
+			return fmt.Errorf("sandbox bridge Docker cannot connect post-create networks")
+		}
+		for _, network := range b.config.PostCreateNetworks {
+			if err := connector.ConnectNetwork(ctx, id, network); err != nil {
+				_ = b.docker.Remove(context.Background(), id)
+				b.mu.Lock()
+				b.state = "idle"
+				b.mu.Unlock()
+				return fmt.Errorf("connect sandbox bridge container to %s: %w", network, err)
+			}
+		}
 	}
 	ioConn, err := b.docker.Start(ctx, id)
 	if err != nil {

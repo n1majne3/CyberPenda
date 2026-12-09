@@ -33,6 +33,42 @@ func TestPrepareCreatesOwnerAndContinuationScopedLayout(t *testing.T) {
 	}
 }
 
+func TestPrepareRepairsExistingDaemonUnreadableMailboxPermissions(t *testing.T) {
+	workdir := t.TempDir()
+	request := workinggraph.OwnerContext{
+		Owner: owner.NewTaskContract("task-1", "project-1", workdir), ContinuationID: "continuation-2", Workdir: workdir,
+	}
+	projection, err := workinggraph.NewService().Prepare(context.Background(), request)
+	if err != nil {
+		t.Fatalf("first prepare: %v", err)
+	}
+	for _, directory := range []string{filepath.Join(workdir, "graph"), filepath.Dir(projection.Outbox), projection.Outbox, projection.Receipts} {
+		if err := os.Chmod(directory, 0o700); err != nil {
+			t.Fatalf("downgrade directory %s: %v", directory, err)
+		}
+	}
+	for _, file := range []string{projection.State, projection.Steps, projection.Goals} {
+		if err := os.Chmod(file, 0o600); err != nil {
+			t.Fatalf("downgrade file %s: %v", file, err)
+		}
+	}
+	if _, err := workinggraph.NewService().Prepare(context.Background(), request); err != nil {
+		t.Fatalf("second prepare: %v", err)
+	}
+	for _, directory := range []string{filepath.Join(workdir, "graph"), filepath.Dir(projection.Outbox), projection.Outbox, projection.Receipts} {
+		info, err := os.Stat(directory)
+		if err != nil || info.Mode().Perm() != 0o755 {
+			t.Fatalf("directory %s mode after repair = %v, %o", directory, err, info.Mode().Perm())
+		}
+	}
+	for _, file := range []string{projection.State, projection.Steps, projection.Goals} {
+		info, err := os.Stat(file)
+		if err != nil || info.Mode().Perm() != 0o644 {
+			t.Fatalf("file %s mode after repair = %v, %o", file, err, info.Mode().Perm())
+		}
+	}
+}
+
 func TestPrepareCreatesDaemonReadableMailboxFiles(t *testing.T) {
 	workdir := t.TempDir()
 	projection, err := workinggraph.NewService().Prepare(context.Background(), workinggraph.OwnerContext{
