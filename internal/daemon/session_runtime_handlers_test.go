@@ -387,3 +387,32 @@ func TestSessionSandboxProjectsWorkingGraphPathsThroughWorkdirMount(t *testing.T
 		}
 	}
 }
+
+func TestSessionRuntimePlanReusesSavedSandboxNetworkOnResume(t *testing.T) {
+	server, err := NewServer(Config{
+		Version: "test", DBPath: filepath.Join(t.TempDir(), "pentest.db"), RuntimeRoot: t.TempDir(), DisableBuiltinSkills: true,
+	})
+	if err != nil {
+		t.Fatalf("NewServer: %v", err)
+	}
+	t.Cleanup(func() { _ = server.Close() })
+	found, err := server.sessions.Create(session.CreateRequest{
+		Input: "run pi", RunControls: session.RunControls{SandboxNetwork: "target_net"},
+	})
+	if err != nil {
+		t.Fatalf("create Session: %v", err)
+	}
+	profile, err := server.profiles.Create("Session Pi", runtimeprofile.ProviderPi, runtimeprofile.Fields{
+		DefaultRunner: "sandbox", Model: "pi-model", SandboxImage: "kalilinux/kali-rolling",
+	})
+	if err != nil {
+		t.Fatalf("create profile: %v", err)
+	}
+	plan, err := server.buildSessionRuntimePlan(found, "continue", sessionRuntimeInput{}, profile, session.RunnerSandbox, "token", "")
+	if err != nil {
+		t.Fatalf("build Session resume plan: %v", err)
+	}
+	if len(plan.Facts.SandboxPostCreateNetworks) != 1 || plan.Facts.SandboxPostCreateNetworks[0] != "target_net" {
+		t.Fatalf("post-create networks = %#v, want target_net", plan.Facts.SandboxPostCreateNetworks)
+	}
+}

@@ -173,8 +173,16 @@ func (server *Server) buildSessionRuntimePlanForOwnerContext(found session.Sessi
 		if image == "" {
 			image = "kalilinux/kali-rolling"
 		}
-		containerCLI := task.ResolveContainerCLI(input.ContainerCLI, server.containerCLI)
-		networkMode, err := runner.ParseSandboxNetworkMode(input.SandboxNetwork)
+		containerCLIInput := strings.TrimSpace(input.ContainerCLI)
+		if containerCLIInput == "" {
+			containerCLIInput = found.RunControls.ContainerCLI
+		}
+		containerCLI := task.ResolveContainerCLI(containerCLIInput, server.containerCLI)
+		networkInput := strings.TrimSpace(input.SandboxNetwork)
+		if networkInput == "" {
+			networkInput = found.RunControls.SandboxNetwork
+		}
+		networkMode, err := runner.ParseSandboxNetworkMode(networkInput)
 		if err != nil {
 			return sessionRuntimePlan{}, err
 		}
@@ -191,7 +199,7 @@ func (server *Server) buildSessionRuntimePlanForOwnerContext(found session.Sessi
 			RuntimeCommand: []string{providerBinary}, ProcessEnv: processEnv,
 			NonSecretEnv: providerSessionNonSecretEnv(launchProfile.Provider, sortedMapKeys(prepared.Credentials())),
 			NetworkMode:  networkMode, ControlPlaneSocketHostPath: controlPlaneSocketHostPath,
-			VPNTun:     input.SandboxVPNTun,
+			VPNTun:     input.SandboxVPNTun || found.RunControls.SandboxVPNTun,
 			TaskVolume: server.taskVolume, TaskVolumeRoot: server.taskVolumeRoot,
 		})
 		if err != nil {

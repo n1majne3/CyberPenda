@@ -144,7 +144,7 @@ func (s *Service) Create(req CreateRequest) (Session, error) {
 	created := Session{
 		BlackboardProtocol: "fgs",
 		ID:                 id, Title: title, Lifecycle: LifecycleOpen, Workdir: workdir,
-		RunControls:          RunControls{BlackboardMode: mode, NoProgressRecoverySeconds: controls.NoProgressRecoverySeconds},
+		RunControls:          RunControls{BlackboardMode: mode, NoProgressRecoverySeconds: controls.NoProgressRecoverySeconds, ContainerCLI: controls.ContainerCLI, SandboxNetwork: controls.SandboxNetwork, SandboxVPNTun: controls.SandboxVPNTun},
 		BlackboardConclusion: BlackboardConclusion{Mode: mode, State: BlackboardConclusionStateClean},
 		CreatedAt:            now, UpdatedAt: now, LastActivityAt: now,
 	}
@@ -153,10 +153,10 @@ func (s *Service) Create(req CreateRequest) (Session, error) {
 		return Session{}, fmt.Errorf("begin Session create: %w", err)
 	}
 	defer func() { _ = tx.Rollback() }()
-	if _, err := tx.Exec(`INSERT INTO sessions (id,title,lifecycle,workdir,blackboard_mode,created_at,updated_at,last_activity_at,blackboard_protocol,no_progress_recovery_seconds) VALUES (?,?,?,?,?,?,?,?,'fgs',?)`,
+	if _, err := tx.Exec(`INSERT INTO sessions (id,title,lifecycle,workdir,blackboard_mode,created_at,updated_at,last_activity_at,blackboard_protocol,no_progress_recovery_seconds,container_cli,sandbox_network,sandbox_vpn_tun) VALUES (?,?,?,?,?,?,?,?,'fgs',?,?,?,?)`,
 		created.ID, created.Title, string(created.Lifecycle), created.Workdir,
 		string(created.RunControls.BlackboardMode),
-		formatTime(created.CreatedAt), formatTime(created.UpdatedAt), formatTime(created.LastActivityAt), created.RunControls.NoProgressRecoverySeconds); err != nil {
+		formatTime(created.CreatedAt), formatTime(created.UpdatedAt), formatTime(created.LastActivityAt), created.RunControls.NoProgressRecoverySeconds, created.RunControls.ContainerCLI, created.RunControls.SandboxNetwork, boolInt(created.RunControls.SandboxVPNTun)); err != nil {
 		return Session{}, fmt.Errorf("store Session: %w", err)
 	}
 	var initialContinuation *Continuation
@@ -209,7 +209,7 @@ func (s *Service) Create(req CreateRequest) (Session, error) {
 }
 
 func (s *Service) Get(id string) (Session, error) {
-	return scanSession(s.db.QueryRow(`SELECT id,title,lifecycle,workdir,blackboard_mode,created_at,updated_at,last_activity_at,blackboard_protocol,no_progress_recovery_seconds FROM sessions WHERE id=?`, id))
+	return scanSession(s.db.QueryRow(`SELECT id,title,lifecycle,workdir,blackboard_mode,created_at,updated_at,last_activity_at,blackboard_protocol,no_progress_recovery_seconds,container_cli,sandbox_network,sandbox_vpn_tun FROM sessions WHERE id=?`, id))
 }
 
 // List returns Sessions for one lifecycle in most-recent-activity order.
@@ -227,7 +227,7 @@ func (s *Service) ListLimited(lifecycle Lifecycle, limit int) ([]Session, error)
 	if limit < 0 {
 		return nil, ErrInvalidLimit
 	}
-	query := `SELECT id,title,lifecycle,workdir,blackboard_mode,created_at,updated_at,last_activity_at,blackboard_protocol,no_progress_recovery_seconds FROM sessions WHERE lifecycle=? ORDER BY last_activity_at DESC, created_at DESC, id ASC`
+	query := `SELECT id,title,lifecycle,workdir,blackboard_mode,created_at,updated_at,last_activity_at,blackboard_protocol,no_progress_recovery_seconds,container_cli,sandbox_network,sandbox_vpn_tun FROM sessions WHERE lifecycle=? ORDER BY last_activity_at DESC, created_at DESC, id ASC`
 	args := []any{string(lifecycle)}
 	if limit > 0 {
 		query += ` LIMIT ?`
@@ -253,7 +253,7 @@ func (s *Service) ListLimited(lifecycle Lifecycle, limit int) ([]Session, error)
 }
 
 func (s *Service) ListOpenNoProgressRecoverySessions() ([]Session, error) {
-	rows, err := s.db.Query(`SELECT id,title,lifecycle,workdir,blackboard_mode,created_at,updated_at,last_activity_at,blackboard_protocol,no_progress_recovery_seconds FROM sessions WHERE lifecycle=? AND no_progress_recovery_seconds > 0 ORDER BY created_at ASC`, string(LifecycleOpen))
+	rows, err := s.db.Query(`SELECT id,title,lifecycle,workdir,blackboard_mode,created_at,updated_at,last_activity_at,blackboard_protocol,no_progress_recovery_seconds,container_cli,sandbox_network,sandbox_vpn_tun FROM sessions WHERE lifecycle=? AND no_progress_recovery_seconds > 0 ORDER BY created_at ASC`, string(LifecycleOpen))
 	if err != nil {
 		return nil, fmt.Errorf("list no-progress recovery Sessions: %w", err)
 	}
@@ -328,7 +328,8 @@ type scanner interface{ Scan(dest ...any) error }
 func scanSession(row scanner) (Session, error) {
 	var found Session
 	var lifecycle, mode, created, updated, activity string
-	if err := row.Scan(&found.ID, &found.Title, &lifecycle, &found.Workdir, &mode, &created, &updated, &activity, &found.BlackboardProtocol, &found.RunControls.NoProgressRecoverySeconds); err != nil {
+	var sandboxVPNTun int
+	if err := row.Scan(&found.ID, &found.Title, &lifecycle, &found.Workdir, &mode, &created, &updated, &activity, &found.BlackboardProtocol, &found.RunControls.NoProgressRecoverySeconds, &found.RunControls.ContainerCLI, &found.RunControls.SandboxNetwork, &sandboxVPNTun); err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return Session{}, ErrNotFound
 		}
@@ -340,6 +341,7 @@ func scanSession(row scanner) (Session, error) {
 		return Session{}, err
 	}
 	found.RunControls.BlackboardMode = normalizedMode
+	found.RunControls.SandboxVPNTun = sandboxVPNTun != 0
 	found.BlackboardConclusion.Mode = found.RunControls.BlackboardMode
 	found.BlackboardConclusion.State = BlackboardConclusionStateClean
 	if found.CreatedAt, err = time.Parse(time.RFC3339Nano, created); err != nil {
@@ -370,4 +372,11 @@ func newIDMust() string {
 		return fmt.Sprintf("session-%d", time.Now().UnixNano())
 	}
 	return id
+}
+
+func boolInt(value bool) int {
+	if value {
+		return 1
+	}
+	return 0
 }
