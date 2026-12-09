@@ -164,3 +164,28 @@ func TestBuildSandboxCommandMountsControlPlaneWhenTaskVolumeRootIsSymlinked(t *t
 	}
 	t.Fatalf("expected symlink-resolved control-plane volume mount %q in args: %#v", want, command.Args)
 }
+
+func TestBuildSandboxCommandRejectsWorkspaceSymlinkedOutsideTask(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("Unix symlink attack shape")
+	}
+	root := t.TempDir()
+	layout, err := runner.PrepareTaskLayout(root, "task-workdir-symlink", runtimeprofile.ProviderPi)
+	if err != nil {
+		t.Fatalf("prepare layout: %v", err)
+	}
+	outside := t.TempDir()
+	if err := os.Remove(layout.Workdir); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(outside, layout.Workdir); err != nil {
+		t.Fatal(err)
+	}
+	_, err = runner.BuildSandboxCommand(runner.SandboxCommandRequest{
+		Layout: layout, Provider: runtimeprofile.ProviderPi, Image: "pentest-kali:local",
+		RuntimeCommand: []string{"pi", "goal"},
+	})
+	if err == nil {
+		t.Fatal("expected workspace symlink outside the task to be rejected")
+	}
+}
