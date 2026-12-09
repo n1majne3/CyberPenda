@@ -10,7 +10,7 @@ import (
 	"pentest/internal/task"
 )
 
-func (server *Server) wrapOwnerProviderAdapter(adapter runtime.Adapter, contract owner.Contract, provider runtimeprofile.Provider, providerHome string) (runtime.Adapter, error) {
+func (server *Server) wrapOwnerProviderAdapter(adapter runtime.Adapter, contract owner.Contract, provider runtimeprofile.Provider, providerHome string, secretValues []string) (runtime.Adapter, error) {
 	if provider != runtimeprofile.ProviderPi || providerHome == "" {
 		return adapter, nil
 	}
@@ -44,5 +44,5 @@ func (server *Server) wrapOwnerProviderAdapter(adapter runtime.Adapter, contract
 	default:
 		return nil, fmt.Errorf("unknown Runtime Owner kind %q", contract.Kind)
 	}
-	return wrapPersistentProviderAdapter(adapter, provider, providerHome, retained...), nil
+	return wrapPersistentProviderAdapter(adapter, provider, providerHome, secretValues, retained...), nil
 }

@@ -12,6 +12,7 @@ import (
 	"sync"
 	"time"
 
+	"pentest/internal/adapters"
 	"pentest/internal/runtimeoutput"
 	"pentest/internal/task"
 )
@@ -24,23 +25,33 @@ import (
 // Each appended jsonl line is re-emitted as a runtime_output event carrying
 // the raw JSON text and stream "pi_session". The existing transcript parser
 // then converts those lines exactly like provider stdout output.
+type PiSessionTailConfig struct {
+	SessionDir   string
+	SecretValues []string
+	Retained     []string
+}
+
 type piSessionTailAdapter struct {
 	inner      Adapter
 	sessionDir string
+	redactor   *adapters.Redactor
 	mu         sync.Mutex
 	record     func(NativeSessionMetadata) error
 	retained   map[[sha256.Size]byte]int
 }
 
-// NewPiSessionTailAdapter tails Pi sessionDir records not retained by the daemon.
+// NewPiSessionTailAdapter tails Pi SessionDir records not retained by the daemon.
 // Native-only records remain recoverable after a crash.
-func NewPiSessionTailAdapter(inner Adapter, sessionDir string, retained ...string) Adapter {
-	seen := make(map[[sha256.Size]byte]int, len(retained))
-	for _, line := range retained {
+func NewPiSessionTailAdapter(inner Adapter, config PiSessionTailConfig) Adapter {
+	seen := make(map[[sha256.Size]byte]int, len(config.Retained))
+	for _, line := range config.Retained {
 		key, _ := piSessionRecordKey(line)
 		seen[key]++
 	}
-	return &piSessionTailAdapter{inner: inner, sessionDir: sessionDir, retained: seen}
+	return &piSessionTailAdapter{
+		inner: inner, sessionDir: config.SessionDir, retained: seen,
+		redactor: adapters.NewExactRedactor(config.SecretValues),
+	}
 }
 
 func piSessionRecordKey(line string) ([sha256.Size]byte, bool) {
@@ -85,7 +96,9 @@ func (a *piSessionTailAdapter) Run(ctx context.Context, goal string, emit func(t
 		seen[key] = count
 	}
 	emitUnretained := func(kind task.EventKind, payload task.EventPayload) {
-		text, _ := payload["text"].(string)
+		redacted := a.redactor.RedactKnownSecrets(map[string]any(payload))
+		redactedPayload := task.EventPayload(redacted)
+		text, _ := redactedPayload["text"].(string)
 		key, native := piSessionRecordKey(text)
 		if seen[key] > 0 {
 			if !native {
@@ -96,7 +109,7 @@ func (a *piSessionTailAdapter) Run(ctx context.Context, goal string, emit func(t
 		if native {
 			seen[key] = 1
 		}
-		emit(kind, payload)
+		emit(kind, redactedPayload)
 	}
 	// Derive a child context so the tailer is always stopped when the inner
 	// runtime exits, even on normal completion where the harness leaves the

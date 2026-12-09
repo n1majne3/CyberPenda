@@ -156,6 +156,8 @@ type Server struct {
 	providerSessions        *providerSessionRegistry
 	sessionProviderSessions *providerSessionRegistry
 	providerSessionFactory  ProviderSessionFactory
+	sandboxControlPlaneMu   sync.Mutex
+	sandboxControlPlanes    map[string]*sandboxControlPlaneListener
 	runtimeStopTimeout      time.Duration
 	steeringDispatchTimeout time.Duration
 }
@@ -344,6 +346,7 @@ func newServer(config Config, openStore func(string) (*store.DB, error)) (*Serve
 		providerSessions:        newProviderSessionRegistry(),
 		sessionProviderSessions: newProviderSessionRegistry(),
 		providerSessionFactory:  config.ProviderSessionFactory,
+		sandboxControlPlanes:    map[string]*sandboxControlPlaneListener{},
 		runtimeStopTimeout:      10 * time.Second,
 		steeringDispatchTimeout: defaultAcceptedSteeringDispatchTimeout,
 		noProgressStates:        map[noProgressOwnerKey]*noProgressRecoveryState{},

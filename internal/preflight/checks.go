@@ -9,6 +9,7 @@ import (
 	"runtime"
 	"strings"
 	"sync"
+	"time"
 
 	"pentest/internal/credential"
 	"pentest/internal/modeskill"
@@ -211,6 +212,10 @@ func (s *Service) checkSandboxRuntimeRoot(result *Result, request Request) {
 
 func (s *Service) checkContainerEngine(ctx context.Context, result *Result, request Request) {
 	selected := runner.NormalizeContainerCLI(request.ContainerCLI)
+	networkMode, networkErr := runner.ParseSandboxNetworkMode(request.SandboxNetwork)
+	if networkErr != nil {
+		result.add(Check{Name: "sandbox_network", Status: CheckFail, Detail: networkErr.Error()})
+	}
 	if request.SandboxVPNTun && strings.TrimSpace(request.SandboxNetwork) == "host_proxy_only" {
 		result.add(Check{
 			Name:   "sandbox_vpn_tun",
@@ -300,6 +305,20 @@ func (s *Service) checkContainerEngine(ctx context.Context, result *Result, requ
 		Status: CheckPass,
 		Detail: fmt.Sprintf("selected %s — %s", selected, detail),
 	})
+	if networkErr == nil && networkMode != runner.SandboxNetworkDefault && networkMode != runner.SandboxNetworkHostProxyOnly {
+		run := s.containerRunner
+		if run == nil {
+			run = runner.DefaultCommandRunner
+		}
+		inspectCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
+		out, err := run(inspectCtx, selected, "network", "inspect", string(networkMode))
+		cancel()
+		if err != nil {
+			result.add(Check{Name: "sandbox_network", Status: CheckFail, Detail: fmt.Sprintf("custom network %q is not available: %v: %s", networkMode, err, strings.TrimSpace(string(out)))})
+		} else {
+			result.add(Check{Name: "sandbox_network", Status: CheckPass, Detail: fmt.Sprintf("custom network %q exists", networkMode)})
+		}
+	}
 	if !request.SandboxVPNTun {
 		return
 	}

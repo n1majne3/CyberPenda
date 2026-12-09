@@ -38,7 +38,7 @@ func FuzzPiSessionResumeReplay(f *testing.F) {
 			t.Helper()
 			adapter := runtime.NewPiSessionTailAdapter(funcInnerAdapter{run: func(context.Context, func(task.EventKind, task.EventPayload)) error {
 				return nil
-			}}, directory, retained...)
+			}}, runtime.PiSessionTailConfig{SessionDir: directory, Retained: retained})
 			var batch []string
 			if err := adapter.Run(context.Background(), "resume", func(_ task.EventKind, payload task.EventPayload) {
 				batch = append(batch, payload["text"].(string))

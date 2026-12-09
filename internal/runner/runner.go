@@ -11,6 +11,7 @@ import (
 	"sort"
 	"strings"
 
+	"pentest/internal/controlplane"
 	"pentest/internal/modelprovider"
 	"pentest/internal/runtimeprofile"
 	"pentest/internal/task"
@@ -72,6 +73,37 @@ const (
 	SandboxNetworkHostProxyOnly SandboxNetworkMode = "host_proxy_only"
 )
 
+var ErrInvalidSandboxNetwork = errors.New("sandbox network must be host_proxy_only or a valid Docker network name")
+
+func ParseSandboxNetworkMode(raw string) (SandboxNetworkMode, error) {
+	value := strings.TrimSpace(raw)
+	if value == "" {
+		return SandboxNetworkDefault, nil
+	}
+	if value == string(SandboxNetworkHostProxyOnly) {
+		return SandboxNetworkHostProxyOnly, nil
+	}
+	if !validSandboxNetworkName(value) {
+		return SandboxNetworkDefault, ErrInvalidSandboxNetwork
+	}
+	return SandboxNetworkMode(value), nil
+}
+
+func validSandboxNetworkName(value string) bool {
+	if len(value) > 128 || strings.EqualFold(value, "bridge") || strings.EqualFold(value, "host") || strings.EqualFold(value, "none") {
+		return false
+	}
+	for i, r := range value {
+		switch {
+		case r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r >= '0' && r <= '9':
+		case (r == '_' || r == '.' || r == '-') && i > 0:
+		default:
+			return false
+		}
+	}
+	return value != ""
+}
+
 const HostProxyOnlySandboxNetworkName = "pentest-host-proxy-only"
 
 const hostProxyOnlyEntrypoint = "/usr/local/bin/pentest-host-proxy-only"
@@ -91,9 +123,10 @@ type SandboxCommandRequest struct {
 	// VPNTun mounts /dev/net/tun and grants CAP_NET_ADMIN so an in-sandbox
 	// OpenVPN client can create a TUN interface. It is incompatible with
 	// SandboxNetworkHostProxyOnly, which drops NET_ADMIN after firewall setup.
-	VPNTun         bool
-	TaskVolume     string
-	TaskVolumeRoot string
+	VPNTun                     bool
+	TaskVolume                 string
+	TaskVolumeRoot             string
+	ControlPlaneSocketHostPath string
 	// ReadOnlyTaskFiles are task-root-relative mandatory inputs remounted over
 	// the writable task volume with Docker's read-only bind option.
 	ReadOnlyTaskFiles []string
@@ -232,6 +265,12 @@ func BuildSandboxCommand(request SandboxCommandRequest) (Command, error) {
 			}
 		}
 	}
+	if socketPath := strings.TrimSpace(request.ControlPlaneSocketHostPath); socketPath != "" {
+		if strings.ContainsAny(socketPath, ",\n\r") {
+			return Command{}, fmt.Errorf("invalid control-plane socket path: %q", socketPath)
+		}
+		args = append(args, bindMountArgs(socketPath, controlplane.ContainerSocketPath, false)...)
+	}
 	args = append(args,
 		"-w",
 		"/task/workdir",
@@ -285,11 +324,19 @@ func BuildSandboxCommand(request SandboxCommandRequest) (Command, error) {
 	if request.VPNTun && request.NetworkMode == SandboxNetworkHostProxyOnly {
 		return Command{}, fmt.Errorf("sandbox VPN TUN cannot combine with host_proxy_only network")
 	}
-	if request.NetworkMode == SandboxNetworkHostProxyOnly {
+	networkMode, err := ParseSandboxNetworkMode(string(request.NetworkMode))
+	if err != nil {
+		return Command{}, err
+	}
+	switch networkMode {
+	case SandboxNetworkHostProxyOnly:
 		args = append(args,
 			"--network", HostProxyOnlySandboxNetworkName,
 			"--cap-add", "NET_ADMIN",
 		)
+	case SandboxNetworkDefault:
+	default:
+		args = append(args, "--network", string(networkMode))
 	}
 	if request.VPNTun {
 		// Device + NET_ADMIN stay for the whole Runtime so OpenVPN can create
@@ -332,7 +379,7 @@ func BuildSandboxCommand(request SandboxCommandRequest) (Command, error) {
 		args = append(args, "-e", env.Name+"="+env.Value)
 	}
 	args = append(args, image)
-	if request.NetworkMode == SandboxNetworkHostProxyOnly {
+	if networkMode == SandboxNetworkHostProxyOnly {
 		args = append(args, hostProxyOnlyEntrypoint)
 	}
 	args = append(args, request.RuntimeCommand...)

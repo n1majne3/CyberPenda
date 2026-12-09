@@ -162,7 +162,7 @@ func (server *Server) startPreparedSessionRuntimeForBlackboardProjection(ctx con
 			observePiNativeRecovery(adapter, "session", found.ID, server, binding.Session)
 			adapter.SetInitialTurnSelection(plan.Selection)
 		}
-		plan.Adapter, factoryErr = server.wrapOwnerProviderAdapter(binding.Adapter, found.OwnerContract(), profile.Provider, plan.ProviderHome)
+		plan.Adapter, factoryErr = server.wrapOwnerProviderAdapter(binding.Adapter, found.OwnerContract(), profile.Provider, plan.ProviderHome, runtime.SecretValuesFromEnv(plan.Facts.Env, providerCredentialEnvValues(plan.Facts)))
 		if factoryErr != nil {
 			_ = server.closeSessionProviderSession(found.ID)
 			server.failSessionProviderLaunch(found.ID, continuation.ID, factoryErr)
@@ -184,6 +184,7 @@ func (server *Server) startPreparedSessionRuntimeForBlackboardProjection(ctx con
 	browserOwnedByHarness = true
 	go func() {
 		defer server.runtimeLaunchWG.Done()
+		defer server.closeSandboxControlPlane("session", found.ID)
 		defer server.closeHostBrowserProcess(context.Background(), found.ID, browserProcess)
 		runErr := server.sessionHarness.Launch(launchCtx, runtime.SessionLaunchRequest{
 			SessionID: found.ID, Goal: plan.LaunchGoal, Adapter: plan.Adapter, ContinuationID: continuation.ID,

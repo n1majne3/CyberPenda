@@ -40,7 +40,7 @@ func TestPiSessionTailResumeReplaysOnlyUnretainedRecords(t *testing.T) {
 				}
 				return nil
 			}}
-			adapter := runtime.NewPiSessionTailAdapter(inner, directory, tc.retained...)
+			adapter := runtime.NewPiSessionTailAdapter(inner, runtime.PiSessionTailConfig{SessionDir: directory, Retained: tc.retained})
 			var got []string
 			if err := adapter.Run(context.Background(), "resume", func(_ task.EventKind, payload task.EventPayload) {
 				got = append(got, payload["text"].(string))
@@ -64,7 +64,7 @@ func TestPiSessionTailPreservesAnonymousRecordMultiplicity(t *testing.T) {
 	}
 	adapter := runtime.NewPiSessionTailAdapter(funcInnerAdapter{run: func(context.Context, func(task.EventKind, task.EventPayload)) error {
 		return nil
-	}}, directory, header, line)
+	}}, runtime.PiSessionTailConfig{SessionDir: directory, Retained: []string{header, line}})
 	var got []string
 	if err := adapter.Run(context.Background(), "resume", func(_ task.EventKind, payload task.EventPayload) {
 		got = append(got, payload["text"].(string))

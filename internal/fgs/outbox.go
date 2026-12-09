@@ -225,7 +225,7 @@ func mkdirUnder(root *os.Root, path string) error {
 	current := ""
 	for _, part := range strings.Split(path, string(filepath.Separator)) {
 		current = filepath.Join(current, part)
-		if err := root.Mkdir(current, 0700); err != nil && !errors.Is(err, os.ErrExist) {
+		if err := root.Mkdir(current, 0755); err != nil && !errors.Is(err, os.ErrExist) {
 			return err
 		}
 		info, err := root.Lstat(current)
@@ -300,7 +300,7 @@ func publish(root *os.Root, path string, body []byte, replace bool) error {
 		return err
 	}
 	temp := path + "." + hex.EncodeToString(token) + ".tmp"
-	f, err := root.OpenFile(temp, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0600)
+	f, err := root.OpenFile(temp, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0644)
 	if err != nil {
 		return err
 	}
@@ -349,9 +349,9 @@ func mailboxLock(ctx context.Context, root *os.Root, path string) (func(), error
 	if err != nil && !errors.Is(err, os.ErrNotExist) {
 		return nil, err
 	}
-	f, err := root.OpenFile(path, os.O_CREATE|os.O_EXCL|os.O_RDWR, 0600)
+	f, err := root.OpenFile(path, os.O_CREATE|os.O_EXCL|os.O_RDWR, 0644)
 	if errors.Is(err, os.ErrExist) {
-		f, err = root.OpenFile(path, os.O_RDWR, 0600)
+		f, err = root.OpenFile(path, os.O_RDWR, 0644)
 	}
 	if err != nil {
 		return nil, err

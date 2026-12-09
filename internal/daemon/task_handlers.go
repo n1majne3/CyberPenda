@@ -334,7 +334,7 @@ func (server *Server) launchTaskInBackground(created task.Task, plan taskLaunchP
 		if plan.ValidatedLayout != nil {
 			providerHome = plan.ValidatedLayout.ProviderHome
 		}
-		plan.Adapter, factoryErr = server.wrapOwnerProviderAdapter(binding.Adapter, created.OwnerContract(""), plan.ResolvedProfile.Provider, providerHome)
+		plan.Adapter, factoryErr = server.wrapOwnerProviderAdapter(binding.Adapter, created.OwnerContract(""), plan.ResolvedProfile.Provider, providerHome, runtime.SecretValuesFromEnv(plan.Facts.Env, providerCredentialEnvValues(plan.Facts)))
 		if factoryErr != nil {
 			_ = server.closeProviderSession(created.ID)
 			redactedErr := newProviderSessionFactoryError(factoryErr, plan.MaterializedCredentials)
@@ -353,6 +353,7 @@ func (server *Server) launchTaskInBackground(created task.Task, plan taskLaunchP
 	server.hostBrowserMu.Unlock()
 	go func() {
 		defer server.runtimeLaunchWG.Done()
+		defer server.closeSandboxControlPlane("task", created.ID)
 		// A finished launch must not close a replacement Continuation's service.
 		defer server.closeHostBrowserProcess(context.Background(), created.ID, browserProcess)
 		launchGoal := plan.LaunchGoal

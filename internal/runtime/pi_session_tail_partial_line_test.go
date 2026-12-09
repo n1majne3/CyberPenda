@@ -16,7 +16,7 @@ func TestPiSessionTailJoinsLineWrittenInTwoParts(t *testing.T) {
 	root := t.TempDir()
 	sessionDir := filepath.Join(root, "sessions", "--task-workdir--")
 
-	adapter := runtime.NewPiSessionTailAdapter(fakeInnerAdapter{}, sessionDir)
+	adapter := runtime.NewPiSessionTailAdapter(fakeInnerAdapter{}, runtime.PiSessionTailConfig{SessionDir: sessionDir})
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 

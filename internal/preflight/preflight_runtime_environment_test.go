@@ -197,3 +197,46 @@ func TestSandboxPreflightRejectsVPNTunWithHostProxyOnly(t *testing.T) {
 		t.Fatalf("expected sandbox_vpn_tun fail: %#v", result.Checks)
 	}
 }
+
+func TestSandboxPreflightValidatesCustomDockerNetwork(t *testing.T) {
+	svc := newTestServices(t)
+	profile, err := svc.createProfile(t, "codex", runtimeprofile.ProviderCodex, runtimeprofile.Fields{Model: "gpt-5"})
+	if err != nil {
+		t.Fatalf("create profile: %v", err)
+	}
+	var sawInspect bool
+	run := func(ctx context.Context, name string, args ...string) ([]byte, error) {
+		switch args[0] {
+		case "info":
+			return []byte("Server:\n Name: Docker\n"), nil
+		case "network":
+			if len(args) == 3 && args[1] == "inspect" && args[2] == "vulncastle_eval_dmz" {
+				sawInspect = true
+				return []byte("[{}]"), nil
+			}
+		}
+		t.Fatalf("unexpected args %v", args)
+		return nil, nil
+	}
+	svc.preflight = svc.preflight.WithContainerRunner(run)
+
+	result := svc.preflight.Run(context.Background(), preflight.Request{
+		RuntimeProfileID: profile.ID, Runner: "sandbox", ContainerCLI: "docker", SandboxNetwork: "vulncastle_eval_dmz",
+	})
+	if !result.Pass {
+		t.Fatalf("expected pass, got %#v", result.Checks)
+	}
+	if !sawInspect {
+		t.Fatal("expected custom network inspect")
+	}
+	if !checkPassed(result, "sandbox_network") {
+		t.Fatalf("sandbox_network check missing: %#v", result.Checks)
+	}
+
+	result = svc.preflight.Run(context.Background(), preflight.Request{
+		RuntimeProfileID: profile.ID, Runner: "sandbox", ContainerCLI: "docker", SandboxNetwork: "bad/name",
+	})
+	if result.Pass || !checkFailed(result, "sandbox_network") {
+		t.Fatalf("expected invalid sandbox_network to fail, got %#v", result.Checks)
+	}
+}

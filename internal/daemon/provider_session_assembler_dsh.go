@@ -102,7 +102,7 @@ func (a dshAssembler) Setup(ctx context.Context, bridge productionBridgeTranspor
 	if assembly.request.Runner == "sandbox" {
 		mcpPath = hostPathFromSandboxTaskPath(mcpPath, assembly.facts().HostTaskRoot)
 	}
-	secretValues := runtime.SecretValuesFromEnv(assembly.facts().Env, dshCredentialEnvValues(assembly.facts()))
+	secretValues := runtime.SecretValuesFromEnv(assembly.facts().Env, providerCredentialEnvValues(assembly.facts()))
 	secretValues = append(secretValues, runtime.DSHMCPSecretValues(mcpPath)...)
 	return providerSessionSetup{
 		Session: runtime.NewDSHProviderSession(runtime.DSHProviderSessionConfig{
@@ -143,7 +143,7 @@ func hostPathFromSandboxTaskPath(value, hostTaskRoot string) string {
 
 var _ providerSessionAssembler = dshAssembler{}
 
-func dshCredentialEnvValues(facts ProviderSessionLaunchFacts) map[string]string {
+func providerCredentialEnvValues(facts ProviderSessionLaunchFacts) map[string]string {
 	if len(facts.CredentialEnvNames) == 0 || len(facts.Env) == 0 {
 		return nil
 	}

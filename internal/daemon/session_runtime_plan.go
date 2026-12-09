@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"pentest/internal/controlplane"
 	"pentest/internal/modeskill"
 	"pentest/internal/runner"
 	"pentest/internal/runtime"
@@ -167,20 +168,28 @@ func (server *Server) buildSessionRuntimePlanForOwnerContext(found session.Sessi
 			image = "kalilinux/kali-rolling"
 		}
 		containerCLI := task.ResolveContainerCLI(input.ContainerCLI, server.containerCLI)
-		networkMode := runner.SandboxNetworkDefault
-		if strings.TrimSpace(input.SandboxNetwork) == string(runner.SandboxNetworkHostProxyOnly) {
-			networkMode = runner.SandboxNetworkHostProxyOnly
+		networkMode, err := runner.ParseSandboxNetworkMode(input.SandboxNetwork)
+		if err != nil {
+			return sessionRuntimePlan{}, err
+		}
+		controlPlaneSocketHostPath := ""
+		if strings.TrimSpace(interfaceToken) != "" {
+			controlPlaneSocketHostPath = controlplane.HostSocketPath("session", found.ID)
+			if err := server.startSandboxControlPlane("session", found.ID, controlPlaneSocketHostPath); err != nil {
+				return sessionRuntimePlan{}, err
+			}
 		}
 		command, err := runner.BuildSandboxCommand(runner.SandboxCommandRequest{
 			Layout: layout, Provider: profile.Provider, Image: image,
 			ContainerCLI: containerCLI, ContainerIDFile: containerIDFile,
 			RuntimeCommand: []string{providerBinary}, ProcessEnv: processEnv,
 			NonSecretEnv: providerSessionNonSecretEnv(launchProfile.Provider, sortedMapKeys(prepared.Credentials())),
-			NetworkMode:  networkMode,
-			VPNTun:       input.SandboxVPNTun,
-			TaskVolume:   server.taskVolume, TaskVolumeRoot: server.taskVolumeRoot,
+			NetworkMode:  networkMode, ControlPlaneSocketHostPath: controlPlaneSocketHostPath,
+			VPNTun:     input.SandboxVPNTun,
+			TaskVolume: server.taskVolume, TaskVolumeRoot: server.taskVolumeRoot,
 		})
 		if err != nil {
+			server.closeSandboxControlPlane("session", found.ID)
 			return sessionRuntimePlan{}, err
 		}
 		launchFacts.SandboxContainerCLI = command.Program
