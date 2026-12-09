@@ -75,7 +75,7 @@ internal/childhistory/query_plan_test.go	2
 internal/configtext/json.go	12
 internal/configtext/toml.go	22
 internal/credential/credential.go	29
-internal/credential/credential_test.go	4
+internal/credential/credential_test.go	3
 internal/credential/materialize.go	28
 internal/credential/materialize_test.go	13
 internal/daemon/auth_test.go	11
@@ -230,10 +230,10 @@ internal/hostedcontroller/transcript_stream.go	17
 internal/hostedcontroller/transcript_stream_test.go	4
 internal/jsonnumber/integer.go	3
 internal/keymutex/group.go	3
-internal/modelprovider/modelprovider.go	14
-internal/modelprovider/modelprovider_test.go	16
+internal/modelprovider/modelprovider.go	5
+internal/modelprovider/modelprovider_test.go	2
 internal/modelprovider/resolver.go	5
-internal/modelprovider/resolver_test.go	7
+internal/modelprovider/resolver_test.go	5
 internal/modelprovidermigrate/migrate_test.go	8
 internal/modeskill/modeskill.go	19
 internal/modeskill/modeskill_test.go	5
@@ -249,7 +249,7 @@ internal/pentestctl/fgs_test.go	2
 internal/preflight/codex_multi_agent_test.go	2
 internal/preflight/engine_probe_test.go	4
 internal/preflight/preflight.go	55
-internal/preflight/preflight_credentials_test.go	7
+internal/preflight/preflight_credentials_test.go	5
 internal/preflight/preflight_model_provider_test.go	4
 internal/preflight/preflight_runtime_environment_test.go	1
 internal/project/project.go	34
