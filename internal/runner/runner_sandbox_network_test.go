@@ -123,3 +123,44 @@ func TestBuildSandboxCommandMountsResolvedControlPlaneVolumeDirectory(t *testing
 	}
 	t.Fatalf("expected resolved control-plane volume mount %q in args: %#v", want, command.Args)
 }
+
+func TestBuildSandboxCommandMountsControlPlaneWhenTaskVolumeRootIsSymlinked(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("symlinked control-plane directories require Unix-style volume paths")
+	}
+	realRoot := filepath.Join(t.TempDir(), "real-volume")
+	if err := os.MkdirAll(realRoot, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	linkedRoot := filepath.Join(t.TempDir(), "linked-volume")
+	if err := os.Symlink(realRoot, linkedRoot); err != nil {
+		t.Fatal(err)
+	}
+	layout, err := runner.PrepareTaskLayout(filepath.Join(linkedRoot, "runs"), "task-control-plane", runtimeprofile.ProviderPi)
+	if err != nil {
+		t.Fatalf("prepare layout: %v", err)
+	}
+	volumeDir := filepath.Join(realRoot, "cyberpenda-controlplane-test", "task-abc")
+	if err := os.MkdirAll(volumeDir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	linkedDir := filepath.Join(t.TempDir(), "task-abc")
+	if err := os.Symlink(volumeDir, linkedDir); err != nil {
+		t.Fatal(err)
+	}
+	command, err := runner.BuildSandboxCommand(runner.SandboxCommandRequest{
+		Layout: layout, Provider: runtimeprofile.ProviderPi, Image: "pentest-kali:local",
+		RuntimeCommand: []string{"pi", "goal"}, TaskVolume: "cyberpenda-data", TaskVolumeRoot: linkedRoot,
+		ControlPlaneSocketHostPath: filepath.Join(linkedDir, "control-plane.sock"),
+	})
+	if err != nil {
+		t.Fatalf("build command: %v", err)
+	}
+	want := "type=volume,src=cyberpenda-data,dst=/task/controlplane,volume-subpath=" + filepath.ToSlash(filepath.Join("cyberpenda-controlplane-test", "task-abc")) + ",readonly"
+	for i, arg := range command.Args {
+		if arg == "--mount" && i+1 < len(command.Args) && command.Args[i+1] == want {
+			return
+		}
+	}
+	t.Fatalf("expected symlink-resolved control-plane volume mount %q in args: %#v", want, command.Args)
+}

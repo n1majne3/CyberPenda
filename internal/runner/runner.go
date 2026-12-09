@@ -206,6 +206,7 @@ func BuildSandboxCommand(request SandboxCommandRequest) (Command, error) {
 	if err != nil {
 		return Command{}, fmt.Errorf("resolve task root: %w", err)
 	}
+	taskRoot = resolveExistingPathSymlinks(taskRoot)
 	workdir := strings.TrimSpace(request.Layout.Workdir)
 	if workdir == "" {
 		workdir = filepath.Join(taskRoot, "workdir")
@@ -214,6 +215,7 @@ func BuildSandboxCommand(request SandboxCommandRequest) (Command, error) {
 	if err != nil {
 		return Command{}, fmt.Errorf("resolve runtime workdir: %w", err)
 	}
+	workdir = resolveExistingPathSymlinks(workdir)
 	separateWorkdir := filepath.Clean(workdir) != filepath.Join(taskRoot, "workdir")
 	args := []string{"create"}
 	if strings.TrimSpace(request.ContainerIDFile) != "" {
@@ -242,6 +244,7 @@ func BuildSandboxCommand(request SandboxCommandRequest) (Command, error) {
 		if err != nil {
 			return Command{}, fmt.Errorf("resolve task volume root: %w", err)
 		}
+		volumeRoot = resolveExistingPathSymlinks(volumeRoot)
 		var withinVolume bool
 		taskVolumeSubpath, withinVolume = namedVolumeSubpath(volumeRoot, taskRoot)
 		if !withinVolume {
@@ -406,6 +409,14 @@ func BuildSandboxCommand(request SandboxCommandRequest) (Command, error) {
 	}
 	args = append(args, request.RuntimeCommand...)
 	return Command{Program: program, Args: args, Env: commandEnv, PostCreateNetworks: postCreateNetworks}, nil
+}
+
+func resolveExistingPathSymlinks(path string) string {
+	resolved, err := filepath.EvalSymlinks(path)
+	if err != nil {
+		return path
+	}
+	return resolved
 }
 
 func namedVolumeSubpath(volumeRoot, candidate string) (string, bool) {
