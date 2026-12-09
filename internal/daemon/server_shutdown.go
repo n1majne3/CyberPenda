@@ -58,6 +58,11 @@ func (server *Server) Close() error {
 			err = removeErr
 		}
 	}
+	if server.sandboxControlPlaneVolumeRoot != "" {
+		if removeErr := os.RemoveAll(server.sandboxControlPlaneVolumeRoot); err == nil {
+			err = removeErr
+		}
+	}
 	if !taskRunsStopped || !sessionRunsStopped || !launchesStopped {
 		return err
 	}

@@ -274,6 +274,14 @@ func BuildSandboxCommand(request SandboxCommandRequest) (Command, error) {
 		if filepath.Base(socketPath) != controlplane.SocketFileName {
 			return Command{}, fmt.Errorf("invalid control-plane socket path: %q", socketPath)
 		}
+		resolvedControlDir, err := filepath.EvalSymlinks(controlDir)
+		if err != nil {
+			return Command{}, fmt.Errorf("resolve control-plane socket directory: %w", err)
+		}
+		controlDir = resolvedControlDir
+		if strings.ContainsAny(controlDir, ",\n\r") {
+			return Command{}, fmt.Errorf("invalid control-plane socket directory: %q", controlDir)
+		}
 		targetDir := filepath.ToSlash(filepath.Dir(controlplane.ContainerSocketPath))
 		if taskVolume == "" {
 			args = append(args, bindMountArgs(controlDir, targetDir, true)...)
