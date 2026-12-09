@@ -150,13 +150,19 @@ func TestLegacyLiteralBindingFailsExplicitly(t *testing.T) {
 		t.Fatalf("seed legacy literal: %v", err)
 	}
 
-	_, err = service.ListGlobal()
-	if err == nil || !strings.Contains(err.Error(), "HUB_API_KEY") || !strings.Contains(err.Error(), "destination_env") {
-		t.Fatalf("expected explicit legacy destination_env error from list, got %v", err)
+	bindings, err := service.ListGlobal()
+	if err != nil {
+		t.Fatalf("legacy row must remain listable so operators can delete it: %v", err)
+	}
+	if len(bindings) != 1 || bindings[0].ID != "legacy-binding" {
+		t.Fatalf("expected legacy row in list, got %#v", bindings)
 	}
 	_, err = service.Resolve("HUB_API_KEY", "project-1")
 	if err == nil || !strings.Contains(err.Error(), "HUB_API_KEY") || !strings.Contains(err.Error(), "destination_env") {
 		t.Fatalf("expected explicit legacy destination_env error from resolve, got %v", err)
+	}
+	if err := service.Delete(bindings[0].ID); err != nil {
+		t.Fatalf("delete listed legacy row: %v", err)
 	}
 }
 

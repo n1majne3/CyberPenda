@@ -268,7 +268,14 @@ func (s *Service) find(credentialRef string, scope Scope, scopeID string) (Bindi
 		 FROM credential_bindings WHERE credential_ref = ? AND scope = ? AND scope_id = ?`,
 		credentialRef, string(scope), scopeID,
 	)
-	return scanBinding(row)
+	found, err := scanBinding(row)
+	if err != nil {
+		return Binding{}, err
+	}
+	if err := validateStoredBindingSource(found); err != nil {
+		return Binding{}, err
+	}
+	return found, nil
 }
 
 func (s *Service) findOptional(credentialRef string, scope Scope, scopeID string) (*Binding, error) {
@@ -325,6 +332,19 @@ func validateEnvSourceValue(value string) error {
 	return nil
 }
 
+func validateStoredBindingSource(binding Binding) error {
+	if binding.Source.Kind != SourceLiteral {
+		return nil
+	}
+	if strings.TrimSpace(binding.Source.DestinationEnv) == "" {
+		return fmt.Errorf("credential binding %q source destination_env is required", binding.CredentialRef)
+	}
+	if err := validateDestinationEnv(strings.TrimSpace(binding.Source.DestinationEnv)); err != nil {
+		return fmt.Errorf("credential binding %q source: %w", binding.CredentialRef, err)
+	}
+	return nil
+}
+
 func SanitizeBinding(binding Binding) Binding {
 	if binding.Source.Kind == SourceLiteral && strings.TrimSpace(binding.Source.Value) != "" {
 		binding.Source.Value = ConfiguredSourceSentinel
@@ -366,14 +386,6 @@ func scanBinding(row scanner) (Binding, error) {
 	found.Disabled = disabled != 0
 	if err := decode(sourceJSON, &found.Source); err != nil {
 		return Binding{}, fmt.Errorf("decode source: %w", err)
-	}
-	if found.Source.Kind == SourceLiteral {
-		if strings.TrimSpace(found.Source.DestinationEnv) == "" {
-			return Binding{}, fmt.Errorf("credential binding %q source destination_env is required", found.CredentialRef)
-		}
-		if err := validateDestinationEnv(strings.TrimSpace(found.Source.DestinationEnv)); err != nil {
-			return Binding{}, fmt.Errorf("credential binding %q source: %w", found.CredentialRef, err)
-		}
 	}
 	if found.CreatedAt, err = time.Parse(time.RFC3339Nano, createdAt); err != nil {
 		return Binding{}, fmt.Errorf("parse created_at: %w", err)
