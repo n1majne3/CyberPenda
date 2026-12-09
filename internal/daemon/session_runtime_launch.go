@@ -46,6 +46,12 @@ func (server *Server) startPreparedSessionRuntime(ctx context.Context, found ses
 }
 
 func (server *Server) startPreparedSessionRuntimeForBlackboardProjection(ctx context.Context, found session.Session, goal string, input sessionRuntimeInput, previous *session.Continuation, prepared sessionRuntimePreparation, conversationInput *session.ConversationInput, blackboardProjection runner.BlackboardProjection) (session.Continuation, error) {
+	controlPlaneHandoff := false
+	defer func() {
+		if !controlPlaneHandoff {
+			server.closeSandboxControlPlane("session", found.ID)
+		}
+	}()
 	profile, run, runtimeConfig := prepared.Profile, prepared.Runner, prepared.RuntimeConfig
 	var err error
 	var continuation session.Continuation
@@ -182,6 +188,7 @@ func (server *Server) startPreparedSessionRuntimeForBlackboardProjection(ctx con
 		return continuation, err
 	}
 	browserOwnedByHarness = true
+	controlPlaneHandoff = true
 	go func() {
 		defer server.runtimeLaunchWG.Done()
 		defer server.closeSandboxControlPlane("session", found.ID)

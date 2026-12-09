@@ -236,6 +236,12 @@ type continuationLaunchBinding struct {
 }
 
 func (server *Server) launchTaskInBackground(created task.Task, plan taskLaunchPlan, goal string) (err error) {
+	controlPlaneHandoff := false
+	defer func() {
+		if !controlPlaneHandoff {
+			server.closeSandboxControlPlane("task", created.ID)
+		}
+	}()
 	defer func() {
 		if err != nil {
 			_ = server.closeHostBrowser(context.Background(), created.ID)
@@ -351,6 +357,7 @@ func (server *Server) launchTaskInBackground(created task.Task, plan taskLaunchP
 	server.hostBrowserMu.Lock()
 	browserProcess := server.hostBrowserProcesses[created.ID]
 	server.hostBrowserMu.Unlock()
+	controlPlaneHandoff = true
 	go func() {
 		defer server.runtimeLaunchWG.Done()
 		defer server.closeSandboxControlPlane("task", created.ID)

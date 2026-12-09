@@ -19,6 +19,12 @@ import (
 )
 
 func (server *Server) buildTaskLaunchPlanWithBinding(created task.Task, goal string, launchModelOverride string, nativeResumeSessionID string, launchReasoningEffort string, binding *continuationLaunchBinding, captured *taskLaunchPlan) (taskLaunchPlan, error) {
+	controlPlaneHandoff := false
+	defer func() {
+		if !controlPlaneHandoff {
+			server.closeSandboxControlPlane("task", created.ID)
+		}
+	}()
 	if captured != nil && strings.TrimSpace(launchReasoningEffort) == "" {
 		launchReasoningEffort = captured.LaunchReasoningEffort
 	}
@@ -267,6 +273,7 @@ func (server *Server) buildTaskLaunchPlanWithBinding(created task.Task, goal str
 	metadata := providerNativeSessionMetadata(sandbox, profile.Provider, layout, containerIDFile)
 	stopConfirmation := dockerStopConfirmation(created.RunControls.ContainerCLI, server.containerCLI, containerIDFile)
 
+	controlPlaneHandoff = true
 	return taskLaunchPlan{
 		RuntimeConfig:           runtimeConfig,
 		CapturedRuntimeConfig:   capturedRuntimeConfig,
