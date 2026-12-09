@@ -192,7 +192,7 @@ func (server *Server) buildTaskLaunchPlanWithBinding(created task.Task, goal str
 		containerCLI := task.ResolveContainerCLI(created.RunControls.ContainerCLI, server.containerCLI)
 		controlPlaneSocketHostPath := ""
 		if strings.TrimSpace(projectionBinding.InterfaceToken) != "" {
-			controlPlaneSocketHostPath = controlplane.HostSocketPath("task", created.ID)
+			controlPlaneSocketHostPath = controlplane.HostSocketPath(server.sandboxControlPlaneRoot, "task", created.ID)
 			if err := server.startSandboxControlPlane("task", created.ID, controlPlaneSocketHostPath); err != nil {
 				return taskLaunchPlan{}, err
 			}
