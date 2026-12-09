@@ -162,23 +162,18 @@ func sortedMapKeys(values map[string]string) []string {
 	return keys
 }
 
-func providerSessionBridgeEnv(provider runtimeprofile.Provider, facts ProviderSessionLaunchFacts) map[string]string {
+func providerSessionBridgeEnv(_ runtimeprofile.Provider, facts ProviderSessionLaunchFacts) map[string]string {
 	env := make(map[string]string, len(facts.Env)+1)
 	for key, value := range facts.Env {
 		env[key] = value
 	}
-	if provider == runtimeprofile.ProviderDSH {
-		if encoded := runtime.EncodeCredentialEnvNames(facts.CredentialEnvNames); encoded != "" {
-			env[runtime.CredentialEnvNamesMetadataEnv] = encoded
-		}
+	if encoded := runtime.EncodeCredentialEnvNames(facts.CredentialEnvNames); encoded != "" {
+		env[runtime.CredentialEnvNamesMetadataEnv] = encoded
 	}
 	return env
 }
 
-func providerSessionNonSecretEnv(provider runtimeprofile.Provider, credentialNames []string) map[string]string {
-	if provider != runtimeprofile.ProviderDSH {
-		return nil
-	}
+func providerSessionNonSecretEnv(_ runtimeprofile.Provider, credentialNames []string) map[string]string {
 	if encoded := runtime.EncodeCredentialEnvNames(credentialNames); encoded != "" {
 		return map[string]string{runtime.CredentialEnvNamesMetadataEnv: encoded}
 	}
