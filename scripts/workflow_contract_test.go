@@ -117,6 +117,30 @@ func TestRuntimeSmokeRequiresCredentialsBeforeAnyBuild(t *testing.T) {
 	}
 }
 
+func TestGoStaticAnalysisIsCIGated(t *testing.T) {
+	data, err := os.ReadFile(filepath.Join(repoRoot(t), "Makefile"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	makefile := string(data)
+	assertContains(t, makefile, "check-static:")
+	assertContains(t, makefile, "gofmt -l cmd internal scripts")
+	assertContains(t, makefile, "go vet ./cmd/... ./internal/... ./scripts")
+	assertContains(t, makefile, "test-ci-rest: check-static ensure-embed-stub")
+	assertContains(t, makefile, "test-backend: check-static ensure-embed-stub")
+}
+
+func TestAcceptedSteeringFormalVerificationIsCIGated(t *testing.T) {
+	data, err := os.ReadFile(filepath.Join(repoRoot(t), ".github", "workflows", "ci.yml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	job := workflowJobText(t, string(data), "formal-verification")
+	assertContains(t, job, "actions/setup-java@v6")
+	assertContains(t, string(data), "java-version: '17'")
+	assertContains(t, job, "python3 -I verification/accepted-steering/check.py --self-test")
+}
+
 func TestCIResultGateCoversEveryJob(t *testing.T) {
 	data, err := os.ReadFile(filepath.Join(repoRoot(t), ".github", "workflows", "ci.yml"))
 	if err != nil {

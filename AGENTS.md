@@ -1,3 +1,3 @@
-Use TDD for behavior changes when a test seam exists. Use ASD-STE100 Simplified Technical English, or Chinese when the user uses Chinese.
+Use TDD when a test seam exists. Use ASD-STE100 Simplified Technical English, or Chinese when the user uses Chinese.
 
-Run focused tests before finishing. Domain vocabulary and ADRs are reference material; read them when the task touches that domain.
+Prefer the strongest verification layer. Encode decidable rules in tools. Read docs/agents/verification-layers.md and relevant ADRs. Run focused tests.
