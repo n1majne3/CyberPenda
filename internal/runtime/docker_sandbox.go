@@ -22,13 +22,14 @@ const dockerStopGrace = 2 * time.Second
 // DockerSandboxConfig describes a daemon-owned sandbox container runtime.
 // CreateArgs must be a docker create argv, excluding the container CLI itself.
 type DockerSandboxConfig struct {
-	Name            string
-	ContainerCLI    string
-	Image           string
-	CreateArgs      []string
-	CreateEnv       map[string]string
-	RequiredNetwork *DockerNetworkRequirement
-	Log             func(DockerSandboxLogEvent)
+	Name               string
+	ContainerCLI       string
+	Image              string
+	CreateArgs         []string
+	CreateEnv          map[string]string
+	RequiredNetwork    *DockerNetworkRequirement
+	PostCreateNetworks []string
+	Log                func(DockerSandboxLogEvent)
 	// SecretValues holds resolved credential values (e.g. from the launch env)
 	// used only to redact runtime output by exact match. It is never passed to
 	// the container; the container receives credentials via CreateArgs -e flags.
@@ -208,6 +209,12 @@ func (a *dockerSandboxAdapter) Run(ctx context.Context, goal string, emit func(t
 	}
 	if containerID == "" {
 		return fmt.Errorf("create sandbox container returned empty id")
+	}
+	for _, network := range a.config.PostCreateNetworks {
+		if err := connectDockerNetwork(ctx, cli, containerID, network); err != nil {
+			_ = removeDockerContainer(context.Background(), cli, containerID)
+			return fmt.Errorf("connect sandbox container to %s: %w", network, err)
+		}
 	}
 	a.mu.Lock()
 	a.containerID = containerID

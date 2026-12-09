@@ -22,10 +22,12 @@ func TestBuildSandboxCommandUsesCustomDockerNetwork(t *testing.T) {
 	}
 	for i, arg := range command.Args {
 		if arg == "--network" && i+1 < len(command.Args) && command.Args[i+1] == "vulncastle_eval_dmz" {
-			return
+			t.Fatalf("custom target network must not replace default model egress: %#v", command.Args)
 		}
 	}
-	t.Fatalf("expected custom Docker network in args: %#v", command.Args)
+	if len(command.PostCreateNetworks) != 1 || command.PostCreateNetworks[0] != "vulncastle_eval_dmz" {
+		t.Fatalf("expected custom target network after create, got %#v", command.PostCreateNetworks)
+	}
 }
 
 func TestBuildSandboxCommandMountsControlPlaneSocket(t *testing.T) {

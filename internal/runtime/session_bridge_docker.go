@@ -55,6 +55,22 @@ func dockerExitError(err error) error {
 	return err
 }
 
+func (d DockerCLISandboxBridgeDocker) ConnectNetwork(ctx context.Context, containerID, network string) error {
+	return connectDockerNetwork(ctx, d.cli(), containerID, network)
+}
+
+func connectDockerNetwork(ctx context.Context, cli, containerID, network string) error {
+	cmd := exec.CommandContext(ctx, cli, "network", "connect", strings.TrimSpace(network), strings.TrimSpace(containerID))
+	out, err := cmd.Output()
+	if err != nil {
+		if detail := strings.TrimSpace(string(out)); detail != "" {
+			return fmt.Errorf("%w: %s", dockerExitError(err), detail)
+		}
+		return dockerExitError(err)
+	}
+	return nil
+}
+
 func (d DockerCLISandboxBridgeDocker) Start(_ context.Context, containerID string) (SandboxBridgeIO, error) {
 	// The attach process is Task-owned and must outlive any request or
 	// Continuation context passed to Start. Close owns its termination.

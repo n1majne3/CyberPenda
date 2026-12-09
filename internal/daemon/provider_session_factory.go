@@ -19,17 +19,18 @@ import (
 // settings path, and the bridge-visible owner workdir. Passing facts replaces
 // recovering them by re-parsing the rendered one-shot adapter argv.
 type ProviderSessionLaunchFacts struct {
-	ProviderBinary      string
-	CustomArgs          []string
-	Model               string
-	SettingsPath        string
-	Workdir             string
-	HostTaskRoot        string
-	Env                 map[string]string
-	CredentialEnvNames  []string
-	SandboxContainerCLI string
-	SandboxCreateArgs   []string
-	SandboxCreateEnv    map[string]string
+	ProviderBinary            string
+	CustomArgs                []string
+	Model                     string
+	SettingsPath              string
+	Workdir                   string
+	HostTaskRoot              string
+	Env                       map[string]string
+	CredentialEnvNames        []string
+	SandboxContainerCLI       string
+	SandboxCreateArgs         []string
+	SandboxCreateEnv          map[string]string
+	SandboxPostCreateNetworks []string
 }
 
 // ProviderSessionLaunchRequest is the launch-assembly seam for a persistent

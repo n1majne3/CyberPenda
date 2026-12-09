@@ -195,6 +195,7 @@ func (server *Server) buildSessionRuntimePlanForOwnerContext(found session.Sessi
 		launchFacts.SandboxContainerCLI = command.Program
 		launchFacts.SandboxCreateArgs = command.Args
 		launchFacts.SandboxCreateEnv = command.Env
+		launchFacts.SandboxPostCreateNetworks = command.PostCreateNetworks
 	}
 
 	metadata := providerNativeSessionMetadata(run == session.RunnerSandbox, profile.Provider, layout, containerIDFile)

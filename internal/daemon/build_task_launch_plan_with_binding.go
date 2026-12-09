@@ -216,6 +216,7 @@ func (server *Server) buildTaskLaunchPlanWithBinding(created task.Task, goal str
 		launchFacts.SandboxContainerCLI = command.Program
 		launchFacts.SandboxCreateArgs = command.Args
 		launchFacts.SandboxCreateEnv = command.Env
+		launchFacts.SandboxPostCreateNetworks = command.PostCreateNetworks
 		workdir = ""
 	}
 

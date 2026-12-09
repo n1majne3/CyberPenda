@@ -235,6 +235,11 @@ func mkdirUnder(root *os.Root, path string) error {
 		if !info.IsDir() || info.Mode()&os.ModeSymlink != 0 {
 			return fmt.Errorf("FGS path is not a real directory: %s", current)
 		}
+		if info.Mode().Perm() != 0o755 {
+			if err := root.Chmod(current, 0o755); err != nil {
+				return err
+			}
+		}
 	}
 	return nil
 }

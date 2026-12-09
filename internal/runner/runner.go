@@ -55,9 +55,10 @@ type ConfigProjection struct {
 // Command is a launch command that can be executed later by the harness or an
 // external worker. Building it is intentionally side-effect free.
 type Command struct {
-	Program string            `json:"program"`
-	Args    []string          `json:"args"`
-	Env     map[string]string `json:"-"`
+	Program            string            `json:"program"`
+	Args               []string          `json:"args"`
+	Env                map[string]string `json:"-"`
+	PostCreateNetworks []string          `json:"-"`
 }
 
 // SandboxNetworkMode controls the Docker network boundary used by sandbox
@@ -328,6 +329,7 @@ func BuildSandboxCommand(request SandboxCommandRequest) (Command, error) {
 	if err != nil {
 		return Command{}, err
 	}
+	postCreateNetworks := []string{}
 	switch networkMode {
 	case SandboxNetworkHostProxyOnly:
 		args = append(args,
@@ -336,7 +338,7 @@ func BuildSandboxCommand(request SandboxCommandRequest) (Command, error) {
 		)
 	case SandboxNetworkDefault:
 	default:
-		args = append(args, "--network", string(networkMode))
+		postCreateNetworks = append(postCreateNetworks, string(networkMode))
 	}
 	if request.VPNTun {
 		// Device + NET_ADMIN stay for the whole Runtime so OpenVPN can create
@@ -383,7 +385,7 @@ func BuildSandboxCommand(request SandboxCommandRequest) (Command, error) {
 		args = append(args, hostProxyOnlyEntrypoint)
 	}
 	args = append(args, request.RuntimeCommand...)
-	return Command{Program: program, Args: args, Env: commandEnv}, nil
+	return Command{Program: program, Args: args, Env: commandEnv, PostCreateNetworks: postCreateNetworks}, nil
 }
 
 func namedVolumeSubpath(volumeRoot, candidate string) (string, bool) {
