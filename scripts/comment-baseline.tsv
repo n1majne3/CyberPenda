@@ -241,8 +241,10 @@ internal/owner/assisted_conclusion.go	36
 internal/owner/owner.go	10
 internal/owner/runtime.go	4
 internal/owner/steering.go	57
-internal/pentestctl/blackboard_v2.go	19
+internal/pentestctl/blackboard_v2.go	13
+internal/pentestctl/blackboard_v2_api.go	4
 internal/pentestctl/blackboard_v2_cli_test.go	8
+internal/pentestctl/blackboard_v2_decode.go	2
 internal/pentestctl/fgs.go	9
 internal/pentestctl/fgs_receipt_wait_internal_test.go	13
 internal/pentestctl/fgs_test.go	2
