@@ -23,10 +23,11 @@ func TestSandboxControlPlaneServesOnlyBlackboardV2OverUnixSocket(t *testing.T) {
 	}
 	defer os.RemoveAll(dir)
 	socketPath := filepath.Join(dir, "control-plane.sock")
-	if err := server.startSandboxControlPlane("task", "task-test", socketPath); err != nil {
+	lease, err := server.startSandboxControlPlane("task", "task-test", socketPath)
+	if err != nil {
 		t.Fatal(err)
 	}
-	defer server.closeSandboxControlPlane("task", "task-test")
+	defer lease.Release()
 
 	dialer := &net.Dialer{}
 	client := &http.Client{Transport: &http.Transport{DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
@@ -50,5 +51,53 @@ func TestSandboxControlPlaneServesOnlyBlackboardV2OverUnixSocket(t *testing.T) {
 		if !wantForbidden && response.StatusCode == http.StatusForbidden {
 			t.Fatalf("GET %s was blocked by the sandbox control-plane filter", path)
 		}
+	}
+}
+
+func TestSandboxControlPlaneLeaseKeepsReplacementListenerAlive(t *testing.T) {
+	server, err := NewServer(Config{DBPath: ":memory:", RuntimeRoot: t.TempDir(), DisableBuiltinSkills: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer server.Close()
+	socketPath := filepath.Join(server.sandboxControlPlaneRoot, "task-test", "control-plane.sock")
+	first, err := server.startSandboxControlPlane("task", "task-test", socketPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	second, err := server.startSandboxControlPlane("task", "task-test", socketPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	first.Release()
+	conn, err := net.DialTimeout("unix", socketPath, 200*time.Millisecond)
+	if err != nil {
+		t.Fatalf("replacement control-plane socket closed with old Runtime lease: %v", err)
+	}
+	_ = conn.Close()
+	second.Release()
+	if _, err := os.Stat(socketPath); !os.IsNotExist(err) {
+		t.Fatalf("control-plane socket remains after final release: %v", err)
+	}
+}
+
+func TestSandboxControlPlaneRootIsPrivateAndRemovedOnClose(t *testing.T) {
+	server, err := NewServer(Config{DBPath: ":memory:", RuntimeRoot: t.TempDir(), DisableBuiltinSkills: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	root := server.sandboxControlPlaneRoot
+	info, err := os.Stat(root)
+	if err != nil {
+		t.Fatalf("stat control-plane root: %v", err)
+	}
+	if info.Mode().Perm() != 0o700 {
+		t.Fatalf("control-plane root mode = %o, want 700", info.Mode().Perm())
+	}
+	if err := server.Close(); err != nil {
+		t.Fatalf("close server: %v", err)
+	}
+	if _, err := os.Stat(root); !os.IsNotExist(err) {
+		t.Fatalf("control-plane root remains after server close: %v", err)
 	}
 }

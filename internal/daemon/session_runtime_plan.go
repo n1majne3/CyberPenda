@@ -27,10 +27,11 @@ func (server *Server) buildSessionRuntimePlanForBlackboardProjection(found sessi
 }
 
 func (server *Server) buildSessionRuntimePlanForOwnerContext(found session.Session, goal string, input sessionRuntimeInput, profile runtimeprofile.Profile, run session.Runner, interfaceToken, nativeResumeSessionID string, blackboardProjection runner.BlackboardProjection, continuationID string, graph *workinggraph.Projection) (sessionRuntimePlan, error) {
+	var controlPlaneLease *sandboxControlPlaneLease
 	controlPlaneHandoff := false
 	defer func() {
 		if !controlPlaneHandoff {
-			server.closeSandboxControlPlane("session", found.ID)
+			controlPlaneLease.Release()
 		}
 	}()
 	launchGoal, err := server.sessionLaunchGoal(found, goal, run)
@@ -189,9 +190,11 @@ func (server *Server) buildSessionRuntimePlanForOwnerContext(found session.Sessi
 		controlPlaneSocketHostPath := ""
 		if strings.TrimSpace(interfaceToken) != "" {
 			controlPlaneSocketHostPath = controlplane.HostSocketPath(server.sandboxControlPlaneRoot, "session", found.ID)
-			if err := server.startSandboxControlPlane("session", found.ID, controlPlaneSocketHostPath); err != nil {
+			lease, err := server.startSandboxControlPlane("session", found.ID, controlPlaneSocketHostPath)
+			if err != nil {
 				return sessionRuntimePlan{}, err
 			}
+			controlPlaneLease = lease
 		}
 		command, err := runner.BuildSandboxCommand(runner.SandboxCommandRequest{
 			Layout: layout, Provider: profile.Provider, Image: image,
@@ -203,7 +206,6 @@ func (server *Server) buildSessionRuntimePlanForOwnerContext(found session.Sessi
 			TaskVolume: server.taskVolume, TaskVolumeRoot: server.taskVolumeRoot,
 		})
 		if err != nil {
-			server.closeSandboxControlPlane("session", found.ID)
 			return sessionRuntimePlan{}, err
 		}
 		launchFacts.SandboxContainerCLI = command.Program
@@ -219,5 +221,6 @@ func (server *Server) buildSessionRuntimePlanForOwnerContext(found session.Sessi
 		Profile: launchProfile, Runner: run, LaunchGoal: launchGoal, RuntimeConfig: config, Selection: selection,
 		BlackboardProjection: blackboardProjection,
 		Metadata:             metadata, StopConfirmation: stopConfirmation, ProviderHome: layout.ProviderHome, Facts: launchFacts,
+		ControlPlaneLease: controlPlaneLease,
 	}, nil
 }

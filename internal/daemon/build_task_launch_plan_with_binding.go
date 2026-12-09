@@ -19,10 +19,11 @@ import (
 )
 
 func (server *Server) buildTaskLaunchPlanWithBinding(created task.Task, goal string, launchModelOverride string, nativeResumeSessionID string, launchReasoningEffort string, binding *continuationLaunchBinding, captured *taskLaunchPlan) (taskLaunchPlan, error) {
+	var controlPlaneLease *sandboxControlPlaneLease
 	controlPlaneHandoff := false
 	defer func() {
 		if !controlPlaneHandoff {
-			server.closeSandboxControlPlane("task", created.ID)
+			controlPlaneLease.Release()
 		}
 	}()
 	if captured != nil && strings.TrimSpace(launchReasoningEffort) == "" {
@@ -193,28 +194,28 @@ func (server *Server) buildTaskLaunchPlanWithBinding(created task.Task, goal str
 		controlPlaneSocketHostPath := ""
 		if strings.TrimSpace(projectionBinding.InterfaceToken) != "" {
 			controlPlaneSocketHostPath = controlplane.HostSocketPath(server.sandboxControlPlaneRoot, "task", created.ID)
-			if err := server.startSandboxControlPlane("task", created.ID, controlPlaneSocketHostPath); err != nil {
+			lease, err := server.startSandboxControlPlane("task", created.ID, controlPlaneSocketHostPath)
+			if err != nil {
 				return taskLaunchPlan{}, err
 			}
+			controlPlaneLease = lease
 		}
 		command, err := runner.BuildSandboxCommand(runner.SandboxCommandRequest{
-			Layout:                     layout,
-			Provider:                   profile.Provider,
-			Image:                      sandboxImage,
-			ContainerCLI:               containerCLI,
-			ContainerIDFile:            containerIDFile,
-			RuntimeCommand:             []string{providerBinary},
-			ProcessEnv:                 processEnv,
-			NonSecretEnv:               providerSessionNonSecretEnv(launchProfile.Provider, sortedMapKeys(prepared.Credentials())),
-			NetworkMode:                sandboxNetwork,
-			ControlPlaneSocketHostPath: controlPlaneSocketHostPath,
-			VPNTun:                     created.RunControls.SandboxVPNTun,
-			TaskVolume:                 server.taskVolume,
-			TaskVolumeRoot:             server.taskVolumeRoot,
-			ReadOnlyTaskDirs:           readOnlyTaskDirs,
+			Layout:           layout,
+			Provider:         profile.Provider,
+			Image:            sandboxImage,
+			ContainerCLI:     containerCLI,
+			ContainerIDFile:  containerIDFile,
+			RuntimeCommand:   []string{providerBinary},
+			ProcessEnv:       processEnv,
+			NonSecretEnv:     providerSessionNonSecretEnv(launchProfile.Provider, sortedMapKeys(prepared.Credentials())),
+			NetworkMode:      sandboxNetwork,
+			VPNTun:           created.RunControls.SandboxVPNTun,
+			TaskVolume:       server.taskVolume,
+			TaskVolumeRoot:   server.taskVolumeRoot,
+			ReadOnlyTaskDirs: readOnlyTaskDirs,
 		})
 		if err != nil {
-			server.closeSandboxControlPlane("task", created.ID)
 			return taskLaunchPlan{}, err
 		}
 		commandProgram = command.Program
@@ -291,6 +292,7 @@ func (server *Server) buildTaskLaunchPlanWithBinding(created task.Task, goal str
 		BlackboardV2:            v2,
 		ValidatedLayout:         &layout,
 		Facts:                   launchFacts,
+		ControlPlaneLease:       controlPlaneLease,
 	}, nil
 }
 
