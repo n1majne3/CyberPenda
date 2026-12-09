@@ -15,6 +15,7 @@ type PiProviderSessionConfig struct {
 	SessionID    string
 	ActiveTurnID string
 	Capabilities runtimeplugin.Capabilities
+	SecretValues []string
 }
 
 type PiProviderSession struct {
@@ -34,7 +35,9 @@ func NewPiProviderSession(config PiProviderSessionConfig) *PiProviderSession {
 		turnID:      func(record map[string]any) string { return providerJSONValue(record, "turn_id", "turnId", "id") },
 		sessionID:   identitySession,
 	}
-	return &PiProviderSession{providerSessionAdapter: newProviderSessionAdapter("pi", config.Transport, config.SessionID, config.ActiveTurnID, providerCapabilities(config.Capabilities), methods)}
+	adapter := newProviderSessionAdapter("pi", config.Transport, config.SessionID, config.ActiveTurnID, providerCapabilities(config.Capabilities), methods)
+	adapter.setRedactorSecrets(config.SecretValues)
+	return &PiProviderSession{providerSessionAdapter: adapter}
 }
 
 // piPrepareSendSelection issues set_model then set_thinking_level before prompt

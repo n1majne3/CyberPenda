@@ -102,7 +102,7 @@ func TestPiSessionTailEmitsAppendedLines(t *testing.T) {
 	root := t.TempDir()
 	sessionDir := filepath.Join(root, "sessions", "--task-workdir--")
 
-	adapter := runtime.NewPiSessionTailAdapter(fakeInnerAdapter{}, sessionDir)
+	adapter := runtime.NewPiSessionTailAdapter(fakeInnerAdapter{}, runtime.PiSessionTailConfig{SessionDir: sessionDir})
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 
@@ -132,7 +132,7 @@ func TestPiSessionTailEmitsAppendedLines(t *testing.T) {
 func TestPiSessionTailProjectsReasoningBlock(t *testing.T) {
 	root := t.TempDir()
 	sessionDir := filepath.Join(root, "sessions", "--task-workdir--")
-	adapter := runtime.NewPiSessionTailAdapter(fakeInnerAdapter{}, sessionDir)
+	adapter := runtime.NewPiSessionTailAdapter(fakeInnerAdapter{}, runtime.PiSessionTailConfig{SessionDir: sessionDir})
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	emitCalls, getEmits, _ := collectEmits(func(task.EventKind, task.EventPayload) {})
@@ -155,30 +155,11 @@ func TestPiSessionTailProjectsReasoningBlock(t *testing.T) {
 	}
 }
 
-func TestPiSessionTailKeepsReasoningUnredacted(t *testing.T) {
-	root := t.TempDir()
-	sessionDir := filepath.Join(root, "sessions", "--task-workdir--")
-	adapter := runtime.NewPiSessionTailAdapter(fakeInnerAdapter{}, sessionDir)
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
-	emitCalls, getEmits, _ := collectEmits(func(task.EventKind, task.EventPayload) {})
-	go func() { _ = adapter.Run(ctx, "goal", emitCalls) }()
-
-	sessionFile := filepath.Join(sessionDir, "2026-06-19T12-11-46-221Z_abc.jsonl")
-	writeSessionLine(t, sessionFile, sessionHeaderLine(t, "sess-redaction", ""))
-	writeSessionLine(t, sessionFile, `{"type":"message","message":{"role":"assistant","content":[{"type":"reasoning","reasoning":"use bearer secret-pi-token-123456"}]}}`)
-	waitForCount(t, getEmits, 2, 2*time.Second)
-	text, _ := getEmits()[1].payload["text"].(string)
-	if !strings.Contains(text, "bearer secret-pi-token-123456") {
-		t.Fatalf("Pi session tail rewrote LLM content: %q", text)
-	}
-}
-
 func TestPiSessionTailRecordsNativeSessionFromSessionHeader(t *testing.T) {
 	root := t.TempDir()
 	sessionDir := filepath.Join(root, "sessions", "--task-workdir--")
 
-	adapter := runtime.NewPiSessionTailAdapter(fakeInnerAdapter{}, sessionDir)
+	adapter := runtime.NewPiSessionTailAdapter(fakeInnerAdapter{}, runtime.PiSessionTailConfig{SessionDir: sessionDir})
 	recorder, ok := adapter.(interface {
 		SetMetadataRecorder(func(runtime.NativeSessionMetadata) error)
 	})
@@ -223,7 +204,7 @@ func TestPiSessionTailStopsOnContextCancel(t *testing.T) {
 	root := t.TempDir()
 	sessionDir := filepath.Join(root, "sessions", "--task-workdir--")
 
-	adapter := runtime.NewPiSessionTailAdapter(fakeInnerAdapter{}, sessionDir)
+	adapter := runtime.NewPiSessionTailAdapter(fakeInnerAdapter{}, runtime.PiSessionTailConfig{SessionDir: sessionDir})
 	ctx, cancel := context.WithCancel(context.Background())
 
 	emitCalls, _, _ := collectEmits(func(task.EventKind, task.EventPayload) {})
@@ -259,7 +240,7 @@ func TestPiSessionTailDrainsAndStopsWhenInnerReturns(t *testing.T) {
 		writeSessionLine(t, sessionFile, `{"type":"message","message":{"role":"assistant","content":[{"type":"text","text":"final"}]}}`)
 		return nil
 	}}
-	adapter := runtime.NewPiSessionTailAdapter(inner, sessionDir)
+	adapter := runtime.NewPiSessionTailAdapter(inner, runtime.PiSessionTailConfig{SessionDir: sessionDir})
 	emitCalls, getEmits, _ := collectEmits(func(task.EventKind, task.EventPayload) {})
 
 	done := make(chan struct{})
@@ -297,7 +278,7 @@ func TestPiSessionTailFollowsSubagentSessionFiles(t *testing.T) {
 	root := t.TempDir()
 	sessionDir := filepath.Join(root, "sessions", "--task-workdir--")
 
-	adapter := runtime.NewPiSessionTailAdapter(fakeInnerAdapter{}, sessionDir)
+	adapter := runtime.NewPiSessionTailAdapter(fakeInnerAdapter{}, runtime.PiSessionTailConfig{SessionDir: sessionDir})
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	emitCalls, getEmits, _ := collectEmits(func(task.EventKind, task.EventPayload) {})
@@ -343,7 +324,7 @@ func TestPiSessionTailFollowsSubagentSessionFiles(t *testing.T) {
 func TestPiSessionTailDoesNotDuplicateOnStableNewest(t *testing.T) {
 	root := t.TempDir()
 	sessionDir := filepath.Join(root, "sessions", "--task-workdir--")
-	adapter := runtime.NewPiSessionTailAdapter(fakeInnerAdapter{}, sessionDir)
+	adapter := runtime.NewPiSessionTailAdapter(fakeInnerAdapter{}, runtime.PiSessionTailConfig{SessionDir: sessionDir})
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	emitCalls, getEmits, _ := collectEmits(func(task.EventKind, task.EventPayload) {})
@@ -369,7 +350,7 @@ func TestPiSessionTailDoesNotDuplicateOnStableNewest(t *testing.T) {
 func TestPiSessionTailSkipsSubagentSessionFiles(t *testing.T) {
 	root := t.TempDir()
 	sessionDir := filepath.Join(root, "sessions", "--task-workdir--")
-	adapter := runtime.NewPiSessionTailAdapter(fakeInnerAdapter{}, sessionDir)
+	adapter := runtime.NewPiSessionTailAdapter(fakeInnerAdapter{}, runtime.PiSessionTailConfig{SessionDir: sessionDir})
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	emitCalls, getEmits, _ := collectEmits(func(task.EventKind, task.EventPayload) {})
@@ -414,7 +395,7 @@ func TestPiSessionTailRetriesIncompleteHeader(t *testing.T) {
 		t.Fatalf("write incomplete session header: %v", err)
 	}
 
-	adapter := runtime.NewPiSessionTailAdapter(fakeInnerAdapter{}, sessionDir)
+	adapter := runtime.NewPiSessionTailAdapter(fakeInnerAdapter{}, runtime.PiSessionTailConfig{SessionDir: sessionDir})
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	emitCalls, getEmits, _ := collectEmits(func(task.EventKind, task.EventPayload) {})
@@ -457,7 +438,9 @@ func TestPiSessionTailDoesNotReopenAliasedSessionFile(t *testing.T) {
 	}
 	aliasDir := filepath.Join(aliasRoot, "sessions", "--task-workdir--")
 
-	go func() { _ = runtime.NewPiSessionTailAdapter(fakeInnerAdapter{}, aliasDir).Run(ctx, "goal", emitCalls) }()
+	go func() {
+		_ = runtime.NewPiSessionTailAdapter(fakeInnerAdapter{}, runtime.PiSessionTailConfig{SessionDir: aliasDir}).Run(ctx, "goal", emitCalls)
+	}()
 
 	sessionFile := filepath.Join(realDir, "2026-06-19T12-11-46-221Z_abc.jsonl")
 	writeSessionLine(t, sessionFile, sessionHeaderLine(t, "sess-alias-once", ""))

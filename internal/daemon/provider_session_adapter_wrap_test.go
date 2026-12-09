@@ -20,7 +20,7 @@ func (s *stubProviderAdapter) Run(context.Context, string, func(task.EventKind, 
 func TestWrapPersistentProviderAdapterTailsPiSessions(t *testing.T) {
 	inner := &stubProviderAdapter{name: "provider-session:abc123"}
 
-	wrapped := wrapPersistentProviderAdapter(inner, runtimeprofile.ProviderPi, "/task/runtime-home/pi")
+	wrapped := wrapPersistentProviderAdapter(inner, runtimeprofile.ProviderPi, "/task/runtime-home/pi", nil)
 
 	if wrapped == runtime.Adapter(inner) {
 		t.Fatal("expected Pi persistent adapter to be wrapped by the session tailer")
@@ -34,7 +34,7 @@ func TestWrapPersistentProviderAdapterLeavesNonPiUnchanged(t *testing.T) {
 	inner := &stubProviderAdapter{name: "provider-session:xyz"}
 
 	for _, provider := range []runtimeprofile.Provider{runtimeprofile.ProviderCodex, runtimeprofile.ProviderClaudeCode} {
-		if got := wrapPersistentProviderAdapter(inner, provider, "/task/runtime-home/codex"); got != runtime.Adapter(inner) {
+		if got := wrapPersistentProviderAdapter(inner, provider, "/task/runtime-home/codex", nil); got != runtime.Adapter(inner) {
 			t.Fatalf("provider %q adapter should be returned unchanged, got %#v", provider, got)
 		}
 	}
@@ -43,7 +43,7 @@ func TestWrapPersistentProviderAdapterLeavesNonPiUnchanged(t *testing.T) {
 func TestWrapPersistentProviderAdapterRequiresProviderHome(t *testing.T) {
 	inner := &stubProviderAdapter{name: "provider-session:abc123"}
 
-	if got := wrapPersistentProviderAdapter(inner, runtimeprofile.ProviderPi, ""); got != runtime.Adapter(inner) {
+	if got := wrapPersistentProviderAdapter(inner, runtimeprofile.ProviderPi, "", nil); got != runtime.Adapter(inner) {
 		t.Fatalf("missing provider home must return the adapter unchanged, got %#v", got)
 	}
 }

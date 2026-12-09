@@ -11,16 +11,18 @@ import (
 	"pentest/internal/task"
 )
 
-func TestPiSessionTailRedactsSecretShapedLines(t *testing.T) {
+func TestPiSessionTailRedactsConfiguredExactSecrets(t *testing.T) {
 	root := t.TempDir()
 	sessionDir := filepath.Join(root, "sessions", "--task-workdir--")
-	adapter := runtime.NewPiSessionTailAdapter(fakeInnerAdapter{}, sessionDir)
+	secret := "opaque-custom-credential-value"
+	adapter := runtime.NewPiSessionTailAdapter(fakeInnerAdapter{}, runtime.PiSessionTailConfig{
+		SessionDir: sessionDir, SecretValues: []string{secret},
+	})
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	emitCalls, getEmits, _ := collectEmits(func(task.EventKind, task.EventPayload) {})
 	go func() { _ = adapter.Run(ctx, "goal", emitCalls) }()
 
-	secret := "sk-testsecret12345"
 	sessionFile := filepath.Join(sessionDir, "2026-06-19T12-11-46-221Z_abc.jsonl")
 	writeSessionLine(t, sessionFile, sessionHeaderLine(t, "sess-secret", ""))
 	writeSessionLine(t, sessionFile, `{"type":"message","message":{"role":"toolResult","content":"token `+secret+`"}}`)
@@ -29,7 +31,7 @@ func TestPiSessionTailRedactsSecretShapedLines(t *testing.T) {
 	for _, event := range getEmits() {
 		text, _ := event.payload["text"].(string)
 		if strings.Contains(text, secret) {
-			t.Fatalf("pi_session event leaked secret-shaped value: %s", text)
+			t.Fatalf("pi_session event leaked configured exact secret: %s", text)
 		}
 	}
 }

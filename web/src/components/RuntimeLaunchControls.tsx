@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { AlertTriangle, Ban, BookOpen, Bookmark, ChevronRight, ChevronsUpDown, Container, GitBranch, Globe, Sparkles, Terminal, type LucideIcon } from "lucide-react";
+import { AlertTriangle, Ban, BookOpen, Bookmark, ChevronRight, Container, GitBranch, Globe, Sparkles, Terminal, type LucideIcon } from "lucide-react";
 import type { BlackboardMode } from "@/lib/api";
-import { Card, Label, Select, type SelectProps } from "@/components/ui";
+import { Card, Label } from "@/components/ui";
 import { SectionLabel } from "@/components/shared";
 import { cn } from "@/lib/utils";
 import { displayReasoningEffortForProvider, REASONING_EFFORT_VALUES } from "@/pages/runtimeProfileForm";
@@ -10,6 +10,8 @@ import { type RuntimeLaunchController, launchUnavailableReason } from "./useRunt
 import { PreflightCard } from "./LaunchPreflightCard";
 import { useTranslation } from "react-i18next";
 import { LaunchSkillsPreviewCard } from "./LaunchSummaryRail";
+import { ControlSelect } from "./LaunchControlSelect";
+import { SandboxNetworkControl } from "./SandboxNetworkControl";
 
 export function RuntimeLaunchControls({
   controller,
@@ -78,7 +80,7 @@ export function RuntimeLaunchControls({
   const ownerDisplay = ownerLabel === "task" ? t("topbar.task").toLowerCase() : t("topbar.session").toLowerCase();
   const runnerSummary = form.runner === "host"
     ? t("launch.host")
-    : `${engineLabel === "podman" ? "Podman" : "Docker"} · ${sandboxNetwork === "host_proxy_only" ? t("launch.hostProxyOnly") : t("launch.defaultBridge")} · VPN TUN ${sandboxVPNTun ? t("launch.on") : t("launch.off")}`;
+    : `${engineLabel === "podman" ? "Podman" : "Docker"} · ${sandboxNetwork === "host_proxy_only" ? t("launch.hostProxyOnly") : sandboxNetwork || t("launch.defaultBridge")} · VPN TUN ${sandboxVPNTun ? t("launch.on") : t("launch.off")}`;
   const skillsSummary = skillsPreviewLoading
     ? t("launch.loading")
     : skillsPreviewError
@@ -198,23 +200,13 @@ export function RuntimeLaunchControls({
                 )}
               </div>
               {form.runner === "sandbox" && (
-                <div>
-                  <Label htmlFor="launch-sandbox-network">{engineLabel === "podman" ? t("launch.podmanNetwork") : t("launch.dockerNetwork")}</Label>
-                  <ControlSelect
-                    id="launch-sandbox-network"
-                    name="sandbox_network"
-                    value={sandboxNetwork}
-                    onChange={(event) => {
-                      const next = event.target.value;
-                      setSandboxNetwork(next);
-                      if (next === "host_proxy_only") setSandboxVPNTun(false);
-                      setPreflight(null);
-                    }}
-                  >
-                    <option value="">{t("launch.defaultBridge")}</option>
-                    <option value="host_proxy_only">{t("launch.hostProxyOnly")}</option>
-                  </ControlSelect>
-                </div>
+                <SandboxNetworkControl
+                  engineLabel={engineLabel}
+                  sandboxNetwork={sandboxNetwork}
+                  setSandboxNetwork={setSandboxNetwork}
+                  setSandboxVPNTun={setSandboxVPNTun}
+                  setPreflight={setPreflight}
+                />
               )}
             </div>
             {form.runner === "sandbox" && (
@@ -342,21 +334,6 @@ export function RuntimeLaunchControls({
         </p>
       )}
     </>
-  );
-}
-
-function ControlSelect({ leadingIcon: LeadingIcon, className, children, ...props }: SelectProps & { leadingIcon?: LucideIcon }) {
-  return (
-    <div className="relative mt-1.5">
-      {LeadingIcon && <LeadingIcon className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />}
-      <Select
-        {...props}
-        className={cn("h-[34px] appearance-none rounded-lg bg-card px-2.5 pr-8 text-[13px] shadow-none", LeadingIcon && "pl-8", className)}
-      >
-        {children}
-      </Select>
-      <ChevronsUpDown className="pointer-events-none absolute right-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
-    </div>
   );
 }
 

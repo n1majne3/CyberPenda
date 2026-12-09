@@ -378,7 +378,7 @@ func TestDockerSandboxContainerCLIUnwrapsPiSessionTail(t *testing.T) {
 		Name: "pi", ContainerCLI: "/usr/bin/podman", Image: "sandbox:test",
 		CreateArgs: []string{"create", "sandbox:test", "pi"},
 	})
-	adapter := runtime.NewPiSessionTailAdapter(inner, t.TempDir())
+	adapter := runtime.NewPiSessionTailAdapter(inner, runtime.PiSessionTailConfig{SessionDir: t.TempDir()})
 	cli, ok := runtime.DockerSandboxContainerCLI(adapter)
 	if !ok {
 		t.Fatal("expected docker sandbox under pi tail wrapper")

@@ -134,12 +134,12 @@ func supportsPersistentProviderSession(runner task.Runner, provider runtimeprofi
 // Codex and Claude Code adapters (which forward output as bridge events) are
 // returned unchanged. Without this wrapping a persistent Pi session produces an
 // empty transcript because ProviderSessionRunAdapter never tails the jsonl.
-func wrapPersistentProviderAdapter(adapter runtime.Adapter, provider runtimeprofile.Provider, providerHome string, retained ...string) runtime.Adapter {
+func wrapPersistentProviderAdapter(adapter runtime.Adapter, provider runtimeprofile.Provider, providerHome string, secretValues []string, retained ...string) runtime.Adapter {
 	if adapter == nil || provider != runtimeprofile.ProviderPi || strings.TrimSpace(providerHome) == "" {
 		return adapter
 	}
 	sessionDir := filepath.Join(providerHome, "agent", "sessions")
-	return runtime.NewPiSessionTailAdapter(adapter, sessionDir, retained...)
+	return runtime.NewPiSessionTailAdapter(adapter, runtime.PiSessionTailConfig{SessionDir: sessionDir, SecretValues: secretValues, Retained: retained})
 }
 
 func validateProviderSessionBinding(binding ProviderSessionBinding) error {

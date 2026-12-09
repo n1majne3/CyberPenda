@@ -104,6 +104,7 @@ func (a piAssembler) Setup(ctx context.Context, bridge productionBridgeTransport
 	return providerSessionSetup{
 		Session: runtime.NewPiProviderSession(runtime.PiProviderSessionConfig{
 			Transport: bridge, SessionID: sessionID, Capabilities: capabilities,
+			SecretValues: runtime.SecretValuesFromEnv(assembly.facts().Env, providerCredentialEnvValues(assembly.facts())),
 		}),
 		NativePath: sessionPath,
 	}, nil

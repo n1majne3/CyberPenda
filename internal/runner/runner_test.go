@@ -534,24 +534,3 @@ func TestSandboxFailureDoesNotFallbackToHostRunner(t *testing.T) {
 		t.Fatalf("expected selected runner to remain sandbox, got %q", selected)
 	}
 }
-
-func TestBuildSandboxCommandUsesCustomDockerNetwork(t *testing.T) {
-	root := t.TempDir()
-	layout, err := runner.PrepareTaskLayout(root, "task-custom-net", runtimeprofile.ProviderPi)
-	if err != nil {
-		t.Fatalf("prepare layout: %v", err)
-	}
-	command, err := runner.BuildSandboxCommand(runner.SandboxCommandRequest{
-		Layout: layout, Provider: runtimeprofile.ProviderPi, Image: "pentest-kali:local",
-		RuntimeCommand: []string{"pi", "goal"}, NetworkMode: "vulncastle_eval_dmz",
-	})
-	if err != nil {
-		t.Fatalf("build command: %v", err)
-	}
-	for i, arg := range command.Args {
-		if arg == "--network" && i+1 < len(command.Args) && command.Args[i+1] == "vulncastle_eval_dmz" {
-			return
-		}
-	}
-	t.Fatalf("expected custom Docker network in args: %#v", command.Args)
-}

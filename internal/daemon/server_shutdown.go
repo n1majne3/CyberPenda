@@ -52,6 +52,7 @@ func (server *Server) Close() error {
 	if !launchesStopped && err == nil {
 		err = fmt.Errorf("Runtime launch shutdown timed out")
 	}
+	server.closeAllSandboxControlPlanes()
 	if !taskRunsStopped || !sessionRunsStopped || !launchesStopped {
 		return err
 	}

@@ -8,6 +8,7 @@ import (
 
 	"pentest/internal/adapters"
 	"pentest/internal/blackboardv2"
+	"pentest/internal/controlplane"
 
 	"pentest/internal/modelprovider"
 	"pentest/internal/modeskill"
@@ -165,7 +166,11 @@ func (server *Server) buildTaskLaunchPlanWithBinding(created task.Task, goal str
 	sandboxNetwork := runner.SandboxNetworkDefault
 	sandboxImage := ""
 	if sandbox {
-		sandboxNetwork = sandboxNetworkMode(created.RunControls)
+		var networkErr error
+		sandboxNetwork, networkErr = sandboxNetworkMode(created.RunControls)
+		if networkErr != nil {
+			return taskLaunchPlan{}, networkErr
+		}
 		sandboxImage = strings.TrimSpace(profile.Fields.SandboxImage)
 		if sandboxImage == "" {
 			sandboxImage = server.sandboxImage
@@ -179,22 +184,31 @@ func (server *Server) buildTaskLaunchPlanWithBinding(created task.Task, goal str
 			readOnlyTaskDirs = []string{"workdir/.pentest"}
 		}
 		containerCLI := task.ResolveContainerCLI(created.RunControls.ContainerCLI, server.containerCLI)
+		controlPlaneSocketHostPath := ""
+		if strings.TrimSpace(projectionBinding.InterfaceToken) != "" {
+			controlPlaneSocketHostPath = controlplane.HostSocketPath("task", created.ID)
+			if err := server.startSandboxControlPlane("task", created.ID, controlPlaneSocketHostPath); err != nil {
+				return taskLaunchPlan{}, err
+			}
+		}
 		command, err := runner.BuildSandboxCommand(runner.SandboxCommandRequest{
-			Layout:           layout,
-			Provider:         profile.Provider,
-			Image:            sandboxImage,
-			ContainerCLI:     containerCLI,
-			ContainerIDFile:  containerIDFile,
-			RuntimeCommand:   []string{providerBinary},
-			ProcessEnv:       processEnv,
-			NonSecretEnv:     providerSessionNonSecretEnv(launchProfile.Provider, sortedMapKeys(prepared.Credentials())),
-			NetworkMode:      sandboxNetwork,
-			VPNTun:           created.RunControls.SandboxVPNTun,
-			TaskVolume:       server.taskVolume,
-			TaskVolumeRoot:   server.taskVolumeRoot,
-			ReadOnlyTaskDirs: readOnlyTaskDirs,
+			Layout:                     layout,
+			Provider:                   profile.Provider,
+			Image:                      sandboxImage,
+			ContainerCLI:               containerCLI,
+			ContainerIDFile:            containerIDFile,
+			RuntimeCommand:             []string{providerBinary},
+			ProcessEnv:                 processEnv,
+			NonSecretEnv:               providerSessionNonSecretEnv(launchProfile.Provider, sortedMapKeys(prepared.Credentials())),
+			NetworkMode:                sandboxNetwork,
+			ControlPlaneSocketHostPath: controlPlaneSocketHostPath,
+			VPNTun:                     created.RunControls.SandboxVPNTun,
+			TaskVolume:                 server.taskVolume,
+			TaskVolumeRoot:             server.taskVolumeRoot,
+			ReadOnlyTaskDirs:           readOnlyTaskDirs,
 		})
 		if err != nil {
+			server.closeSandboxControlPlane("task", created.ID)
 			return taskLaunchPlan{}, err
 		}
 		commandProgram = command.Program

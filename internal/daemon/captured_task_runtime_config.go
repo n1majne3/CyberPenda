@@ -100,20 +100,12 @@ func initialProviderTurnSelection(plan taskLaunchPlan) (runtime.ProviderSessionR
 	}, nil
 }
 
-func sandboxNetworkMode(runControls task.RunControls) runner.SandboxNetworkMode {
-	switch strings.TrimSpace(runControls.SandboxNetwork) {
-	case string(runner.SandboxNetworkHostProxyOnly):
-		return runner.SandboxNetworkHostProxyOnly
+func sandboxNetworkMode(runControls task.RunControls) (runner.SandboxNetworkMode, error) {
+	raw := strings.TrimSpace(runControls.SandboxNetwork)
+	if raw == "" && runControls.Extras != nil {
+		raw = strings.TrimSpace(runControls.Extras["sandbox_network"])
 	}
-	if runControls.Extras == nil {
-		return runner.SandboxNetworkDefault
-	}
-	switch strings.TrimSpace(runControls.Extras["sandbox_network"]) {
-	case string(runner.SandboxNetworkHostProxyOnly):
-		return runner.SandboxNetworkHostProxyOnly
-	default:
-		return runner.SandboxNetworkDefault
-	}
+	return runner.ParseSandboxNetworkMode(raw)
 }
 
 func (server *Server) handleListTasks(response http.ResponseWriter, request *http.Request) {

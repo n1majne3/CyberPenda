@@ -341,6 +341,10 @@ func (r *Redactor) RedactString(s string) string {
 	return r.redactString(s)
 }
 
+func (r *Redactor) RedactKnownSecretsString(s string) string {
+	return r.redactStringWithShapes(s, false)
+}
+
 // Redact returns a copy of payload with secret-shaped values replaced by a
 // placeholder using the shape-based patterns only. Callers that know the resolved
 // secret values should prefer NewRedactor(...).Redact so opaque tokens without a

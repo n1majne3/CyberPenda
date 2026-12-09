@@ -143,7 +143,7 @@ func (s *PiProviderSession) projectPiTerminalLifecycle(event SandboxBridgeEvent,
 			payload["request_id"] = lineage.RequestID
 		}
 		if emit != nil {
-			emit(kind, payload)
+			emit(kind, s.redactEventPayload(payload))
 		}
 	})
 	// Other Pi terminal aliases can bypass the generic lifecycle mapper.
@@ -172,12 +172,12 @@ func (s *PiProviderSession) emitPiSubagentRecord(event SandboxBridgeEvent, param
 	if !ok {
 		return
 	}
-	emit(task.EventKindRuntimeOutput, task.EventPayload{
+	emit(task.EventKindRuntimeOutput, s.redactEventPayload(task.EventPayload{
 		"provider": "pi", "provider_event": event.Method,
 		"request_id": lineage.RequestID, "session_id": sessionID,
 		"provider_turn_id": turnID,
 		"stream":           "pi_rpc", "text": string(event.Params),
-	})
+	}))
 }
 
 // emitPiSubagentOutput forwards one bridge-relayed child transcript line as a
@@ -212,11 +212,11 @@ func (s *PiProviderSession) emitPiSubagentOutput(params map[string]any, emit Pro
 	if emit == nil {
 		return
 	}
-	emit(task.EventKindRuntimeOutput, task.EventPayload{
+	emit(task.EventKindRuntimeOutput, s.redactEventPayload(task.EventPayload{
 		"provider": "pi", "provider_event": "pi/subagent_output",
 		"session_id": s.SessionID(),
 		"stream":     "pi_rpc", "text": line,
-	})
+	}))
 }
 
 func (s *PiProviderSession) emitPiLifecycle(providerEvent string, params map[string]any, outcome string, emit ProviderSessionEmit) {
@@ -239,7 +239,7 @@ func (s *PiProviderSession) emitPiLifecycle(providerEvent string, params map[str
 		if errMsg, hasErr := piTerminalError(params); hasErr && errMsg != "" {
 			payload["error"] = errMsg
 		}
-		emit(task.EventKindLifecycle, payload)
+		emit(task.EventKindLifecycle, s.redactEventPayload(payload))
 	}
 }
 
