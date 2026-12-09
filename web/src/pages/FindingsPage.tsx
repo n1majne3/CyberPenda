@@ -40,6 +40,30 @@ interface FindingsPageData {
   assets: ProjectAsset[];
 }
 
+
+const emptyFindingForm = {
+  title: "", severity: "medium" as FindingSeverity, status: "draft" as FindingStatus,
+  category: "", summary: "", proof: "", impact: "", recommendation: "", factKeys: "", assetIDs: "",
+};
+
+function truncateUTF8Bytes(value: string, maxBytes: number): string {
+  const encoder = new TextEncoder();
+  let bytes = 0;
+  let result = "";
+  for (const char of value) {
+    const size = encoder.encode(char).length;
+    if (bytes + size > maxBytes) break;
+    bytes += size;
+    result += char;
+  }
+  return result;
+}
+
+function findingTitleFromFact(fact: FGSNode): string {
+  const source = fact.summary || fact.title || fact.key;
+  return truncateUTF8Bytes(source.replace(/\s+/g, " ").trim(), 240);
+}
+
 function csv(value: string): string[] {
   return value.split(",").map((item) => item.trim()).filter(Boolean);
 }
@@ -81,10 +105,7 @@ export function FindingsPage() {
   const [error, setError] = useState("");
   const [formOpen, setFormOpen] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [form, setForm] = useState({
-    title: "", severity: "medium" as FindingSeverity, status: "draft" as FindingStatus,
-    category: "", summary: "", proof: "", impact: "", recommendation: "", factKeys: "", assetIDs: "",
-  });
+  const [form, setForm] = useState(emptyFindingForm);
 
   const load = async () => {
     const data = await fetchFindingsPageData(projectId);
@@ -137,14 +158,14 @@ export function FindingsPage() {
 
   const useFactInFinding = (fact: FGSNode) => {
     const linkedAssets = assetsByFactKey.get(fact.key) ?? [];
-    setForm((current) => ({
-      ...current,
-      title: fact.summary || fact.title || fact.key,
+    setForm({
+      ...emptyFindingForm,
+      title: findingTitleFromFact(fact),
       summary: fact.body || fact.summary || "",
       proof: fact.body || fact.summary || "",
       factKeys: fact.key,
       assetIDs: linkedAssets.map((asset) => asset.id).join(","),
-    }));
+    });
     setFormOpen(true);
   };
 
@@ -167,7 +188,7 @@ export function FindingsPage() {
       await load();
       setSelectedID(created.id);
       setFormOpen(false);
-      setForm({ ...form, title: "", category: "", summary: "", proof: "", impact: "", recommendation: "", factKeys: "", assetIDs: "" });
+      setForm(emptyFindingForm);
       notifyProjectCountsChanged();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not create the Finding");
