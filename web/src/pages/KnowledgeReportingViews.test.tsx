@@ -180,6 +180,39 @@ describe("knowledge and reporting views", () => {
     expect(screen.getByText("Web LFI verified")).toBeInTheDocument();
     expect(screen.getByText("http://web-01/")).toBeInTheDocument();
     expect(screen.getByText("fact:lfi")).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole("button", { name: /^New Finding$/i }));
+    await userEvent.type(screen.getByLabelText("Category"), "draft category");
+    await userEvent.type(screen.getByLabelText("Impact"), "draft impact");
+    await userEvent.click(screen.getByRole("button", { name: /Use in New Finding/i }));
+
+    expect((screen.getByLabelText("Title") as HTMLInputElement).value).toBe("Web LFI verified");
+    expect((screen.getByLabelText("Category") as HTMLInputElement).value).toBe("");
+    expect((screen.getByLabelText("Impact") as HTMLTextAreaElement).value).toBe("");
+    expect((screen.getByLabelText("FGS Fact keys") as HTMLInputElement).value).toBe("fact:lfi");
+    expect((screen.getByLabelText("Project Asset IDs") as HTMLInputElement).value).toBe("asset-1");
+  });
+
+  it("prefills a valid Finding title from a multiline oversized Fact summary", async () => {
+    const longSummary = `First line\n${"x".repeat(300)}`;
+    mockApi({
+      "/api/projects/project-1": { ...project, blackboard_protocol: "fgs" },
+      "/api/projects/project-1/findings": { findings: [] },
+      "/api/v2/projects/project-1/fgs": {
+        revision: 2,
+        nodes: [{ key: "fact:long", type: "fact", state: "accepted", summary: longSummary, body: longSummary }],
+        edges: [],
+      },
+      "/api/v2/projects/project-1/assets": { assets: [] },
+    });
+
+    renderRoute("/projects/project-1/findings", <FindingsPage />, "/projects/:projectId/findings");
+    await userEvent.click(await screen.findByRole("button", { name: /Use in New Finding/i }));
+
+    const title = (screen.getByLabelText("Title") as HTMLInputElement).value;
+    expect(title).not.toContain("\n");
+    expect(new TextEncoder().encode(title).length).toBeLessThanOrEqual(240);
+    expect(title.startsWith("First line")).toBe(true);
   });
 
   it("renders Evidence from the v2 Snapshot by Blackboard Key", async () => {
