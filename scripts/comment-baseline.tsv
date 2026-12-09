@@ -272,7 +272,7 @@ internal/runner/mcp_instructions_test.go	3
 internal/runner/mode_skill_projection_test.go	2
 internal/runner/overlay.go	41
 internal/runner/prepared_projection.go	6
-internal/runner/projection.go	53
+internal/runner/projection.go	52
 internal/runner/projection_claude.go	7
 internal/runner/projection_claude_test.go	8
 internal/runner/projection_codex.go	20

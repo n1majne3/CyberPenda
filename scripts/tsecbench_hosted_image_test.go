@@ -84,8 +84,6 @@ func TestTSecBenchHostedDockerfileInstallsAndChecksTheBoundedToolBaseline(t *tes
 		"ARG PI_VERSION=1.6.1",
 		"@earendil-works/pi-coding-agent@${PI_VERSION}",
 		"@tintinweb/pi-subagents@latest",
-		"pi-rtk-optimizer@latest",
-		`"npm:pi-rtk-optimizer"`,
 		"@openai/codex@latest",
 		"@anthropic-ai/claude-code@latest",
 		"ARG DSH_VERSION=0.2.3-alpha.4",
@@ -148,7 +146,7 @@ func TestTSecBenchHostedDockerfileInstallsAndChecksTheBoundedToolBaseline(t *tes
 	}
 
 	for _, executable := range []string{
-		"pi", "codex", "claude", "rtk", "bash", "git", "curl", "jq", "rg", "tmux",
+		"pi", "codex", "claude", "bash", "git", "curl", "jq", "rg", "tmux",
 		"python3", "go", "gcc", "g++", "make", "gdb", "radare2", "strace",
 		"ltrace", "patchelf", "checksec", "nmap", "nc", "socat", "dig", "ip",
 		"ss", "ping", "ssh", "openssl", "chromium", "agent-browser", "tesseract", "java", "jadx", "apktool", "column",
@@ -179,6 +177,13 @@ func TestTSecBenchHostedDockerfileInstallsAndChecksTheBoundedToolBaseline(t *tes
 		t.Fatal("Hosted Image must enable only the @tintinweb/pi-subagents Pi extension")
 	}
 	assertContains(t, dockerfile, "command -v qemu-x86_64 ||")
+	for _, forbidden := range []string{
+		"pi-rtk-optimizer", "npm:pi-rtk-optimizer", "rtk-ai/rtk", "RTK_VERSION", "rtk init --global", "command -v rtk",
+	} {
+		if strings.Contains(dockerfile, forbidden) {
+			t.Fatalf("Hosted Image Dockerfile retains RTK content %q", forbidden)
+		}
+	}
 
 	installerBytes, err := os.ReadFile(filepath.Join(repoRoot(t), "docker", "knowledge-baseline", "install.sh"))
 	if err != nil {
@@ -281,6 +286,21 @@ test "$(id -u)" = 0
   command -v "$command" >/dev/null
 done
 python3 -c 'import pwn, capstone, pefile, yara, unicorn, volatility3, xdis, uncompyle6, PyInstaller; from PIL import Image'
+if command -v rtk >/dev/null 2>&1; then
+  echo 'rtk must not be installed' >&2
+  exit 1
+fi
+test ! -e /root/.config/rtk
+test ! -e /root/.local/share/rtk
+test ! -e /root/.claude/RTK.md
+if grep -q pi-rtk-optimizer /root/.pi/agent/settings.json; then
+  echo 'pi-rtk-optimizer must not be enabled' >&2
+  exit 1
+fi
+if test -d "$(npm root -g)/pi-rtk-optimizer"; then
+  echo 'pi-rtk-optimizer must not be installed' >&2
+  exit 1
+fi
 test -s /opt/cyberpenda/runtime-versions.json
 test -s /opt/knowledge/hacktricks/src/SUMMARY.md
 test -d /opt/knowledge/hacktricks/src/pentesting-web
