@@ -226,6 +226,7 @@ type taskLaunchPlan struct {
 	ValidatedLayout              *runner.Layout
 	BlackboardV2SteeringEventIDs []string
 	Facts                        ProviderSessionLaunchFacts
+	ControlPlaneLease            *sandboxControlPlaneLease
 }
 
 type continuationLaunchBinding struct {
@@ -239,7 +240,7 @@ func (server *Server) launchTaskInBackground(created task.Task, plan taskLaunchP
 	controlPlaneHandoff := false
 	defer func() {
 		if !controlPlaneHandoff {
-			server.closeSandboxControlPlane("task", created.ID)
+			plan.ControlPlaneLease.Release()
 		}
 	}()
 	defer func() {
@@ -360,7 +361,7 @@ func (server *Server) launchTaskInBackground(created task.Task, plan taskLaunchP
 	controlPlaneHandoff = true
 	go func() {
 		defer server.runtimeLaunchWG.Done()
-		defer server.closeSandboxControlPlane("task", created.ID)
+		defer plan.ControlPlaneLease.Release()
 		// A finished launch must not close a replacement Continuation's service.
 		defer server.closeHostBrowserProcess(context.Background(), created.ID, browserProcess)
 		launchGoal := plan.LaunchGoal

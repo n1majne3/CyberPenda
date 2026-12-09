@@ -80,6 +80,13 @@ func redactProviderSessionCause(cause error, credentials map[string]string) stri
 }
 
 func (server *Server) prepareBlackboardV2ContinuationLaunch(created task.Task, plan taskLaunchPlan, goal string) (task.TaskContinuation, taskLaunchPlan, error) {
+	var boundPlan taskLaunchPlan
+	boundPlanHandoff := false
+	defer func() {
+		if !boundPlanHandoff {
+			boundPlan.ControlPlaneLease.Release()
+		}
+	}()
 	if plan.ValidatedLayout == nil {
 		return task.TaskContinuation{}, taskLaunchPlan{}, fmt.Errorf("Blackboard v2 layout was not validated")
 	}
@@ -108,7 +115,6 @@ func (server *Server) prepareBlackboardV2ContinuationLaunch(created task.Task, p
 		return task.TaskContinuation{}, taskLaunchPlan{}, err
 	}
 	plan.ValidatedLayout = &layout
-	var boundPlan taskLaunchPlan
 	var launchHeader blackboardv2.LaunchHeader
 	launch, err := server.blackboardV2Continuity.CreateContinuation(context.Background(), blackboardv2.ContinuationLaunchRequest{
 		ProjectID: created.ProjectID, TaskID: created.ID, RuntimeProfileID: created.RuntimeProfileID,
@@ -166,6 +172,7 @@ func (server *Server) prepareBlackboardV2ContinuationLaunch(created task.Task, p
 	if err != nil {
 		return task.TaskContinuation{}, taskLaunchPlan{}, err
 	}
+	boundPlanHandoff = true
 	return launch.Continuation, boundPlan, nil
 }
 

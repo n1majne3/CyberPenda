@@ -65,6 +65,7 @@ type sessionRuntimePlan struct {
 	StopConfirmation     runtime.StopConfirmation
 	ProviderHome         string
 	Facts                ProviderSessionLaunchFacts
+	ControlPlaneLease    *sandboxControlPlaneLease
 }
 
 func sessionGoalWithAttachmentReferences(goal, workdir string, run session.Runner, references []session.AttachmentReference) string {

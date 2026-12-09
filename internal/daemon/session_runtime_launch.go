@@ -47,9 +47,10 @@ func (server *Server) startPreparedSessionRuntime(ctx context.Context, found ses
 
 func (server *Server) startPreparedSessionRuntimeForBlackboardProjection(ctx context.Context, found session.Session, goal string, input sessionRuntimeInput, previous *session.Continuation, prepared sessionRuntimePreparation, conversationInput *session.ConversationInput, blackboardProjection runner.BlackboardProjection) (session.Continuation, error) {
 	controlPlaneHandoff := false
+	var controlPlaneLease *sandboxControlPlaneLease
 	defer func() {
 		if !controlPlaneHandoff {
-			server.closeSandboxControlPlane("session", found.ID)
+			controlPlaneLease.Release()
 		}
 	}()
 	profile, run, runtimeConfig := prepared.Profile, prepared.Runner, prepared.RuntimeConfig
@@ -134,6 +135,7 @@ func (server *Server) startPreparedSessionRuntimeForBlackboardProjection(ctx con
 		server.failSessionProviderLaunch(found.ID, continuation.ID, err)
 		return continuation, err
 	}
+	controlPlaneLease = plan.ControlPlaneLease
 	if supportsPersistentProviderSession(task.Runner(run), profile.Provider) {
 		if server.providerSessionFactory == nil {
 			factoryErr := errors.New("provider session factory is required")
@@ -191,7 +193,7 @@ func (server *Server) startPreparedSessionRuntimeForBlackboardProjection(ctx con
 	controlPlaneHandoff = true
 	go func() {
 		defer server.runtimeLaunchWG.Done()
-		defer server.closeSandboxControlPlane("session", found.ID)
+		defer controlPlaneLease.Release()
 		defer server.closeHostBrowserProcess(context.Background(), found.ID, browserProcess)
 		runErr := server.sessionHarness.Launch(launchCtx, runtime.SessionLaunchRequest{
 			SessionID: found.ID, Goal: plan.LaunchGoal, Adapter: plan.Adapter, ContinuationID: continuation.ID,

@@ -8,12 +8,29 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 )
 
 type sandboxControlPlaneListener struct {
 	server *http.Server
 	path   string
 	done   chan struct{}
+	refs   int
+}
+
+type sandboxControlPlaneLease struct {
+	server *Server
+	key    string
+	once   sync.Once
+}
+
+func (lease *sandboxControlPlaneLease) Release() {
+	if lease == nil {
+		return
+	}
+	lease.once.Do(func() {
+		lease.server.releaseSandboxControlPlane(lease.key)
+	})
 }
 
 type blackboardV2OnlyHandler struct {
@@ -32,55 +49,58 @@ func sandboxControlPlaneKey(ownerKind, ownerID string) string {
 	return strings.TrimSpace(ownerKind) + "\x00" + strings.TrimSpace(ownerID)
 }
 
-func (server *Server) startSandboxControlPlane(ownerKind, ownerID, socketPath string) error {
+func (server *Server) startSandboxControlPlane(ownerKind, ownerID, socketPath string) (*sandboxControlPlaneLease, error) {
 	ownerKind, ownerID, socketPath = strings.TrimSpace(ownerKind), strings.TrimSpace(ownerID), strings.TrimSpace(socketPath)
 	if ownerKind == "" || ownerID == "" || socketPath == "" {
-		return fmt.Errorf("sandbox control plane owner and socket path are required")
+		return nil, fmt.Errorf("sandbox control plane owner and socket path are required")
 	}
 	key := sandboxControlPlaneKey(ownerKind, ownerID)
 	server.sandboxControlPlaneMu.Lock()
-	if server.sandboxControlPlanes[key] != nil {
-		server.sandboxControlPlaneMu.Unlock()
-		return nil
+	defer server.sandboxControlPlaneMu.Unlock()
+	if entry := server.sandboxControlPlanes[key]; entry != nil {
+		entry.refs++
+		return &sandboxControlPlaneLease{server: server, key: key}, nil
 	}
-	server.sandboxControlPlaneMu.Unlock()
 
 	if err := os.MkdirAll(filepath.Dir(socketPath), 0o700); err != nil {
-		return fmt.Errorf("prepare sandbox control plane directory: %w", err)
+		return nil, fmt.Errorf("prepare sandbox control plane directory: %w", err)
 	}
 	if err := os.Remove(socketPath); err != nil && !os.IsNotExist(err) {
-		return fmt.Errorf("replace stale sandbox control plane socket: %w", err)
+		return nil, fmt.Errorf("replace stale sandbox control plane socket: %w", err)
 	}
 	listener, err := net.Listen("unix", socketPath)
 	if err != nil {
-		return fmt.Errorf("listen on sandbox control plane socket: %w", err)
+		return nil, fmt.Errorf("listen on sandbox control plane socket: %w", err)
 	}
 	if err := os.Chmod(socketPath, 0o666); err != nil {
 		_ = listener.Close()
 		_ = os.Remove(socketPath)
-		return fmt.Errorf("open sandbox control plane socket to container runtime: %w", err)
+		return nil, fmt.Errorf("open sandbox control plane socket to container runtime: %w", err)
 	}
 	httpServer := &http.Server{Handler: blackboardV2OnlyHandler{next: server}}
-	entry := &sandboxControlPlaneListener{server: httpServer, path: socketPath, done: make(chan struct{})}
+	entry := &sandboxControlPlaneListener{server: httpServer, path: socketPath, done: make(chan struct{}), refs: 1}
 	go func() {
 		defer close(entry.done)
 		if err := httpServer.Serve(listener); err != nil && !errors.Is(err, http.ErrServerClosed) {
 			server.logger.Printf("sandbox control plane %s failed: %v", socketPath, err)
 		}
 	}()
-
-	server.sandboxControlPlaneMu.Lock()
-	if server.sandboxControlPlanes[key] == nil {
-		server.sandboxControlPlanes[key] = entry
-	}
-	server.sandboxControlPlaneMu.Unlock()
-	return nil
+	server.sandboxControlPlanes[key] = entry
+	return &sandboxControlPlaneLease{server: server, key: key}, nil
 }
 
-func (server *Server) closeSandboxControlPlane(ownerKind, ownerID string) {
-	key := sandboxControlPlaneKey(ownerKind, ownerID)
+func (server *Server) releaseSandboxControlPlane(key string) {
 	server.sandboxControlPlaneMu.Lock()
 	entry := server.sandboxControlPlanes[key]
+	if entry == nil {
+		server.sandboxControlPlaneMu.Unlock()
+		return
+	}
+	entry.refs--
+	if entry.refs > 0 {
+		server.sandboxControlPlaneMu.Unlock()
+		return
+	}
 	delete(server.sandboxControlPlanes, key)
 	server.sandboxControlPlaneMu.Unlock()
 	closeSandboxControlPlaneListener(entry)
