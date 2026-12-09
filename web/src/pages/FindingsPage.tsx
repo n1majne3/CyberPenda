@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useParams } from "react-router-dom";
 import { Download, Plus, Search, ShieldAlert, X } from "lucide-react";
 import { apiGet, apiPost, type Finding, type FindingInput, type FindingSeverity, type FindingStatus, type Project } from "@/lib/api";
+import type { ProjectAsset } from "@/lib/assetTypes";
 import { notifyProjectCountsChanged } from "@/lib/projectEvents";
 import { ProjectPageShell } from "@/components/ProjectPageShell";
 import { Badge, Button, Card, CardDescription, CardTitle, Input, Select, Textarea } from "@/components/ui";
@@ -13,22 +14,66 @@ const severities: FindingSeverity[] = ["critical", "high", "medium", "low", "inf
 const severityVariant = (severity: string): "destructive" | "warning" | "info" | "outline" =>
   severity === "critical" || severity === "high" ? "destructive" : severity === "medium" ? "warning" : severity === "low" || severity === "info" ? "info" : "outline";
 
+
+interface FGSNode {
+  key: string;
+  type: string;
+  state?: string;
+  title?: string;
+  action?: string;
+  summary?: string;
+  body?: string;
+  step?: string;
+  accepted_at?: string;
+}
+
+interface FGSGraphPage {
+  revision: number;
+  nodes: FGSNode[];
+  next_cursor?: string;
+}
+
+interface FindingsPageData {
+  project: Project;
+  findings: Finding[];
+  fgsFacts: FGSNode[];
+  assets: ProjectAsset[];
+}
+
 function csv(value: string): string[] {
   return value.split(",").map((item) => item.trim()).filter(Boolean);
 }
 
-async function fetchFindings(projectId: string): Promise<[Project, Finding[]]> {
+async function fetchFindingsPageData(projectId: string): Promise<FindingsPageData> {
+  const id = encodeURIComponent(projectId);
   const [project, result] = await Promise.all([
-    apiGet<Project>(`/api/projects/${encodeURIComponent(projectId)}`),
-    apiGet<{ findings: Finding[] }>(`/api/projects/${encodeURIComponent(projectId)}/findings`),
+    apiGet<Project>(`/api/projects/${id}`),
+    apiGet<{ findings: Finding[] }>(`/api/projects/${id}/findings`),
   ]);
-  return [project, result.findings ?? []];
+  const data: FindingsPageData = { project, findings: result.findings ?? [], fgsFacts: [], assets: [] };
+  if (project.blackboard_protocol !== "fgs") return data;
+
+  const nodes: FGSNode[] = [];
+  let cursor = "";
+  for (let page = 0; page < 10; page += 1) {
+    const suffix = cursor ? `?limit=200&cursor=${encodeURIComponent(cursor)}` : "?limit=200";
+    const graph = await apiGet<FGSGraphPage>(`/api/v2/projects/${id}/fgs${suffix}`);
+    nodes.push(...(graph.nodes ?? []));
+    if (!graph.next_cursor) break;
+    cursor = graph.next_cursor;
+  }
+  const assets = await apiGet<{ assets: ProjectAsset[] }>(`/api/v2/projects/${id}/assets`);
+  data.fgsFacts = nodes.filter((node) => node.type === "fact" && node.state !== "withdrawn");
+  data.assets = assets.assets ?? [];
+  return data;
 }
 
 export function FindingsPage() {
   const { projectId = "" } = useParams<{ projectId: string }>();
   const [project, setProject] = useState<Project>();
   const [findings, setFindings] = useState<Finding[]>([]);
+  const [fgsFacts, setFgsFacts] = useState<FGSNode[]>([]);
+  const [assets, setAssets] = useState<ProjectAsset[]>([]);
   const [selectedID, setSelectedID] = useState("");
   const [query, setQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
@@ -42,9 +87,11 @@ export function FindingsPage() {
   });
 
   const load = async () => {
-    const [nextProject, nextFindings] = await fetchFindings(projectId);
-    setProject(nextProject);
-    setFindings(nextFindings);
+    const data = await fetchFindingsPageData(projectId);
+    setProject(data.project);
+    setFindings(data.findings);
+    setFgsFacts(data.fgsFacts);
+    setAssets(data.assets);
   };
 
   useEffect(() => {
@@ -53,10 +100,12 @@ export function FindingsPage() {
     void (async () => {
       setLoading(true);
       try {
-        const [nextProject, nextFindings] = await fetchFindings(projectId);
+        const data = await fetchFindingsPageData(projectId);
         if (cancelled) return;
-        setProject(nextProject);
-        setFindings(nextFindings);
+        setProject(data.project);
+        setFindings(data.findings);
+        setFgsFacts(data.fgsFacts);
+        setAssets(data.assets);
         setError("");
       } catch (err) {
         if (!cancelled) setError(err instanceof Error ? err.message : "Cannot load Findings");
@@ -78,6 +127,26 @@ export function FindingsPage() {
   const selected = findings.find((item) => item.id === selectedID);
   const counts = statuses.map((status) => ({ status, count: findings.filter((item) => item.status === status).length }));
   const base = `/api/projects/${encodeURIComponent(projectId)}`;
+  const assetsByFactKey = new Map<string, ProjectAsset[]>();
+  for (const asset of assets) {
+    for (const anchor of asset.anchors ?? []) {
+      if (anchor.node_type !== "fact") continue;
+      assetsByFactKey.set(anchor.node_key, [...(assetsByFactKey.get(anchor.node_key) ?? []), asset]);
+    }
+  }
+
+  const useFactInFinding = (fact: FGSNode) => {
+    const linkedAssets = assetsByFactKey.get(fact.key) ?? [];
+    setForm((current) => ({
+      ...current,
+      title: fact.summary || fact.title || fact.key,
+      summary: fact.body || fact.summary || "",
+      proof: fact.body || fact.summary || "",
+      factKeys: fact.key,
+      assetIDs: linkedAssets.map((asset) => asset.id).join(","),
+    }));
+    setFormOpen(true);
+  };
 
   const field = (name: keyof typeof form) => ({
     value: form[name],
@@ -141,6 +210,33 @@ export function FindingsPage() {
             <label className="text-xs font-medium text-muted-foreground md:col-span-2">Recommendation<Textarea className="mt-1" {...field("recommendation")} /></label>
           </div>
           <div className="mt-4 flex justify-end"><Button type="button" disabled={busy || !form.title.trim()} onClick={createFinding}>{busy ? "Creating…" : "Create Finding"}</Button></div>
+        </Card>
+      )}
+
+      {project?.blackboard_protocol === "fgs" && fgsFacts.length > 0 && (
+        <Card className="mb-6" size="compact">
+          <div className="border-b border-border pb-4">
+            <CardTitle>Accepted FGS Facts</CardTitle>
+            <CardDescription className="mt-1">Accepted Facts remain exploration state. Review them here and explicitly promote the relevant ones into standalone Findings.</CardDescription>
+          </div>
+          <ul className="divide-y divide-border" role="list">
+            {fgsFacts.map((fact) => {
+              const linkedAssets = assetsByFactKey.get(fact.key) ?? [];
+              return (
+                <li key={fact.key} className="flex flex-col gap-3 p-4 lg:flex-row lg:items-start lg:justify-between">
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="text-sm font-medium">{fact.summary || fact.title || fact.key}</span>
+                      <Badge variant="outline">{fact.key}</Badge>
+                    </div>
+                    {fact.body && <p className="mt-1 line-clamp-2 text-xs text-muted-foreground">{fact.body}</p>}
+                    {linkedAssets.length > 0 && <div className="mt-2 flex flex-wrap gap-1">{linkedAssets.map((asset) => <Badge key={asset.id} variant="info">{asset.value}</Badge>)}</div>}
+                  </div>
+                  <Button type="button" variant="outline" className="shrink-0" onClick={() => useFactInFinding(fact)}>Use in New Finding</Button>
+                </li>
+              );
+            })}
+          </ul>
         </Card>
       )}
 
