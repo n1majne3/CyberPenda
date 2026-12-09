@@ -103,6 +103,31 @@ func TestUpsertRejectsLiteralWithoutDestinationEnv(t *testing.T) {
 	}
 }
 
+func TestRejectedDisabledLiteralDoesNotCommit(t *testing.T) {
+	db, err := store.Open(filepath.Join(t.TempDir(), "pentest.db"))
+	if err != nil {
+		t.Fatalf("open store: %v", err)
+	}
+	t.Cleanup(func() {
+		if err := db.Close(); err != nil {
+			t.Fatalf("close store: %v", err)
+		}
+	})
+	service := credential.NewService(db)
+
+	_, err = service.Upsert("HUB_API_KEY", credential.ScopeGlobal, "", credential.Source{Kind: credential.SourceLiteral, Value: "sk-new"}, true)
+	if err == nil || !strings.Contains(err.Error(), "destination_env") {
+		t.Fatalf("expected destination_env validation error, got %v", err)
+	}
+	bindings, listErr := service.ListGlobal()
+	if listErr != nil {
+		t.Fatalf("rejected write left an unreadable row behind: %v", listErr)
+	}
+	if len(bindings) != 0 {
+		t.Fatalf("rejected write committed %#v", bindings)
+	}
+}
+
 func TestLegacyLiteralBindingFailsExplicitly(t *testing.T) {
 	db, err := store.Open(filepath.Join(t.TempDir(), "pentest.db"))
 	if err != nil {

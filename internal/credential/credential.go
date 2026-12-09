@@ -126,7 +126,7 @@ func (s *Service) Upsert(credentialRef string, scope Scope, scopeID string, sour
 			source.Value = existing.Source.Value
 		}
 	}
-	if !disabled {
+	if !disabled || source != (Source{}) {
 		if err := validateSource(source); err != nil {
 			return Binding{}, err
 		}
