@@ -51,7 +51,7 @@ docs/adr/0020-keep-non-project-sessions-separate-while-sharing-runtime-and-black
 docs/adr/0021-separate-blackboard-conclusion-obligations-from-dispatches.md	1902
 docs/adr/0022-defer-blackboard-finish-until-work-turn-settlement.md	1054
 docs/adr/0023-require-accepted-steering-to-settle-durably.md	1422
-docs/adr/0024-bound-navigation-and-runtime-owner-history-projections.md	1362
+docs/adr/0024-bound-navigation-and-runtime-owner-history-projections.md	1353
 docs/adr/0025-container-engine-support-matrix.md	3891
 docs/adr/0026-package-tsecbench-as-an-isolated-hosted-image.md	11781
 docs/adr/0026-use-global-model-projection-for-pi-and-hermes.md	1507

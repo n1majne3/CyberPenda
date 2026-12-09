@@ -204,7 +204,6 @@ internal/daemon/task_test.go	3
 internal/daemon/test_helpers.go	2
 internal/daemon/unconsumed_harness_steering.go	3
 internal/daemon/webfs/webfs.go	9
-internal/daemon/workspace_navigation_test.go	73
 internal/daemon/write_task_accepted_steering.go	25
 internal/fgs/apply_graph.go	4
 internal/fgs/fgs.go	5
