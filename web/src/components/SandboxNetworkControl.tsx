@@ -1,4 +1,3 @@
-import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Input, Label } from "@/components/ui";
 import { ControlSelect } from "./LaunchControlSelect";
@@ -7,19 +6,21 @@ export function SandboxNetworkControl({
   engineLabel,
   sandboxNetwork,
   setSandboxNetwork,
+  sandboxNetworkCustom,
+  setSandboxNetworkCustom,
   setSandboxVPNTun,
   setPreflight,
 }: {
   engineLabel: string;
   sandboxNetwork: string;
   setSandboxNetwork: (value: string) => void;
+  sandboxNetworkCustom: boolean;
+  setSandboxNetworkCustom: (value: boolean) => void;
   setSandboxVPNTun: (value: boolean) => void;
   setPreflight: (value: null) => void;
 }) {
   const { t } = useTranslation();
-  const [customNetworkEditing, setCustomNetworkEditing] = useState(false);
-  const customNetworkSelected = sandboxNetwork !== "" && sandboxNetwork !== "host_proxy_only";
-  const customNetwork = customNetworkEditing || customNetworkSelected;
+  const customNetwork = sandboxNetworkCustom || (sandboxNetwork !== "" && sandboxNetwork !== "host_proxy_only");
   return (
     <div>
       <Label htmlFor="launch-sandbox-network">{engineLabel === "podman" ? t("launch.podmanNetwork") : t("launch.dockerNetwork")}</Label>
@@ -30,10 +31,10 @@ export function SandboxNetworkControl({
         onChange={(event) => {
           const next = event.target.value;
           if (next === "custom") {
-            setCustomNetworkEditing(true);
+            setSandboxNetworkCustom(true);
             setSandboxNetwork("");
           } else {
-            setCustomNetworkEditing(false);
+            setSandboxNetworkCustom(false);
             setSandboxNetwork(next);
           }
           if (next === "host_proxy_only") setSandboxVPNTun(false);

@@ -33,6 +33,7 @@ export function useRuntimeLaunchControls({ projectId, defaultBlackboardMode = "d
   const setHostBrowserEnabled = (enabled: boolean) => setHostBrowserChoice({ projectId, enabled });
   const [containerCLI, setContainerCLI] = useState<"docker" | "podman">("docker");
   const [sandboxNetwork, setSandboxNetwork] = useState("");
+  const [sandboxNetworkCustom, setSandboxNetworkCustom] = useState(false);
   const [sandboxVPNTun, setSandboxVPNTun] = useState(false);
   const [blackboardMode, setBlackboardMode] = useState<BlackboardMode>(defaultBlackboardMode);
   const [preflight, setPreflight] = useState<PreflightResult | null>(null);
@@ -233,7 +234,7 @@ export function useRuntimeLaunchControls({ projectId, defaultBlackboardMode = "d
   }
 
   function launchReady(input: string) {
-    return canLaunch(input, form, { presetId }) && (presetMode || compatibleProviders.length > 0);
+    return canLaunch(input, form, { presetId }) && (presetMode || compatibleProviders.length > 0) && (!sandboxNetworkCustom || sandboxNetwork.trim() !== "");
   }
 
   return {
@@ -254,6 +255,8 @@ export function useRuntimeLaunchControls({ projectId, defaultBlackboardMode = "d
     setContainerCLI,
     sandboxNetwork,
     setSandboxNetwork,
+    sandboxNetworkCustom,
+    setSandboxNetworkCustom,
     sandboxVPNTun,
     setSandboxVPNTun,
     blackboardMode,
