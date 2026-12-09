@@ -8,7 +8,7 @@ import (
 
 const (
 	SocketFileName      = "control-plane.sock"
-	ContainerSocketPath = "/task/control-plane.sock"
+	ContainerSocketPath = "/task/controlplane/control-plane.sock"
 )
 
 func HostSocketPath(root, ownerKind, ownerID string) string {

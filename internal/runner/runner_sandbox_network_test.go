@@ -1,6 +1,7 @@
 package runner_test
 
 import (
+	"path/filepath"
 	"testing"
 
 	"pentest/internal/runner"
@@ -30,24 +31,51 @@ func TestBuildSandboxCommandUsesCustomDockerNetwork(t *testing.T) {
 	}
 }
 
-func TestBuildSandboxCommandMountsControlPlaneSocket(t *testing.T) {
+func TestBuildSandboxCommandMountsControlPlaneDirectoryThroughTaskVolume(t *testing.T) {
 	root := t.TempDir()
 	layout, err := runner.PrepareTaskLayout(root, "task-control-plane", runtimeprofile.ProviderPi)
 	if err != nil {
 		t.Fatalf("prepare layout: %v", err)
 	}
+	controlDir := filepath.Join(root, "cyberpenda-controlplane-test", "task-abc")
+	socketPath := filepath.Join(controlDir, "control-plane.sock")
 	command, err := runner.BuildSandboxCommand(runner.SandboxCommandRequest{
 		Layout: layout, Provider: runtimeprofile.ProviderPi, Image: "pentest-kali:local",
-		RuntimeCommand: []string{"pi", "goal"}, ControlPlaneSocketHostPath: "/tmp/cyberpenda-controlplane/task-test.sock",
+		RuntimeCommand: []string{"pi", "goal"}, TaskVolume: "cyberpenda-data", TaskVolumeRoot: root,
+		ControlPlaneSocketHostPath: socketPath,
 	})
 	if err != nil {
 		t.Fatalf("build command: %v", err)
 	}
-	want := "type=bind,src=/tmp/cyberpenda-controlplane/task-test.sock,dst=/task/control-plane.sock"
+	want := "type=volume,src=cyberpenda-data,dst=/task/controlplane,volume-subpath=" + filepath.ToSlash(filepath.Join("cyberpenda-controlplane-test", "task-abc")) + ",readonly"
 	for i, arg := range command.Args {
 		if arg == "--mount" && i+1 < len(command.Args) && command.Args[i+1] == want {
 			return
 		}
 	}
-	t.Fatalf("expected control-plane socket mount %q in args: %#v", want, command.Args)
+	t.Fatalf("expected control-plane volume mount %q in args: %#v", want, command.Args)
+}
+
+func TestBuildSandboxCommandMountsControlPlaneDirectoryReadOnlyOnNativeHost(t *testing.T) {
+	root := t.TempDir()
+	layout, err := runner.PrepareTaskLayout(root, "task-control-plane", runtimeprofile.ProviderPi)
+	if err != nil {
+		t.Fatalf("prepare layout: %v", err)
+	}
+	controlDir := filepath.Join(t.TempDir(), "task-abc")
+	socketPath := filepath.Join(controlDir, "control-plane.sock")
+	command, err := runner.BuildSandboxCommand(runner.SandboxCommandRequest{
+		Layout: layout, Provider: runtimeprofile.ProviderPi, Image: "pentest-kali:local",
+		RuntimeCommand: []string{"pi", "goal"}, ControlPlaneSocketHostPath: socketPath,
+	})
+	if err != nil {
+		t.Fatalf("build command: %v", err)
+	}
+	want := "type=bind,src=" + controlDir + ",dst=/task/controlplane,readonly"
+	for i, arg := range command.Args {
+		if arg == "--mount" && i+1 < len(command.Args) && command.Args[i+1] == want {
+			return
+		}
+	}
+	t.Fatalf("expected read-only control-plane bind mount %q in args: %#v", want, command.Args)
 }
