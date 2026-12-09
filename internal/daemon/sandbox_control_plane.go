@@ -62,7 +62,29 @@ func (server *Server) startSandboxControlPlane(ownerKind, ownerID, socketPath st
 		return &sandboxControlPlaneLease{server: server, key: key}, nil
 	}
 
-	if err := os.MkdirAll(filepath.Dir(socketPath), 0o700); err != nil {
+	socketDir := filepath.Dir(socketPath)
+	if server.taskVolume != "" && server.sandboxControlPlaneVolumeRoot != "" {
+		ownerDirName := filepath.Base(socketDir)
+		if ownerDirName == "." || ownerDirName == string(filepath.Separator) || ownerDirName == ".." {
+			return nil, fmt.Errorf("invalid sandbox control plane directory: %q", socketPath)
+		}
+		volumeDir := filepath.Join(server.sandboxControlPlaneVolumeRoot, ownerDirName)
+		if err := os.MkdirAll(volumeDir, 0o700); err != nil {
+			return nil, fmt.Errorf("prepare sandbox control plane volume directory: %w", err)
+		}
+		if err := os.MkdirAll(filepath.Dir(socketDir), 0o700); err != nil {
+			return nil, fmt.Errorf("prepare sandbox control plane directory: %w", err)
+		}
+		if _, err := os.Lstat(socketDir); os.IsNotExist(err) {
+			if err := os.Symlink(volumeDir, socketDir); err != nil {
+				return nil, fmt.Errorf("link sandbox control plane directory into task volume: %w", err)
+			}
+		} else if err != nil {
+			return nil, fmt.Errorf("inspect sandbox control plane directory: %w", err)
+		} else if resolved, err := filepath.EvalSymlinks(socketDir); err != nil || resolved != volumeDir {
+			return nil, fmt.Errorf("sandbox control plane directory does not resolve to its task volume directory: %q", socketDir)
+		}
+	} else if err := os.MkdirAll(socketDir, 0o700); err != nil {
 		return nil, fmt.Errorf("prepare sandbox control plane directory: %w", err)
 	}
 	if err := os.Remove(socketPath); err != nil && !os.IsNotExist(err) {

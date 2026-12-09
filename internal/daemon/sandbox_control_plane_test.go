@@ -7,8 +7,11 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
+
+	"pentest/internal/controlplane"
 )
 
 func TestSandboxControlPlaneServesOnlyBlackboardV2OverUnixSocket(t *testing.T) {
@@ -100,4 +103,31 @@ func TestSandboxControlPlaneRootIsPrivateAndRemovedOnClose(t *testing.T) {
 	if _, err := os.Stat(root); !os.IsNotExist(err) {
 		t.Fatalf("control-plane root remains after server close: %v", err)
 	}
+}
+
+func TestSandboxControlPlaneSocketStaysShortWithLongTaskVolumeRoot(t *testing.T) {
+	volumeRoot := filepath.Join(t.TempDir(), strings.Repeat("long-volume-root-", 8))
+	server, err := NewServer(Config{
+		DBPath: ":memory:", RuntimeRoot: filepath.Join(volumeRoot, "runs"),
+		TaskVolume: "cyberpenda-data", TaskVolumeRoot: volumeRoot,
+		DisableBuiltinSkills: true,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer server.Close()
+	socketPath := controlplane.HostSocketPath(server.sandboxControlPlaneRoot, "task", "task-long-volume")
+	if len(socketPath) > 100 {
+		t.Fatalf("control-plane socket path length = %d, want below Linux limit: %q", len(socketPath), socketPath)
+	}
+	lease, err := server.startSandboxControlPlane("task", "task-long-volume", socketPath)
+	if err != nil {
+		t.Fatalf("start control plane with long task volume root: %v", err)
+	}
+	defer lease.Release()
+	conn, err := net.DialTimeout("unix", socketPath, 200*time.Millisecond)
+	if err != nil {
+		t.Fatalf("dial control plane through short socket path: %v", err)
+	}
+	_ = conn.Close()
 }

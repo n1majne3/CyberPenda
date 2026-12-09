@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	stdruntime "runtime"
 	"strings"
 	"sync"
 	"time"
@@ -86,81 +87,82 @@ type Config struct {
 }
 
 type Server struct {
-	mux                     *http.ServeMux
-	version                 string
-	logger                  *log.Logger
-	db                      *store.DB
-	projects                *project.Service
-	scopeExpansions         *scopeexpansion.Service
-	assets                  *asset.Service
-	findings                *finding.Service
-	traffic                 *traffic.Service
-	orchestration           *orchestration.Service
-	runtimePlugins          *runtimeplugin.Registry
-	runtimeExtensions       *runtimeextension.Registry
-	profiles                *runtimeprofile.Service
-	modelProviders          *modelprovider.Service
-	capabilityCache         *modelprovider.CapabilityCache
-	skills                  *skill.Service
-	creds                   *credential.Service
-	modelRefreshClient      *http.Client
-	preflight               *preflight.Service
-	tasks                   *task.Service
-	sessions                *session.Service
-	steering                *steering.Service
-	harness                 *runtime.Harness
-	sessionHarness          *runtime.SessionHarness
-	canonicalStore          string
-	blackboardV2            *blackboardv2.Service
-	fgs                     *fgs.Service
-	fgsCancel               context.CancelFunc
-	fgsWG                   sync.WaitGroup
-	noProgressCancel        context.CancelFunc
-	noProgressWG            sync.WaitGroup
-	noProgressMu            sync.Mutex
-	noProgressStates        map[noProgressOwnerKey]*noProgressRecoveryState
-	challengeWorkflow       *challengeworkflow.Service
-	finishReadiness         *finishreadiness.Service
-	executions              *execution.Service
-	blackboardV2Continuity  *blackboardv2.ContinuityService
-	projectInterfaceGrants  *projectinterface.GrantStore
-	runtimeRoot             string
-	sessionRoot             string
-	sandboxImage            string
-	containerCLI            string
-	taskVolume              string
-	taskVolumeRoot          string
-	listenAddr              string
-	authToken               string
-	operatorToken           string
-	generatedOperatorToken  bool
-	tempSkillsRoot          string
-	hostBrowserMCPBinary    string
-	hostBrowserBrowser      string
-	hostBrowserExecutable   string
-	hostBrowserMu           sync.Mutex
-	hostBrowserProcesses    map[string]*hostBrowserProcess
-	controlMu               sync.Mutex
-	activeControls          map[string]bool
-	providerControlCtx      context.Context
-	providerControlCancel   context.CancelFunc
-	providerControlWG       sync.WaitGroup
-	runtimeLaunchCtx        context.Context
-	runtimeLaunchCancel     context.CancelCauseFunc
-	runtimeLaunchWG         sync.WaitGroup
-	providerTaskContexts    map[string]context.Context
-	providerTaskCancels     map[string]context.CancelFunc
-	activeProviderControls  map[string]bool
-	queuedProviderControls  map[string]int
-	closing                 bool
-	providerSessions        *providerSessionRegistry
-	sessionProviderSessions *providerSessionRegistry
-	providerSessionFactory  ProviderSessionFactory
-	sandboxControlPlaneMu   sync.Mutex
-	sandboxControlPlanes    map[string]*sandboxControlPlaneListener
-	sandboxControlPlaneRoot string
-	runtimeStopTimeout      time.Duration
-	steeringDispatchTimeout time.Duration
+	mux                           *http.ServeMux
+	version                       string
+	logger                        *log.Logger
+	db                            *store.DB
+	projects                      *project.Service
+	scopeExpansions               *scopeexpansion.Service
+	assets                        *asset.Service
+	findings                      *finding.Service
+	traffic                       *traffic.Service
+	orchestration                 *orchestration.Service
+	runtimePlugins                *runtimeplugin.Registry
+	runtimeExtensions             *runtimeextension.Registry
+	profiles                      *runtimeprofile.Service
+	modelProviders                *modelprovider.Service
+	capabilityCache               *modelprovider.CapabilityCache
+	skills                        *skill.Service
+	creds                         *credential.Service
+	modelRefreshClient            *http.Client
+	preflight                     *preflight.Service
+	tasks                         *task.Service
+	sessions                      *session.Service
+	steering                      *steering.Service
+	harness                       *runtime.Harness
+	sessionHarness                *runtime.SessionHarness
+	canonicalStore                string
+	blackboardV2                  *blackboardv2.Service
+	fgs                           *fgs.Service
+	fgsCancel                     context.CancelFunc
+	fgsWG                         sync.WaitGroup
+	noProgressCancel              context.CancelFunc
+	noProgressWG                  sync.WaitGroup
+	noProgressMu                  sync.Mutex
+	noProgressStates              map[noProgressOwnerKey]*noProgressRecoveryState
+	challengeWorkflow             *challengeworkflow.Service
+	finishReadiness               *finishreadiness.Service
+	executions                    *execution.Service
+	blackboardV2Continuity        *blackboardv2.ContinuityService
+	projectInterfaceGrants        *projectinterface.GrantStore
+	runtimeRoot                   string
+	sessionRoot                   string
+	sandboxImage                  string
+	containerCLI                  string
+	taskVolume                    string
+	taskVolumeRoot                string
+	listenAddr                    string
+	authToken                     string
+	operatorToken                 string
+	generatedOperatorToken        bool
+	tempSkillsRoot                string
+	hostBrowserMCPBinary          string
+	hostBrowserBrowser            string
+	hostBrowserExecutable         string
+	hostBrowserMu                 sync.Mutex
+	hostBrowserProcesses          map[string]*hostBrowserProcess
+	controlMu                     sync.Mutex
+	activeControls                map[string]bool
+	providerControlCtx            context.Context
+	providerControlCancel         context.CancelFunc
+	providerControlWG             sync.WaitGroup
+	runtimeLaunchCtx              context.Context
+	runtimeLaunchCancel           context.CancelCauseFunc
+	runtimeLaunchWG               sync.WaitGroup
+	providerTaskContexts          map[string]context.Context
+	providerTaskCancels           map[string]context.CancelFunc
+	activeProviderControls        map[string]bool
+	queuedProviderControls        map[string]int
+	closing                       bool
+	providerSessions              *providerSessionRegistry
+	sessionProviderSessions       *providerSessionRegistry
+	providerSessionFactory        ProviderSessionFactory
+	sandboxControlPlaneMu         sync.Mutex
+	sandboxControlPlanes          map[string]*sandboxControlPlaneListener
+	sandboxControlPlaneRoot       string
+	sandboxControlPlaneVolumeRoot string
+	runtimeStopTimeout            time.Duration
+	steeringDispatchTimeout       time.Duration
 }
 
 func NewServer(config Config) (*Server, error) {
@@ -173,8 +175,8 @@ func newServer(config Config, openStore func(string) (*store.DB, error)) (*Serve
 		return nil, err
 	}
 	controlPlaneBase := os.TempDir()
-	if strings.TrimSpace(config.TaskVolume) != "" {
-		controlPlaneBase = taskVolumeRoot
+	if stdruntime.GOOS != "windows" {
+		controlPlaneBase = "/tmp"
 	}
 	if err := os.MkdirAll(controlPlaneBase, 0o700); err != nil {
 		return nil, fmt.Errorf("prepare sandbox control plane base: %w", err)
@@ -183,10 +185,30 @@ func newServer(config Config, openStore func(string) (*store.DB, error)) (*Serve
 	if err != nil {
 		return nil, fmt.Errorf("prepare sandbox control plane root: %w", err)
 	}
+	controlPlaneVolumeRoot := ""
+	if strings.TrimSpace(config.TaskVolume) != "" {
+		absTaskVolumeRoot, err := filepath.Abs(taskVolumeRoot)
+		if err != nil {
+			_ = os.RemoveAll(controlPlaneRoot)
+			return nil, fmt.Errorf("resolve sandbox control plane volume root: %w", err)
+		}
+		if err := os.MkdirAll(absTaskVolumeRoot, 0o700); err != nil {
+			_ = os.RemoveAll(controlPlaneRoot)
+			return nil, fmt.Errorf("prepare sandbox control plane volume base: %w", err)
+		}
+		controlPlaneVolumeRoot, err = os.MkdirTemp(absTaskVolumeRoot, "cyberpenda-controlplane-")
+		if err != nil {
+			_ = os.RemoveAll(controlPlaneRoot)
+			return nil, fmt.Errorf("prepare sandbox control plane volume root: %w", err)
+		}
+	}
 	controlPlaneRootOwned := true
 	defer func() {
 		if controlPlaneRootOwned {
 			_ = os.RemoveAll(controlPlaneRoot)
+			if controlPlaneVolumeRoot != "" {
+				_ = os.RemoveAll(controlPlaneVolumeRoot)
+			}
 		}
 	}()
 	db, err := openStore(config.DBPath)
@@ -333,42 +355,43 @@ func newServer(config Config, openStore func(string) (*store.DB, error)) (*Serve
 			WithModelProviders(modelProviders, runtimePlugins).
 			WithRuntimeExtensions(runtimeExtensions).
 			WithCapabilityCache(capabilityCache),
-		tasks:                   tasks,
-		steering:                steering.NewService(db),
-		sessionRoot:             sessionRoot(config, runtimeRoot),
-		harness:                 runtime.NewHarness(tasks),
-		canonicalStore:          epoch,
-		runtimeRoot:             runtimeRoot,
-		sandboxImage:            config.SandboxImage,
-		containerCLI:            config.ContainerCLI,
-		taskVolume:              strings.TrimSpace(config.TaskVolume),
-		taskVolumeRoot:          taskVolumeRoot,
-		sandboxControlPlaneRoot: controlPlaneRoot,
-		listenAddr:              listenAddr,
-		authToken:               authToken,
-		operatorToken:           operatorToken,
-		generatedOperatorToken:  generatedOperatorToken,
-		tempSkillsRoot:          tempSkillsRoot,
-		hostBrowserMCPBinary:    config.HostBrowserMCPBinary,
-		hostBrowserBrowser:      config.HostBrowserBrowser,
-		hostBrowserExecutable:   config.HostBrowserExecutable,
-		hostBrowserProcesses:    map[string]*hostBrowserProcess{},
-		activeControls:          map[string]bool{},
-		providerControlCtx:      providerControlCtx,
-		providerControlCancel:   providerControlCancel,
-		runtimeLaunchCtx:        runtimeLaunchCtx,
-		runtimeLaunchCancel:     runtimeLaunchCancel,
-		providerTaskContexts:    map[string]context.Context{},
-		providerTaskCancels:     map[string]context.CancelFunc{},
-		activeProviderControls:  map[string]bool{},
-		queuedProviderControls:  map[string]int{},
-		providerSessions:        newProviderSessionRegistry(),
-		sessionProviderSessions: newProviderSessionRegistry(),
-		providerSessionFactory:  config.ProviderSessionFactory,
-		sandboxControlPlanes:    map[string]*sandboxControlPlaneListener{},
-		runtimeStopTimeout:      10 * time.Second,
-		steeringDispatchTimeout: defaultAcceptedSteeringDispatchTimeout,
-		noProgressStates:        map[noProgressOwnerKey]*noProgressRecoveryState{},
+		tasks:                         tasks,
+		steering:                      steering.NewService(db),
+		sessionRoot:                   sessionRoot(config, runtimeRoot),
+		harness:                       runtime.NewHarness(tasks),
+		canonicalStore:                epoch,
+		runtimeRoot:                   runtimeRoot,
+		sandboxImage:                  config.SandboxImage,
+		containerCLI:                  config.ContainerCLI,
+		taskVolume:                    strings.TrimSpace(config.TaskVolume),
+		taskVolumeRoot:                taskVolumeRoot,
+		sandboxControlPlaneRoot:       controlPlaneRoot,
+		sandboxControlPlaneVolumeRoot: controlPlaneVolumeRoot,
+		listenAddr:                    listenAddr,
+		authToken:                     authToken,
+		operatorToken:                 operatorToken,
+		generatedOperatorToken:        generatedOperatorToken,
+		tempSkillsRoot:                tempSkillsRoot,
+		hostBrowserMCPBinary:          config.HostBrowserMCPBinary,
+		hostBrowserBrowser:            config.HostBrowserBrowser,
+		hostBrowserExecutable:         config.HostBrowserExecutable,
+		hostBrowserProcesses:          map[string]*hostBrowserProcess{},
+		activeControls:                map[string]bool{},
+		providerControlCtx:            providerControlCtx,
+		providerControlCancel:         providerControlCancel,
+		runtimeLaunchCtx:              runtimeLaunchCtx,
+		runtimeLaunchCancel:           runtimeLaunchCancel,
+		providerTaskContexts:          map[string]context.Context{},
+		providerTaskCancels:           map[string]context.CancelFunc{},
+		activeProviderControls:        map[string]bool{},
+		queuedProviderControls:        map[string]int{},
+		providerSessions:              newProviderSessionRegistry(),
+		sessionProviderSessions:       newProviderSessionRegistry(),
+		providerSessionFactory:        config.ProviderSessionFactory,
+		sandboxControlPlanes:          map[string]*sandboxControlPlaneListener{},
+		runtimeStopTimeout:            10 * time.Second,
+		steeringDispatchTimeout:       defaultAcceptedSteeringDispatchTimeout,
+		noProgressStates:              map[noProgressOwnerKey]*noProgressRecoveryState{},
 	}
 	server.sessions = session.NewService(db, server.sessionRoot)
 	server.sessionHarness = runtime.NewSessionHarness(server.sessions)
