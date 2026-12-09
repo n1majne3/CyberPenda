@@ -4,6 +4,7 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"runtime"
 	"testing"
 
 	"pentest/internal/owner"
@@ -34,6 +35,9 @@ func TestPrepareCreatesOwnerAndContinuationScopedLayout(t *testing.T) {
 }
 
 func TestPrepareRepairsExistingDaemonUnreadableMailboxPermissions(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("Windows ACLs do not expose Unix permission bits")
+	}
 	workdir := t.TempDir()
 	request := workinggraph.OwnerContext{
 		Owner: owner.NewTaskContract("task-1", "project-1", workdir), ContinuationID: "continuation-2", Workdir: workdir,
@@ -70,6 +74,9 @@ func TestPrepareRepairsExistingDaemonUnreadableMailboxPermissions(t *testing.T) 
 }
 
 func TestPrepareCreatesDaemonReadableMailboxFiles(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("Windows ACLs do not expose Unix permission bits")
+	}
 	workdir := t.TempDir()
 	projection, err := workinggraph.NewService().Prepare(context.Background(), workinggraph.OwnerContext{
 		Owner: owner.NewTaskContract("task-1", "project-1", workdir), ContinuationID: "continuation-2", Workdir: workdir,
