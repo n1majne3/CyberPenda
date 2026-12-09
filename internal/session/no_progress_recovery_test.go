@@ -70,3 +70,21 @@ func TestListOpenNoProgressRecoverySessionsFiltersOptInAndLifecycle(t *testing.T
 		}
 	}
 }
+
+func TestSandboxRunControlsRoundTrip(t *testing.T) {
+	service := newNoProgressSessionService(t)
+	created, err := service.Create(CreateRequest{Input: "inspect", RunControls: RunControls{
+		ContainerCLI: "podman", SandboxNetwork: "target_net", SandboxVPNTun: true,
+	}})
+	if err != nil {
+		t.Fatalf("create Session: %v", err)
+	}
+	reloaded, err := service.Get(created.ID)
+	if err != nil {
+		t.Fatalf("reload Session: %v", err)
+	}
+	controls := reloaded.RunControls
+	if controls.ContainerCLI != "podman" || controls.SandboxNetwork != "target_net" || !controls.SandboxVPNTun {
+		t.Fatalf("sandbox Run Controls = %#v", controls)
+	}
+}
