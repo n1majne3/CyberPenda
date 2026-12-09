@@ -38,6 +38,8 @@ export function RuntimeLaunchControls({
     setContainerCLI,
     sandboxNetwork,
     setSandboxNetwork,
+    sandboxNetworkCustom,
+    setSandboxNetworkCustom,
     sandboxVPNTun,
     setSandboxVPNTun,
     blackboardMode,
@@ -204,6 +206,8 @@ export function RuntimeLaunchControls({
                   engineLabel={engineLabel}
                   sandboxNetwork={sandboxNetwork}
                   setSandboxNetwork={setSandboxNetwork}
+                  sandboxNetworkCustom={sandboxNetworkCustom}
+                  setSandboxNetworkCustom={setSandboxNetworkCustom}
                   setSandboxVPNTun={setSandboxVPNTun}
                   setPreflight={setPreflight}
                 />
