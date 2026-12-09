@@ -53,6 +53,9 @@ func (s *Service) ResolveGlobalEnv() (map[string]string, error) {
 		if binding.Disabled {
 			continue
 		}
+		if err := validateStoredBindingSource(binding); err != nil {
+			return nil, err
+		}
 		envName, value, err := ResolveSourceEnv(binding.Source)
 		if err != nil {
 			return nil, fmt.Errorf("credential %q: %w", binding.CredentialRef, err)
