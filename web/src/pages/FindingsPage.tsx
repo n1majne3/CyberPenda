@@ -156,7 +156,7 @@ export function FindingsPage() {
     }
   }
 
-  const useFactInFinding = (fact: FGSNode) => {
+  const promoteFactToFinding = (fact: FGSNode) => {
     const linkedAssets = assetsByFactKey.get(fact.key) ?? [];
     setForm({
       ...emptyFindingForm,
@@ -253,7 +253,7 @@ export function FindingsPage() {
                     {fact.body && <p className="mt-1 line-clamp-2 text-xs text-muted-foreground">{fact.body}</p>}
                     {linkedAssets.length > 0 && <div className="mt-2 flex flex-wrap gap-1">{linkedAssets.map((asset) => <Badge key={asset.id} variant="info">{asset.value}</Badge>)}</div>}
                   </div>
-                  <Button type="button" variant="outline" className="shrink-0" onClick={() => useFactInFinding(fact)}>Use in New Finding</Button>
+                  <Button type="button" variant="outline" className="shrink-0" onClick={() => promoteFactToFinding(fact)}>Use in New Finding</Button>
                 </li>
               );
             })}
