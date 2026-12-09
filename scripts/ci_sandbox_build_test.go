@@ -238,7 +238,7 @@ func TestSandboxDockerfileKeepsProviderBridgeSourceInLateCacheLayer(t *testing.T
 	}
 }
 
-func TestSandboxDockerfilePinsRtkReleaseWithoutMutablePipeToShell(t *testing.T) {
+func TestSandboxDockerfileExcludesRtk(t *testing.T) {
 	repoRoot := repoRoot(t)
 	dockerfileBytes, err := os.ReadFile(filepath.Join(repoRoot, "docker", "pentest-sandbox", "Dockerfile"))
 	if err != nil {
@@ -249,13 +249,18 @@ func TestSandboxDockerfilePinsRtkReleaseWithoutMutablePipeToShell(t *testing.T) 
 	if strings.Contains(dockerfile, "refs/heads/") || strings.Contains(dockerfile, "install.sh | sh") {
 		t.Fatal("sandbox Dockerfile must not pipe a mutable-branch remote script into sh")
 	}
-	for _, required := range []string{
-		"ARG RTK_VERSION=v",
-		"https://github.com/rtk-ai/rtk/releases/download/${RTK_VERSION}/${RTK_ASSET}",
-		"sha256sum -c -",
+	for _, forbidden := range []string{
+		"pi-rtk-optimizer",
+		"npm:pi-rtk-optimizer",
+		"RTK_VERSION",
+		"rtk-ai/rtk",
 		"rtk init --global",
+		"/usr/local/bin/rtk",
+		"/usr/bin/rtk",
 	} {
-		assertContains(t, dockerfile, required)
+		if strings.Contains(dockerfile, forbidden) {
+			t.Fatalf("sandbox Dockerfile retains RTK content %q", forbidden)
+		}
 	}
 }
 
