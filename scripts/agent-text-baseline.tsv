@@ -51,7 +51,7 @@ docs/adr/0020-keep-non-project-sessions-separate-while-sharing-runtime-and-black
 docs/adr/0021-separate-blackboard-conclusion-obligations-from-dispatches.md	1902
 docs/adr/0022-defer-blackboard-finish-until-work-turn-settlement.md	1054
 docs/adr/0023-require-accepted-steering-to-settle-durably.md	1422
-docs/adr/0024-bound-navigation-and-runtime-owner-history-projections.md	1353
+docs/adr/0024-bound-navigation-and-runtime-owner-history-projections.md	2356
 docs/adr/0025-container-engine-support-matrix.md	3891
 docs/adr/0026-package-tsecbench-as-an-isolated-hosted-image.md	11781
 docs/adr/0026-use-global-model-projection-for-pi-and-hermes.md	1507
@@ -76,6 +76,7 @@ docs/adr/0042-record-pi-native-recovery-coordinates-in-continuations.md	2448
 docs/adr/0043-interrupt-live-busy-hosted-runtimes-without-progress.md	2405
 docs/adr/0044-opt-in-no-progress-runtime-recovery.md	4320
 docs/adr/0045-use-acp-for-dsh-runtime.md	5872
+docs/adr/0046-continuation-interface-grant-authority.md	2663
 docs/agents/async-tests.md	2836
 docs/agents/issue-tracker.md	3863
 docs/platform-engines.md	3827

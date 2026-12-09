@@ -116,7 +116,6 @@ internal/daemon/finish_task_resume_test.go	5
 internal/daemon/finish_task_shutdown_test.go	6
 internal/daemon/handle_finish_task.go	34
 internal/daemon/health_handlers.go	2
-internal/daemon/history_window.go	62
 internal/daemon/history_window_test.go	27
 internal/daemon/host_browser.go	3
 internal/daemon/host_codex_persistent_test.go	3
@@ -257,7 +256,6 @@ internal/project/project.go	34
 internal/project/project_test.go	2
 internal/projectinterface/bearer.go	2
 internal/projectinterface/errors.go	40
-internal/projectinterface/grant.go	64
 internal/projectinterface/grant_queries.go	27
 internal/runner/blackboard_projection_preflight.go	4
 internal/runner/blackboard_v2.go	10
