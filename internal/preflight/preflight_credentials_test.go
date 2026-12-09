@@ -268,7 +268,7 @@ func TestRunPassesWhenAllCredentialsMaterialize(t *testing.T) {
 	}
 }
 
-func TestRunPassesWhenLiteralCredentialBackfillsDestinationEnv(t *testing.T) {
+func TestRunFailsWhenLegacyLiteralCredentialHasNoDestinationEnv(t *testing.T) {
 	svc := newTestServices(t)
 	profile, err := svc.createProfile(t,
 		"codex",
@@ -278,11 +278,14 @@ func TestRunPassesWhenLiteralCredentialBackfillsDestinationEnv(t *testing.T) {
 	if err != nil {
 		t.Fatalf("create profile: %v", err)
 	}
-	// Literal source with no DestinationEnv: the scan-time backfill maps it to
-	// the credential_ref, so projection succeeds.
-	source := credential.Source{Kind: credential.SourceLiteral, Value: "legacy-secret"}
-	if _, err := svc.creds.Upsert("codex-api-key", credential.ScopeGlobal, "", source, false); err != nil {
-		t.Fatalf("upsert global binding: %v", err)
+	_, err = svc.db.Exec(
+		`INSERT INTO credential_bindings (id, credential_ref, scope, scope_id, source_json, disabled, created_at, updated_at)
+		 VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+		"legacy-binding", "codex-api-key", "global", "", `{"kind":"literal","value":"legacy-secret"}`, 0,
+		"2026-01-01T00:00:00Z", "2026-01-01T00:00:00Z",
+	)
+	if err != nil {
+		t.Fatalf("seed legacy binding: %v", err)
 	}
 
 	result := svc.preflight.Run(context.Background(), preflight.Request{
@@ -290,11 +293,11 @@ func TestRunPassesWhenLiteralCredentialBackfillsDestinationEnv(t *testing.T) {
 		ProjectID:        "p1",
 	})
 
-	if !result.Pass {
-		t.Fatalf("expected preflight to pass after backfill, got %#v", result.Checks)
+	if !checkFailed(result, "credentials") {
+		t.Fatalf("expected credentials check to fail, got %#v", result.Checks)
 	}
-	if !checkPassed(result, "credentials") {
-		t.Fatalf("expected credentials check to pass, got %#v", result.Checks)
+	if detail := checkDetail(result, "credentials"); !strings.Contains(detail, "destination_env") {
+		t.Fatalf("expected destination_env detail, got %q", detail)
 	}
 }
 

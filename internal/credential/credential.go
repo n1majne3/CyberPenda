@@ -293,14 +293,23 @@ func validateSource(source Source) error {
 		if err := validateEnvSourceValue(source.Value); err != nil {
 			return err
 		}
+	} else if strings.TrimSpace(source.DestinationEnv) == "" {
+		return errors.New("destination_env is required for non-env sources")
 	}
 	if dest := strings.TrimSpace(source.DestinationEnv); dest != "" {
-		if !envVarNamePattern.MatchString(dest) {
-			return fmt.Errorf("destination_env must be an environment variable name, got %q", source.DestinationEnv)
+		if err := validateDestinationEnv(dest); err != nil {
+			return err
 		}
-		if secretLikeEnvPattern.MatchString(dest) {
-			return errors.New("destination_env looks like a secret value; use a variable name")
-		}
+	}
+	return nil
+}
+
+func validateDestinationEnv(dest string) error {
+	if !envVarNamePattern.MatchString(dest) {
+		return fmt.Errorf("destination_env must be an environment variable name, got %q", dest)
+	}
+	if secretLikeEnvPattern.MatchString(dest) {
+		return errors.New("destination_env looks like a secret value; use a variable name")
 	}
 	return nil
 }
@@ -358,8 +367,13 @@ func scanBinding(row scanner) (Binding, error) {
 	if err := decode(sourceJSON, &found.Source); err != nil {
 		return Binding{}, fmt.Errorf("decode source: %w", err)
 	}
-	if found.Source.Kind != SourceEnv && strings.TrimSpace(found.Source.DestinationEnv) == "" {
-		found.Source.DestinationEnv = found.CredentialRef
+	if found.Source.Kind == SourceLiteral {
+		if strings.TrimSpace(found.Source.DestinationEnv) == "" {
+			return Binding{}, fmt.Errorf("credential binding %q source destination_env is required", found.CredentialRef)
+		}
+		if err := validateDestinationEnv(strings.TrimSpace(found.Source.DestinationEnv)); err != nil {
+			return Binding{}, fmt.Errorf("credential binding %q source: %w", found.CredentialRef, err)
+		}
 	}
 	if found.CreatedAt, err = time.Parse(time.RFC3339Nano, createdAt); err != nil {
 		return Binding{}, fmt.Errorf("parse created_at: %w", err)

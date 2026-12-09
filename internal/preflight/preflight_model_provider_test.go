@@ -29,7 +29,7 @@ func TestRunAcceptsCapturedModelProviderSnapshotWithGlobalCredentialBinding(t *t
 		_ = os.Unsetenv(apiKeyEnv)
 	})
 	if _, err := svc.creds.Upsert(apiKeyEnv, credential.ScopeGlobal, "", credential.Source{
-		Kind: credential.SourceLiteral, Value: "sk-captured",
+		Kind: credential.SourceLiteral, Value: "sk-captured", DestinationEnv: apiKeyEnv,
 	}, false); err != nil {
 		t.Fatalf("bind captured model API key: %v", err)
 	}
