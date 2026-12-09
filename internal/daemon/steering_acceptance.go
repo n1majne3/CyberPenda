@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"strings"
 
 	"pentest/internal/owner"
@@ -13,12 +14,9 @@ import (
 )
 
 type steeringReplayIdentity struct {
-	requestID                string
-	operatorMessage          string
-	clientSelectionIdentity  string
-	modelProviderID          string
-	model                    string
-	requestedReasoningEffort string
+	requestID               string
+	operatorMessage         string
+	clientSelectionIdentity string
 }
 
 type steeringClientSelectionIdentity struct {
@@ -48,12 +46,9 @@ func steeringReplayIdentityFromAccept(input steering.AcceptRequest) steeringRepl
 		operatorMessage = input.Message
 	}
 	return steeringReplayIdentity{
-		requestID:                input.RequestID,
-		operatorMessage:          operatorMessage,
-		clientSelectionIdentity:  input.ClientSelectionIdentity,
-		modelProviderID:          input.ModelProviderID,
-		model:                    input.Model,
-		requestedReasoningEffort: input.RequestedReasoningEffort,
+		requestID:               input.RequestID,
+		operatorMessage:         operatorMessage,
+		clientSelectionIdentity: input.ClientSelectionIdentity,
 	}
 }
 
@@ -65,19 +60,14 @@ func steeringConflictMessage(record *owner.SteeringRecord, identity steeringRepl
 	if strings.TrimSpace(recordedMessage) != strings.TrimSpace(identity.operatorMessage) {
 		return "steer request id already belongs to a different message"
 	}
-	if record.ClientSelectionIdentity != "" {
-		if record.ClientSelectionIdentity != identity.clientSelectionIdentity {
-			return "steer request id already belongs to a different turn selection"
+	if record.ClientSelectionIdentity == "" {
+		recordID := strings.TrimSpace(record.ID)
+		if recordID == "" {
+			recordID = strings.TrimSpace(record.RequestID)
 		}
-		return ""
+		return fmt.Sprintf("accepted steering %s has no client selection identity", recordID)
 	}
-	if value := strings.TrimSpace(identity.modelProviderID); value != "" && value != strings.TrimSpace(record.ModelProviderID) {
-		return "steer request id already belongs to a different turn selection"
-	}
-	if value := strings.TrimSpace(identity.model); value != "" && value != strings.TrimSpace(record.Model) {
-		return "steer request id already belongs to a different turn selection"
-	}
-	if value := strings.TrimSpace(identity.requestedReasoningEffort); value != "" && value != strings.TrimSpace(record.RequestedReasoningEffort) {
+	if record.ClientSelectionIdentity != identity.clientSelectionIdentity {
 		return "steer request id already belongs to a different turn selection"
 	}
 	return ""

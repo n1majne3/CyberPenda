@@ -30,7 +30,7 @@ func TestSessionListBatchKeepsSelectionSteeringAndPermissionOwners(t *testing.T)
 		if _, err := server.sessions.CreateContinuation(created.ID, "profile", "codex", session.RunnerSandbox, config); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := server.steering.Accept(context.Background(), owner.KindSession, created.ID, steering.AcceptRequest{RequestID: model, Message: "steer", Mode: owner.SteeringModeInTurnSteer}, nil); err != nil {
+		if _, err := server.steering.Accept(context.Background(), owner.KindSession, created.ID, steering.AcceptRequest{RequestID: model, ClientSelectionIdentity: canonicalSteeringClientSelectionIdentity("provider", model, ""), Message: "steer", Mode: owner.SteeringModeInTurnSteer}, nil); err != nil {
 			t.Fatal(err)
 		}
 		if _, err := server.sessions.AppendEvent(created.ID, session.EventKindPermission, session.EventPayload{"phase": "provider_permission_requested", "permission_request_id": "shared-permission"}); err != nil {

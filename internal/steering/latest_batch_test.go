@@ -12,7 +12,7 @@ func TestLatestForOwnersKeepsOwnerKindAndLatestQueueOrder(t *testing.T) {
 		kind        owner.Kind
 		id, request string
 	}{{owner.KindSession, "one", "first"}, {owner.KindSession, "one", "latest"}, {owner.KindTask, "one", "other-kind"}, {owner.KindSession, "two", "other-owner"}} {
-		if _, err := s.Accept(context.Background(), row.kind, row.id, AcceptRequest{RequestID: row.request, Message: "message", Mode: owner.SteeringModeInTurnSteer}, nil); err != nil {
+		if _, err := s.Accept(context.Background(), row.kind, row.id, AcceptRequest{RequestID: row.request, ClientSelectionIdentity: testClientSelectionIdentity, Message: "message", Mode: owner.SteeringModeInTurnSteer}, nil); err != nil {
 			t.Fatal(err)
 		}
 	}

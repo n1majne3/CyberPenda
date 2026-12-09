@@ -66,7 +66,7 @@ esac
 	}`)
 	putBinding(t, server, "/api/credential-bindings", `{
 		"credential_ref":"DEADLOCK_PROVIDER_API_KEY",
-		"source":{"kind":"literal","value":"test-key"}
+		"source":{"kind":"literal","value":"test-key","destination_env":"DEADLOCK_PROVIDER_API_KEY"}
 	}`)
 	projectID := createProject(t, server, `{"name":"Deadlock Project","scope":{"domains":["example.test"]}}`)
 	profileID := createLocalRuntimeProfile(t, server, "Pi Deadlock", runtimeprofile.ProviderPi, runtimeprofile.Fields{

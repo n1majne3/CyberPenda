@@ -82,6 +82,9 @@ func (s *Service) Accept(ctx context.Context, kind owner.Kind, ownerID string, i
 	if strings.TrimSpace(ownerID) == "" || strings.TrimSpace(input.RequestID) == "" || strings.TrimSpace(input.Message) == "" {
 		return nil, fmt.Errorf("Accepted Steering requires owner, request identity, and message")
 	}
+	if strings.TrimSpace(input.ClientSelectionIdentity) == "" {
+		return nil, fmt.Errorf("Accepted Steering requires client selection identity")
+	}
 	if strings.TrimSpace(input.OperatorMessage) == "" {
 		input.OperatorMessage = input.Message
 	}

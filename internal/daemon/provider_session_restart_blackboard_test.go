@@ -380,16 +380,42 @@ func TestSteeringConflictUsesExactClientControlledSelectionIdentity(t *testing.T
 	}
 }
 
-func TestSteeringConflictKeepsLegacySelectionFallback(t *testing.T) {
+func TestSteeringConflictFailsClosedForLegacySelectionIdentity(t *testing.T) {
 	record := &owner.SteeringRecord{
-		OperatorMessage: "focus", Message: "focus", ModelProviderID: "provider-1",
+		ID: "steer-legacy", OperatorMessage: "focus", Message: "focus", ModelProviderID: "provider-1",
 	}
 	identity := steeringReplayIdentity{requestID: "req-1", operatorMessage: "focus"}
-	if conflict := steeringConflictMessage(record, identity); conflict != "" {
-		t.Fatalf("legacy omitted selection conflict = %q", conflict)
+	want := "accepted steering steer-legacy has no client selection identity"
+	if conflict := steeringConflictMessage(record, identity); conflict != want {
+		t.Fatalf("legacy empty identity conflict = %q, want %q", conflict, want)
 	}
-	identity.modelProviderID = "provider-2"
-	if conflict := steeringConflictMessage(record, identity); conflict != "steer request id already belongs to a different turn selection" {
-		t.Fatalf("legacy changed selection conflict = %q", conflict)
+}
+
+func TestAcceptedSteeringReplayFailsClosedForStoredLegacySelectionIdentity(t *testing.T) {
+	server, err := NewServer(Config{DBPath: ":memory:", RuntimeRoot: t.TempDir(), DisableBuiltinSkills: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer server.Close()
+	now := "2026-01-01T00:00:00Z"
+	_, err = server.db.Exec(
+		`INSERT INTO accepted_steering (id, owner_kind, owner_id, request_id, message, mode, state, queue_order, created_at, updated_at)
+		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		"steer-legacy", "task", "task-1", "req-legacy", "focus", "in_turn_steer", "pending", 1, now, now,
+	)
+	if err != nil {
+		t.Fatalf("seed legacy steering: %v", err)
+	}
+
+	identity := steeringReplayIdentity{
+		requestID: "req-legacy", operatorMessage: "focus",
+		clientSelectionIdentity: canonicalSteeringClientSelectionIdentity("provider-1", "model-1", ""),
+	}
+	_, replayed, err := server.findAcceptedSteeringReplayByIdentity(&steeringAdapter{kind: owner.KindTask, id: "task-1"}, identity)
+	if err == nil || replayed {
+		t.Fatalf("legacy replay = replayed %v err %v, want explicit failure", replayed, err)
+	}
+	if !strings.Contains(err.Error(), "accepted steering steer-legacy has no client selection identity") {
+		t.Fatalf("legacy replay error = %v", err)
 	}
 }
