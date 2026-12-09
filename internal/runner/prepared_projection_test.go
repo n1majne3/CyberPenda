@@ -240,7 +240,7 @@ func TestPreparedConfigProjectionKeepsCapturedFilesAndEnvironment(t *testing.T) 
 				}
 				creds := credential.NewService(db)
 				if _, err := creds.Upsert(provider.APIKeyEnv, credential.ScopeGlobal, "", credential.Source{
-					Kind: credential.SourceLiteral, Value: "captured-secret",
+					Kind: credential.SourceLiteral, Value: "captured-secret", DestinationEnv: provider.APIKeyEnv,
 				}, false); err != nil {
 					t.Fatal(err)
 				}
@@ -280,7 +280,7 @@ func TestPreparedConfigProjectionKeepsCapturedFilesAndEnvironment(t *testing.T) 
 					t.Fatal(err)
 				}
 				if _, err := creds.Upsert(provider.APIKeyEnv, credential.ScopeGlobal, "", credential.Source{
-					Kind: credential.SourceLiteral, Value: "changed-secret",
+					Kind: credential.SourceLiteral, Value: "changed-secret", DestinationEnv: provider.APIKeyEnv,
 				}, false); err != nil {
 					t.Fatal(err)
 				}
