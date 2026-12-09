@@ -27,6 +27,12 @@ func (server *Server) buildSessionRuntimePlanForBlackboardProjection(found sessi
 }
 
 func (server *Server) buildSessionRuntimePlanForOwnerContext(found session.Session, goal string, input sessionRuntimeInput, profile runtimeprofile.Profile, run session.Runner, interfaceToken, nativeResumeSessionID string, blackboardProjection runner.BlackboardProjection, continuationID string, graph *workinggraph.Projection) (sessionRuntimePlan, error) {
+	controlPlaneHandoff := false
+	defer func() {
+		if !controlPlaneHandoff {
+			server.closeSandboxControlPlane("session", found.ID)
+		}
+	}()
 	launchGoal, err := server.sessionLaunchGoal(found, goal, run)
 	if err != nil {
 		return sessionRuntimePlan{}, err
@@ -200,6 +206,7 @@ func (server *Server) buildSessionRuntimePlanForOwnerContext(found session.Sessi
 
 	metadata := providerNativeSessionMetadata(run == session.RunnerSandbox, profile.Provider, layout, containerIDFile)
 	stopConfirmation := dockerStopConfirmation(input.ContainerCLI, server.containerCLI, containerIDFile)
+	controlPlaneHandoff = true
 	return sessionRuntimePlan{
 		Profile: launchProfile, Runner: run, LaunchGoal: launchGoal, RuntimeConfig: config, Selection: selection,
 		BlackboardProjection: blackboardProjection,
