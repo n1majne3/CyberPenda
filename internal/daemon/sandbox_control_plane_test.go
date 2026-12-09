@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -106,6 +107,9 @@ func TestSandboxControlPlaneRootIsPrivateAndRemovedOnClose(t *testing.T) {
 }
 
 func TestSandboxControlPlaneSocketStaysShortWithLongTaskVolumeRoot(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("Unix socket path length is Linux-specific")
+	}
 	volumeRoot := filepath.Join(t.TempDir(), strings.Repeat("long-volume-root-", 8))
 	server, err := NewServer(Config{
 		DBPath: ":memory:", RuntimeRoot: filepath.Join(volumeRoot, "runs"),
