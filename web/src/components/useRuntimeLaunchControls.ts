@@ -234,7 +234,7 @@ export function useRuntimeLaunchControls({ projectId, defaultBlackboardMode = "d
   }
 
   function launchReady(input: string) {
-    return canLaunch(input, form, { presetId }) && (presetMode || compatibleProviders.length > 0) && (!sandboxNetworkCustom || sandboxNetwork.trim() !== "");
+    return canLaunch(input, form, { presetId }) && (presetMode || compatibleProviders.length > 0) && (form.runner !== "sandbox" || !sandboxNetworkCustom || sandboxNetwork.trim() !== "");
   }
 
   return {
