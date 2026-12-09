@@ -166,7 +166,7 @@ describe("TaskLaunchPage run controls", () => {
 
     await userEvent.click(await screen.findByRole("button", { name: /runner/i }));
     await userEvent.selectOptions(await screen.findByLabelText("Docker network"), "custom");
-    await userEvent.type(screen.getByLabelText("Custom Docker network"), "vulncastle_eval_dmz");
+    await userEvent.type(screen.getByLabelText("Additional Docker network"), "vulncastle_eval_dmz");
     await waitForPentestTaskType();
     await userEvent.type(screen.getByLabelText("What do you want to explore?"), "Run recon");
     await waitFor(() => expect(screen.getByRole("button", { name: /launch/i })).toBeEnabled());
