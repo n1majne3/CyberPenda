@@ -181,8 +181,6 @@ func (server *Server) handleSteerTask(response http.ResponseWriter, request *htt
 	replayIdentity := steeringReplayIdentity{
 		requestID: input.RequestID, operatorMessage: input.Message,
 		clientSelectionIdentity: clientSelectionIdentity,
-		modelProviderID:         input.ModelProviderID, model: input.selectedModel(),
-		requestedReasoningEffort: input.ReasoningEffort,
 	}
 	if record, replayed, replayErr := server.findAcceptedSteeringReplayByIdentity(adapter, replayIdentity); replayErr != nil || replayed {
 		if replayErr != nil {

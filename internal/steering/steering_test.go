@@ -10,6 +10,8 @@ import (
 	"pentest/internal/store"
 )
 
+const testClientSelectionIdentity = "{\"model_provider_id\":\"test-provider\",\"model\":\"test-model\",\"requested_reasoning_effort\":\"\"}"
+
 func newTestService(t *testing.T) *Service {
 	t.Helper()
 	db, err := store.Open(filepath.Join(t.TempDir(), "pentest.db"))
@@ -24,14 +26,14 @@ func TestAcceptAssignsFIFOQueueOrderPerOwner(t *testing.T) {
 	service := newTestService(t)
 	ctx := context.Background()
 	input := AcceptRequest{
-		RequestID: "req-1", Message: "first", Mode: owner.SteeringModeInTurnSteer,
+		RequestID: "req-1", ClientSelectionIdentity: testClientSelectionIdentity, Message: "first", Mode: owner.SteeringModeInTurnSteer,
 		ExpectedProviderTurnID: "turn-expected",
 	}
 	first, err := service.Accept(ctx, owner.KindTask, "task-1", input, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	second, err := service.Accept(ctx, owner.KindTask, "task-1", AcceptRequest{RequestID: "req-2", Message: "second", Mode: owner.SteeringModeInTurnSteer}, nil)
+	second, err := service.Accept(ctx, owner.KindTask, "task-1", AcceptRequest{RequestID: "req-2", ClientSelectionIdentity: testClientSelectionIdentity, Message: "second", Mode: owner.SteeringModeInTurnSteer}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -51,6 +53,17 @@ func TestAcceptAssignsFIFOQueueOrderPerOwner(t *testing.T) {
 	oldest, err := service.OldestPending(owner.KindTask, "task-1")
 	if err != nil || oldest == nil || oldest.RequestID != "req-1" {
 		t.Fatalf("oldest pending = %#v err=%v, want req-1", oldest, err)
+	}
+}
+
+func TestAcceptRequiresClientSelectionIdentity(t *testing.T) {
+	service := newTestService(t)
+
+	_, err := service.Accept(context.Background(), owner.KindTask, "task-1", AcceptRequest{
+		RequestID: "missing-selection-identity", Message: "focus", Mode: owner.SteeringModeInTurnSteer,
+	}, nil)
+	if err == nil {
+		t.Fatal("expected missing client selection identity to be rejected")
 	}
 }
 
@@ -80,7 +93,7 @@ func TestAcceptPersistsClientSelectionIdentity(t *testing.T) {
 func TestDuplicateRequestIdentityIsRejected(t *testing.T) {
 	service := newTestService(t)
 	ctx := context.Background()
-	input := AcceptRequest{RequestID: "dup", Message: "same", Mode: owner.SteeringModeInTurnSteer}
+	input := AcceptRequest{RequestID: "dup", ClientSelectionIdentity: testClientSelectionIdentity, Message: "same", Mode: owner.SteeringModeInTurnSteer}
 	if _, err := service.Accept(ctx, owner.KindTask, "task-1", input, nil); err != nil {
 		t.Fatal(err)
 	}
@@ -93,7 +106,7 @@ func TestFenceTransitionIsExactlyOnce(t *testing.T) {
 	service := newTestService(t)
 	ctx := context.Background()
 	record, err := service.Accept(ctx, owner.KindTask, "task-1", AcceptRequest{
-		RequestID: "fence", Message: "fence me", Mode: owner.SteeringModeInterruptThenReplace,
+		RequestID: "fence", ClientSelectionIdentity: testClientSelectionIdentity, Message: "fence me", Mode: owner.SteeringModeInterruptThenReplace,
 	}, nil)
 	if err != nil {
 		t.Fatal(err)
@@ -116,7 +129,7 @@ func TestClosedReasonVocabularyRejectsArbitraryReasons(t *testing.T) {
 	service := newTestService(t)
 	ctx := context.Background()
 	record, err := service.Accept(ctx, owner.KindTask, "task-1", AcceptRequest{
-		RequestID: "reason", Message: "reject bad reason", Mode: owner.SteeringModeInTurnSteer,
+		RequestID: "reason", ClientSelectionIdentity: testClientSelectionIdentity, Message: "reject bad reason", Mode: owner.SteeringModeInTurnSteer,
 	}, nil)
 	if err != nil {
 		t.Fatal(err)
@@ -140,14 +153,14 @@ func TestSettleOwnerDistinguishesPreFenceAndPostFence(t *testing.T) {
 	service := newTestService(t)
 	ctx := context.Background()
 	pending, err := service.Accept(ctx, owner.KindTask, "task-1", AcceptRequest{
-		RequestID: "pre-fence", Message: "never sent", Mode: owner.SteeringModeInTurnSteer,
+		RequestID: "pre-fence", ClientSelectionIdentity: testClientSelectionIdentity, Message: "never sent", Mode: owner.SteeringModeInTurnSteer,
 	}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
 	_ = pending
 	fenced, err := service.Accept(ctx, owner.KindTask, "task-1", AcceptRequest{
-		RequestID: "post-fence", Message: "may have been sent", Mode: owner.SteeringModeInTurnSteer,
+		RequestID: "post-fence", ClientSelectionIdentity: testClientSelectionIdentity, Message: "may have been sent", Mode: owner.SteeringModeInTurnSteer,
 	}, nil)
 	if err != nil {
 		t.Fatal(err)

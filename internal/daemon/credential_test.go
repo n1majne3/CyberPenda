@@ -78,7 +78,7 @@ func TestLiteralCredentialBindingResponsesAreRedacted(t *testing.T) {
 
 	putResp := putBindingRaw(t, server, "/api/credential-bindings", `{
 		"credential_ref": "MIMO_API_KEY",
-		"source": {"kind": "literal", "value": "sk-local-secret"}
+		"source": {"kind": "literal", "value": "sk-local-secret", "destination_env": "MIMO_API_KEY"}
 	}`)
 	var created struct {
 		Source struct {
@@ -112,7 +112,7 @@ func TestLiteralCredentialBindingResponsesAreRedacted(t *testing.T) {
 
 	putBinding(t, server, "/api/credential-bindings", `{
 		"credential_ref": "MIMO_API_KEY",
-		"source": {"kind": "literal", "value": "[configured]"}
+		"source": {"kind": "literal", "value": "[configured]", "destination_env": "MIMO_API_KEY"}
 	}`)
 }
 

@@ -365,8 +365,7 @@ func (s *Service) migrateAPIKey(profile runtimeprofile.Profile, plugin runtimepl
 		envName = strings.TrimSpace(envName)
 		if value, ok := inline[envName]; ok && strings.TrimSpace(value) != "" {
 			_, err := s.creds.Upsert(provider.APIKeyEnv, credential.ScopeGlobal, "", credential.Source{
-				Kind:  credential.SourceLiteral,
-				Value: strings.TrimSpace(value),
+				Kind: credential.SourceLiteral, Value: strings.TrimSpace(value), DestinationEnv: provider.APIKeyEnv,
 			}, false)
 			return err
 		}

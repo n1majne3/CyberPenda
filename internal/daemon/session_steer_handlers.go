@@ -66,8 +66,6 @@ func (server *Server) handleSessionSteer(response http.ResponseWriter, request *
 	replayIdentity := steeringReplayIdentity{
 		requestID: requestID, operatorMessage: message,
 		clientSelectionIdentity: clientSelectionIdentity,
-		modelProviderID:         input.ModelProviderID, model: input.selectedModel(),
-		requestedReasoningEffort: input.ReasoningEffort,
 	}
 	if record, replayed, replayErr := server.findAcceptedSteeringReplayByIdentity(adapter, replayIdentity); replayErr != nil || replayed {
 		if replayErr != nil {
