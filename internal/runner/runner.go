@@ -270,7 +270,19 @@ func BuildSandboxCommand(request SandboxCommandRequest) (Command, error) {
 		if strings.ContainsAny(socketPath, ",\n\r") {
 			return Command{}, fmt.Errorf("invalid control-plane socket path: %q", socketPath)
 		}
-		args = append(args, bindMountArgs(socketPath, controlplane.ContainerSocketPath, false)...)
+		controlDir := filepath.Dir(socketPath)
+		if filepath.Base(socketPath) != controlplane.SocketFileName {
+			return Command{}, fmt.Errorf("invalid control-plane socket path: %q", socketPath)
+		}
+		targetDir := filepath.ToSlash(filepath.Dir(controlplane.ContainerSocketPath))
+		if taskVolume == "" {
+			args = append(args, bindMountArgs(controlDir, targetDir, true)...)
+		} else if controlDirSubpath, insideVolume := namedVolumeSubpath(volumeRoot, controlDir); insideVolume {
+			source := filepath.ToSlash(controlDirSubpath)
+			args = append(args, "--mount", "type=volume,src="+taskVolume+",dst="+targetDir+","+volumeSubpathOption+"="+source+",readonly")
+		} else {
+			args = append(args, bindMountArgs(controlDir, targetDir, true)...)
+		}
 	}
 	args = append(args,
 		"-w",
