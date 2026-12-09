@@ -135,3 +135,37 @@ func TestSandboxControlPlaneSocketStaysShortWithLongTaskVolumeRoot(t *testing.T)
 	}
 	_ = conn.Close()
 }
+
+func TestSandboxControlPlaneRelaunchesWithSymlinkedTaskVolumeRoot(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("symlinked Unix control-plane paths are Linux-specific")
+	}
+	realVolumeRoot := filepath.Join(t.TempDir(), "real-volume")
+	if err := os.MkdirAll(realVolumeRoot, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	linkedVolumeRoot := filepath.Join(t.TempDir(), "linked-volume")
+	if err := os.Symlink(realVolumeRoot, linkedVolumeRoot); err != nil {
+		t.Fatal(err)
+	}
+	server, err := NewServer(Config{
+		DBPath: ":memory:", RuntimeRoot: filepath.Join(linkedVolumeRoot, "runs"),
+		TaskVolume: "cyberpenda-data", TaskVolumeRoot: linkedVolumeRoot,
+		DisableBuiltinSkills: true,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer server.Close()
+	socketPath := controlplane.HostSocketPath(server.sandboxControlPlaneRoot, "task", "task-relaunch")
+	first, err := server.startSandboxControlPlane("task", "task-relaunch", socketPath)
+	if err != nil {
+		t.Fatalf("first control-plane launch: %v", err)
+	}
+	first.Release()
+	second, err := server.startSandboxControlPlane("task", "task-relaunch", socketPath)
+	if err != nil {
+		t.Fatalf("second control-plane launch with symlinked task volume root: %v", err)
+	}
+	second.Release()
+}

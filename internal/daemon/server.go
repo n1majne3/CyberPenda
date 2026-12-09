@@ -196,7 +196,12 @@ func newServer(config Config, openStore func(string) (*store.DB, error)) (*Serve
 			_ = os.RemoveAll(controlPlaneRoot)
 			return nil, fmt.Errorf("prepare sandbox control plane volume base: %w", err)
 		}
-		controlPlaneVolumeRoot, err = os.MkdirTemp(absTaskVolumeRoot, "cyberpenda-controlplane-")
+		resolvedTaskVolumeRoot, err := filepath.EvalSymlinks(absTaskVolumeRoot)
+		if err != nil {
+			_ = os.RemoveAll(controlPlaneRoot)
+			return nil, fmt.Errorf("resolve sandbox control plane volume root symlinks: %w", err)
+		}
+		controlPlaneVolumeRoot, err = os.MkdirTemp(resolvedTaskVolumeRoot, "cyberpenda-controlplane-")
 		if err != nil {
 			_ = os.RemoveAll(controlPlaneRoot)
 			return nil, fmt.Errorf("prepare sandbox control plane volume root: %w", err)
