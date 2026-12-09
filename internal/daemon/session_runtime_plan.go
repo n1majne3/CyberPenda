@@ -188,7 +188,7 @@ func (server *Server) buildSessionRuntimePlanForOwnerContext(found session.Sessi
 		}
 		controlPlaneSocketHostPath := ""
 		if strings.TrimSpace(interfaceToken) != "" {
-			controlPlaneSocketHostPath = controlplane.HostSocketPath("session", found.ID)
+			controlPlaneSocketHostPath = controlplane.HostSocketPath(server.sandboxControlPlaneRoot, "session", found.ID)
 			if err := server.startSandboxControlPlane("session", found.ID, controlPlaneSocketHostPath); err != nil {
 				return sessionRuntimePlan{}, err
 			}

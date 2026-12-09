@@ -45,7 +45,7 @@ func (server *Server) startSandboxControlPlane(ownerKind, ownerID, socketPath st
 	}
 	server.sandboxControlPlaneMu.Unlock()
 
-	if err := os.MkdirAll(filepath.Dir(socketPath), 0o755); err != nil {
+	if err := os.MkdirAll(filepath.Dir(socketPath), 0o700); err != nil {
 		return fmt.Errorf("prepare sandbox control plane directory: %w", err)
 	}
 	if err := os.Remove(socketPath); err != nil && !os.IsNotExist(err) {

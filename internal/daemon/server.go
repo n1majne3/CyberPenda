@@ -158,6 +158,7 @@ type Server struct {
 	providerSessionFactory  ProviderSessionFactory
 	sandboxControlPlaneMu   sync.Mutex
 	sandboxControlPlanes    map[string]*sandboxControlPlaneListener
+	sandboxControlPlaneRoot string
 	runtimeStopTimeout      time.Duration
 	steeringDispatchTimeout time.Duration
 }
@@ -171,6 +172,23 @@ func newServer(config Config, openStore func(string) (*store.DB, error)) (*Serve
 	if err != nil {
 		return nil, err
 	}
+	controlPlaneBase := os.TempDir()
+	if strings.TrimSpace(config.TaskVolume) != "" {
+		controlPlaneBase = taskVolumeRoot
+	}
+	if err := os.MkdirAll(controlPlaneBase, 0o700); err != nil {
+		return nil, fmt.Errorf("prepare sandbox control plane base: %w", err)
+	}
+	controlPlaneRoot, err := os.MkdirTemp(controlPlaneBase, "cyberpenda-controlplane-")
+	if err != nil {
+		return nil, fmt.Errorf("prepare sandbox control plane root: %w", err)
+	}
+	controlPlaneRootOwned := true
+	defer func() {
+		if controlPlaneRootOwned {
+			_ = os.RemoveAll(controlPlaneRoot)
+		}
+	}()
 	db, err := openStore(config.DBPath)
 	if err != nil {
 		return nil, err
@@ -325,6 +343,7 @@ func newServer(config Config, openStore func(string) (*store.DB, error)) (*Serve
 		containerCLI:            config.ContainerCLI,
 		taskVolume:              strings.TrimSpace(config.TaskVolume),
 		taskVolumeRoot:          taskVolumeRoot,
+		sandboxControlPlaneRoot: controlPlaneRoot,
 		listenAddr:              listenAddr,
 		authToken:               authToken,
 		operatorToken:           operatorToken,
@@ -428,5 +447,6 @@ func newServer(config Config, openStore func(string) (*store.DB, error)) (*Serve
 	server.startFGSReceiver()
 	server.startNoProgressRecoveryMonitor()
 
+	controlPlaneRootOwned = false
 	return server, nil
 }
