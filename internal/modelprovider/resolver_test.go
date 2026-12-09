@@ -1,6 +1,7 @@
 package modelprovider_test
 
 import (
+	"strings"
 	"testing"
 
 	"pentest/internal/credential"
@@ -204,48 +205,26 @@ func TestResolveModelProviderAcceptsGeneratedCredentialBinding(t *testing.T) {
 	}
 }
 
-func TestResolveModelProviderBackfillsLegacyProviderRow(t *testing.T) {
+func TestResolveModelProviderFailsLegacyProviderRowExplicitly(t *testing.T) {
 	db := newStore(t)
 	if err := seedLegacyProvider(db, "legacy", "https://hub.example.test/v1/",
 		[]modelprovider.Protocol{modelprovider.ProtocolOpenAIResponses, modelprovider.ProtocolAnthropicMessages},
 		modelprovider.Catalog{Manual: []string{"gpt-5"}, DefaultModel: "gpt-5"}); err != nil {
 		t.Fatalf("insert legacy provider: %v", err)
 	}
-	svc := modelprovider.NewService(db)
 	t.Setenv("LEGACY_API_KEY", "sk-test")
 
-	// Claude Code resolves through the Anthropic Messages endpoint, which
-	// must have the final /v1 segment dropped during backfill.
-	snapshot, err := modelprovider.Resolve(modelprovider.ResolveRequest{
-		Profile: runtimeprofile.Profile{
-			Provider: runtimeprofile.ProviderClaudeCode,
-			Fields:   runtimeprofile.Fields{ModelProviderID: "legacy"},
-		},
-		Providers: svc,
-		Plugins:   runtimeplugin.MustBuiltinRegistry(),
-		CheckEnv:  true,
-	})
-	if err != nil {
-		t.Fatalf("resolve claude_code: %v", err)
-	}
-	if snapshot.EndpointBaseURL != "https://hub.example.test" || snapshot.Protocol != modelprovider.ProtocolAnthropicMessages {
-		t.Fatalf("anthropic snapshot = %#v", snapshot)
-	}
-
-	snapshot, err = modelprovider.Resolve(modelprovider.ResolveRequest{
+	_, err := modelprovider.Resolve(modelprovider.ResolveRequest{
 		Profile: runtimeprofile.Profile{
 			Provider: runtimeprofile.ProviderCodex,
 			Fields:   runtimeprofile.Fields{ModelProviderID: "legacy"},
 		},
-		Providers: svc,
+		Providers: modelprovider.NewService(db),
 		Plugins:   runtimeplugin.MustBuiltinRegistry(),
 		CheckEnv:  true,
 	})
-	if err != nil {
-		t.Fatalf("resolve codex: %v", err)
-	}
-	if snapshot.EndpointBaseURL != "https://hub.example.test/v1" || snapshot.Protocol != modelprovider.ProtocolOpenAIResponses {
-		t.Fatalf("openai snapshot = %#v", snapshot)
+	if err == nil || !strings.Contains(err.Error(), "legacy") || !strings.Contains(err.Error(), "endpoints") {
+		t.Fatalf("expected explicit legacy endpoints error, got %v", err)
 	}
 }
 
