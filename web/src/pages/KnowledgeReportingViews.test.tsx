@@ -152,6 +152,36 @@ describe("knowledge and reporting views", () => {
     expect(screen.getByRole("button", { name: /^JSON$/i })).toBeInTheDocument();
   });
 
+
+  it("shows accepted FGS Facts and linked assets on the Findings page", async () => {
+    mockApi({
+      "/api/projects/project-1": { ...project, blackboard_protocol: "fgs" },
+      "/api/projects/project-1/findings": { findings: [] },
+      "/api/v2/projects/project-1/fgs": {
+        revision: 2,
+        nodes: [
+          { key: "goal:dmz", type: "goal", state: "done", title: "Validate DMZ", accepted_at: "2026-01-02T00:00:00Z", owner_kind: "project", owner_id: "project-1", continuation_id: "operator-read" },
+          { key: "step:web", type: "step", state: "done", goal: "goal:dmz", action: "Validate web", accepted_at: "2026-01-02T00:00:00Z", owner_kind: "project", owner_id: "project-1", continuation_id: "operator-read" },
+          { key: "fact:lfi", type: "fact", step: "step:web", summary: "Web LFI verified", body: "GET /?page=notes returned file contents.", accepted_at: "2026-01-02T00:00:00Z", owner_kind: "project", owner_id: "project-1", continuation_id: "operator-read" },
+        ],
+        edges: [],
+      },
+      "/api/v2/projects/project-1/assets": { assets: [{
+        id: "asset-1", project_id: "project-1", type: "endpoint", value: "http://web-01/", normalized_value: "http://web-01/",
+        first_seen_at: "2026-01-02T00:00:00Z", last_seen_at: "2026-01-02T00:00:00Z", created_at: "2026-01-02T00:00:00Z", updated_at: "2026-01-02T00:00:00Z",
+        scope_status: "in_scope", covered: true, goal_count: 0, step_count: 0, fact_count: 1,
+        anchors: [{ project_id: "project-1", asset_id: "asset-1", node_key: "fact:lfi", node_type: "fact", created_at: "2026-01-02T00:00:00Z" }],
+      }] },
+    });
+
+    renderRoute("/projects/project-1/findings", <FindingsPage />, "/projects/:projectId/findings");
+
+    expect(await screen.findByText("Accepted FGS Facts")).toBeInTheDocument();
+    expect(screen.getByText("Web LFI verified")).toBeInTheDocument();
+    expect(screen.getByText("http://web-01/")).toBeInTheDocument();
+    expect(screen.getByText("fact:lfi")).toBeInTheDocument();
+  });
+
   it("renders Evidence from the v2 Snapshot by Blackboard Key", async () => {
     mockApi({
       "/api/v2/projects/project-1/blackboard/snapshot": {

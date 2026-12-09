@@ -32,3 +32,31 @@ func TestPrepareCreatesOwnerAndContinuationScopedLayout(t *testing.T) {
 		}
 	}
 }
+
+func TestPrepareCreatesDaemonReadableMailboxFiles(t *testing.T) {
+	workdir := t.TempDir()
+	projection, err := workinggraph.NewService().Prepare(context.Background(), workinggraph.OwnerContext{
+		Owner: owner.NewTaskContract("task-1", "project-1", workdir), ContinuationID: "continuation-2", Workdir: workdir,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, path := range []string{filepath.Join(workdir, "graph"), projection.Outbox, projection.Receipts} {
+		info, err := os.Stat(path)
+		if err != nil {
+			t.Fatalf("stat %s: %v", path, err)
+		}
+		if info.Mode().Perm() != 0o755 {
+			t.Fatalf("directory %s mode = %o, want 755 so the daemon can read sandbox output", path, info.Mode().Perm())
+		}
+	}
+	for _, path := range []string{projection.State, projection.Steps, projection.Goals} {
+		info, err := os.Stat(path)
+		if err != nil {
+			t.Fatalf("stat %s: %v", path, err)
+		}
+		if info.Mode().Perm() != 0o644 {
+			t.Fatalf("file %s mode = %o, want 644 so the daemon can read sandbox output", path, info.Mode().Perm())
+		}
+	}
+}
