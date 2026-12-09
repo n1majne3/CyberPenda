@@ -3,6 +3,7 @@ package credential_test
 import (
 	"errors"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"pentest/internal/credential"
@@ -93,31 +94,44 @@ func TestResolveUsesGlobalBindingByDefault(t *testing.T) {
 	}
 }
 
-func TestLegacyLiteralBindingBackfillsDestinationEnv(t *testing.T) {
+func TestUpsertRejectsLiteralWithoutDestinationEnv(t *testing.T) {
 	service := newTestService(t)
 
-	if _, err := service.Upsert("HUB_API_KEY", credential.ScopeGlobal, "", credential.Source{Kind: credential.SourceLiteral, Value: "sk-legacy"}, false); err != nil {
-		t.Fatalf("upsert legacy literal: %v", err)
+	_, err := service.Upsert("HUB_API_KEY", credential.ScopeGlobal, "", credential.Source{Kind: credential.SourceLiteral, Value: "sk-new"}, false)
+	if err == nil || !strings.Contains(err.Error(), "destination_env") {
+		t.Fatalf("expected destination_env validation error, got %v", err)
+	}
+}
+
+func TestLegacyLiteralBindingFailsExplicitly(t *testing.T) {
+	db, err := store.Open(filepath.Join(t.TempDir(), "pentest.db"))
+	if err != nil {
+		t.Fatalf("open store: %v", err)
+	}
+	t.Cleanup(func() {
+		if err := db.Close(); err != nil {
+			t.Fatalf("close store: %v", err)
+		}
+	})
+	service := credential.NewService(db)
+
+	_, err = db.Exec(
+		`INSERT INTO credential_bindings (id, credential_ref, scope, scope_id, source_json, disabled, created_at, updated_at)
+		 VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+		"legacy-binding", "HUB_API_KEY", "global", "", `{"kind":"literal","value":"sk-legacy"}`, 0,
+		"2026-01-01T00:00:00Z", "2026-01-01T00:00:00Z",
+	)
+	if err != nil {
+		t.Fatalf("seed legacy literal: %v", err)
 	}
 
-	globals, err := service.ListGlobal()
-	if err != nil {
-		t.Fatalf("list global: %v", err)
+	_, err = service.ListGlobal()
+	if err == nil || !strings.Contains(err.Error(), "HUB_API_KEY") || !strings.Contains(err.Error(), "destination_env") {
+		t.Fatalf("expected explicit legacy destination_env error from list, got %v", err)
 	}
-	if len(globals) != 1 {
-		t.Fatalf("expected 1 global binding, got %d", len(globals))
-	}
-	if globals[0].Source.DestinationEnv != "HUB_API_KEY" {
-		t.Fatalf("expected legacy literal to backfill destination_env=HUB_API_KEY, got %q", globals[0].Source.DestinationEnv)
-	}
-
-	// The resolution path must see the same backfill.
-	res, err := service.Resolve("HUB_API_KEY", "project-1")
-	if err != nil {
-		t.Fatalf("resolve: %v", err)
-	}
-	if res.Source == nil || res.Source.DestinationEnv != "HUB_API_KEY" {
-		t.Fatalf("expected resolved source to backfill destination_env, got %#v", res.Source)
+	_, err = service.Resolve("HUB_API_KEY", "project-1")
+	if err == nil || !strings.Contains(err.Error(), "HUB_API_KEY") || !strings.Contains(err.Error(), "destination_env") {
+		t.Fatalf("expected explicit legacy destination_env error from resolve, got %v", err)
 	}
 }
 
@@ -236,7 +250,7 @@ func TestUpsertIsIdempotentPerRef(t *testing.T) {
 func TestLiteralBindingIsSanitizedAndConfiguredSentinelPreservesSecret(t *testing.T) {
 	service := newTestService(t)
 
-	created, err := service.Upsert("MIMO_API_KEY", credential.ScopeGlobal, "", credential.Source{Kind: credential.SourceLiteral, Value: "sk-original"}, false)
+	created, err := service.Upsert("MIMO_API_KEY", credential.ScopeGlobal, "", credential.Source{Kind: credential.SourceLiteral, Value: "sk-original", DestinationEnv: "MIMO_API_KEY"}, false)
 	if err != nil {
 		t.Fatalf("upsert literal: %v", err)
 	}
@@ -245,7 +259,7 @@ func TestLiteralBindingIsSanitizedAndConfiguredSentinelPreservesSecret(t *testin
 		t.Fatalf("expected sanitized literal sentinel, got %q", sanitized.Source.Value)
 	}
 
-	updated, err := service.Upsert("MIMO_API_KEY", credential.ScopeGlobal, "", credential.Source{Kind: credential.SourceLiteral, Value: credential.ConfiguredSourceSentinel}, false)
+	updated, err := service.Upsert("MIMO_API_KEY", credential.ScopeGlobal, "", credential.Source{Kind: credential.SourceLiteral, Value: credential.ConfiguredSourceSentinel, DestinationEnv: "MIMO_API_KEY"}, false)
 	if err != nil {
 		t.Fatalf("preserve configured literal: %v", err)
 	}
@@ -264,13 +278,13 @@ func TestLiteralBindingIsSanitizedAndConfiguredSentinelPreservesSecret(t *testin
 func TestConfiguredSentinelPreservesSecretOnDisabledUpsert(t *testing.T) {
 	service := newTestService(t)
 
-	if _, err := service.Upsert("MIMO_API_KEY", credential.ScopeGlobal, "", credential.Source{Kind: credential.SourceLiteral, Value: "sk-original"}, false); err != nil {
+	if _, err := service.Upsert("MIMO_API_KEY", credential.ScopeGlobal, "", credential.Source{Kind: credential.SourceLiteral, Value: "sk-original", DestinationEnv: "MIMO_API_KEY"}, false); err != nil {
 		t.Fatalf("upsert literal: %v", err)
 	}
 
 	// Editing a disabled binding must not persist the sentinel string as the
 	// stored secret.
-	updated, err := service.Upsert("MIMO_API_KEY", credential.ScopeGlobal, "", credential.Source{Kind: credential.SourceLiteral, Value: credential.ConfiguredSourceSentinel}, true)
+	updated, err := service.Upsert("MIMO_API_KEY", credential.ScopeGlobal, "", credential.Source{Kind: credential.SourceLiteral, Value: credential.ConfiguredSourceSentinel, DestinationEnv: "MIMO_API_KEY"}, true)
 	if err != nil {
 		t.Fatalf("preserve configured literal on disabled upsert: %v", err)
 	}
