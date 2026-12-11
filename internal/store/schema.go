@@ -74,16 +74,10 @@ func createBaselineSchema(db *sql.DB, statements []string) error {
 		}
 	}
 	if _, err := tx.Exec(
-		`INSERT INTO schema_migrations (version, name, checksum, applied_at) VALUES (?, ?, ?, ?)`,
+		`INSERT INTO store_schema_state (id, version, name, checksum, applied_at) VALUES (1, ?, ?, ?, ?)`,
 		baselineSchemaVersion, baselineSchemaName, baselineSchemaChecksum(), time.Now().UTC().Format(time.RFC3339Nano),
 	); err != nil {
 		return fmt.Errorf("record Store baseline schema: %w", err)
-	}
-	if _, err := tx.Exec(
-		`INSERT INTO blackboard_store_state (id, canonical_store, updated_at) VALUES (1, ?, '1970-01-01T00:00:00Z')`,
-		CanonicalStoreBlackboardV2,
-	); err != nil {
-		return fmt.Errorf("seed Store epoch: %w", err)
 	}
 	if _, err := tx.Exec(`INSERT INTO blackboard_read_state (id, cursor_secret) VALUES (1, randomblob(32))`); err != nil {
 		return fmt.Errorf("seed Blackboard read cursor secret: %w", err)
@@ -95,7 +89,7 @@ func createBaselineSchema(db *sql.DB, statements []string) error {
 }
 
 func validateBaselineSchema(db *sql.DB) error {
-	rows, err := db.Query(`SELECT version, name, checksum FROM schema_migrations ORDER BY version`)
+	rows, err := db.Query(`SELECT version, name, checksum FROM store_schema_state`)
 	if err != nil {
 		return fmt.Errorf("%w: no readable baseline marker", ErrUnsupportedStoreSchema)
 	}
@@ -113,13 +107,6 @@ func validateBaselineSchema(db *sql.DB) error {
 	}
 	if count != 1 || version != baselineSchemaVersion || name != baselineSchemaName || checksum != baselineSchemaChecksum() {
 		return fmt.Errorf("%w: expected schema %q version %d", ErrUnsupportedStoreSchema, baselineSchemaName, baselineSchemaVersion)
-	}
-	var epoch string
-	if err := db.QueryRow(`SELECT canonical_store FROM blackboard_store_state WHERE id = 1`).Scan(&epoch); err != nil {
-		return fmt.Errorf("%w: no Store epoch", ErrUnsupportedStoreSchema)
-	}
-	if epoch != CanonicalStoreBlackboardV2 {
-		return fmt.Errorf("%w: Store epoch %q", ErrUnsupportedStoreSchema, epoch)
 	}
 	if err := validateBaselineObjects(db); err != nil {
 		return err

@@ -91,9 +91,7 @@ func TestOpenActiveV2StoreDoesNotRetainRemovedWorkflowState(t *testing.T) {
 	}
 }
 
-// TestOpenDefaultsCanonicalStoreToBlackboardV2 records the accepted epoch on
-// every fresh database while proving no v1 table is dropped during bootstrap.
-func TestOpenDefaultsCanonicalStoreToBlackboardV2(t *testing.T) {
+func TestOpenInstallsCanonicalBlackboardSchema(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "pentest.db")
 
 	db, err := store.Open(path)
@@ -102,19 +100,10 @@ func TestOpenDefaultsCanonicalStoreToBlackboardV2(t *testing.T) {
 	}
 	t.Cleanup(func() { _ = db.Close() })
 
-	epoch, err := db.CanonicalStore()
-	if err != nil {
-		t.Fatalf("CanonicalStore: %v", err)
-	}
-	if epoch != store.CanonicalStoreBlackboardV2 {
-		t.Fatalf("canonical store: got %q want %q", epoch, store.CanonicalStoreBlackboardV2)
-	}
-
 	// A fresh active store contains only v2 semantic state and trusted control
 	// records; the historical v1 graph ledger is not installed.
 	for _, table := range []string{
-		"schema_migrations",
-		"blackboard_store_state",
+		"store_schema_state",
 		"blackboard_read_state",
 		"blackboard_v2_project_state",
 		"blackboard_v2_records",
@@ -134,7 +123,7 @@ func TestOpenDefaultsCanonicalStoreToBlackboardV2(t *testing.T) {
 			t.Fatalf("expected table %s", table)
 		}
 	}
-	for _, table := range []string{"blackboard_graph_mutations", "blackboard_nodes", "blackboard_migration_runs", "assisted_conclusion_receipts", "assisted_conclusion_retry_keys", "session_assisted_conclusion_receipts", "session_assisted_conclusion_retry_keys", "blackboard_v2_finish_intents", "blackboard_v2_session_finish_intents", "blackboard_v2_session_key_redirects", "blackboard_v2_session_attempt_origins", "reason_tasks", "reason_task_proposals", "working_graph_intents", "pending_blackboard_conclusions", "conclusion_dispatches", "session_pending_blackboard_conclusions", "session_conclusion_dispatches"} {
+	for _, table := range []string{"blackboard_graph_mutations", "blackboard_nodes", "blackboard_migration_runs", "assisted_conclusion_receipts", "assisted_conclusion_retry_keys", "session_assisted_conclusion_receipts", "session_assisted_conclusion_retry_keys", "blackboard_v2_finish_intents", "blackboard_v2_session_finish_intents", "blackboard_v2_session_key_redirects", "blackboard_v2_session_attempt_origins", "reason_tasks", "reason_task_proposals", "working_graph_intents", "pending_blackboard_conclusions", "conclusion_dispatches", "session_pending_blackboard_conclusions", "session_conclusion_dispatches", "blackboard_store_state", "schema_migrations"} {
 		if tableExists(t, db.DB, table) {
 			t.Fatalf("retired table %s remains", table)
 		}

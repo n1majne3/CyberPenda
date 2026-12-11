@@ -54,18 +54,9 @@ func TestFreshBootstrapFailureRollsBackAndPublicOpenRetries(t *testing.T) {
 	if err != nil {
 		t.Fatalf("retry public Open after failed fresh bootstrap: %v", err)
 	}
-	epoch, err := opened.CanonicalStore()
-	if err != nil {
-		_ = opened.Close()
-		t.Fatalf("read retried bootstrap epoch: %v", err)
-	}
-	if epoch != CanonicalStoreBlackboardV2 {
-		_ = opened.Close()
-		t.Fatalf("retried bootstrap epoch = %q, want blackboard_v2", epoch)
-	}
 	var version int
 	var name string
-	if err := opened.QueryRow(`SELECT version, name FROM schema_migrations`).Scan(&version, &name); err != nil {
+	if err := opened.QueryRow(`SELECT version, name FROM store_schema_state`).Scan(&version, &name); err != nil {
 		_ = opened.Close()
 		t.Fatalf("read retried baseline marker: %v", err)
 	}
@@ -82,11 +73,4 @@ func TestFreshBootstrapFailureRollsBackAndPublicOpenRetries(t *testing.T) {
 		t.Fatalf("deterministically reopen retried Store: %v", err)
 	}
 	defer reopened.Close()
-	reopenedEpoch, err := reopened.CanonicalStore()
-	if err != nil {
-		t.Fatalf("read deterministic reopen epoch: %v", err)
-	}
-	if reopenedEpoch != CanonicalStoreBlackboardV2 {
-		t.Fatalf("deterministic reopen epoch = %q, want blackboard_v2", reopenedEpoch)
-	}
 }

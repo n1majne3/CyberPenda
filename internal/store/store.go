@@ -19,10 +19,6 @@ import (
 
 var memDBSeq atomic.Uint64
 
-// CanonicalStoreBlackboardV2 is the only Store epoch this binary creates or
-// opens.
-const CanonicalStoreBlackboardV2 = "blackboard_v2"
-
 type DB struct {
 	*sql.DB
 }
@@ -77,28 +73,6 @@ func restrictStoreFilePermissions(path string) error {
 		}
 	}
 	return nil
-}
-
-func (db *DB) CanonicalStore() (string, error) {
-	var epoch string
-	err := db.QueryRow(`SELECT canonical_store FROM blackboard_store_state WHERE id = 1`).Scan(&epoch)
-	if err != nil {
-		return "", fmt.Errorf("read canonical store epoch: %w", err)
-	}
-	return epoch, nil
-}
-
-type BlackboardStoreState struct {
-	CanonicalStore string
-}
-
-func (db *DB) BlackboardStoreState() (BlackboardStoreState, error) {
-	var state BlackboardStoreState
-	err := db.QueryRow(`SELECT canonical_store FROM blackboard_store_state WHERE id=1`).Scan(&state.CanonicalStore)
-	if err != nil {
-		return BlackboardStoreState{}, fmt.Errorf("read Blackboard store state: %w", err)
-	}
-	return state, nil
 }
 
 func buildDSN(path string) (string, error) {

@@ -111,7 +111,6 @@ type Server struct {
 	steering                      *steering.Service
 	harness                       *runtime.Harness
 	sessionHarness                *runtime.SessionHarness
-	canonicalStore                string
 	blackboardV2                  *blackboardv2.Service
 	fgs                           *fgs.Service
 	fgsCancel                     context.CancelFunc
@@ -321,14 +320,6 @@ func newServer(config Config, openStore func(string) (*store.DB, error)) (*Serve
 	if !isLoopback(listenAddr) {
 		authToken = operatorToken
 	}
-	epoch, err := db.CanonicalStore()
-	if err != nil {
-		_ = db.Close()
-		if tempSkillsRoot != "" {
-			_ = os.RemoveAll(tempSkillsRoot)
-		}
-		return nil, err
-	}
 	providerControlCtx, providerControlCancel := context.WithCancel(context.Background())
 	runtimeLaunchCtx, runtimeLaunchCancel := context.WithCancelCause(context.Background())
 	modelRefreshClient := config.ModelRefreshClient
@@ -359,7 +350,6 @@ func newServer(config Config, openStore func(string) (*store.DB, error)) (*Serve
 		steering:                      steering.NewService(db),
 		sessionRoot:                   sessionRoot(config, runtimeRoot),
 		harness:                       runtime.NewHarness(tasks),
-		canonicalStore:                epoch,
 		runtimeRoot:                   runtimeRoot,
 		sandboxImage:                  config.SandboxImage,
 		containerCLI:                  config.ContainerCLI,
@@ -402,10 +392,6 @@ func newServer(config Config, openStore func(string) (*store.DB, error)) (*Serve
 		server.logger.Printf("Session cleanup retry: %v", err)
 	}
 	server.tasks.SetProjectService(server.projects)
-	if epoch != store.CanonicalStoreBlackboardV2 {
-		_ = server.Close()
-		return nil, fmt.Errorf("daemon requires canonical store %q, got %q", store.CanonicalStoreBlackboardV2, epoch)
-	}
 	server.projectInterfaceGrants = projectinterface.NewGrantStore(db, projectinterface.SystemClock{}, projectinterface.RandomIDSource{}, projectinterface.RandomTokenSource{})
 	server.tasks.SetContinuationTerminalMarker(server.projectInterfaceGrants)
 	server.sessions.SetContinuationTerminalMarker(server.projectInterfaceGrants)

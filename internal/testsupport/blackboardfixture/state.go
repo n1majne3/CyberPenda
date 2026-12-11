@@ -22,16 +22,11 @@ func SeedLegacyState(t testing.TB, db *store.DB, projectID, taskID string) {
 }
 
 type LegacyState struct {
-	Epoch  store.BlackboardStoreState
 	Tables map[string]int
 }
 
 func CaptureLegacyState(t testing.TB, db *store.DB) LegacyState {
 	t.Helper()
-	epoch, err := db.BlackboardStoreState()
-	if err != nil {
-		t.Fatalf("read Blackboard store state: %v", err)
-	}
 	rows, err := db.Query(`
 		SELECT name
 		FROM sqlite_master
@@ -73,5 +68,5 @@ func CaptureLegacyState(t testing.TB, db *store.DB) LegacyState {
 		}
 		tables[name] = count
 	}
-	return LegacyState{Epoch: epoch, Tables: tables}
+	return LegacyState{Tables: tables}
 }

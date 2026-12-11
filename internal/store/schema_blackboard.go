@@ -1,11 +1,6 @@
 package store
 
 var baselineBlackboardStatements = []string{
-	`CREATE TABLE blackboard_store_state (
-	id INTEGER PRIMARY KEY CHECK (id = 1),
-	canonical_store TEXT NOT NULL,
-	updated_at TEXT NOT NULL
-)`,
 	`CREATE TABLE blackboard_read_state (
  id INTEGER PRIMARY KEY CHECK(id=1),
  cursor_secret BLOB NOT NULL CHECK(length(cursor_secret)=32)

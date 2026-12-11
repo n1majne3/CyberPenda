@@ -1,8 +1,9 @@
 package store
 
 var baselineCoreStatements = []string{
-	`CREATE TABLE schema_migrations (
-	version INTEGER PRIMARY KEY,
+	`CREATE TABLE store_schema_state (
+	id INTEGER PRIMARY KEY CHECK (id = 1),
+	version INTEGER NOT NULL,
 	name TEXT NOT NULL,
 	checksum TEXT NOT NULL,
 	applied_at TEXT NOT NULL
