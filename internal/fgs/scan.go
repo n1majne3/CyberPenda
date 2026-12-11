@@ -51,6 +51,15 @@ func (s *Service) ReceivePage(ctx context.Context, c owner.Contract, continuatio
 	key := string(c.Kind) + ":" + c.ID + ":" + continuation
 	scan := s.scans[key]
 	outbox := filepath.Join("graph", "outbox", continuation)
+	if scan != nil {
+		current, statErr := os.Lstat(c.Workdir)
+		opened, rootErr := scan.root.Stat(".")
+		if statErr != nil || rootErr != nil || !os.SameFile(current, opened) {
+			scan.close()
+			delete(s.scans, key)
+			scan = nil
+		}
+	}
 	if scan == nil {
 		if len(s.scans) >= 64 {
 			for scanKey, candidate := range s.scans {
