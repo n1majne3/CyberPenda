@@ -327,6 +327,90 @@ describe("ModelProvidersPage", () => {
   });
 
 
+  it("lists models from an edited endpoint before saving an existing provider", async () => {
+    const fetchMock = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+      const url = typeof input === "string" ? input : input.toString();
+      if (url.includes("/api/model-providers/list-models") && init?.method === "POST") {
+        return Promise.resolve(
+          new Response(JSON.stringify({ models: ["draft-model"] }), {
+            status: 200,
+            headers: { "Content-Type": "application/json" },
+          }),
+        );
+      }
+      if (url.includes("/api/model-providers")) {
+        return Promise.resolve(
+          new Response(
+            JSON.stringify({
+              providers: [
+                {
+                  id: "mimo",
+                  name: "MiMo",
+                  base_url: "https://old.example.test/v1",
+                  endpoints: [
+                    { protocol: "openai_chat_completions", base_url: "https://old.example.test/v1" },
+                  ],
+                  api_key_env: "MIMO_API_KEY",
+                  catalog: { manual: ["mimo-v2"], default_model: "mimo-v2" },
+                  created_at: "2026-06-25T00:00:00Z",
+                  updated_at: "2026-06-25T00:00:00Z",
+                },
+              ],
+            }),
+            { status: 200, headers: { "Content-Type": "application/json" } },
+          ),
+        );
+      }
+      if (url.includes("/api/credential-bindings")) {
+        return Promise.resolve(
+          new Response(
+            JSON.stringify({
+              bindings: [
+                {
+                  id: "binding-1",
+                  credential_ref: "MIMO_API_KEY",
+                  scope: "global",
+                  source: { kind: "literal", value: "[configured]", destination_env: "MIMO_API_KEY" },
+                  created_at: "2026-06-25T00:00:00Z",
+                  updated_at: "2026-06-25T00:00:00Z",
+                },
+              ],
+            }),
+            { status: 200, headers: { "Content-Type": "application/json" } },
+          ),
+        );
+      }
+      return Promise.resolve(new Response(JSON.stringify({}), { status: 200, headers: { "Content-Type": "application/json" } }));
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    renderPage();
+
+    const baseURL = await screen.findByLabelText("Base URL");
+    expect(baseURL).toHaveValue("https://old.example.test/v1");
+    expect(screen.getByRole("button", { name: "Refresh models" })).toBeEnabled();
+
+    await userEvent.clear(baseURL);
+    await userEvent.type(baseURL, "https://new.example.test/v2");
+    await userEvent.click(screen.getByRole("button", { name: "List models" }));
+
+    await waitFor(() => {
+      expect(
+        fetchMock.mock.calls.some(([input, init]) => {
+          if (!String(input).includes("/api/model-providers/list-models") || init?.method !== "POST") return false;
+          const body = JSON.parse(String(init.body));
+          return (
+            body.provider_id === "mimo" &&
+            body.api_key === "" &&
+            body.endpoints?.[0]?.protocol === "openai_chat_completions" &&
+            body.endpoints?.[0]?.base_url === "https://new.example.test/v2"
+          );
+        }),
+      ).toBe(true);
+    });
+  });
+
+
   it("creates a draft provider without endpoint records", async () => {
     const fetchMock = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
       const url = typeof input === "string" ? input : input.toString();
