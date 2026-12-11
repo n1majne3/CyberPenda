@@ -3,6 +3,8 @@ package fgs
 import (
 	"bytes"
 	"context"
+	"database/sql"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -25,6 +27,7 @@ type mailboxScan struct {
 	receiptsModTime     time.Time
 	discoveredThrough   string
 	pending             map[string]bool
+	watchedReceipts     map[string]string
 }
 
 type ScanResult struct {
@@ -78,7 +81,7 @@ func (s *Service) ReceivePage(ctx context.Context, c owner.Contract, continuatio
 			root.Close()
 			return result, err
 		}
-		scan = &mailboxScan{root: root, directory: dir, pending: map[string]bool{}}
+		scan = &mailboxScan{root: root, directory: dir, pending: map[string]bool{}, watchedReceipts: map[string]string{}}
 		s.scans[key] = scan
 	}
 	fail := func(err error) (ScanResult, error) { scan.close(); delete(s.scans, key); return result, err }
@@ -200,6 +203,21 @@ func (s *Service) ReceivePage(ctx context.Context, c owner.Contract, continuatio
 		if err != nil {
 			return fail(err)
 		}
+		for _, receipt := range result.Receipts {
+			scan.watchReceipt(receipt)
+		}
+	}
+	watchedChanged := false
+	for id, want := range scan.watchedReceipts {
+		var current string
+		err := s.db.QueryRowContext(ctx, `SELECT receipt_json FROM fgs_receipts WHERE owner_kind=? AND owner_id=? AND continuation_id=? AND intent_id=?`, c.Kind, c.ID, continuation, id).Scan(&current)
+		if errors.Is(err, sql.ErrNoRows) || (err == nil && current != want) {
+			watchedChanged = true
+			break
+		}
+		if err != nil {
+			return fail(err)
+		}
 	}
 	receipts := filepath.Join("graph", "receipts", continuation)
 	receiptInfo, receiptErr := scan.root.Stat(receipts)
@@ -212,11 +230,16 @@ func (s *Service) ReceivePage(ctx context.Context, c owner.Contract, continuatio
 	} else {
 		receiptsChanged = !scan.receiptsSynced || !receiptInfo.ModTime().Equal(scan.receiptsModTime)
 	}
+	if watchedChanged {
+		receiptsChanged = true
+	}
 	if receiptsChanged {
-		if !scan.receiptsSynced || len(result.Receipts) == 0 {
-			if err = s.projectReceipts(ctx, c, continuation, scan.root); err != nil {
-				return fail(err)
+		if watchedChanged || !scan.receiptsSynced || len(result.Receipts) == 0 {
+			watched, projectErr := s.projectReceipts(ctx, c, continuation, scan.root)
+			if projectErr != nil {
+				return fail(projectErr)
 			}
+			scan.watchedReceipts = watched
 		}
 		scan.receiptsSynced = true
 		scan.receiptsModTime = time.Time{}
@@ -250,10 +273,24 @@ func (s *Service) ReceivePage(ctx context.Context, c owner.Contract, continuatio
 	return result, nil
 }
 
-func (s *Service) projectReceipts(ctx context.Context, c owner.Contract, continuation string, root *os.Root) error {
+func (scan *mailboxScan) watchReceipt(receipt Receipt) {
+	if scan.watchedReceipts == nil {
+		scan.watchedReceipts = map[string]string{}
+	}
+	if receipt.State != "action_required" {
+		delete(scan.watchedReceipts, receipt.ID)
+		return
+	}
+	raw, err := json.Marshal(receipt)
+	if err == nil {
+		scan.watchedReceipts[receipt.ID] = string(raw)
+	}
+}
+
+func (s *Service) projectReceipts(ctx context.Context, c owner.Contract, continuation string, root *os.Root) (map[string]string, error) {
 	rows, err := s.db.QueryContext(ctx, `SELECT intent_id,receipt_json FROM fgs_receipts WHERE owner_kind=? AND owner_id=? AND continuation_id=? ORDER BY intent_id`, c.Kind, c.ID, continuation)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	type receiptProjection struct {
 		id   string
@@ -264,30 +301,35 @@ func (s *Service) projectReceipts(ctx context.Context, c owner.Contract, continu
 		var projection receiptProjection
 		if err = rows.Scan(&projection.id, &projection.body); err != nil {
 			rows.Close()
-			return err
+			return nil, err
 		}
 		projections = append(projections, projection)
 	}
 	rowErr := rows.Err()
 	rows.Close()
 	if rowErr != nil {
-		return rowErr
+		return nil, rowErr
 	}
 	receipts := filepath.Join("graph", "receipts", continuation)
 	if err = mkdirUnder(root, receipts); err != nil {
-		return err
+		return nil, err
 	}
+	watched := map[string]string{}
 	for _, projection := range projections {
+		var receipt Receipt
+		if json.Unmarshal([]byte(projection.body), &receipt) == nil && receipt.State == "action_required" {
+			watched[projection.id] = projection.body
+		}
 		path := filepath.Join(receipts, projection.id+".json")
 		current, readErr := readRegular(root, path, len(projection.body)+1)
 		if readErr == nil && bytes.Equal(current, append([]byte(projection.body), '\n')) {
 			continue
 		}
 		if err = publish(root, path, []byte(projection.body), true); err != nil {
-			return err
+			return nil, err
 		}
 	}
-	return nil
+	return watched, nil
 }
 
 func (scan *mailboxScan) close() {
