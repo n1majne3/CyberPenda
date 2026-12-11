@@ -181,8 +181,10 @@ func (s *Service) ReceivePage(ctx context.Context, c owner.Contract, continuatio
 		receiptsChanged = !scan.receiptsSynced || !receiptInfo.ModTime().Equal(scan.receiptsModTime)
 	}
 	if receiptsChanged {
-		if err = s.projectReceipts(ctx, c, continuation, scan.root); err != nil {
-			return fail(err)
+		if !scan.receiptsSynced || len(result.Receipts) == 0 {
+			if err = s.projectReceipts(ctx, c, continuation, scan.root); err != nil {
+				return fail(err)
+			}
 		}
 		scan.receiptsSynced = true
 		scan.receiptsModTime = time.Time{}
