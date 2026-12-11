@@ -148,6 +148,13 @@ describe("canSubmitModelProvider", () => {
       refreshed: ["draft-model"],
       limits: {},
     });
+
+    const staleDefaultSave = buildModelProviderPayload({
+      ...form,
+      refreshed_models: [],
+      default_model: "draft-model",
+    });
+    expect(staleDefaultSave.catalog).not.toHaveProperty("default_model");
   });
 
 

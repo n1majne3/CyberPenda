@@ -60,6 +60,7 @@ describe("ModelProvidersPage draft model listings", () => {
     await userEvent.click(screen.getByRole("checkbox", { name: "openai_chat_completions" }));
     await userEvent.click(screen.getByRole("button", { name: "List models" }));
     await screen.findByRole("option", { name: "stale-model" });
+    await userEvent.selectOptions(screen.getByLabelText("Default model"), "stale-model");
 
     await userEvent.clear(baseURL);
     await userEvent.type(baseURL, "https://second.example.test/v1");
@@ -74,7 +75,7 @@ describe("ModelProvidersPage draft model listings", () => {
         fetchMock.mock.calls.some(([input, init]) => {
           if (!String(input).includes("/api/model-providers") || String(input).includes("list-models") || init?.method !== "POST") return false;
           const body = JSON.parse(String(init.body));
-          return body.catalog && !("refreshed" in body.catalog);
+          return body.catalog && !("refreshed" in body.catalog) && !("default_model" in body.catalog);
         }),
       ).toBe(true);
     });

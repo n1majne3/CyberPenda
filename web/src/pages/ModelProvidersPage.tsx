@@ -1,13 +1,15 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type Dispatch, type SetStateAction } from "react";
 import { useSearchParams } from "react-router-dom";
 import { LoaderCircle, Plus, RefreshCw, Trash2, X } from "lucide-react";
-import { apiDelete, apiGet, apiPatch, apiPost, apiPut, ApiError, type CredentialBinding, type ModelProvider } from "@/lib/api";
+import { apiDelete, apiGet, apiPatch, apiPost, ApiError, type CredentialBinding, type ModelProvider } from "@/lib/api";
 import { Button, Chip } from "@/components/ui";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { SaveActionButton } from "@/components/SaveActionButton";
 import { SettingsAlert, SettingsPageHeader, SettingsSplitLayout, SettingsPageShell } from "@/components/shared";
 import { SettingsDetailPane } from "@/components/settingsLibrary";
 import { buildModelProviderPayload, canSubmitModelProvider, endpointValidationErrors, providerToModelProviderForm } from "./modelProviderForm";
+import { draftModelListKey, endpointsKey } from "./modelProviderDrafts";
+import { saveCredentialSource } from "./modelProviderCredentials";
 import { type Form, providerProtocols, splitLines } from "./modelProviderProtocols";
 import { ModelProviderCatalogSection, ModelProviderConnectionSection } from "./ModelProviderSections";
 import { ModelProviderListColumn } from "./ModelProviderList";
@@ -134,7 +136,15 @@ export function ModelProvidersPage() {
   const activeDraftModelList = draftModelList?.key === currentDraftModelListKey ? draftModelList : null;
   const baseModels = activeDraftModelList?.models ?? form.refreshed_models ?? [];
   const manualModels = splitLines(form.manual_models);
-  const extraModels = form.default_model ? [form.default_model] : [];
+  const invalidatedDraftDefault = Boolean(
+    form.default_model &&
+    draftModelList &&
+    !activeDraftModelList &&
+    draftModelList.models.includes(form.default_model) &&
+    !manualModels.includes(form.default_model) &&
+    !(form.refreshed_models ?? []).includes(form.default_model),
+  );
+  const extraModels = form.default_model && !invalidatedDraftDefault ? [form.default_model] : [];
   const models = Array.from(new Set([...baseModels, ...manualModels, ...extraModels])).sort();
   const catalogModelKey = models.join("\0");
   useEffect(() => {
@@ -270,6 +280,19 @@ export function ModelProvidersPage() {
     }
   }
 
+  const setConnectionForm: Dispatch<SetStateAction<Form>> = (value) => {
+    setForm((current) => {
+      const next = typeof value === "function" ? value(current) : value;
+      if (!draftModelList) return next;
+      const nextKey = draftModelListKey(next, selected?.id ?? "", creating);
+      if (nextKey === draftModelList.key) return next;
+      const defaultModel = next.default_model;
+      if (!defaultModel || !draftModelList.models.includes(defaultModel)) return next;
+      const stillAvailable = splitLines(next.manual_models).includes(defaultModel) || (next.refreshed_models ?? []).includes(defaultModel);
+      return stillAvailable ? next : { ...next, default_model: "" };
+    });
+  };
+
   async function refresh(provider: ModelProvider) {
     try {
       await apiPost<ModelProvider>(`/api/model-providers/${encodeURIComponent(provider.id)}/refresh-models`);
@@ -395,7 +418,7 @@ export function ModelProvidersPage() {
             <>
               <ModelProviderConnectionSection
                 form={form}
-                setForm={setForm}
+                setForm={setConnectionForm}
                 selected={selected}
                 selectedBinding={selectedBinding}
                 endpointErrors={endpointErrors}
@@ -472,24 +495,3 @@ export function ModelProvidersPage() {
   );
 }
 
-async function saveCredentialSource(provider: ModelProvider, form: Form) {
-  const value = form.api_key.trim();
-  if (!value || value === "[configured]") return;
-  await apiPut("/api/credential-bindings", {
-    credential_ref: provider.api_key_env,
-    source: { kind: "literal", value, destination_env: provider.api_key_env },
-  });
-}
-
-function endpointsKey(endpoints: { protocol: string; base_url: string }[]): string {
-  return endpoints
-    .map((endpoint) => `${endpoint.protocol}\0${endpoint.base_url}`)
-    .sort()
-    .join("\0");
-}
-
-function draftModelListKey(form: Form, providerId: string, creating: boolean): string {
-  const apiKey = form.api_key.trim();
-  const credentialKey = apiKey && apiKey !== "[configured]" ? `typed:${apiKey}` : `provider:${providerId}`;
-  return [creating ? "new" : providerId, endpointsKey(buildModelProviderPayload(form).endpoints), credentialKey].join("\0");
-}
