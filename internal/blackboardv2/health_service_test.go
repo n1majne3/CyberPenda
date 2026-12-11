@@ -68,13 +68,7 @@ func TestSemanticHealthIsDeterministicActionableAndNeverBlocksLaunch(t *testing.
 	}); err != nil {
 		t.Fatalf("seed finding context: %v", err)
 	}
-	if _, err := fixture.service.RetainEvidenceForContinuation(ctx, fixture.projectID, fixture.continuationID, blackboardv2.RetainEvidenceRequest{
-		IdempotencyKey: "retain-then-missing", Key: "evidence:missing", Attempt: "attempt:active",
-		SourcePath: "proof.txt", ArtifactType: "text", Summary: "Proof that will go missing",
-		Links: []blackboardv2.EvidenceLink{{"evidences", "finding:confirmed"}},
-	}); err != nil {
-		t.Fatalf("retain evidence: %v", err)
-	}
+	seedHistoricalEvidence(t, fixture.db, fixture.projectID, fixture.runtimeRoot, "evidence:missing", "proof.txt", []byte("proof\n"), "text", "Proof that will go missing", blackboardv2.EvidenceLink{"evidences", "finding:confirmed"})
 	if _, err := fixture.service.ApplyForContinuation(ctx, fixture.projectID, fixture.continuationID, blackboardv2.ChangeBatch{
 		Schema: "semantic-change-batch/v2", IdempotencyKey: "mark-evidence-missing",
 		Changes: []blackboardv2.Change{{Op: "transition", Key: "evidence:missing", Version: 1, Status: "missing", Summary: "Payload is no longer available"}},
@@ -86,13 +80,7 @@ func TestSemanticHealthIsDeterministicActionableAndNeverBlocksLaunch(t *testing.
 	if err := os.WriteFile(filepath.Join(fixture.workdir, "still-good.txt"), []byte("good\n"), 0o600); err != nil {
 		t.Fatalf("write second evidence: %v", err)
 	}
-	if _, err := fixture.service.RetainEvidenceForContinuation(ctx, fixture.projectID, fixture.continuationID, blackboardv2.RetainEvidenceRequest{
-		IdempotencyKey: "retain-available", Key: "evidence:available", Attempt: "attempt:active",
-		SourcePath: "still-good.txt", ArtifactType: "text", Summary: "Still available proof",
-		Links: []blackboardv2.EvidenceLink{{"evidences", "finding:confirmed"}},
-	}); err != nil {
-		t.Fatalf("retain available evidence: %v", err)
-	}
+	seedHistoricalEvidence(t, fixture.db, fixture.projectID, fixture.runtimeRoot, "evidence:available", "still-good.txt", []byte("good\n"), "text", "Still available proof", blackboardv2.EvidenceLink{"evidences", "finding:confirmed"})
 	if _, err := fixture.service.ApplyForContinuation(ctx, fixture.projectID, fixture.continuationID, blackboardv2.ChangeBatch{
 		Schema: "semantic-change-batch/v2", IdempotencyKey: "confirm-finding",
 		Changes: []blackboardv2.Change{{Op: "transition", Key: "finding:confirmed", Version: 1, Status: "confirmed"}},

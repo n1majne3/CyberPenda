@@ -125,12 +125,6 @@ describe("SessionDetailPage", () => {
         title: "Inspect without Blackboard",
         lifecycle: "open",
         run_controls: { blackboard_mode: "disabled" },
-        blackboard_conclusion: {
-          mode: "disabled",
-          state: "action_required",
-          error_code: "semantic_conclusion_repair_exhausted",
-          retry_available: true,
-        },
         created_at: "2026-08-01T01:00:00Z",
         updated_at: "2026-08-01T01:00:00Z",
         last_activity_at: "2026-08-01T01:00:00Z",
@@ -145,7 +139,7 @@ describe("SessionDetailPage", () => {
       </MemoryRouter>,
     );
 
-    expect(await screen.findByTestId("blackboard-conclusion-state")).toHaveTextContent("Blackboard: Disabled");
+    expect(await screen.findByTestId("blackboard-mode")).toHaveTextContent("Blackboard: Disabled");
     expect(screen.queryByRole("button", { name: "Blackboard" })).not.toBeInTheDocument();
     expect(screen.queryByRole("alert", { name: "Blackboard conclusion requires attention" })).not.toBeInTheDocument();
     expect(screen.getByText(/non-project mode/i)).toBeInTheDocument();

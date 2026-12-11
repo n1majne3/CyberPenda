@@ -136,7 +136,7 @@ export function RuntimeActivityBadge({ activity }: { activity?: RuntimeActivity 
   );
 }
 
-export function BlackboardConclusionBadge({ owner }: { owner: RuntimeOwnerView }) {
+export function BlackboardModeBadge({ owner }: { owner: RuntimeOwnerView }) {
   const { projectId } = useParams();
   const mode = runtimeOwnerBlackboardMode(owner);
   if (mode === "disabled") {
@@ -144,7 +144,7 @@ export function BlackboardConclusionBadge({ owner }: { owner: RuntimeOwnerView }
       <Chip
         variant="neutral"
         dot
-        data-testid="blackboard-conclusion-state"
+        data-testid="blackboard-mode"
         title="Blackboard: Disabled"
         className="min-w-0 shrink"
       >
@@ -153,23 +153,15 @@ export function BlackboardConclusionBadge({ owner }: { owner: RuntimeOwnerView }
     );
   }
   if (owner.blackboardProtocol === "fgs") return <Link className="rounded border px-2 py-1 text-xs" to={owner.kind === "session" ? `/sessions/${owner.id}/blackboard` : `/projects/${projectId}/blackboard`}>Blackboard · FGS</Link>;
-  const state = owner.blackboardConclusion?.state ?? "clean";
-  const sourceTurn = owner.blackboardConclusion?.source_turn_id;
-  const appliedRevision = owner.blackboardConclusion?.applied_revision;
-  const stateLabel = state === "action_required" ? "action required" : state;
-	const modeLabel = mode === "working_graph" ? "Working Graph" : "Interactive";
-	const label = `Blackboard · ${modeLabel} · ${stateLabel}${appliedRevision !== undefined ? ` · applied revision ${appliedRevision}` : ""}`;
-  const details = [label];
-  if (sourceTurn) details.push(`source Turn ${sourceTurn}`);
   return (
     <Chip
-      variant={state === "action_required" ? "danger" : state === "pending" || state === "concluding" ? "warning" : "signal"}
+      variant="neutral"
       dot
-      data-testid="blackboard-conclusion-state"
-      title={details.join(" · ")}
+      data-testid="blackboard-mode"
+      title="Blackboard: legacy read-only"
       className="min-w-0 shrink"
     >
-      <span className="truncate whitespace-nowrap">{label}</span>
+      <span className="truncate whitespace-nowrap">Blackboard · read-only</span>
     </Chip>
   );
 }

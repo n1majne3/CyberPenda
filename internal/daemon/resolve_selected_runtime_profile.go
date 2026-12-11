@@ -188,7 +188,7 @@ func writeTaskAdapterError(response http.ResponseWriter, err error) {
 }
 
 func writeTaskLaunchError(response http.ResponseWriter, err error) {
-	if errors.Is(err, task.ErrActiveContinuation) || errors.Is(err, task.ErrContinuationReconciliationIncomplete) || errors.Is(err, task.ErrSteeringSelectionConflict) {
+	if errors.Is(err, task.ErrActiveContinuation) || errors.Is(err, task.ErrSteeringSelectionConflict) {
 		writeError(response, http.StatusConflict, err.Error())
 		return
 	}

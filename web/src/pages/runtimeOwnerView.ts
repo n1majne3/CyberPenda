@@ -14,7 +14,7 @@ export function isNearScrollBottom(container: HTMLElement, threshold = 160) {
 }
 
 export function runtimeOwnerBlackboardMode(owner: RuntimeOwnerView) {
-  return owner.blackboardMode ?? owner.blackboardConclusion?.mode ?? "interactive";
+  return owner.blackboardMode ?? "working_graph";
 }
 
 export function liveReasoningEntryID(entries: TaskTranscriptEntry[], runtimeBusy: boolean): string | undefined {

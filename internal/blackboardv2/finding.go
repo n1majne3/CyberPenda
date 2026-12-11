@@ -30,63 +30,6 @@ type findingOutputRecord struct {
 	ResolutionSummary string `json:"resolution_summary,omitempty"`
 }
 
-func applyCreateFinding(ctx context.Context, tx *sql.Tx, projectID string, revision, index int, change Change, now string) (int, string, int, bool, error) {
-	path := fmt.Sprintf("changes[%d]", index)
-	if err := ensurePentestProject(ctx, tx, projectID, path+".type"); err != nil {
-		return revision, "", 0, false, err
-	}
-	if err := validateKey(change.Key, path+".key"); err != nil {
-		return revision, "", 0, false, err
-	}
-	input, err := completeFindingRecord(change.Record, path+".record")
-	if err != nil {
-		return revision, "", 0, false, err
-	}
-	record, err := deriveFindingRecord(input, path+".record")
-	if err != nil {
-		return revision, "", 0, false, err
-	}
-	existing, err := loadCurrentRecord(ctx, tx, projectID, change.Key)
-	if err == nil {
-		if existing.typ == "finding" && findingsEqual(existing.record.findingOutputRecord(), record) {
-			return revision, change.Key, existing.version, false, nil
-		}
-		return revision, "", 0, false, semanticError("key_conflict", fmt.Sprintf("%s already exists", change.Key), path+".key", map[string]any{"key": change.Key})
-	}
-	if !errors.Is(err, sql.ErrNoRows) {
-		return revision, "", 0, false, err
-	}
-	if used, err := historicalKeyExists(ctx, tx, projectID, change.Key); err != nil {
-		return revision, "", 0, false, err
-	} else if used {
-		return revision, "", 0, false, semanticError("key_conflict", fmt.Sprintf("%s already exists in Semantic History", change.Key), path+".key", map[string]any{"key": change.Key})
-	}
-	return insertCurrentWorkRecord(ctx, tx, projectID, revision, change.Key, "finding", record, now)
-}
-
-func applyUpdateFinding(ctx context.Context, tx *sql.Tx, projectID string, revision, index int, change Change, now string) (int, string, int, bool, error) {
-	path := fmt.Sprintf("changes[%d]", index)
-	existing, err := currentRecordForUpdate(ctx, tx, projectID, change, "finding", path)
-	if err != nil {
-		return revision, "", 0, false, err
-	}
-	patch, err := partialFindingRecord(change.Record, path+".record")
-	if err != nil {
-		return revision, "", 0, false, err
-	}
-	next, err := applyFindingPatch(existing.record.findingOutputRecord(), patch, change.Clear, path+".clear")
-	if err != nil {
-		return revision, "", 0, false, err
-	}
-	if err := validateFindingOutputRecord(next, path+".record"); err != nil {
-		return revision, "", 0, false, err
-	}
-	if findingsEqual(existing.record.findingOutputRecord(), next) {
-		return revision, change.Key, existing.version, false, nil
-	}
-	return replaceCurrentWorkRecord(ctx, tx, projectID, revision, existing, next, now)
-}
-
 func deriveFindingRecord(input FindingRecord, path string) (findingOutputRecord, error) {
 	if !isOneOf(input.Status, "unconfirmed", "confirmed") {
 		return findingOutputRecord{}, semanticError("semantic_validation", "Finding create status must be unconfirmed or confirmed", path+".status", nil)
@@ -106,66 +49,6 @@ func deriveFindingRecord(input FindingRecord, path string) (findingOutputRecord,
 		return findingOutputRecord{}, err
 	}
 	return record, nil
-}
-
-func applyFindingPatch(existing findingOutputRecord, patch FindingPatch, clear []string, path string) (findingOutputRecord, error) {
-	next := existing
-	if patch.Title != nil {
-		next.Title = *patch.Title
-	}
-	if patch.Target != nil {
-		next.Target = *patch.Target
-	}
-	if patch.Description != nil {
-		next.Description = *patch.Description
-	}
-	if patch.Proof != nil {
-		next.Proof = *patch.Proof
-	}
-	if patch.Impact != nil {
-		next.Impact = *patch.Impact
-	}
-	if patch.Recommendation != nil {
-		next.Recommendation = *patch.Recommendation
-	}
-	if patch.CVSSVersion != nil {
-		next.CVSSVersion = *patch.CVSSVersion
-	}
-	if patch.CVSSVector != nil {
-		next.CVSSVector = *patch.CVSSVector
-	}
-	seen := make(map[string]bool, len(clear))
-	for _, field := range clear {
-		if seen[field] {
-			return findingOutputRecord{}, semanticError("semantic_validation", "Finding clear fields must be unique", path, map[string]any{"field": field})
-		}
-		seen[field] = true
-		switch field {
-		case "target":
-			next.Target = ""
-		case "description":
-			next.Description = ""
-		case "proof":
-			next.Proof = ""
-		case "impact":
-			next.Impact = ""
-		case "recommendation":
-			next.Recommendation = ""
-		case "cvss_version":
-			next.CVSSVersion = ""
-		case "cvss_vector":
-			next.CVSSVector = ""
-		default:
-			return findingOutputRecord{}, semanticError("semantic_validation", "unsupported Finding clear field", path, map[string]any{"field": field})
-		}
-	}
-	severity, pending, err := scoreFindingCVSS(next.CVSSVersion, next.CVSSVector)
-	if err != nil {
-		return findingOutputRecord{}, semanticError("semantic_validation", err.Error(), strings.TrimSuffix(path, ".clear")+".record.cvss_vector", nil)
-	}
-	next.Severity = severity
-	next.CVSSPending = pending
-	return next, nil
 }
 
 func validateFindingOutputRecord(record findingOutputRecord, path string) error {

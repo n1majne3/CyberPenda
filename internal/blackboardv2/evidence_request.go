@@ -21,28 +21,6 @@ func (s *Service) validateRetainedEvidencePreconditions(ctx context.Context, pro
 	if err := ensureProjectExists(ctx, tx, projectID); err != nil {
 		return err
 	}
-	attempt, err := loadCurrentRecord(ctx, tx, projectID, request.Attempt)
-	if errors.Is(err, sql.ErrNoRows) {
-		return semanticError("semantic_validation", "producing Attempt must be current and open", "attempt", map[string]any{"key": request.Attempt})
-	}
-	if err != nil {
-		return err
-	}
-	if attempt.typ != "attempt" {
-		return semanticError("semantic_validation", "attempt must reference an Attempt", "attempt", nil)
-	}
-	if operator, ok := operatorAuthorityFromContext(ctx); ok {
-		if err := requireOperatorAttemptOwner(ctx, tx, projectID, request.Attempt, operator.actorID, "attempt"); err != nil {
-			return err
-		}
-	} else {
-		if err := requireAttemptOwner(ctx, tx, projectID, request.Attempt, continuationID, "attempt"); err != nil {
-			return err
-		}
-	}
-	if attempt.record.attemptRecord().Status != "open" {
-		return semanticError("semantic_validation", "producing Attempt must be current and open", "attempt", map[string]any{"key": request.Attempt})
-	}
 	existing, err := loadCurrentRecord(ctx, tx, projectID, request.Key)
 	if errors.Is(err, sql.ErrNoRows) {
 		if request.Version != 0 {
@@ -91,9 +69,6 @@ func validateRetainEvidenceRequest(request RetainEvidenceRequest) error {
 	}
 	if request.Version < 0 {
 		return semanticError("semantic_validation", "version must be positive when provided", "version", nil)
-	}
-	if err := validateKey(request.Attempt, "attempt"); err != nil {
-		return err
 	}
 	if strings.TrimSpace(request.SourcePath) == "" {
 		return semanticError("semantic_validation", "source_path is required", "source_path", nil)

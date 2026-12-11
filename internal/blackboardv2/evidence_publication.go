@@ -219,7 +219,7 @@ func (s *Service) ensureEvidencePublished(ctx context.Context, projectID, contin
 		if err := removeInactiveJournaledEvidenceTemp(stagingRoot, tempName); err != nil {
 			return err
 		}
-		return s.syncAndCheckpointPublishedEvidence(ctx, projectID, continuationID, key, row.internalPath, row.tempPath)
+		return s.markEvidencePublication(ctx, projectID, continuationID, key, row.internalPath, row.tempPath)
 	} else if !errors.Is(err, os.ErrNotExist) {
 		return fmt.Errorf("inspect managed Evidence destination: %w", err)
 	}

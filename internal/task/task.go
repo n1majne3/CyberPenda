@@ -8,7 +8,6 @@ import (
 	"strings"
 	"time"
 
-	"pentest/internal/owner"
 	"pentest/internal/project"
 )
 
@@ -138,65 +137,6 @@ func normalizeBlackboardMode(mode BlackboardMode) (BlackboardMode, error) {
 	}
 }
 
-// BlackboardConclusionState is the durable semantic-debt projection for a
-// Task. Later orchestration slices add concluding and action-required states.
-type BlackboardConclusionState string
-
-const (
-	BlackboardConclusionStateClean          BlackboardConclusionState = "clean"
-	BlackboardConclusionStatePending        BlackboardConclusionState = "pending"
-	BlackboardConclusionStateConcluding     BlackboardConclusionState = "concluding"
-	BlackboardConclusionStateActionRequired BlackboardConclusionState = "action_required"
-)
-
-type BlackboardConclusionErrorCode = owner.BlackboardConclusionErrorCode
-
-// ConclusionValidationDetail is the bounded public reason for one rejected
-// closed conclusion result, safe for repair directives and durable state.
-type ConclusionValidationDetail = owner.ConclusionValidationDetail
-
-const (
-	BlackboardConclusionErrorInvalidResult           = owner.BlackboardConclusionErrorInvalidResult
-	BlackboardConclusionErrorToolUseForbidden        = owner.BlackboardConclusionErrorToolUseForbidden
-	BlackboardConclusionErrorRepairExhausted         = owner.BlackboardConclusionErrorRepairExhausted
-	BlackboardConclusionErrorVersionConflict         = owner.BlackboardConclusionErrorVersionConflict
-	BlackboardConclusionErrorRuntimeRecoveryRequired = owner.BlackboardConclusionErrorRuntimeRecoveryRequired
-	// BlackboardConclusionErrorWorkTurnNeverSettled is a distinct, non-retryable
-	// terminal: a provider work turn never yielded, so the conclusion control
-	// turn could not be delivered within the bounded conflict budget. Retrying
-	// is futile; the operator must Finish the Task.
-	BlackboardConclusionErrorWorkTurnNeverSettled = owner.BlackboardConclusionErrorWorkTurnNeverSettled
-	BlackboardConclusionAutomaticTurnLimit        = owner.BlackboardConclusionAutomaticTurnLimit
-	// BlackboardConclusionWorkTurnConflictLimit bounds how many explicit retries
-	// may re-attempt a conclusion that a non-yielding work turn keeps rejecting.
-	// Once exhausted the receipt becomes the non-retryable never-settled terminal
-	// instead of endlessly re-emitting the recoverable runtime recovery code.
-	BlackboardConclusionWorkTurnConflictLimit = owner.BlackboardConclusionWorkTurnConflictLimit
-)
-
-// BlackboardConclusion is the compact Task read view for the latest assisted
-// Work Turn checkpoint and any conclusion progress it triggered.
-type BlackboardConclusion struct {
-	Mode                         BlackboardMode                `json:"mode"`
-	State                        BlackboardConclusionState     `json:"state"`
-	SourceTurnID                 string                        `json:"source_turn_id,omitempty"`
-	SourceWorkWatermark          int                           `json:"source_work_watermark"`
-	SemanticPersistenceWatermark int                           `json:"semantic_persistence_watermark"`
-	AppliedRevision              *int                          `json:"applied_revision,omitempty"`
-	ErrorCode                    BlackboardConclusionErrorCode `json:"error_code,omitempty"`
-	// ValidationReason, ValidationFieldPath, and ValidationExpected expose the
-	// bounded public reason for the last rejected closed result. They are
-	// closed tokens only; raw provider output never appears.
-	ValidationReason    string `json:"validation_reason,omitempty"`
-	ValidationFieldPath string `json:"validation_field_path,omitempty"`
-	ValidationExpected  string `json:"validation_expected,omitempty"`
-	// RecoveryReason is the closed operator-visible reason for a fail-closed
-	// action_required obligation (ADR 0021).
-	RecoveryReason string     `json:"recovery_reason,omitempty"`
-	RetryAvailable bool       `json:"retry_available"`
-	NextEligibleAt *time.Time `json:"next_eligible_at,omitempty"`
-}
-
 // ScopeSnapshot is an immutable copy of the project scope captured when a task
 // starts. It records historical authorization and does not change when the
 // current scope later changes.
@@ -228,64 +168,3 @@ type Event struct {
 	Payload        EventPayload `json:"payload"`
 	CreatedAt      time.Time    `json:"created_at"`
 }
-
-// BlackboardConclusionReceiptState is the internal durable state machine. It
-// is projected to the smaller operator-facing BlackboardConclusionState.
-type BlackboardConclusionReceiptState = owner.BlackboardConclusionReceiptState
-
-const (
-	BlackboardConclusionReceiptClean                                = owner.BlackboardConclusionReceiptClean
-	BlackboardConclusionReceiptPending                              = owner.BlackboardConclusionReceiptPending
-	BlackboardConclusionReceiptDispatchRequested                    = owner.BlackboardConclusionReceiptDispatchRequested
-	BlackboardConclusionReceiptAwaitingResult                       = owner.BlackboardConclusionReceiptAwaitingResult
-	BlackboardConclusionReceiptRepairDispatchRequested              = owner.BlackboardConclusionReceiptRepairDispatchRequested
-	BlackboardConclusionReceiptVersionSyncRequested                 = owner.BlackboardConclusionReceiptVersionSyncRequested
-	BlackboardConclusionReceiptVersionRegenerationDispatchRequested = owner.BlackboardConclusionReceiptVersionRegenerationDispatchRequested
-	BlackboardConclusionReceiptActionRequired                       = owner.BlackboardConclusionReceiptActionRequired
-	BlackboardConclusionReceiptValidated                            = owner.BlackboardConclusionReceiptValidated
-	BlackboardConclusionReceiptApplied                              = owner.BlackboardConclusionReceiptApplied
-)
-
-// ConclusionDispatchKind is the immutable attempt category of one Conclusion
-// Dispatch (ADR 0021). Recovery-created dispatches are kind recovery.
-type ConclusionDispatchKind = owner.ConclusionDispatchKind
-
-const (
-	ConclusionDispatchKindInitial             = owner.ConclusionDispatchKindInitial
-	ConclusionDispatchKindRepair              = owner.ConclusionDispatchKindRepair
-	ConclusionDispatchKindVersionRegeneration = owner.ConclusionDispatchKindVersionRegeneration
-	ConclusionDispatchKindRetry               = owner.ConclusionDispatchKindRetry
-	ConclusionDispatchKindRecovery            = owner.ConclusionDispatchKindRecovery
-)
-
-// ConclusionDirectiveKind is the semantic control instruction carried by a
-// dispatch. Recovery changes delivery lineage, not directive semantics.
-type ConclusionDirectiveKind = owner.ConclusionDirectiveKind
-
-const (
-	ConclusionDirectiveKindInitial             = owner.ConclusionDirectiveKindInitial
-	ConclusionDirectiveKindRepair              = owner.ConclusionDirectiveKindRepair
-	ConclusionDirectiveKindVersionRegeneration = owner.ConclusionDirectiveKindVersionRegeneration
-)
-
-type ConclusionDispatchState = owner.ConclusionDispatchState
-
-const (
-	ConclusionDispatchRequested      = owner.ConclusionDispatchRequested
-	ConclusionDispatchAwaitingResult = owner.ConclusionDispatchAwaitingResult
-	ConclusionDispatchValidated      = owner.ConclusionDispatchValidated
-	ConclusionDispatchApplied        = owner.ConclusionDispatchApplied
-	ConclusionDispatchActionRequired = owner.ConclusionDispatchActionRequired
-	ConclusionDispatchSuperseded     = owner.ConclusionDispatchSuperseded
-	ConclusionDispatchLateTerminal   = owner.ConclusionDispatchLateTerminal
-)
-
-type ConclusionRecoveryReason = owner.ConclusionRecoveryReason
-
-const (
-	ConclusionRecoveryRuntimeOwnershipNotProven      = owner.ConclusionRecoveryRuntimeOwnershipNotProven
-	ConclusionRecoveryWritableReplacementUnavailable = owner.ConclusionRecoveryWritableReplacementUnavailable
-	ConclusionRecoveryAcceptanceAmbiguous            = owner.ConclusionRecoveryAcceptanceAmbiguous
-	ConclusionRecoveryDispatchFailed                 = owner.ConclusionRecoveryDispatchFailed
-	ConclusionRecoveryLegacyCorrelationUnproven      = owner.ConclusionRecoveryLegacyCorrelationUnproven
-)

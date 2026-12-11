@@ -98,13 +98,6 @@ func (s *GrantStore) Get(ctx context.Context, grantID string) (Grant, error) {
 	return grant, nil
 }
 
-// Finish closes the grant to new project-interface mutations. Exact idempotent
-// replay and read operations remain allowed. This method is the grant-store
-// lifecycle close used by Blackboard v2 Finish, reconciliation, and tests.
-func (s *GrantStore) Finish(ctx context.Context, grantID string) (Grant, error) {
-	return s.setLifecycleTimestamp(ctx, grantID, "finished_at", ErrGrantAlreadyFinished)
-}
-
 // Revoke marks the grant revoked. Every later use is rejected. Revocation is
 // idempotent only when the grant is already revoked; finishing or terminating a
 // revoked grant is reported as already closed.
@@ -112,10 +105,6 @@ func (s *GrantStore) Revoke(ctx context.Context, grantID string) (Grant, error) 
 	return s.setLifecycleTimestamp(ctx, grantID, "revoked_at", ErrGrantAlreadyRevoked)
 }
 
-// MarkContinuationTerminal marks every open grant bound to the given
-// Continuation terminal. It is called when a Continuation becomes terminal
-// without Finish so the reconciler owns later semantic changes. Already-closed
-// grants are left unchanged.
 func (s *GrantStore) MarkContinuationTerminal(ctx context.Context, continuationID string) error {
 	if continuationID == "" {
 		return ErrGrantNotFound
@@ -159,11 +148,7 @@ func (s *GrantStore) setLifecycleTimestamp(ctx context.Context, grantID, column 
 		return Grant{}, fmt.Errorf("load continuation grant: %w", err)
 	}
 	if grant.Status() != GrantStatusOpen {
-		// Finishing or revoking an already-closed grant is a no-op only when the
-		// requested state matches; otherwise report the conflict so callers do
-		// not mistake one close for another.
-		if (column == "finished_at" && grant.Status() == GrantStatusFinished) ||
-			(column == "revoked_at" && grant.Status() == GrantStatusRevoked) {
+		if column == "revoked_at" && grant.Status() == GrantStatusRevoked {
 			return grant, nil
 		}
 		return grant, already
@@ -183,8 +168,6 @@ func (s *GrantStore) setLifecycleTimestamp(ctx context.Context, grantID, column 
 		return Grant{}, fmt.Errorf("commit grant lifecycle: %w", err)
 	}
 	switch column {
-	case "finished_at":
-		grant.FinishedAt = ts
 	case "revoked_at":
 		grant.RevokedAt = ts
 	case "terminal_at":

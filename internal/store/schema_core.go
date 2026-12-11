@@ -93,7 +93,7 @@ var baselineCoreStatements = []string{
 	native_session_path TEXT NOT NULL DEFAULT '',
 	started_at TEXT NOT NULL,
 	updated_at TEXT NOT NULL,
-	ended_at TEXT NOT NULL DEFAULT '', runtime_config_version_id TEXT, blackboard_reconciliation_status TEXT NOT NULL DEFAULT '', blackboard_reconciliation_mutation_id TEXT NOT NULL DEFAULT '', blackboard_reconciled_at TEXT NOT NULL DEFAULT '',
+	ended_at TEXT NOT NULL DEFAULT '', runtime_config_version_id TEXT,
 	UNIQUE (task_id, number)
 )`,
 	`CREATE TABLE task_events (

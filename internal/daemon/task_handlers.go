@@ -122,7 +122,7 @@ func (server *Server) handleCreateTask(response http.ResponseWriter, request *ht
 		SandboxVPNTun:       input.RunControls.SandboxVPNTun,
 		SandboxNetwork:      input.RunControls.SandboxNetwork,
 		RuntimeRoot:         server.runtimeRoot,
-		BlackboardMode:      modeskill.Mode(input.RunControls.BlackboardMode),
+		BlackboardMode:      modeskill.Canonical(string(input.RunControls.BlackboardMode)),
 	})
 	server.logPreflightCustomArgConflict(input.RuntimeProfileID, preflightResult)
 	server.checkHostBrowser(&preflightResult, input.HostBrowserEnabled, resolvedConfiguration.Profile.Provider)

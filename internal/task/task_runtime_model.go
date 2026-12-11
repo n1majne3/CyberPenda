@@ -24,37 +24,24 @@ type RuntimeConfigVersion struct {
 // TaskContinuation is one Runtime Continuation for a Task. It tracks the
 // Runtime-specific run instance that later Stop/Resume controls will own.
 type TaskContinuation struct {
-	RuntimeConfigVersionID             string               `json:"runtime_config_version_id,omitempty"`
-	ID                                 string               `json:"id"`
-	TaskID                             string               `json:"task_id"`
-	Number                             int                  `json:"number"`
-	RuntimeProfileID                   string               `json:"runtime_profile_id,omitempty"`
-	RuntimeProvider                    string               `json:"runtime_provider"`
-	Runner                             Runner               `json:"runner"`
-	Status                             Status               `json:"status"`
-	ContainerID                        string               `json:"container_id,omitempty"`
-	NativeSessionID                    string               `json:"native_session_id,omitempty"`
-	NativeSessionPath                  string               `json:"native_session_path,omitempty"`
-	NativeRecovery                     json.RawMessage      `json:"native_recovery,omitempty"`
-	StartedAt                          time.Time            `json:"started_at"`
-	UpdatedAt                          time.Time            `json:"updated_at"`
-	EndedAt                            *time.Time           `json:"ended_at,omitempty"`
-	BlackboardReconciliationStatus     ReconciliationStatus `json:"blackboard_reconciliation_status"`
-	BlackboardReconciliationMutationID string               `json:"blackboard_reconciliation_mutation_id,omitempty"`
-	BlackboardReconciledAt             *time.Time           `json:"blackboard_reconciled_at,omitempty"`
+	RuntimeConfigVersionID string          `json:"runtime_config_version_id,omitempty"`
+	ID                     string          `json:"id"`
+	TaskID                 string          `json:"task_id"`
+	Number                 int             `json:"number"`
+	RuntimeProfileID       string          `json:"runtime_profile_id,omitempty"`
+	RuntimeProvider        string          `json:"runtime_provider"`
+	Runner                 Runner          `json:"runner"`
+	Status                 Status          `json:"status"`
+	ContainerID            string          `json:"container_id,omitempty"`
+	NativeSessionID        string          `json:"native_session_id,omitempty"`
+	NativeSessionPath      string          `json:"native_session_path,omitempty"`
+	NativeRecovery         json.RawMessage `json:"native_recovery,omitempty"`
+	StartedAt              time.Time       `json:"started_at"`
+	UpdatedAt              time.Time       `json:"updated_at"`
+	EndedAt                *time.Time      `json:"ended_at,omitempty"`
 }
 
-// ReconciliationStatus is the durable normal/unexpected reconciliation marker
-// for one Runtime Continuation.
-type ReconciliationStatus string
-
-const (
-	ReconciliationPending   ReconciliationStatus = "pending"
-	ReconciliationCompleted ReconciliationStatus = "completed"
-	ReconciliationFailed    ReconciliationStatus = "failed"
-)
-
-const continuationSelectColumns = `id, task_id, number, runtime_profile_id, runtime_provider, runner, status, container_id, native_session_id, native_session_path, started_at, updated_at, ended_at, runtime_config_version_id, blackboard_reconciliation_status, blackboard_reconciliation_mutation_id, blackboard_reconciled_at`
+const continuationSelectColumns = `id, task_id, number, runtime_profile_id, runtime_provider, runner, status, container_id, native_session_id, native_session_path, started_at, updated_at, ended_at, runtime_config_version_id`
 
 type RuntimeControls struct {
 	NativeResumeAvailable bool   `json:"native_resume_available"`
@@ -141,7 +128,6 @@ type Task struct {
 	RuntimeControls           RuntimeControls        `json:"runtime_controls"`
 	RuntimeConfiguration      *runtimeconfig.Summary `json:"runtime_configuration,omitempty"`
 	RuntimeActivity           RuntimeActivity        `json:"runtime_activity"`
-	BlackboardConclusion      BlackboardConclusion   `json:"blackboard_conclusion"`
 	ActiveContinuation        *TaskContinuation      `json:"active_continuation,omitempty"`
 	LatestContinuation        *TaskContinuation      `json:"latest_continuation,omitempty"`
 	CreatedAt                 time.Time              `json:"created_at"`
@@ -192,7 +178,7 @@ var ErrInvalidTaskType = errors.New("Task Type must be pentest or ctf_challenge"
 
 var ErrTaskTypeProjectKindMismatch = errors.New("Task Type must match the current Project Kind")
 
-var ErrInvalidBlackboardMode = errors.New("Blackboard Mode must be interactive, working_graph, or disabled")
+var ErrInvalidBlackboardMode = errors.New("Blackboard Mode must be working_graph or disabled")
 
 var (
 	ErrInvalidTaskPolicy  = errors.New("Task Policy limits must be zero or positive")
@@ -212,9 +198,5 @@ var ErrContinuationStatusConflict = errors.New("continuation status conflicts wi
 // ErrActiveContinuation prevents Resume from creating a second current pin
 // before the previous Continuation reaches a terminal state.
 var ErrActiveContinuation = errors.New("task already has an active continuation")
-
-// ErrContinuationReconciliationIncomplete prevents Resume from bypassing
-// durable interruption reconciliation owned by the prior Continuation.
-var ErrContinuationReconciliationIncomplete = errors.New("prior continuation reconciliation is incomplete")
 
 var ErrSteeringSelectionConflict = errors.New("Harness Steering selection is stale or invalid")

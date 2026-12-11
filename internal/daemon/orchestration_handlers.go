@@ -30,7 +30,7 @@ func (server *Server) registerOrchestrationV2Routes() {
 }
 
 func (server *Server) orchestrationActor(response http.ResponseWriter, request *http.Request, write bool) (orchestration.Actor, bool) {
-	principal, err := server.authenticateBlackboardV2(request, false)
+	principal, err := server.authenticateBlackboardV2(request)
 	if err != nil {
 		writeError(response, http.StatusUnauthorized, err.Error())
 		return orchestration.Actor{}, false

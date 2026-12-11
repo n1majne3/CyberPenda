@@ -58,7 +58,6 @@ export const HEALTH_ROOT_FIELDS = [
   "attention",
   "anomalies",
   "proposals",
-  "sync",
 ] as const;
 
 export const HEALTH_ATTENTION_FIELDS = [

@@ -13,77 +13,6 @@ import (
 	"pentest/internal/store"
 )
 
-func TestReservedAndPublishedRetainResumeAfterProducingAttemptTerminal(t *testing.T) {
-	for _, point := range []blackboardv2.EvidenceFailurePoint{
-		blackboardv2.EvidenceFailureBeforeFilePublish,
-		blackboardv2.EvidenceFailureAfterFileRename,
-		blackboardv2.EvidenceFailureBeforePublishStore,
-		blackboardv2.EvidenceFailureAfterFilePublish,
-	} {
-		t.Run(string(point), func(t *testing.T) {
-			fixture := newEvidenceV2Fixture(t, "Terminal Resume "+string(point))
-			injector := &failEvidenceV2Once{point: point}
-			fixture.service = blackboardv2.NewServiceWithEvidence(fixture.db, blackboardv2.EvidenceConfig{
-				RuntimeRoot: fixture.runtimeRoot, ArtifactRoot: fixture.runtimeRoot, Failures: injector,
-			})
-			fixture.writeSource(t, "terminal-resume.txt", "durably reserved proof\n")
-			request := blackboardv2.RetainEvidenceRequest{
-				IdempotencyKey: "terminal-resume-" + string(point), Key: "evidence:terminal-resume-" + string(point), Attempt: "attempt:evidence",
-				SourcePath: "terminal-resume.txt", ArtifactType: "text", Summary: "Proof reserved before the Attempt became terminal",
-			}
-			if _, err := fixture.service.RetainEvidenceForContinuation(context.Background(), fixture.projectID, fixture.continuationID, request); err == nil {
-				t.Fatal("injected durable retention failure unexpectedly succeeded")
-			}
-			var journalStatus, internalPath string
-			var payloadOwned int
-			if err := fixture.db.QueryRow(`SELECT status,managed_internal_path,payload_owned FROM blackboard_v2_evidence_requests WHERE project_id=? AND continuation_id=? AND idempotency_key=?`, fixture.projectID, fixture.continuationID, request.IdempotencyKey).Scan(&journalStatus, &internalPath, &payloadOwned); err != nil {
-				t.Fatalf("read durable Evidence journal: %v", err)
-			}
-			if internalPath == "" || strings.Contains(internalPath, fixture.taskID) {
-				t.Fatalf("journal planned path = %q, want private Project-owned path without Task ID", internalPath)
-			}
-			if point == blackboardv2.EvidenceFailureBeforeFilePublish && (journalStatus != "reserved" || payloadOwned != 0) {
-				t.Fatalf("pre-publish journal = status %q owned %d, want reserved/0", journalStatus, payloadOwned)
-			}
-			if (point == blackboardv2.EvidenceFailureAfterFileRename || point == blackboardv2.EvidenceFailureBeforePublishStore) && (journalStatus != "reserved" || payloadOwned != 1) {
-				t.Fatalf("post-rename journal = status %q owned %d, want reserved/1", journalStatus, payloadOwned)
-			}
-			if point == blackboardv2.EvidenceFailureAfterFilePublish && (journalStatus != "published" || payloadOwned != 1) {
-				t.Fatalf("published journal = status %q owned %d, want published/1", journalStatus, payloadOwned)
-			}
-			if _, err := fixture.service.ApplyForContinuation(context.Background(), fixture.projectID, fixture.continuationID, blackboardv2.ChangeBatch{
-				Schema: "semantic-change-batch/v2", IdempotencyKey: "terminalize-" + string(point),
-				Changes: []blackboardv2.Change{{Op: "transition", Key: "attempt:evidence", Version: 1, Status: "failed", Summary: "The producing Attempt ended after durable Evidence reservation"}},
-			}); err != nil {
-				t.Fatalf("terminalize producing Attempt: %v", err)
-			}
-			if point == blackboardv2.EvidenceFailureAfterFileRename || point == blackboardv2.EvidenceFailureBeforePublishStore || point == blackboardv2.EvidenceFailureAfterFilePublish {
-				if err := os.Remove(filepath.Join(fixture.workdir, "terminal-resume.txt")); err != nil {
-					t.Fatalf("remove source after durable publication: %v", err)
-				}
-			}
-			result, err := fixture.service.RetainEvidenceForContinuation(context.Background(), fixture.projectID, fixture.continuationID, request)
-			if err != nil {
-				t.Fatalf("resume durable Retain Evidence after terminal Attempt: %v", err)
-			}
-			if got, want := mustTupleJSON(t, result.Records), [][]any{{request.Key, float64(1)}}; !reflect.DeepEqual(got, want) {
-				t.Fatalf("resumed Evidence records = %#v, want %#v", got, want)
-			}
-			history, err := fixture.service.ReadHistory(context.Background(), fixture.projectID, request.Key, blackboardv2.HistoryOptions{})
-			if err != nil {
-				t.Fatalf("read resumed Evidence history: %v", err)
-			}
-			foundProduced := false
-			for _, item := range history.Items {
-				foundProduced = foundProduced || (item.Kind == "relationship" && item.From == "attempt:evidence" && item.Relation == "produced" && item.To == request.Key)
-			}
-			if !foundProduced {
-				t.Fatalf("resumed Evidence history lacks terminal Attempt production: %#v", history.Items)
-			}
-		})
-	}
-}
-
 func TestRetainEvidenceRestartRecoversDeterministicJournaledTempAtEveryPublicationBoundary(t *testing.T) {
 	for _, point := range []blackboardv2.EvidenceFailurePoint{
 		blackboardv2.EvidenceFailureBeforeTempCopy,
@@ -101,10 +30,9 @@ func TestRetainEvidenceRestartRecoversDeterministicJournaledTempAtEveryPublicati
 			payload := strings.Repeat("restart-safe-proof-", 8192)
 			fixture.writeSource(t, "restart.txt", payload)
 			request := blackboardv2.RetainEvidenceRequest{
-				IdempotencyKey: "restart-" + string(point), Key: "evidence:restart-" + string(point), Attempt: "attempt:evidence",
-				SourcePath: "restart.txt", ArtifactType: "text", Summary: "Proof recovered after a publication crash",
+				IdempotencyKey: "restart-" + string(point), Key: "evidence:restart-" + string(point), SourcePath: "restart.txt", ArtifactType: "text", Summary: "Proof recovered after a publication crash",
 			}
-			if _, err := fixture.service.RetainEvidenceForContinuation(context.Background(), fixture.projectID, fixture.continuationID, request); err == nil {
+			if _, err := fixture.retain(context.Background(), fixture.service, request); err == nil {
 				t.Fatal("injected publication crash unexpectedly succeeded")
 			}
 			var requestHash, tempPath, finalPath, status string
@@ -135,7 +63,7 @@ func TestRetainEvidenceRestartRecoversDeterministicJournaledTempAtEveryPublicati
 					t.Fatalf("remove source before restart recovery: %v", err)
 				}
 			}
-			if _, err := service.RetainEvidenceForContinuation(context.Background(), fixture.projectID, fixture.continuationID, request); err != nil {
+			if _, err := fixture.retain(context.Background(), service, request); err != nil {
 				t.Fatalf("recover Retain Evidence after restart: %v", err)
 			}
 			if _, err := os.Lstat(trackedTemp); !errors.Is(err, os.ErrNotExist) {
@@ -162,14 +90,13 @@ func TestEvidenceDirectoryHierarchyCreationFsyncsEachParentAcrossRestart(t *test
 			fixture := newEvidenceV2Fixture(t, "Evidence Directory Durability "+string(crashPoint))
 			fixture.writeSource(t, "directory-proof.txt", "proof requiring durable parent dentries\n")
 			request := blackboardv2.RetainEvidenceRequest{
-				IdempotencyKey: "retain-directory-" + string(crashPoint), Key: "evidence:directory-" + string(crashPoint), Attempt: "attempt:evidence",
-				SourcePath: "directory-proof.txt", ArtifactType: "text", Summary: "Every managed directory parent is durable",
+				IdempotencyKey: "retain-directory-" + string(crashPoint), Key: "evidence:directory-" + string(crashPoint), SourcePath: "directory-proof.txt", ArtifactType: "text", Summary: "Every managed directory parent is durable",
 			}
 			crash := &evidenceDirectoryDurabilityInjector{failPoint: crashPoint}
 			service := blackboardv2.NewServiceWithEvidence(fixture.db, blackboardv2.EvidenceConfig{
 				RuntimeRoot: fixture.runtimeRoot, ArtifactRoot: fixture.runtimeRoot, Failures: crash,
 			})
-			if _, err := service.RetainEvidenceForContinuation(context.Background(), fixture.projectID, fixture.continuationID, request); err == nil {
+			if _, err := fixture.retain(context.Background(), service, request); err == nil {
 				t.Fatal("directory creation durability crash unexpectedly succeeded")
 			}
 			wantEvents := []blackboardv2.EvidenceFailurePoint{blackboardv2.EvidenceFailureAfterDirectoryCreate}
@@ -194,7 +121,7 @@ func TestEvidenceDirectoryHierarchyCreationFsyncsEachParentAcrossRestart(t *test
 			restarted := blackboardv2.NewServiceWithEvidence(reopened, blackboardv2.EvidenceConfig{
 				RuntimeRoot: fixture.runtimeRoot, ArtifactRoot: fixture.runtimeRoot, Failures: recovery,
 			})
-			if _, err := restarted.RetainEvidenceForContinuation(context.Background(), fixture.projectID, fixture.continuationID, request); err != nil {
+			if _, err := fixture.retain(context.Background(), restarted, request); err != nil {
 				t.Fatalf("recover durable Evidence directory hierarchy: %v", err)
 			}
 			if len(recovery.events) == 0 || recovery.events[0] != blackboardv2.EvidenceFailureAfterDirectorySync {
@@ -230,14 +157,14 @@ func TestRetainEvidenceRestartAfterTempFileAndDirectorySync(t *testing.T) {
 	payload := strings.Repeat("temp-and-directory-durable-proof-", 4096)
 	fixture.writeSource(t, "directory-synced.txt", payload)
 	request := blackboardv2.RetainEvidenceRequest{
-		IdempotencyKey: "retain-temp-directory-sync", Key: "evidence:temp-directory-sync", Attempt: "attempt:evidence",
+		IdempotencyKey: "retain-temp-directory-sync", Key: "evidence:temp-directory-sync",
 		SourcePath: "directory-synced.txt", ArtifactType: "text", Summary: "Staging inode and directory are durable",
 	}
 	service := blackboardv2.NewServiceWithEvidence(fixture.db, blackboardv2.EvidenceConfig{
 		RuntimeRoot: fixture.runtimeRoot, ArtifactRoot: fixture.runtimeRoot,
 		Failures: &failEvidenceV2Once{point: blackboardv2.EvidenceFailureAfterTempDirectorySync},
 	})
-	if _, err := service.RetainEvidenceForContinuation(context.Background(), fixture.projectID, fixture.continuationID, request); err == nil {
+	if _, err := fixture.retain(context.Background(), service, request); err == nil {
 		t.Fatal("post-temp-directory-sync crash unexpectedly succeeded")
 	}
 	var tempPath string
@@ -256,7 +183,7 @@ func TestRetainEvidenceRestartAfterTempFileAndDirectorySync(t *testing.T) {
 	}
 	t.Cleanup(func() { _ = reopened.Close() })
 	restarted := blackboardv2.NewServiceWithEvidence(reopened, blackboardv2.EvidenceConfig{RuntimeRoot: fixture.runtimeRoot, ArtifactRoot: fixture.runtimeRoot})
-	if _, err := restarted.RetainEvidenceForContinuation(context.Background(), fixture.projectID, fixture.continuationID, request); err != nil {
+	if _, err := fixture.retain(context.Background(), restarted, request); err != nil {
 		t.Fatalf("recover after temp file and directory sync: %v", err)
 	}
 	if _, err := os.Lstat(filepath.Join(fixture.runtimeRoot, filepath.FromSlash(tempPath))); !errors.Is(err, os.ErrNotExist) {

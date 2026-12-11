@@ -12,11 +12,10 @@ import (
 	"pentest/internal/task"
 )
 
-// handleFinishTask is operator-controlled Task completion. It requires current
-// Runtime Activity live+idle, closes Runtime resources before harness exit so
-// shutdown happens-before Continuation reconciliation, verifies the durable
-// reconciliation marker, then marks the Task completed. Busy Runtimes use Stop.
-// There is no MCP/Runtime path that invokes this handler.
+// handleFinishTask is operator-controlled Task completion. It drains FGS
+// updates, requires current Runtime Activity live+idle, closes Runtime
+// resources, then marks the Task completed. Busy Runtimes use Stop. There is
+// no MCP/Runtime path that invokes this handler.
 func (server *Server) handleFinishTask(response http.ResponseWriter, request *http.Request) {
 	projectID := request.PathValue("id")
 	taskID := request.PathValue("task_id")
@@ -37,11 +36,10 @@ func (server *Server) handleFinishTask(response http.ResponseWriter, request *ht
 		writeError(response, http.StatusNotFound, "task not found")
 		return
 	}
-	blackboardDisabled := found.RunControls.BlackboardMode == task.BlackboardModeDisabled
 	if found.BlackboardProtocol == "fgs" && found.RunControls.BlackboardMode != task.BlackboardModeDisabled {
 		if err := server.acquireTaskControlAfterWorkingGraphSettlement(request.Context(), found, false, false); err != nil {
-			if errors.Is(err, errSemanticConclusionActionRequired) {
-				writeError(response, http.StatusConflict, "semantic_conclusion_action_required")
+			if errors.Is(err, errWorkingGraphActionRequired) {
+				writeError(response, http.StatusConflict, "fgs_action_required")
 				return
 			}
 			if errors.Is(err, errTaskControlOperationActive) {
@@ -113,9 +111,7 @@ func (server *Server) handleFinishTask(response http.ResponseWriter, request *ht
 		}
 	}
 
-	// 4) Sole owner: mark Continuation completed. Blackboard-enabled owners
-	// trigger reconciliation and verify its durable marker. Disabled owners have
-	// no Blackboard reconciliation obligation. Then mark the Task completed.
+	// 4) Sole owner: mark Continuation completed, then mark the Task completed.
 	// After runtime is already closed, any failure here must settle Task to a
 	// recoverable terminal (failed) so it does not remain durable running.
 	cont, contErr := server.tasks.LatestContinuation(taskID)
@@ -127,16 +123,8 @@ func (server *Server) handleFinishTask(response http.ResponseWriter, request *ht
 		server.finishFailClosed(response, taskID, "continuation_missing", "no Continuation for Task", http.StatusConflict)
 		return
 	}
-	// Complete the Continuation. For Blackboard-enabled owners, the same
-	// idempotent call retries an incomplete terminal reconciliation marker.
-	if cont.Status != task.StatusCompleted || (!blackboardDisabled && cont.BlackboardReconciliationStatus != task.ReconciliationCompleted) {
+	if cont.Status != task.StatusCompleted {
 		if _, err := server.tasks.UpdateContinuationStatus(cont.ID, task.StatusCompleted); err != nil {
-			// Classify from durable re-read, never string-matching.
-			refreshed, refErr := server.tasks.Continuation(cont.ID)
-			if !blackboardDisabled && refErr == nil && refreshed.Status == task.StatusCompleted && refreshed.BlackboardReconciliationStatus != task.ReconciliationCompleted {
-				server.finishFailClosed(response, taskID, "continuation_reconciliation", "marker="+string(refreshed.BlackboardReconciliationStatus), http.StatusConflict)
-				return
-			}
 			if errors.Is(err, task.ErrContinuationStatusConflict) {
 				server.finishFailClosed(response, taskID, "continuation_complete", "continuation status conflict", http.StatusConflict)
 				return
@@ -154,13 +142,6 @@ func (server *Server) handleFinishTask(response http.ResponseWriter, request *ht
 		server.finishFailClosed(response, taskID, "continuation_status", "status="+string(refreshed.Status), http.StatusConflict)
 		return
 	}
-	if !blackboardDisabled && refreshed.BlackboardReconciliationStatus != task.ReconciliationCompleted {
-		server.finishFailClosed(response, taskID, "continuation_reconciliation", "marker="+string(refreshed.BlackboardReconciliationStatus), http.StatusConflict)
-		return
-	}
-
-	// 5) Blackboard-enabled owners require a completed reconciliation marker.
-	// Disabled owners retain the ordinary lifecycle gate only.
 	if _, err := server.tasks.UpdateStatus(taskID, task.StatusCompleted); err != nil {
 		server.finishFailClosed(response, taskID, "task_complete", err.Error(), http.StatusInternalServerError)
 		return
@@ -179,11 +160,11 @@ func (server *Server) handleFinishTask(response http.ResponseWriter, request *ht
 	writeJSON(response, http.StatusOK, finished)
 }
 
-var errSemanticConclusionActionRequired = errors.New("semantic_conclusion_action_required")
+var errWorkingGraphActionRequired = errors.New("fgs_action_required")
 var errTaskControlOperationActive = errors.New("task control operation already active")
 
 // acquireTaskControlAfterWorkingGraphSettlement closes the settle/acquire race:
-// after taking Task control it rechecks the durable receipt. If a conclusion
+// after taking Task control it rechecks the durable receipt. If an update
 // became pending between the optimistic drain and acquisition, it releases
 // control so the Harness coordinator can run, drains again, and retries.
 func (server *Server) acquireTaskControlAfterWorkingGraphSettlement(ctx context.Context, found task.Task, allowActionRequired, providerControl bool) error {

@@ -9,7 +9,7 @@ import { formatRelativeTime } from "@/lib/format";
 import type { RuntimeOwnerView } from "@/lib/runtimeOwner/types";
 import { SessionLifecycleActionControl } from "./SessionLifecycleList";
 import type { SessionLifecycleTransition } from "./useUndoableSessionLifecycle";
-import { BlackboardConclusionBadge, RuntimeActivityBadge, StatusBadge } from "./RuntimeOwnerChrome";
+import { BlackboardModeBadge, RuntimeActivityBadge, StatusBadge } from "./RuntimeOwnerChrome";
 
 type ConfirmAction = "stop" | "finish" | "delete" | null;
 
@@ -110,7 +110,7 @@ export function RuntimeOwnerHeader({
             )}
             <StatusBadge status={owner.status} />
             <RuntimeActivityBadge activity={owner.runtimeActivity} />
-            <BlackboardConclusionBadge owner={owner} />
+            <BlackboardModeBadge owner={owner} />
           </div>
           {currentContinuation && (
             <div

@@ -85,21 +85,6 @@ export interface RuntimePluginCapabilities {
 
 export type BlackboardMode = "interactive" | "working_graph" | "disabled";
 
-export type BlackboardConclusionState = "clean" | "pending" | "concluding" | "action_required";
-
-export interface BlackboardConclusionView {
-  mode: BlackboardMode;
-  state: BlackboardConclusionState;
-  source_turn_id?: string;
-  applied_revision?: number;
-  error_code?: string;
-  validation_reason?: string;
-  validation_field_path?: string;
-  validation_expected?: string;
-  retry_available?: boolean;
-  next_eligible_at?: string;
-}
-
 export interface RuntimePluginProfileField {
   name: string;
   type: string;

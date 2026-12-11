@@ -52,7 +52,7 @@ Run config recorded on the board: `deepseek-v4.1-flash-expires-on-0910` · wall 
 | Sandbox runner | Default runner — isolates runtime home, workdir, and process env (Docker/Podman) |
 | Host runner | Explicit opt-in; never an automatic fallback from sandbox |
 | Runtime Outbox | Continuation-scoped FGS updates with durable Receipts |
-| `pentestctl` | FGS publication and reads inside a projected Runtime; retained legacy commands |
+| `pentestctl` | FGS publication and reads inside a projected Runtime |
 | Runtime plugins | Declarative adapters (Codex, Claude Code, Pi, fake) |
 | Skills / extensions | Runtime-agnostic skill bundles + runtime-specific extension packs |
 
@@ -370,8 +370,7 @@ not republish or withdraw an update because its Receipt is missing.
 Read and history commands use the trusted HTTP interface. Disabled Runtime
 Owners cannot use these commands.
 
-The older `blackboard` commands remain for retained legacy interfaces and
-history. They are not the FGS write path. `/mcp` is retired and returns 404.
+The legacy `blackboard` commands are retired. `/mcp` is retired and returns 404.
 
 ## Project layout
 

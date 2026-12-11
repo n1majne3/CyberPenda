@@ -7,8 +7,6 @@ import (
 	"strings"
 	"time"
 
-	"pentest/internal/blackboardv2"
-
 	"pentest/internal/owner"
 	"pentest/internal/runtime"
 	"pentest/internal/runtimeprofile"
@@ -39,11 +37,6 @@ func unconsumedHarnessSteering(events []task.Event) []string {
 }
 
 func (server *Server) writeResumePreparationError(response http.ResponseWriter, err error) {
-	var boardErr *blackboardv2.Error
-	if errors.As(err, &boardErr) && boardErr.Code == "reconciliation_incomplete" {
-		writeError(response, http.StatusConflict, boardErr.Message)
-		return
-	}
 	switch {
 	case errors.Is(err, runtimeprofile.ErrNotFound):
 		writeError(response, http.StatusBadRequest, "runtime profile not found")
@@ -51,7 +44,7 @@ func (server *Server) writeResumePreparationError(response http.ResponseWriter, 
 		writeError(response, http.StatusBadRequest, err.Error())
 	case errors.Is(err, errNativeSessionUnavailable):
 		writeError(response, http.StatusConflict, err.Error())
-	case errors.Is(err, task.ErrContinuationReconciliationIncomplete), errors.Is(err, task.ErrSteeringSelectionConflict):
+	case errors.Is(err, task.ErrSteeringSelectionConflict):
 		writeError(response, http.StatusConflict, err.Error())
 	default:
 		writeTaskAdapterError(response, err)
@@ -176,7 +169,7 @@ func (server *Server) handleSteerTask(response http.ResponseWriter, request *htt
 		writeError(response, http.StatusBadRequest, "steer message is required")
 		return
 	}
-	adapter := taskSteeringAdapter(server, found.ID, server.taskConclusionSettlementForID(found.ID))
+	adapter := taskSteeringAdapter(server, found.ID, server.taskWorkingGraphSettlementForID(found.ID))
 	clientSelectionIdentity := canonicalSteeringClientSelectionIdentity(input.ModelProviderID, input.selectedModel(), input.ReasoningEffort)
 	replayIdentity := steeringReplayIdentity{
 		requestID: input.RequestID, operatorMessage: input.Message,
@@ -331,7 +324,7 @@ func (server *Server) handleProviderSessionSteer(response http.ResponseWriter, r
 		writeError(response, http.StatusInternalServerError, "resolve Runtime Provider")
 		return
 	}
-	settlement := server.taskConclusionSettlementForID(found.ID)
+	settlement := server.taskWorkingGraphSettlementForID(found.ID)
 	prepared, err := prepareAcceptedNativeSteerForProvider(
 		request.Context(), session, runtimeProfile.Provider,
 		providerSelectionRequiresReplacement(runtimeProfile.Provider, currentSelection, selection),

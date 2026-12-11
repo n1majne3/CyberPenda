@@ -160,26 +160,6 @@ func (server *Server) reconcileInterruptedTasks(lifecycleProtectedTaskIDs []stri
 	if len(reconciled.Tasks) > 0 {
 		server.logger.Printf("task reconcile: %d task(s) interrupted on daemon restart", len(reconciled.Tasks))
 	}
-	if server.blackboardV2 != nil {
-		continuations, listErr := server.tasks.TerminalContinuations()
-		if listErr != nil {
-			server.logger.Printf("task reconcile: failed to list terminal Continuations: %v", listErr)
-			return
-		}
-		for _, continuation := range continuations {
-			owner, ownerErr := server.tasks.Get(continuation.TaskID)
-			if ownerErr != nil {
-				server.logger.Printf("task reconcile: failed to load Task %s for terminal Continuation %s: %v", continuation.TaskID, continuation.ID, ownerErr)
-				continue
-			}
-			if owner.RunControls.BlackboardMode == task.BlackboardModeDisabled {
-				continue
-			}
-			if reconcileErr := server.blackboardV2.ReconcileTerminalContinuation(context.Background(), continuation.ID, "daemon_restart"); reconcileErr != nil {
-				server.logger.Printf("task reconcile: failed to reconcile Continuation %s: %v", continuation.ID, reconcileErr)
-			}
-		}
-	}
 }
 
 func (server *Server) cleanupStaleContinuationContainer(continuation task.TaskContinuation) {

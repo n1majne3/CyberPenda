@@ -43,7 +43,7 @@ func (server *Server) recoverTaskPendingSteering(ctx context.Context, record own
 	switch {
 	case found.Status == task.StatusRunning || found.Status == task.StatusPaused:
 		if _, bound := server.providerSessions.get(record.OwnerID); bound {
-			server.enqueueAcceptedSteeringDispatch(taskSteeringAdapter(server, record.OwnerID, server.taskConclusionSettlementForID(record.OwnerID)))
+			server.enqueueAcceptedSteeringDispatch(taskSteeringAdapter(server, record.OwnerID, server.taskWorkingGraphSettlementForID(record.OwnerID)))
 		}
 	case found.Status == task.StatusStopped:
 		server.settleOwnerSteeringRecord(ctx, record, owner.SteeringFailed, owner.SteeringReasonOwnerStopped, "Task was stopped before the accepted steering dispatched")
@@ -64,7 +64,7 @@ func (server *Server) recoverSessionPendingSteering(ctx context.Context, record 
 	switch {
 	case found.Lifecycle == session.LifecycleOpen:
 		if _, bound := server.sessionProviderSessions.get(record.OwnerID); bound {
-			server.enqueueAcceptedSteeringDispatch(sessionSteeringAdapter(server, record.OwnerID, server.sessionConclusionSettlementForID(record.OwnerID)))
+			server.enqueueAcceptedSteeringDispatch(sessionSteeringAdapter(server, record.OwnerID, server.sessionWorkingGraphSettlementForID(record.OwnerID)))
 		}
 	default:
 		server.settleOwnerSteeringRecord(ctx, record, owner.SteeringFailed, owner.SteeringReasonOwnerArchived, "Session was archived before the accepted steering dispatched")
@@ -74,7 +74,7 @@ func (server *Server) settleOwnerSteeringRecord(ctx context.Context, record owne
 	adapter := server.steeringAdapterFor(record)
 	server.settleSteeringRecord(ctx, adapter, record, state, reason, message)
 }
-func (server *Server) taskConclusionSettlementForID(taskID string) providerControlSettlement {
+func (server *Server) taskWorkingGraphSettlementForID(taskID string) providerControlSettlement {
 	return func(ctx context.Context, wait bool) (bool, error) {
 		found, err := server.tasks.Get(taskID)
 		if err != nil {
@@ -83,17 +83,17 @@ func (server *Server) taskConclusionSettlementForID(taskID string) providerContr
 		if found.RunControls.BlackboardMode != task.BlackboardModeWorkingGraph {
 			return true, nil
 		}
-		return server.taskConclusionSettlement(found)(ctx, wait)
+		return server.taskWorkingGraphSettlement(found)(ctx, wait)
 	}
 }
 
-func (server *Server) sessionConclusionSettlementForID(sessionID string) providerControlSettlement {
+func (server *Server) sessionWorkingGraphSettlementForID(sessionID string) providerControlSettlement {
 	return server.sessionWorkingGraphSettlement(sessionID, true)
 }
 
 func (server *Server) steeringAdapterFor(record owner.SteeringRecord) *steeringAdapter {
 	if record.OwnerKind == owner.KindTask {
-		return taskSteeringAdapter(server, record.OwnerID, server.taskConclusionSettlementForID(record.OwnerID))
+		return taskSteeringAdapter(server, record.OwnerID, server.taskWorkingGraphSettlementForID(record.OwnerID))
 	}
-	return sessionSteeringAdapter(server, record.OwnerID, server.sessionConclusionSettlementForID(record.OwnerID))
+	return sessionSteeringAdapter(server, record.OwnerID, server.sessionWorkingGraphSettlementForID(record.OwnerID))
 }

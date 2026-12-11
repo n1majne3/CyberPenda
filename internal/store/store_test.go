@@ -111,8 +111,6 @@ func TestOpenInstallsCanonicalBlackboardSchema(t *testing.T) {
 		"blackboard_v2_relationships",
 		"blackboard_v2_relationship_history",
 		"blackboard_v2_idempotency_receipts",
-		"blackboard_v2_attempt_origins",
-		"blackboard_v2_operator_attempt_origins",
 		"blackboard_v2_operator_evidence_origins",
 		"blackboard_v2_operator_evidence_requests",
 		"blackboard_v2_evidence_requests",
@@ -123,7 +121,7 @@ func TestOpenInstallsCanonicalBlackboardSchema(t *testing.T) {
 			t.Fatalf("expected table %s", table)
 		}
 	}
-	for _, table := range []string{"blackboard_graph_mutations", "blackboard_nodes", "blackboard_migration_runs", "assisted_conclusion_receipts", "assisted_conclusion_retry_keys", "session_assisted_conclusion_receipts", "session_assisted_conclusion_retry_keys", "blackboard_v2_finish_intents", "blackboard_v2_session_finish_intents", "blackboard_v2_session_key_redirects", "blackboard_v2_session_attempt_origins", "reason_tasks", "reason_task_proposals", "working_graph_intents", "pending_blackboard_conclusions", "conclusion_dispatches", "session_pending_blackboard_conclusions", "session_conclusion_dispatches", "blackboard_store_state", "schema_migrations"} {
+	for _, table := range []string{"blackboard_graph_mutations", "blackboard_nodes", "blackboard_migration_runs", "assisted_conclusion_receipts", "assisted_conclusion_retry_keys", "session_assisted_conclusion_receipts", "session_assisted_conclusion_retry_keys", "blackboard_v2_finish_intents", "blackboard_v2_session_finish_intents", "blackboard_v2_continuation_finishes", "blackboard_v2_sync_delivery_receipts", "blackboard_v2_session_finish_receipts", "blackboard_v2_session_idempotency_receipts", "blackboard_v2_attempt_origins", "blackboard_v2_operator_attempt_origins", "blackboard_v2_session_key_redirects", "blackboard_v2_session_attempt_origins", "reason_tasks", "reason_task_proposals", "working_graph_intents", "pending_blackboard_conclusions", "conclusion_dispatches", "session_pending_blackboard_conclusions", "session_conclusion_dispatches", "blackboard_store_state", "schema_migrations"} {
 		if tableExists(t, db.DB, table) {
 			t.Fatalf("retired table %s remains", table)
 		}
@@ -137,9 +135,6 @@ func TestOpenInstallsCanonicalBlackboardSchema(t *testing.T) {
 		{"task_events", "continuation_id"},
 		{"task_events", "attempt_node_id"},
 		{"task_continuations", "runtime_config_version_id"},
-		{"task_continuations", "blackboard_reconciliation_status"},
-		{"task_continuations", "blackboard_reconciliation_mutation_id"},
-		{"task_continuations", "blackboard_reconciled_at"},
 		{"blackboard_v2_idempotency_receipts", "continuation_id"},
 		{"blackboard_v2_evidence_requests", "temp_internal_path"},
 		{"blackboard_v2_evidence_requests", "publisher_token"},
@@ -148,6 +143,11 @@ func TestOpenInstallsCanonicalBlackboardSchema(t *testing.T) {
 	} {
 		if !columnExists(t, db.DB, col.table, col.column) {
 			t.Fatalf("expected column %s.%s", col.table, col.column)
+		}
+	}
+	for _, column := range []string{"blackboard_reconciliation_status", "blackboard_reconciliation_mutation_id", "blackboard_reconciled_at"} {
+		if columnExists(t, db.DB, "task_continuations", column) {
+			t.Fatalf("retired reconciliation column task_continuations.%s remains", column)
 		}
 	}
 }

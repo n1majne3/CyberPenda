@@ -3,6 +3,7 @@ package daemon
 import (
 	"encoding/json"
 	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"pentest/internal/fgs"
@@ -10,9 +11,29 @@ import (
 	"pentest/internal/projectinterface"
 	"pentest/internal/session"
 	"pentest/internal/task"
+	"strings"
 	"testing"
 	"time"
 )
+
+type sessionBlackboardResult struct {
+	status int
+	body   []byte
+}
+
+func sessionBlackboardRequest(t *testing.T, server *Server, method, path, token, idempotencyKey, body string) sessionBlackboardResult {
+	t.Helper()
+	request := httptest.NewRequest(method, path, strings.NewReader(body))
+	if token != "" {
+		request.Header.Set("Authorization", "Bearer "+token)
+	}
+	if idempotencyKey != "" {
+		request.Header.Set("Idempotency-Key", idempotencyKey)
+	}
+	response := httptest.NewRecorder()
+	server.ServeHTTP(response, request)
+	return sessionBlackboardResult{status: response.Code, body: response.Body.Bytes()}
+}
 
 func TestFGSTaskReceiverResolvesRelativeRuntimeRoot(t *testing.T) {
 	root := t.TempDir()
@@ -82,6 +103,9 @@ func TestFGSReadGrantCannotCrossSessionBoundary(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	if _, err := server.blackboardV2.BindSessionContinuation(t.Context(), a.ID, cont.ID); err != nil {
+		t.Fatal(err)
+	}
 	token, _, err := server.projectInterfaceGrants.IssueSession(t.Context(), projectinterface.IssueSessionGrantRequest{SessionID: a.ID, ContinuationID: cont.ID, RuntimeConfigVersionID: cont.RuntimeConfigID, RuntimeProfileID: cont.RuntimeProfileID, RuntimePluginID: cont.RuntimeProvider, Runner: string(cont.Runner), Access: projectinterface.GrantAccessReadOnly})
 	if err != nil {
 		t.Fatal(err)
@@ -108,7 +132,7 @@ func TestFGSSessionRejectsLegacyGraphWrites(t *testing.T) {
 		t.Fatal(err)
 	}
 	response := sessionBlackboardRequest(t, server, http.MethodPost, "/api/v2/sessions/"+found.ID+"/blackboard/changes", "operator-secret", "legacy-write", `{"schema":"semantic-change-batch/v2","changes":[{"op":"create","key":"fact:legacy","type":"fact","record":{"category":"note","summary":"Legacy","confidence":"tentative"}}]}`)
-	if response.status != http.StatusConflict {
+	if response.status != http.StatusNotFound {
 		t.Fatalf("legacy write: %d %s", response.status, response.body)
 	}
 }

@@ -113,9 +113,9 @@ func TestRuntimeProvidersRejectModifiedGeneratedInstructionsWithoutChangingLayou
 			}
 			modified := append([]byte(nil), generated...)
 			for _, marker := range [][]byte{
-				[]byte("Reread Scope and the Blackboard snapshot"),
-				[]byte("Write with Blackboard Keys and current versions"),
-				[]byte("Blackboard scope labels never grant authorization"),
+				[]byte("`.pentest/blackboard.json` is a historical read-only snapshot"),
+				[]byte("retired and unavailable"),
+				[]byte("Do not use legacy Blackboard write commands"),
 			} {
 				changedAt := bytes.Index(modified, marker)
 				if changedAt < 0 {

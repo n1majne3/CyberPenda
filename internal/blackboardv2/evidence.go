@@ -7,8 +7,6 @@ import (
 	"os"
 )
 
-// EvidenceConfig supplies the managed and Runtime filesystem roots used by
-// RetainEvidenceForContinuation.
 type EvidenceConfig struct {
 	ArtifactRoot string
 	RuntimeRoot  string
@@ -36,8 +34,6 @@ const (
 	EvidenceFailureAfterResultStore       EvidenceFailurePoint = "result_store"
 )
 
-// EvidenceFailureInjector can simulate a lost response or process failure at
-// a durable retention boundary.
 type EvidenceFailureInjector interface {
 	FailAfter(EvidenceFailurePoint) error
 }
@@ -56,13 +52,19 @@ func (link *EvidenceLink) UnmarshalJSON(raw []byte) error {
 	return nil
 }
 
-// RetainEvidenceRequest is the closed runtime Evidence request from the v2
-// contract. Project, origin, produced, and integrity values are server-bound.
+const evidenceRetentionResultSchema = "evidence-retention-result/v2"
+
+type EvidenceRetentionResult struct {
+	Schema   string `json:"schema"`
+	Revision int    `json:"revision"`
+	Key      string `json:"key"`
+	Version  int    `json:"version"`
+}
+
 type RetainEvidenceRequest struct {
 	IdempotencyKey string         `json:"idempotency_key"`
 	Key            string         `json:"key"`
 	Version        int            `json:"version,omitempty"`
-	Attempt        string         `json:"attempt"`
 	SourcePath     string         `json:"source_path"`
 	ArtifactType   string         `json:"artifact_type"`
 	Summary        string         `json:"summary"`
@@ -71,15 +73,13 @@ type RetainEvidenceRequest struct {
 	Links          []EvidenceLink `json:"links,omitempty"`
 }
 
-// UnmarshalJSON enforces the frozen closed request before adapters can discard
-// unknown fields.
 func (request *RetainEvidenceRequest) UnmarshalJSON(raw []byte) error {
 	var fields map[string]json.RawMessage
 	if err := decodeJSON(raw, &fields); err != nil {
 		return err
 	}
 	allowed := map[string]bool{
-		"idempotency_key": true, "key": true, "version": true, "attempt": true,
+		"idempotency_key": true, "key": true, "version": true,
 		"source_path": true, "artifact_type": true, "summary": true,
 		"media_type": true, "captured_at": true, "links": true,
 	}
@@ -92,9 +92,6 @@ func (request *RetainEvidenceRequest) UnmarshalJSON(raw []byte) error {
 		return err
 	}
 	if result.Key, err = decodeRequiredString(fields, "key"); err != nil {
-		return err
-	}
-	if result.Attempt, err = decodeRequiredString(fields, "attempt"); err != nil {
 		return err
 	}
 	if result.SourcePath, err = decodeRequiredString(fields, "source_path"); err != nil {

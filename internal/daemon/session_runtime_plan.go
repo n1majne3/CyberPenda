@@ -35,13 +35,8 @@ func (server *Server) buildSessionRuntimePlanForOwnerContext(found session.Sessi
 		}
 	}()
 	launchGoal, err := server.sessionLaunchGoal(found, goal, run)
-	if err != nil {
-		return sessionRuntimePlan{}, err
-	}
 	if found.BlackboardProtocol == "fgs" && found.RunControls.BlackboardMode != session.BlackboardModeDisabled {
 		launchGoal = runner.FGSLaunchInstruction + "\n\n" + launchGoal
-	} else {
-		launchGoal, err = modeskill.InjectInvocation(launchGoal, modeskill.Mode(found.RunControls.BlackboardMode))
 	}
 	if err != nil {
 		return sessionRuntimePlan{}, err
@@ -110,7 +105,7 @@ func (server *Server) buildSessionRuntimePlanForOwnerContext(found session.Sessi
 		Credentials:   server.creds,
 		ModelSnapshot: modelSnapshot, RuntimePlugins: server.runtimePlugins,
 		RuntimeExtensions:        server.runtimeExtensions,
-		BlackboardMode:           modeskill.Mode(found.RunControls.BlackboardMode),
+		BlackboardMode:           modeskill.Canonical(string(found.RunControls.BlackboardMode)),
 		LaunchModelOverride:      selection.Model,
 		RequestedReasoningEffort: selection.RequestedReasoningEffort,
 		Sandbox:                  run == session.RunnerSandbox,

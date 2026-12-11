@@ -1,7 +1,6 @@
 package daemon
 
 import (
-	"context"
 	"errors"
 	"os"
 	"path/filepath"
@@ -158,15 +157,6 @@ func TestCodexV2LaunchStillSucceedsWithoutBindGrantSideEffects(t *testing.T) {
 	})
 	if err != nil {
 		t.Fatalf("create Task: %v", err)
-	}
-	if _, err := server.blackboardV2.Apply(context.Background(), createdProject.ID, blackboardv2.ChangeBatch{
-		Schema: "semantic-change-batch/v2", IdempotencyKey: "codex-bind-seed",
-		Changes: []blackboardv2.Change{{
-			Op: "create", Key: "entity:codex-bind", Type: "entity",
-			Record: blackboardv2.EntityRecord{Status: "active", Kind: "host", Name: "Codex host", ScopeStatus: "in_scope"},
-		}},
-	}); err != nil {
-		t.Fatalf("seed: %v", err)
 	}
 	plan, err := server.buildTaskLaunchPlan(createdTask, createdTask.Goal, "", "", "")
 	if err != nil {

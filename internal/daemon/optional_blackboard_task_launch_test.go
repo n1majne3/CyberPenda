@@ -86,7 +86,8 @@ func TestTaskLaunchPlanCanOmitBlackboardProjection(t *testing.T) {
 		t.Fatalf("Task plan did not represent omitted Blackboard projection: %#v", plan)
 	}
 	if !strings.Contains(plan.LaunchGoal, fixture.created.Goal) ||
-		strings.Count(plan.LaunchGoal, "`cyberpenda-blackboard-working-graph`") != 1 ||
+		strings.Contains(plan.LaunchGoal, "cyberpenda-blackboard-working-graph") ||
+		strings.Contains(plan.LaunchGoal, "REQUIRED SKILL INVOCATION") ||
 		plan.Facts.Workdir != filepath.Join(fixture.runtimeRoot, fixture.created.ID, "workdir") {
 		t.Fatalf("ordinary Task launch context changed: %#v", plan)
 	}
@@ -138,6 +139,35 @@ func TestTaskLaunchWithoutBlackboardKeepsOrdinaryOwnerContext(t *testing.T) {
 	}
 }
 
+func TestLegacyTaskLaunchProjectsReadOnlyBlackboardCompatibility(t *testing.T) {
+	fixture := newOptionalBlackboardTaskFixture(t)
+	plan, err := fixture.server.buildTaskLaunchPlanForBlackboardProjection(
+		fixture.created, fixture.created.Goal, "", "", "high", runner.BlackboardProjectionRequired,
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, bound, err := fixture.server.prepareTaskContinuationLaunch(fixture.created, plan, fixture.created.Goal)
+	if err != nil {
+		t.Fatal(err)
+	}
+	blackboard, err := os.ReadFile(filepath.Join(bound.Facts.Workdir, ".pentest", "blackboard.json"))
+	if err != nil {
+		t.Fatalf("legacy launch did not project read-only Blackboard Snapshot: %v", err)
+	}
+	if !strings.Contains(string(blackboard), `"schema":"runtime-blackboard/v2"`) {
+		t.Fatalf("legacy Blackboard Snapshot = %s", blackboard)
+	}
+	instructions, err := os.ReadFile(filepath.Join(bound.Facts.Workdir, "CLAUDE.md"))
+	if err != nil {
+		t.Fatalf("legacy launch did not project instructions: %v", err)
+	}
+	text := string(instructions)
+	if !strings.Contains(text, "historical read-only snapshot") || strings.Contains(text, "blackboard_change") || strings.Contains(text, "semantic milestones") {
+		t.Fatalf("legacy Blackboard instructions = %s", text)
+	}
+}
+
 func TestFGSTaskLaunchProjectsContinuationScopedMailboxEnv(t *testing.T) {
 	fixture := newOptionalBlackboardTaskFixture(t)
 	if _, err := fixture.server.db.Exec(`UPDATE projects SET blackboard_protocol='fgs' WHERE id=?`, fixture.created.ProjectID); err != nil {
@@ -177,12 +207,13 @@ func TestTaskLaunchWithoutBlackboardCreatesOrdinaryContinuation(t *testing.T) {
 	if continuation.TaskID != fixture.created.ID || continuation.RuntimeConfigVersionID == "" {
 		t.Fatalf("ordinary Task Continuation is incomplete: %#v", continuation)
 	}
-	if continuation.BlackboardReconciliationStatus != task.ReconciliationCompleted {
-		t.Fatalf("ordinary Task Continuation retained Blackboard reconciliation: %#v", continuation)
+	if continuation.Status == "" {
+		t.Fatalf("ordinary Task Continuation is incomplete: %#v", continuation)
 	}
 	if bound.BlackboardProjection != runner.BlackboardProjectionOmitted ||
 		!strings.Contains(bound.LaunchGoal, fixture.created.Goal) ||
-		strings.Count(bound.LaunchGoal, "`cyberpenda-blackboard-working-graph`") != 1 {
+		strings.Contains(bound.LaunchGoal, "cyberpenda-blackboard-working-graph") ||
+		strings.Contains(bound.LaunchGoal, "REQUIRED SKILL INVOCATION") {
 		t.Fatalf("bound Task plan changed launch context: %#v", bound)
 	}
 	if _, err := fixture.server.blackboardV2Continuity.ReadLaunchPin(t.Context(), continuation.ID); err == nil {

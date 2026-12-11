@@ -127,9 +127,6 @@
       "proposals": {
         "type": "array",
         "maxItems": 0
-      },
-      "sync": {
-        "$ref": "#/$defs/syncAttachment"
       }
     }
   },
@@ -389,9 +386,6 @@
         "items": {
           "$ref": "#/$defs/reportFact"
         }
-      },
-      "sync": {
-        "$ref": "#/$defs/syncAttachment"
       }
     }
   },
@@ -461,9 +455,6 @@
         "items": {
           "$ref": "#/$defs/reportEvidence"
         }
-      },
-      "sync": {
-        "$ref": "#/$defs/syncAttachment"
       }
     }
   },
@@ -480,9 +471,6 @@
       },
       "markdown": {
         "type": "string"
-      },
-      "sync": {
-        "$ref": "#/$defs/syncAttachment"
       }
     }
   }

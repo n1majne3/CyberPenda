@@ -221,25 +221,19 @@ func TestNativeSteerReplacementRebindsOpenBlackboardGrant(t *testing.T) {
 	httpServer := httptest.NewServer(server)
 	t.Cleanup(httpServer.Close)
 	base := httpServer.URL + "/api/v2/projects/" + createdProject.ID
-	workBody := `{"schema":"semantic-change-batch/v2","changes":[{"op":"create","key":"objective:steer","type":"objective","record":{"status":"open","objective":"post-steer proof"}}]}`
-	writeResult := doV2HTTP(t, http.MethodPost, base+"/blackboard/changes", launch.Token, "", "post-steer-write", workBody)
-	if writeResult.status < 200 || writeResult.status >= 300 {
-		t.Fatalf("post-steer Blackboard write with original token = %d %s", writeResult.status, writeResult.body)
+	writeResult := doV2HTTP(t, http.MethodPost, base+"/blackboard/changes", launch.Token, "", "post-steer-write", `{}`)
+	if writeResult.status != http.StatusNotFound {
+		t.Fatalf("post-steer retired Blackboard write with original token = %d %s", writeResult.status, writeResult.body)
 	}
-	if bytes.Contains(writeResult.body, []byte(`"closed_continuation"`)) {
-		t.Fatalf("post-steer write returned closed_continuation: %s", writeResult.body)
+	if err := server.blackboardV2.AuthorizeContinuationBinding(context.Background(), createdProject.ID, created.ID, replacement.ID); err != nil {
+		t.Fatalf("authorize rebound Continuation directly: %v", err)
 	}
-	if !bytes.Contains(writeResult.body, []byte(`"schema":"semantic-change-result/v2"`)) {
-		t.Fatalf("post-steer write result = %s", writeResult.body)
+	if _, err := server.blackboardV2.ProjectRuntimeSnapshot(context.Background(), createdProject.ID); err != nil {
+		t.Fatalf("project rebound snapshot directly: %v", err)
 	}
-
-	readResult := doV2HTTP(t, http.MethodGet, base+"/blackboard/records/objective:steer", launch.Token, "", "", "")
-	if readResult.status != http.StatusOK || !bytes.Contains(readResult.body, []byte(`"key":"objective:steer"`)) {
-		t.Fatalf("post-steer read = %d %s", readResult.status, readResult.body)
-	}
-	historyResult := doV2HTTP(t, http.MethodGet, base+"/blackboard/records/objective:steer/history?limit=1", launch.Token, "", "", "")
-	if historyResult.status != http.StatusOK || !bytes.Contains(historyResult.body, []byte(`"schema":"semantic-history/v2"`)) {
-		t.Fatalf("post-steer history = %d %s", historyResult.status, historyResult.body)
+	readResult := doV2HTTP(t, http.MethodGet, base+"/blackboard/snapshot", launch.Token, "", "", "")
+	if readResult.status != http.StatusOK || !bytes.Contains(readResult.body, []byte(`"schema":"runtime-blackboard/v2"`)) {
+		t.Fatalf("post-steer snapshot read with original token = %d %s", readResult.status, readResult.body)
 	}
 
 	oldAfter, err := server.tasks.Continuation(launch.Continuation.ID)

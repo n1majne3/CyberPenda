@@ -79,7 +79,7 @@ export interface CTFSolutionProjection {
   evidence: ReportEvidenceDTO[];
 }
 
-export const REPORT_MARKDOWN_FIELDS = ["schema", "markdown", "sync"] as const;
+export const REPORT_MARKDOWN_FIELDS = ["schema", "markdown"] as const;
 
 export const PENTEST_REPORT_FIELDS = [
   "schema",
@@ -88,7 +88,6 @@ export const PENTEST_REPORT_FIELDS = [
   "unconfirmed_findings",
   "confirmed_facts",
   "tentative_facts",
-  "sync",
 ] as const;
 
 export const CTF_SOLUTION_FIELDS = [
@@ -102,7 +101,6 @@ export const CTF_SOLUTION_FIELDS = [
   "confirmed_facts",
   "tentative_facts",
   "evidence",
-  "sync",
 ] as const;
 
 export const REPORT_PROJECT_FIELDS = ["name", "description"] as const;

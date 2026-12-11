@@ -11,7 +11,7 @@ import (
 	"pentest/internal/runtimeprofile"
 )
 
-func TestProjectRuntimeConfigProjectsExactlyOneSystemModeSkill(t *testing.T) {
+func TestProjectRuntimeConfigWorkingGraphProjectsNoSystemModeSkill(t *testing.T) {
 	layout, err := runner.PrepareTaskLayout(t.TempDir(), "task-mode-skill", runtimeprofile.ProviderFake)
 	if err != nil {
 		t.Fatal(err)
@@ -23,17 +23,12 @@ func TestProjectRuntimeConfigProjectsExactlyOneSystemModeSkill(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, skillID := range []string{"cyberpenda-blackboard-interactive", "cyberpenda-blackboard-working-graph"} {
-		_, statErr := os.Stat(filepath.Join(layout.SkillsRoot, skillID, "SKILL.md"))
-		if skillID == "cyberpenda-blackboard-working-graph" && statErr != nil {
-			t.Fatalf("selected Mode Skill missing: %v", statErr)
-		}
-		if skillID != "cyberpenda-blackboard-working-graph" && !os.IsNotExist(statErr) {
-			t.Fatalf("unselected Mode Skill %s was projected", skillID)
+		if _, statErr := os.Stat(filepath.Join(layout.SkillsRoot, skillID, "SKILL.md")); !os.IsNotExist(statErr) {
+			t.Fatalf("retired Mode Skill %s was projected: %v", skillID, statErr)
 		}
 	}
-	preview, _ := projection.Config["mode_skill"].(map[string]any)
-	if preview["id"] != "cyberpenda-blackboard-working-graph" || preview["system_owned"] != true {
-		t.Fatalf("Mode Skill preview = %#v", preview)
+	if _, has := projection.Config["mode_skill"]; has {
+		t.Fatalf("Working Graph projection kept a retired Mode Skill preview: %#v", projection.Config["mode_skill"])
 	}
 }
 

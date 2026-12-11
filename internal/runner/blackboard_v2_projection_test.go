@@ -31,7 +31,7 @@ func TestCodexBlackboardV2ProjectsOnePersistentChecklistWithoutLeakedMetadata(t 
 	if err != nil {
 		t.Fatalf("read AGENTS.md: %v", err)
 	}
-	checklist := blackboardv2.CodexChecklist()
+	checklist := "`.pentest/blackboard.json` is a historical read-only snapshot"
 	if strings.Count(string(agents), checklist) != 1 {
 		t.Fatalf("Codex checklist count = %d, want exactly one:\n%s", strings.Count(string(agents), checklist), agents)
 	}
@@ -53,23 +53,12 @@ func TestCodexBlackboardV2ProjectsOnePersistentChecklistWithoutLeakedMetadata(t 
 	}
 }
 
-func TestBlackboardV2LaunchHeaderIsDeterministicFiveFieldAllowlist(t *testing.T) {
-	header := blackboardv2.LaunchHeader{
-		Runner: "sandbox", ScopePath: ".pentest/scope.json", BlackboardPath: ".pentest/blackboard.json",
-		Schema: "runtime-blackboard/v2", Revision: 42,
-	}
-	want := "Runner: sandbox\nScope: .pentest/scope.json\nBlackboard: .pentest/blackboard.json\nSchema: runtime-blackboard/v2\nRevision: 42"
-	if got := blackboardv2.RenderLaunchHeader(header); got != want {
-		t.Fatalf("launch header = %q, want %q", got, want)
-	}
-}
-
 func TestClaudeAndPiBlackboardV2ProjectsSharedChecklistOnNativeInstructionChannel(t *testing.T) {
 	header := blackboardv2.LaunchHeader{
 		Runner: "sandbox", ScopePath: ".pentest/scope.json", BlackboardPath: ".pentest/blackboard.json",
 		Schema: "runtime-blackboard/v2", Revision: 9,
 	}
-	checklist := blackboardv2.CodexChecklist()
+	checklist := "`.pentest/blackboard.json` is a historical read-only snapshot"
 	for _, test := range []struct {
 		provider        runtimeprofile.Provider
 		instructionFile string

@@ -448,9 +448,6 @@ func TestRunFGSOmitsLegacyModeSkillAndRejectsDisabledOnlySkill(t *testing.T) {
 	result := svc.preflight.Run(context.Background(), preflight.Request{
 		RuntimeProfileID: profile.ID, ProjectID: "p1", BlackboardMode: modeskill.ModeWorkingGraph,
 	})
-	if result.ModeSkill != nil {
-		t.Fatalf("Mode Skill preview = %#v", result.ModeSkill)
-	}
 	if !checkFailed(result, "skills") {
 		t.Fatalf("incompatible Skill did not fail Preflight: %#v", result.Checks)
 	}
@@ -478,12 +475,9 @@ func TestRunDisabledModeNeedsNoModeSkill(t *testing.T) {
 	if !result.Pass {
 		t.Fatalf("Disabled Preflight failed: %#v", result.Checks)
 	}
-	if result.ModeSkill != nil {
-		t.Fatalf("Disabled Preflight kept a Mode Skill preview: %#v", result.ModeSkill)
-	}
 	for _, check := range result.Checks {
-		if check.Name == "mode_skill" && check.Status != preflight.CheckPass {
-			t.Fatalf("mode_skill check = %#v", check)
+		if check.Name == "mode_skill" {
+			t.Fatalf("retired Mode Skill check remains: %#v", check)
 		}
 	}
 }

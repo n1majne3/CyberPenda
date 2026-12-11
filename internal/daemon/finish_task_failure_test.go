@@ -102,7 +102,7 @@ func TestFinishTaskSoleOwnerAfterCancelDrivenHarnessExit(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if cont.Status != task.StatusCompleted || cont.BlackboardReconciliationStatus != task.ReconciliationCompleted {
+	if cont.Status != task.StatusCompleted {
 		t.Fatalf("continuation after sole-owner finish = %#v", cont)
 	}
 }

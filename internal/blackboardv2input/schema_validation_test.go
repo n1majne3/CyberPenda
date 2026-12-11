@@ -8,26 +8,25 @@ import (
 	"pentest/internal/blackboardv2"
 )
 
-const validChangeInput = `{"schema":"semantic-change-batch/v2","idempotency_key":"input-test","changes":[{"op":"create","key":"entity:host","type":"entity","record":{"status":"active","kind":"host","name":"Host","scope_status":"in_scope"}}]}`
+const validEvidenceInput = `{"idempotency_key":"input-test","key":"evidence:output","source_path":"output.txt","artifact_type":"text","summary":"Selected output"}`
 
 func TestDecodeContractInputRejectsDuplicateFields(t *testing.T) {
-	var valid blackboardv2.ChangeBatch
-	if err := DecodeContractInput("changeBatch", false, json.RawMessage(validChangeInput), &valid); err != nil {
+	var valid blackboardv2.RetainEvidenceRequest
+	if err := DecodeContractInput("retainEvidenceRequest", json.RawMessage(validEvidenceInput), &valid); err != nil {
 		t.Fatalf("DecodeContractInput() rejected valid input: %v", err)
 	}
 	for _, test := range []struct{ name, raw string }{
-		{"root", `{"schema":"semantic-change-batch/v2",` + validChangeInput[1:]},
-		{"nested record", strings.Replace(validChangeInput, `"kind":"host"`, `"kind":"invalid","kind":"host"`, 1)},
-		{"array item", strings.Replace(validChangeInput, `"op":"create"`, `"op":"invalid","op":"create"`, 1)},
-		{"escaped field", strings.Replace(validChangeInput, `"kind":"host"`, `"kind":"host","k\u0069nd":"host"`, 1)},
-		{"case-folded field", strings.Replace(validChangeInput, `"kind":"host"`, `"kind":"host","Kind":"host"`, 1)},
-		{"Unicode case-folded field", strings.Replace(validChangeInput, `"key":"entity:host"`, `"key":"entity:host","Key":"entity:host"`, 1)},
+		{"root", `{"idempotency_key":"input-test",` + validEvidenceInput[1:]},
+		{"nested", strings.Replace(validEvidenceInput, `"artifact_type":"text"`, `"artifact_type":"invalid","artifact_type":"text"`, 1)},
+		{"escaped field", strings.Replace(validEvidenceInput, `"artifact_type":"text"`, `"artifact_type":"text","artifact_ty\u0070e":"text"`, 1)},
+		{"case-folded field", strings.Replace(validEvidenceInput, `"artifact_type":"text"`, `"artifact_type":"text","Artifact_type":"text"`, 1)},
+		{"Unicode case-folded field", strings.Replace(validEvidenceInput, `"key":"evidence:output"`, `"key":"evidence:output","Key":"evidence:output"`, 1)},
 	} {
 		t.Run(test.name, func(t *testing.T) {
-			var target blackboardv2.ChangeBatch
-			err := DecodeContractInput("changeBatch", false, json.RawMessage(test.raw), &target)
+			var target blackboardv2.RetainEvidenceRequest
+			err := DecodeContractInput("retainEvidenceRequest", json.RawMessage(test.raw), &target)
 			assertInvalidJSON(t, err)
-			if target.Schema != "" || target.Changes != nil {
+			if target.IdempotencyKey != "" || target.Key != "" {
 				t.Fatalf("DecodeContractInput() changed the target: %#v", target)
 			}
 		})
@@ -35,14 +34,14 @@ func TestDecodeContractInputRejectsDuplicateFields(t *testing.T) {
 }
 
 func TestDecodeContractInputRejectsMalformedJSON(t *testing.T) {
-	for _, raw := range []string{`{`, `{"schema":`, validChangeInput + `{}`, validChangeInput + ` true`, validChangeInput + ` !`} {
-		var target blackboardv2.ChangeBatch
-		assertInvalidJSON(t, DecodeContractInput("changeBatch", false, json.RawMessage(raw), &target))
+	for _, raw := range []string{`{`, `{"key":`, validEvidenceInput + `{}`, validEvidenceInput + ` true`, validEvidenceInput + ` !`} {
+		var target blackboardv2.RetainEvidenceRequest
+		assertInvalidJSON(t, DecodeContractInput("retainEvidenceRequest", json.RawMessage(raw), &target))
 	}
-	var target blackboardv2.ChangeBatch
-	err := DecodeContractInput("changeBatch", false, nil, &target)
+	var target blackboardv2.RetainEvidenceRequest
+	err := DecodeContractInput("retainEvidenceRequest", nil, &target)
 	if err == nil || err.Code != "invalid_schema" || err.Details["reason"] == "invalid_json" {
-		t.Fatalf("DecodeContractInput() empty input = %#v; want a Schema error for an empty object", err)
+		t.Fatalf("DecodeContractInput() empty input = %#v; want invalid JSON", err)
 	}
 }
 
@@ -77,19 +76,19 @@ func TestRejectDuplicateJSONFieldsAtAnyDepth(t *testing.T) {
 }
 
 func TestDecodeContractInputRequiresValidUTF8(t *testing.T) {
-	for _, name := range []string{"Host", "Hôte 世界", "�"} {
-		var target blackboardv2.ChangeBatch
-		raw := strings.Replace(validChangeInput, "Host", name, 1)
-		if err := DecodeContractInput("changeBatch", false, json.RawMessage(raw), &target); err != nil {
+	for _, name := range []string{"output.txt", "hôte-世界.txt", "�"} {
+		var target blackboardv2.RetainEvidenceRequest
+		raw := strings.Replace(validEvidenceInput, "output.txt", name, 1)
+		if err := DecodeContractInput("retainEvidenceRequest", json.RawMessage(raw), &target); err != nil {
 			t.Fatalf("DecodeContractInput() rejected valid UTF-8 %q: %v", name, err)
 		}
 	}
 	for _, name := range []string{"\xff", "\xc0\xaf", "\xe2\x82", "\xed\xa0\x80"} {
 		t.Run(name, func(t *testing.T) {
-			target := blackboardv2.ChangeBatch{Schema: "unchanged"}
-			raw := strings.Replace(validChangeInput, "Host", name, 1)
-			assertInvalidJSON(t, DecodeContractInput("changeBatch", false, json.RawMessage(raw), &target))
-			if target.Schema != "unchanged" || target.Changes != nil {
+			target := blackboardv2.RetainEvidenceRequest{IdempotencyKey: "unchanged"}
+			raw := strings.Replace(validEvidenceInput, "output.txt", name, 1)
+			assertInvalidJSON(t, DecodeContractInput("retainEvidenceRequest", json.RawMessage(raw), &target))
+			if target.IdempotencyKey != "unchanged" || target.Key != "" {
 				t.Fatalf("DecodeContractInput() changed the target: %#v", target)
 			}
 		})

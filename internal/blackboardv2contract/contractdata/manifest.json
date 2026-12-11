@@ -122,46 +122,6 @@
       "schema": "relationshipTuple"
     },
     {
-      "name": "change.create",
-      "path": "fixtures/change-create.json",
-      "schema": "changeBatch"
-    },
-    {
-      "name": "change.update",
-      "path": "fixtures/change-update.json",
-      "schema": "changeBatch"
-    },
-    {
-      "name": "change.transition",
-      "path": "fixtures/change-transition.json",
-      "schema": "changeBatch"
-    },
-    {
-      "name": "change.relate",
-      "path": "fixtures/change-relate.json",
-      "schema": "changeBatch"
-    },
-    {
-      "name": "change.unrelate",
-      "path": "fixtures/change-unrelate.json",
-      "schema": "changeBatch"
-    },
-    {
-      "name": "change.merge",
-      "path": "fixtures/change-merge.json",
-      "schema": "changeBatch"
-    },
-    {
-      "name": "change.supersede",
-      "path": "fixtures/change-supersede.json",
-      "schema": "changeBatch"
-    },
-    {
-      "name": "change.result",
-      "path": "fixtures/change-result.json",
-      "schema": "changeResult"
-    },
-    {
       "name": "read.current",
       "path": "fixtures/read-current.json",
       "schema": "currentDetail"
@@ -182,29 +142,9 @@
       "schema": "errorEnvelope"
     },
     {
-      "name": "response.sync",
-      "path": "fixtures/response-sync.json",
-      "schema": "syncResponse"
-    },
-    {
       "name": "evidence.retain",
       "path": "fixtures/evidence-retain.json",
       "schema": "retainEvidenceRequest"
-    },
-    {
-      "name": "attempt.checkpoint",
-      "path": "fixtures/attempt-checkpoint.json",
-      "schema": "checkpointAttemptRequest"
-    },
-    {
-      "name": "continuation.finish.request",
-      "path": "fixtures/continuation-finish-request.json",
-      "schema": "finishRequest"
-    },
-    {
-      "name": "continuation.finish.result",
-      "path": "fixtures/continuation-finish-result.json",
-      "schema": "finishResult"
     },
     {
       "name": "migration.plan",

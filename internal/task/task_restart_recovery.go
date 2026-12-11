@@ -234,7 +234,6 @@ func scanContinuation(row scanner) (TaskContinuation, error) {
 	var startedAt string
 	var updatedAt string
 	var endedAt string
-	var blackboardReconciledAt string
 	var runtimeConfigVersionID sql.NullString
 
 	err := row.Scan(
@@ -252,9 +251,6 @@ func scanContinuation(row scanner) (TaskContinuation, error) {
 		&updatedAt,
 		&endedAt,
 		&runtimeConfigVersionID,
-		&found.BlackboardReconciliationStatus,
-		&found.BlackboardReconciliationMutationID,
-		&blackboardReconciledAt,
 	)
 	if errors.Is(err, sql.ErrNoRows) {
 		return TaskContinuation{}, ErrNotFound
@@ -280,13 +276,7 @@ func scanContinuation(row scanner) (TaskContinuation, error) {
 		}
 		found.EndedAt = &parsed
 	}
-	if blackboardReconciledAt != "" {
-		parsed, err := time.Parse(time.RFC3339Nano, blackboardReconciledAt)
-		if err != nil {
-			return TaskContinuation{}, fmt.Errorf("parse blackboard_reconciled_at: %w", err)
-		}
-		found.BlackboardReconciledAt = &parsed
-	}
+
 	return found, nil
 }
 

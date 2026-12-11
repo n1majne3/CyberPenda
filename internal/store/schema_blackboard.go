@@ -74,13 +74,6 @@ var baselineBlackboardStatements = []string{
 	recorded_at TEXT NOT NULL,
 	PRIMARY KEY (project_id, from_key, relation, to_key, version)
 )`,
-	`CREATE TABLE blackboard_v2_attempt_origins (
-	project_id TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
-	key TEXT NOT NULL,
-	continuation_id TEXT NOT NULL REFERENCES task_continuations(id) ON DELETE RESTRICT,
-	created_at TEXT NOT NULL,
-	PRIMARY KEY (project_id, key)
-)`,
 	`CREATE TABLE blackboard_v2_evidence_requests (
 	project_id TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
 	continuation_id TEXT NOT NULL REFERENCES task_continuations(id) ON DELETE RESTRICT,
@@ -132,31 +125,6 @@ var baselineBlackboardStatements = []string{
 	working_snapshot_bytes BLOB NOT NULL CHECK (length(working_snapshot_bytes) > 0),
 	updated_at TEXT NOT NULL
 )`,
-	`CREATE TABLE blackboard_v2_continuation_finishes (
-	continuation_id TEXT PRIMARY KEY REFERENCES blackboard_v2_continuation_pins(continuation_id) ON DELETE RESTRICT,
-	project_id TEXT NOT NULL REFERENCES projects(id) ON DELETE RESTRICT,
-	idempotency_key TEXT NOT NULL,
-	request_hash TEXT NOT NULL CHECK (length(request_hash) = 64),
-	result_json TEXT NOT NULL,
-	finished_at TEXT NOT NULL,
-	UNIQUE (project_id, idempotency_key)
-)`,
-	`CREATE TABLE blackboard_v2_sync_delivery_receipts (
-	continuation_id TEXT NOT NULL REFERENCES blackboard_v2_continuation_pins(continuation_id) ON DELETE RESTRICT,
-	request_fingerprint TEXT NOT NULL,
-	status TEXT NOT NULL CHECK (status IN ('claimed', 'finalized')),
-	from_revision INTEGER NOT NULL,
-	revision INTEGER NOT NULL DEFAULT 0,
-	attachment_json TEXT NOT NULL DEFAULT '',
-	working_snapshot_bytes BLOB NOT NULL DEFAULT x'',
-	created_at TEXT NOT NULL,
-	updated_at TEXT NOT NULL,
-	PRIMARY KEY (continuation_id, request_fingerprint),
-	CHECK (
-		(status = 'claimed' AND revision = 0 AND attachment_json = '')
-		OR (status = 'finalized' AND attachment_json <> '')
-	)
-)`,
 	`CREATE TABLE blackboard_v2_session_state (
 	session_id TEXT PRIMARY KEY REFERENCES sessions(id) ON DELETE CASCADE,
 	revision INTEGER NOT NULL CHECK (revision >= 0)
@@ -180,15 +148,6 @@ var baselineBlackboardStatements = []string{
 	recorded_at TEXT NOT NULL,
 	PRIMARY KEY (session_id, key, version)
 )`,
-	`CREATE TABLE blackboard_v2_session_idempotency_receipts (
-	session_id TEXT NOT NULL REFERENCES sessions(id) ON DELETE CASCADE,
-	idempotency_key TEXT NOT NULL,
-	continuation_id TEXT NOT NULL DEFAULT '',
-	request_hash TEXT NOT NULL,
-	result_json TEXT NOT NULL,
-	created_at TEXT NOT NULL,
-	PRIMARY KEY (session_id, idempotency_key)
-)`,
 	`CREATE TABLE blackboard_v2_session_snapshots (
 	session_id TEXT PRIMARY KEY REFERENCES sessions(id) ON DELETE CASCADE,
 	revision INTEGER NOT NULL CHECK (revision >= 0),
@@ -207,15 +166,6 @@ var baselineBlackboardStatements = []string{
 	created_at TEXT NOT NULL,
 	updated_at TEXT NOT NULL,
 	UNIQUE (session_id, continuation_id)
-)`,
-	`CREATE TABLE blackboard_v2_session_finish_receipts (
-	session_id TEXT NOT NULL REFERENCES sessions(id) ON DELETE CASCADE,
-	continuation_id TEXT NOT NULL,
-	idempotency_key TEXT NOT NULL,
-	request_hash TEXT NOT NULL,
-	result_json TEXT NOT NULL,
-	created_at TEXT NOT NULL,
-	PRIMARY KEY (session_id, continuation_id, idempotency_key)
 )`,
 	`CREATE TABLE blackboard_v2_session_relationships (
 	session_id TEXT NOT NULL REFERENCES sessions(id) ON DELETE CASCADE,
@@ -237,14 +187,6 @@ var baselineBlackboardStatements = []string{
 	reason TEXT NOT NULL DEFAULT '',
 	recorded_at TEXT NOT NULL,
 	PRIMARY KEY (session_id, from_key, relation, to_key, version)
-)`,
-	`CREATE TABLE blackboard_v2_operator_attempt_origins (
-	project_id TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
-	key TEXT NOT NULL,
-	actor_id TEXT NOT NULL,
-	created_at TEXT NOT NULL,
-	PRIMARY KEY (project_id, key),
-	CHECK (actor_id <> '')
 )`,
 	`CREATE TABLE blackboard_v2_operator_evidence_origins (
 	project_id TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE,

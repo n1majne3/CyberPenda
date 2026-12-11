@@ -26,7 +26,7 @@ var forbiddenBlackboardMCPText = []string{
 	"blackboard_finish",
 }
 
-func TestRuntimeSmokeInstructionsDescribeCLIBlackboardInterface(t *testing.T) {
+func TestRuntimeSmokeInstructionsDescribeReadOnlyHistoricalBlackboard(t *testing.T) {
 	tests := []struct {
 		name    string
 		ctx     RuntimeOwnerContext
@@ -64,27 +64,17 @@ func TestRuntimeSmokeInstructionsDescribeCLIBlackboardInterface(t *testing.T) {
 				t.Fatalf("read generated AGENTS.md: %v", err)
 			}
 			generated := string(raw)
-			for _, forbidden := range forbiddenBlackboardMCPText {
+			for _, forbidden := range append([]string{"pentestctl blackboard"}, forbiddenBlackboardMCPText...) {
 				if strings.Contains(generated, forbidden) {
-					t.Fatalf("generated AGENTS.md still describes the removed Blackboard MCP interface %q:\n%s", forbidden, generated)
+					t.Fatalf("generated AGENTS.md still describes retired Blackboard writes %q:\n%s", forbidden, generated)
 				}
 			}
-			if strings.Contains(generated, "read the `agent-browser` skill") {
-				t.Fatalf("generated AGENTS.md still points to the removed agent-browser skill:\n%s", generated)
-			}
 			for _, want := range append([]string{
-				"pentestctl blackboard",
-				"only Blackboard interface",
-				"Mode Skill",
-				"do not rely on chat alone",
+				"No write-capable Blackboard interface",
+				"historical read-only snapshot",
 			}, test.wantIDs...) {
 				if !strings.Contains(generated, want) {
 					t.Fatalf("generated AGENTS.md is missing %q:\n%s", want, generated)
-				}
-			}
-			if test.ctx.Owner.IsSession() {
-				if !strings.Contains(generated, "Keep Session Facts and Attempts self-contained") {
-					t.Fatalf("generated AGENTS.md is missing the Session self-contained note:\n%s", generated)
 				}
 			}
 		})

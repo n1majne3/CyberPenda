@@ -7,29 +7,17 @@ import (
 	"strings"
 	"sync"
 
-	"pentest/internal/blackboardconclusion"
 	"pentest/internal/task"
 )
 
-const (
-	maxPiAttemptCandidateBytes = 64 << 10
-	maxPiDeliveredTurnIDs      = 4096
-)
-
-type piAttemptCandidate struct {
-	raw     []byte
-	invalid bool
-}
+const maxPiDeliveredTurnIDs = 4096
 
 type piAssistedState struct {
-	mu                    sync.Mutex
-	resultSink            ProviderSessionAttemptResultSink
-	validationFailureSink ProviderSessionAttemptResultValidationFailureSink
-	candidates            map[string]piAttemptCandidate
-	delivered             map[string]bool
-	deliveredOrder        []string
-	turns                 map[string]piTurnLifecycle
-	turnOrder             []string
+	mu             sync.Mutex
+	delivered      map[string]bool
+	deliveredOrder []string
+	turns          map[string]piTurnLifecycle
+	turnOrder      []string
 }
 
 var piAssistedStates sync.Map
@@ -39,8 +27,7 @@ func (s *PiProviderSession) assistedState() *piAssistedState {
 		return found.(*piAssistedState)
 	}
 	created := &piAssistedState{
-		candidates: map[string]piAttemptCandidate{},
-		delivered:  map[string]bool{},
+		delivered: map[string]bool{},
 	}
 	if s.SessionClosed() {
 		return created
@@ -52,24 +39,6 @@ func (s *PiProviderSession) assistedState() *piAssistedState {
 	return found.(*piAssistedState)
 }
 
-func (s *PiProviderSession) SetAttemptResultSink(sink ProviderSessionAttemptResultSink) {
-	state := s.assistedState()
-	state.mu.Lock()
-	state.resultSink = sink
-	state.mu.Unlock()
-}
-
-func (s *PiProviderSession) SetAttemptResultValidationFailureSink(sink ProviderSessionAttemptResultValidationFailureSink) {
-	state := s.assistedState()
-	state.mu.Lock()
-	state.validationFailureSink = sink
-	state.mu.Unlock()
-}
-
-// HandleEvent extends Pi's ordinary lifecycle projection with the bounded
-// observations and closed Attempt results used by generic Runtime telemetry.
-// PiWire supplies session/Turn correlation; raw tool payloads and reasoning
-// are neither represented in observations nor forwarded to Task events.
 func (s *PiProviderSession) HandleEvent(event SandboxBridgeEvent, emit ProviderSessionEmit) {
 	method := strings.ToLower(strings.TrimSpace(event.Method))
 	params := map[string]any{}
@@ -89,9 +58,6 @@ func (s *PiProviderSession) HandleEvent(event SandboxBridgeEvent, emit ProviderS
 		return
 	case piLoopBoundary(method):
 		s.handlePiTurnLifecycle(event, params, emit)
-		return
-	case piMessageBoundary(method):
-		s.capturePiAttemptCandidate(params)
 		return
 	case piToolUseBoundary(method):
 		s.emitPiToolObservation(params, ProviderSessionObservationToolUse)
@@ -243,27 +209,6 @@ func (s *PiProviderSession) emitPiLifecycle(providerEvent string, params map[str
 	}
 }
 
-func (s *PiProviderSession) capturePiAttemptCandidate(params map[string]any) {
-	if s.SessionClosed() {
-		return
-	}
-	lineage, _, _, ok := s.piEventLineage(params)
-	if !ok || lineage.Kind != RuntimeTurnKindControl {
-		return
-	}
-	text, found := piAssistantText(params)
-	candidate := piAttemptCandidate{invalid: !found || len(text) > maxPiAttemptCandidateBytes}
-	if found && !candidate.invalid {
-		candidate.raw = []byte(text)
-	}
-	state := s.assistedState()
-	state.mu.Lock()
-	if !state.delivered[lineage.RequestID] {
-		state.candidates[lineage.RequestID] = candidate
-	}
-	state.mu.Unlock()
-}
-
 func (s *PiProviderSession) emitPiToolObservation(params map[string]any, kind ProviderSessionObservationKind) {
 	lineage, sessionID, turnID, ok := s.piEventLineage(params)
 	if !ok {
@@ -274,7 +219,6 @@ func (s *PiProviderSession) emitPiToolObservation(params map[string]any, kind Pr
 		Kind: kind, RequestID: lineage.RequestID, SessionID: sessionID,
 		ProviderTurnID: turnID, ToolCallID: toolCallID, ToolName: toolName,
 	}
-	observation.BlackboardOperation, _ = ClassifyTrustedBlackboardTool(toolName)
 	if kind == ProviderSessionObservationToolResult {
 		observation.Status = piToolResultStatus(params)
 	}
@@ -299,44 +243,12 @@ func (s *PiProviderSession) finishPiAssistedTurn(params map[string]any, status s
 		state.deliveredOrder = state.deliveredOrder[1:]
 		delete(state.delivered, oldest)
 	}
-	candidate, found := state.candidates[lineage.RequestID]
-	delete(state.candidates, lineage.RequestID)
-	resultSink := state.resultSink
-	failureSink := state.validationFailureSink
 	state.mu.Unlock()
 
 	s.emitPiObservation(ProviderSessionObservation{
 		Kind: ProviderSessionObservationTurnCompleted, RequestID: lineage.RequestID,
 		SessionID: sessionID, ProviderTurnID: turnID, Status: status,
 	})
-	if lineage.Kind != RuntimeTurnKindControl {
-		return
-	}
-	if status != "completed" {
-		if failureSink != nil {
-			failureSink(attemptResultValidationFailure(lineage.RequestID, sessionID, turnID,
-				errors.New("Pi control Turn did not complete"), blackboardconclusion.ValidationReasonInvalidResult))
-		}
-		return
-	}
-
-	validated, err := blackboardconclusion.Decode(candidate.raw)
-	if !found || candidate.invalid || err != nil {
-		if failureSink != nil {
-			reason := blackboardconclusion.ValidationReasonInvalidResult
-			if found && candidate.invalid {
-				reason = blackboardconclusion.ValidationReasonResultTooLarge
-			}
-			failureSink(attemptResultValidationFailure(lineage.RequestID, sessionID, turnID, err, reason))
-		}
-		return
-	}
-	if resultSink != nil {
-		resultSink(ProviderSessionAttemptResult{
-			RequestID: lineage.RequestID, SessionID: sessionID,
-			ProviderTurnID: turnID, Validated: validated,
-		})
-	}
 }
 
 func (s *PiProviderSession) piEventLineage(params map[string]any) (ProviderSessionTurnLineage, string, string, bool) {
@@ -379,10 +291,6 @@ func (s *PiProviderSession) Close(ctx context.Context) error {
 		piAssistedStates.Delete(s)
 	}
 	return err
-}
-
-func piMessageBoundary(method string) bool {
-	return method == "pi/message_end" || method == "pi/message_completed"
 }
 
 func piToolUseBoundary(method string) bool {
@@ -491,36 +399,3 @@ func piToolResultStatus(params map[string]any) string {
 	}
 	return "succeeded"
 }
-
-func piAssistantText(params map[string]any) (string, bool) {
-	message, ok := params["message"].(map[string]any)
-	if !ok || strings.ToLower(providerJSONValue(message, "role")) != "assistant" {
-		return "", false
-	}
-	if text, ok := message["content"].(string); ok {
-		return text, strings.TrimSpace(text) != ""
-	}
-	blocks, ok := message["content"].([]any)
-	if !ok {
-		return "", false
-	}
-	texts := make([]string, 0, len(blocks))
-	for _, item := range blocks {
-		block, ok := item.(map[string]any)
-		if !ok || strings.ToLower(providerJSONValue(block, "type")) != "text" {
-			continue
-		}
-		if text := providerJSONValue(block, "text"); text != "" {
-			texts = append(texts, text)
-		}
-	}
-	text := strings.Join(texts, "\n")
-	return text, strings.TrimSpace(text) != ""
-}
-
-var (
-	_ ProviderSessionObservationSink     = (*PiProviderSession)(nil)
-	_ ProviderSessionAttemptResultSource = (*PiProviderSession)(nil)
-	_ ProviderSessionEventHandler        = (*PiProviderSession)(nil)
-	_ ProviderSession                    = (*PiProviderSession)(nil)
-)

@@ -155,41 +155,33 @@ func (s *Service) ReadSessionContinuationPin(ctx context.Context, sessionID, con
 	return pin, nil
 }
 
+func (s *Service) AuthorizeSessionContinuationBinding(ctx context.Context, sessionID, continuationID string) error {
+	var pinned bool
+	err := s.db.QueryRowContext(ctx, `
+		SELECT EXISTS(SELECT 1 FROM blackboard_v2_session_continuation_pins AS pin WHERE pin.continuation_id=continuation.id AND pin.session_id=continuation.session_id)
+		FROM session_continuations AS continuation
+		WHERE continuation.id=? AND continuation.session_id=?`, continuationID, sessionID).Scan(&pinned)
+	if errors.Is(err, sql.ErrNoRows) {
+		return semanticError("authority_denied", "trusted Continuation does not own this Session interface", "", nil)
+	}
+	if err != nil {
+		return fmt.Errorf("authorize Session Continuation binding: %w", err)
+	}
+	if !pinned {
+		return semanticError("authority_denied", "trusted Continuation does not own this Session interface", "", nil)
+	}
+	return nil
+}
+
 func validateSessionContinuation(ctx context.Context, tx *sql.Tx, sessionID, continuationID string) error {
 	status, err := sessionContinuationStatus(ctx, tx, sessionID, continuationID)
 	if err != nil {
 		return err
 	}
 	if !isOneOf(status, "pending", "running") {
-		return semanticError("closed_continuation", "trusted Continuation is closed for new Session Blackboard writes", "", nil)
+		return semanticError("closed_continuation", "trusted Session Continuation is closed", "", nil)
 	}
 	return nil
-}
-
-func sessionContinuationOwnsCurrentPath(ctx context.Context, tx *sql.Tx, sessionID, continuationID string) (current, pinned bool, err error) {
-	var status string
-	var number int
-	err = tx.QueryRowContext(ctx, `
-		SELECT continuation.number, continuation.status,
-		       EXISTS(SELECT 1 FROM blackboard_v2_session_continuation_pins AS pin WHERE pin.continuation_id=continuation.id)
-		FROM session_continuations AS continuation
-		WHERE continuation.id=? AND continuation.session_id=?`, continuationID, sessionID).Scan(&number, &status, &pinned)
-	if errors.Is(err, sql.ErrNoRows) {
-		return false, false, semanticError("authority_denied", "trusted Continuation does not own this Session interface", "", nil)
-	}
-	if err != nil {
-		return false, false, fmt.Errorf("read Session Continuation Working Snapshot owner: %w", err)
-	}
-	if !pinned || !isOneOf(status, "pending", "running") {
-		return false, pinned, nil
-	}
-	var newer int
-	if err := tx.QueryRowContext(ctx, `
-		SELECT COUNT(*) FROM session_continuations
-		WHERE session_id=? AND number>?`, sessionID, number).Scan(&newer); err != nil {
-		return false, pinned, fmt.Errorf("check newer Session Continuations: %w", err)
-	}
-	return newer == 0, pinned, nil
 }
 
 func sessionContinuationStatus(ctx context.Context, tx *sql.Tx, sessionID, continuationID string) (string, error) {

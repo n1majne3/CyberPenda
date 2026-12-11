@@ -84,22 +84,6 @@ type WorkingSnapshotState struct {
 	Bytes                    []byte
 }
 
-// ContinuationSynchronizationState is the authenticated revision state an
-// adapter observes before serving one trusted Continuation response.
-type ContinuationSynchronizationState struct {
-	FromRevision int
-	Revision     int
-	Pending      bool
-}
-
-// SynchronizationAttachment is the common optional trusted-response sibling.
-type SynchronizationAttachment struct {
-	Reason       string          `json:"reason"`
-	FromRevision int             `json:"from_revision"`
-	Revision     int             `json:"revision"`
-	Snapshot     RuntimeSnapshot `json:"snapshot"`
-}
-
 type ActiveSnapshot struct {
 	ContinuationID  string
 	TaskID          string
@@ -132,56 +116,27 @@ func (s *ContinuityService) SetFailureInjector(injector ContinuityFailureInjecto
 	s.fail = injector
 }
 
-// ContinuationAuthority is the race-safe Project/Task/Continuation binding an
-// offline or transport adapter must establish before service access.
-type ContinuationAuthority struct {
-	ProjectID      string
-	TaskID         string
-	ContinuationID string
-	Status         string
-	// Live is true when the Continuation is open and still owns the Task's
-	// current Working Snapshot (active/latest). Closed or superseded
-	// Continuations lose offline read, history, and synchronization authority.
-	Live bool
-	Sync ContinuationSynchronizationState
-}
-
-// AuthorizeContinuationBinding validates Project, Task, and Continuation
-// identity before any offline Runtime mutation or read. When requireLive is
-// true, closed or superseded Continuations are rejected before service access.
-func (s *Service) AuthorizeContinuationBinding(ctx context.Context, projectID, taskID, continuationID string, requireLive bool) (ContinuationAuthority, error) {
+func (s *Service) AuthorizeContinuationBinding(ctx context.Context, projectID, taskID, continuationID string) error {
 	if strings.TrimSpace(projectID) == "" || strings.TrimSpace(continuationID) == "" {
-		return ContinuationAuthority{}, semanticError("authority_denied", "trusted Continuation identity is required", "", nil)
+		return semanticError("authority_denied", "trusted Continuation identity is required", "", nil)
 	}
-	var boundTaskID, status string
-	var number, acknowledged, revision, newer int
+	var boundTaskID string
 	err := s.db.QueryRowContext(ctx, `
-		SELECT continuation.task_id,continuation.status,continuation.number,
-		       state.last_acknowledged_revision,COALESCE(project_state.revision,0),
-		       (SELECT COUNT(*) FROM task_continuations AS newer
-		         WHERE newer.task_id=continuation.task_id AND newer.number>continuation.number)
+		SELECT continuation.task_id
 		FROM task_continuations AS continuation
 		JOIN tasks AS task ON task.id=continuation.task_id
 		JOIN blackboard_v2_continuation_pins AS pin ON pin.continuation_id=continuation.id
 		JOIN blackboard_v2_continuation_state AS state ON state.continuation_id=continuation.id
-		LEFT JOIN blackboard_v2_project_state AS project_state ON project_state.project_id=task.project_id
 		WHERE continuation.id=? AND task.project_id=?`, continuationID, projectID,
-	).Scan(&boundTaskID, &status, &number, &acknowledged, &revision, &newer)
+	).Scan(&boundTaskID)
 	if errors.Is(err, sql.ErrNoRows) {
-		return ContinuationAuthority{}, semanticError("authority_denied", "trusted Continuation does not own this Project interface", "", nil)
+		return semanticError("authority_denied", "trusted Continuation does not own this Project interface", "", nil)
 	}
 	if err != nil {
-		return ContinuationAuthority{}, fmt.Errorf("authorize trusted Continuation binding: %w", err)
+		return fmt.Errorf("authorize trusted Continuation binding: %w", err)
 	}
 	if taskID != "" && taskID != boundTaskID {
-		return ContinuationAuthority{}, semanticError("authority_denied", "trusted Continuation does not own this Task interface", "", nil)
+		return semanticError("authority_denied", "trusted Continuation does not own this Task interface", "", nil)
 	}
-	live := continuationCanWrite(status) && newer == 0
-	if requireLive && !live {
-		return ContinuationAuthority{}, semanticError("closed_continuation", "trusted Continuation is closed for offline Blackboard access", "", nil)
-	}
-	return ContinuationAuthority{
-		ProjectID: projectID, TaskID: boundTaskID, ContinuationID: continuationID, Status: status, Live: live,
-		Sync: ContinuationSynchronizationState{FromRevision: acknowledged, Revision: revision, Pending: live && revision > acknowledged},
-	}, nil
+	return nil
 }

@@ -1,4 +1,4 @@
-import type { BlackboardMode, BlackboardConclusionView } from "./runtimeTypes";
+import type { BlackboardMode } from "./runtimeTypes";
 import type { Scope, ProjectKind } from "./api";
 
 export interface RuntimeActivity {
@@ -29,7 +29,6 @@ export interface Task {
 		extras?: Record<string, string>;
 		policy?: TaskPolicy;
 	};
-  blackboard_conclusion?: BlackboardConclusionView;
   scope_snapshot: Scope;
   runtime_controls?: RuntimeControls;
   runtime_activity?: RuntimeActivity;

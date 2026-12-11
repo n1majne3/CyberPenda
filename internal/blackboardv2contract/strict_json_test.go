@@ -1,10 +1,13 @@
 package blackboardv2contract_test
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 func TestHarnessRejectsAmbiguousJSON(t *testing.T) {
 	harness := mustHarness(t)
-	valid := `{"schema":"semantic-change-batch/v2","idempotency_key":"strict-json","changes":[{"op":"create","key":"entity:host","type":"entity","record":{"status":"active","kind":"host","name":"Host","scope_status":"in_scope"}}]}`
+	valid := `{"idempotency_key":"strict-json","key":"evidence:output","source_path":"output.txt","artifact_type":"text","summary":"Selected output"}`
 	for _, test := range []struct {
 		name string
 		raw  string
@@ -17,12 +20,12 @@ func TestHarnessRejectsAmbiguousJSON(t *testing.T) {
 		{name: "trailing invalid JSON", raw: valid + ` !`},
 		{name: "empty input"},
 		{name: "incomplete object", raw: `{"schema":`},
-		{name: "duplicate root field", raw: `{"schema":"semantic-change-batch/v2",` + valid[1:]},
-		{name: "duplicate nested field", raw: `{"schema":"semantic-change-batch/v2","idempotency_key":"strict-json","changes":[{"op":"create","key":"entity:host","type":"entity","record":{"status":"active","kind":"host","name":"First","name":"Host","scope_status":"in_scope"}}]}`},
-		{name: "escaped duplicate field", raw: `{"schema":"semantic-change-batch/v2","idempotency_key":"strict-json","changes":[{"op":"create","key":"entity:host","type":"entity","record":{"status":"active","kind":"host","name":"First","n\u0061me":"Host","scope_status":"in_scope"}}]}`},
+		{name: "duplicate root field", raw: `{"idempotency_key":"strict-json",` + valid[1:]},
+		{name: "duplicate nested field", raw: strings.Replace(valid, `"artifact_type":"text"`, `"artifact_type":"text","artifact_type":"file"`, 1)},
+		{name: "escaped duplicate field", raw: strings.Replace(valid, `"artifact_type":"text"`, `"artifact_type":"text","artifact_ty\u0070e":"file"`, 1)},
 	} {
 		t.Run(test.name, func(t *testing.T) {
-			err := harness.Validate("changeBatch", []byte(test.raw))
+			err := harness.Validate("retainEvidenceRequest", []byte(test.raw))
 			if (err == nil) != test.want {
 				t.Fatalf("Validate() = %v; want valid %t", err, test.want)
 			}

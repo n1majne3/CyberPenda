@@ -253,13 +253,7 @@ func TestSemanticHealthDetectsEvidencePayloadIntegrityFailureWhileAvailable(t *t
 	if err := os.WriteFile(filepath.Join(fixture.workdir, "integrity.txt"), []byte("trusted\n"), 0o600); err != nil {
 		t.Fatalf("write source: %v", err)
 	}
-	if _, err := fixture.service.RetainEvidenceForContinuation(ctx, fixture.projectID, fixture.continuationID, blackboardv2.RetainEvidenceRequest{
-		IdempotencyKey: "retain-integrity", Key: "evidence:integrity", Attempt: "attempt:active",
-		SourcePath: "integrity.txt", ArtifactType: "text", Summary: "Integrity-checked payload",
-		Links: []blackboardv2.EvidenceLink{{"evidences", "finding:confirmed"}},
-	}); err != nil {
-		t.Fatalf("retain evidence: %v", err)
-	}
+	seedHistoricalEvidence(t, fixture.db, fixture.projectID, fixture.runtimeRoot, "evidence:integrity", "integrity.txt", []byte("trusted\n"), "text", "Integrity-checked payload", blackboardv2.EvidenceLink{"evidences", "finding:confirmed"})
 	if _, err := fixture.service.ApplyForContinuation(ctx, fixture.projectID, fixture.continuationID, blackboardv2.ChangeBatch{
 		Schema: "semantic-change-batch/v2", IdempotencyKey: "confirm-finding-integrity",
 		Changes: []blackboardv2.Change{{Op: "transition", Key: "finding:confirmed", Version: 1, Status: "confirmed"}},

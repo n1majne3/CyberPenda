@@ -182,9 +182,6 @@ func ProjectRuntimeConfig(layout Layout, profile runtimeprofile.Profile, req Pro
 	if len(req.SkillBundles) > 0 {
 		addSkillProjectionPreview(&projection, req.SkillBundles, layout)
 	}
-	if req.BlackboardProtocol != "fgs" || req.BlackboardMode == modeskill.ModeDisabled {
-		addModeSkillProjectionPreview(&projection, req.BlackboardMode, layout)
-	}
 	return projection, nil
 }
 

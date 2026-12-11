@@ -170,7 +170,7 @@ func (server *Server) BindProviderSession(taskID string, session runtime.Provide
 			}
 		})
 	}
-	server.triggerAcceptedSteeringDispatch(taskSteeringAdapter(server, taskID, server.taskConclusionSettlementForID(taskID)))
+	server.triggerAcceptedSteeringDispatch(taskSteeringAdapter(server, taskID, server.taskWorkingGraphSettlementForID(taskID)))
 	return nil
 }
 
@@ -192,7 +192,7 @@ func (server *Server) BindSessionProviderSession(sessionID string, providerSessi
 			}
 		})
 	}
-	server.triggerAcceptedSteeringDispatch(sessionSteeringAdapter(server, sessionID, server.sessionConclusionSettlementForID(sessionID)))
+	server.triggerAcceptedSteeringDispatch(sessionSteeringAdapter(server, sessionID, server.sessionWorkingGraphSettlementForID(sessionID)))
 	return nil
 }
 

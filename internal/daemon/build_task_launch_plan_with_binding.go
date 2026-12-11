@@ -7,11 +7,9 @@ import (
 	"strings"
 
 	"pentest/internal/adapters"
-	"pentest/internal/blackboardv2"
 	"pentest/internal/controlplane"
 
 	"pentest/internal/modelprovider"
-	"pentest/internal/modeskill"
 	"pentest/internal/runner"
 	"pentest/internal/runtime"
 	"pentest/internal/runtimeprofile"
@@ -60,19 +58,12 @@ func (server *Server) buildTaskLaunchPlanWithBinding(created task.Task, goal str
 	injectedGoal, injectErr := goal, error(nil)
 	if created.BlackboardProtocol == "fgs" && created.RunControls.BlackboardMode != task.BlackboardModeDisabled {
 		injectedGoal = runner.FGSLaunchInstruction + "\n\n" + goal
-	} else {
-		injectedGoal, injectErr = modeskill.InjectInvocation(goal, modeskill.Mode(created.RunControls.BlackboardMode))
 	}
 	if injectErr != nil {
 		return taskLaunchPlan{}, injectErr
 	}
 	goal = injectedGoal
 	launchGoal := goal
-	if binding != nil {
-		if binding.V2Header != nil && created.BlackboardProtocol != "fgs" {
-			launchGoal = blackboardv2.RenderLaunchHeader(*binding.V2Header) + "\n\nTASK GOAL:\n" + goal
-		}
-	}
 	if profile.Provider == runtimeprofile.ProviderFake {
 		runtimeConfig["provider"] = string(runtimeprofile.ProviderFake)
 		runtimeConfig["generated_config"] = runtimeprofile.GeneratedConfig(profile)
