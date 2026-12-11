@@ -1,6 +1,7 @@
 package fgs
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -8,14 +9,19 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
 
 	"pentest/internal/owner"
 )
 
 type mailboxScan struct {
-	root      *os.Root
-	directory *os.File
-	cursor    string
+	root              *os.Root
+	directory         *os.File
+	cursor            string
+	discoveryComplete bool
+	discoveryModTime  time.Time
+	receiptsSynced    bool
+	receiptsModTime   time.Time
 }
 
 type ScanResult struct {
@@ -45,7 +51,11 @@ func (s *Service) ReceivePage(ctx context.Context, c owner.Contract, continuatio
 	outbox := filepath.Join("graph", "outbox", continuation)
 	if scan == nil {
 		if len(s.scans) >= 64 {
-			return result, nil
+			for scanKey, candidate := range s.scans {
+				candidate.close()
+				delete(s.scans, scanKey)
+				break
+			}
 		}
 		root, err := openMailbox(c, continuation)
 		if err != nil {
@@ -64,37 +74,64 @@ func (s *Service) ReceivePage(ctx context.Context, c owner.Contract, continuatio
 		return fail(err)
 	}
 	if scan.directory != nil {
-		entries, err := scan.directory.ReadDir(limit)
-		if err != nil && !errors.Is(err, io.EOF) {
-			return fail(err)
-		}
-		tx, e := s.db.BeginTx(ctx, nil)
-		if e != nil {
-			return fail(e)
-		}
-		for _, entry := range entries {
-			name := entry.Name()
-			if name == ".publish.lock" || strings.HasSuffix(name, ".tmp") {
-				continue
+		if scan.discoveryComplete {
+			info, statErr := scan.directory.Stat()
+			if statErr != nil {
+				return fail(statErr)
 			}
-			if !filenamePattern.MatchString(name) {
-				tx.Rollback()
-				return fail(fmt.Errorf("invalid FGS Outbox entry %s", name))
+			current, currentErr := scan.root.Stat(outbox)
+			if currentErr != nil {
+				return fail(currentErr)
 			}
-			if _, e = tx.ExecContext(ctx, `INSERT INTO fgs_outbox_inventory(owner_kind,owner_id,continuation_id,name) VALUES(?,?,?,?) ON CONFLICT DO NOTHING`, c.Kind, c.ID, continuation, name); e != nil {
-				tx.Rollback()
+			if !os.SameFile(info, current) || !info.ModTime().Equal(scan.discoveryModTime) {
+				scan.directory.Close()
+				scan.directory = nil
+				dir, openErr := scan.root.Open(outbox)
+				if openErr != nil {
+					return fail(openErr)
+				}
+				scan.directory = dir
+				scan.discoveryComplete = false
+			}
+		}
+		if !scan.discoveryComplete {
+			info, statErr := scan.directory.Stat()
+			if statErr != nil {
+				return fail(statErr)
+			}
+			entries, err := scan.directory.ReadDir(limit)
+			if err != nil && !errors.Is(err, io.EOF) {
+				return fail(err)
+			}
+			tx, e := s.db.BeginTx(ctx, nil)
+			if e != nil {
 				return fail(e)
 			}
+			for _, entry := range entries {
+				name := entry.Name()
+				if name == ".publish.lock" || strings.HasSuffix(name, ".tmp") {
+					continue
+				}
+				if !filenamePattern.MatchString(name) {
+					tx.Rollback()
+					return fail(fmt.Errorf("invalid FGS Outbox entry %s", name))
+				}
+				if _, e = tx.ExecContext(ctx, `INSERT INTO fgs_outbox_inventory(owner_kind,owner_id,continuation_id,name) VALUES(?,?,?,?) ON CONFLICT DO NOTHING`, c.Kind, c.ID, continuation, name); e != nil {
+					tx.Rollback()
+					return fail(e)
+				}
+			}
+			if e = tx.Commit(); e != nil {
+				return fail(e)
+			}
+			if !errors.Is(err, io.EOF) {
+				return result, nil
+			}
+			scan.discoveryComplete = true
+			scan.discoveryModTime = info.ModTime()
 		}
-		if e = tx.Commit(); e != nil {
-			return fail(e)
-		}
-		if !errors.Is(err, io.EOF) {
-			return result, nil
-		}
-		scan.close()
 	}
-	rows, err := s.db.QueryContext(ctx, `SELECT name FROM fgs_outbox_inventory WHERE owner_kind=? AND owner_id=? AND continuation_id=? AND name>? ORDER BY name LIMIT ?`, c.Kind, c.ID, continuation, scan.cursor, limit)
+	rows, err := s.db.QueryContext(ctx, `SELECT i.name FROM fgs_outbox_inventory i WHERE i.owner_kind=? AND i.owner_id=? AND i.continuation_id=? AND i.name>? AND NOT EXISTS (SELECT 1 FROM fgs_receipts r WHERE r.owner_kind=i.owner_kind AND r.owner_id=i.owner_id AND r.continuation_id=i.continuation_id AND r.intent_id=substr(i.name,1,length(i.name)-5)) ORDER BY i.name LIMIT ?`, c.Kind, c.ID, continuation, scan.cursor, limit)
 	if err != nil {
 		return fail(err)
 	}
@@ -114,28 +151,78 @@ func (s *Service) ReceivePage(ctx context.Context, c owner.Contract, continuatio
 	if rowErr != nil {
 		return fail(rowErr)
 	}
-	root, err := openMailbox(c, continuation)
-	if err != nil {
-		return fail(err)
+	if len(files) > 0 {
+		root, err := openMailbox(c, continuation)
+		if err != nil {
+			return fail(err)
+		}
+		defer root.Close()
+		release, err := mailboxLock(ctx, root, filepath.Join("graph", ".settle.lock"))
+		if err != nil {
+			return fail(err)
+		}
+		defer release()
+		result.DrainResult, err = s.drainFiles(ctx, c, continuation, root, outbox, files)
+		if err != nil {
+			return fail(err)
+		}
 	}
-	defer root.Close()
-	release, err := mailboxLock(ctx, root, filepath.Join("graph", ".settle.lock"))
-	if err != nil {
-		return fail(err)
+	receipts := filepath.Join("graph", "receipts", continuation)
+	receiptInfo, receiptErr := scan.root.Stat(receipts)
+	receiptsChanged := false
+	if receiptErr != nil {
+		if !errors.Is(receiptErr, os.ErrNotExist) {
+			return fail(receiptErr)
+		}
+		receiptsChanged = true
+	} else {
+		receiptsChanged = !scan.receiptsSynced || !receiptInfo.ModTime().Equal(scan.receiptsModTime)
 	}
-	defer release()
-	result.DrainResult, err = s.drainFiles(ctx, c, continuation, root, outbox, files)
-	if err != nil {
-		return fail(err)
+	if receiptsChanged {
+		if err = s.projectReceipts(ctx, c, continuation, scan.root); err != nil {
+			return fail(err)
+		}
+		scan.receiptsSynced = true
+		scan.receiptsModTime = time.Time{}
+		if receiptErr == nil {
+			scan.receiptsModTime = receiptInfo.ModTime()
+		}
 	}
 	if len(files) > 0 {
 		scan.cursor = files[len(files)-1]
 	}
 	if len(files) < limit {
 		result.Complete = true
-		delete(s.scans, key)
+		scan.cursor = ""
 	}
 	return result, nil
+}
+
+func (s *Service) projectReceipts(ctx context.Context, c owner.Contract, continuation string, root *os.Root) error {
+	rows, err := s.db.QueryContext(ctx, `SELECT intent_id,receipt_json FROM fgs_receipts WHERE owner_kind=? AND owner_id=? AND continuation_id=? ORDER BY intent_id`, c.Kind, c.ID, continuation)
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+	receipts := filepath.Join("graph", "receipts", continuation)
+	if err = mkdirUnder(root, receipts); err != nil {
+		return err
+	}
+	for rows.Next() {
+		var id, body string
+		if err = rows.Scan(&id, &body); err != nil {
+			return err
+		}
+		path := filepath.Join(receipts, id+".json")
+		current, readErr := readRegular(root, path, len(body)+1)
+		if readErr == nil && bytes.Equal(current, append([]byte(body), '\n')) {
+			continue
+		}
+		if err = publish(root, path, []byte(body), true); err != nil {
+			return err
+		}
+	}
+	return rows.Err()
 }
 
 func (scan *mailboxScan) close() {

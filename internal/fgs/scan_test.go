@@ -2,6 +2,8 @@ package fgs_test
 
 import (
 	"fmt"
+	"os"
+	"path/filepath"
 	"testing"
 
 	"pentest/internal/fgs"
@@ -104,4 +106,80 @@ func TestMailboxRepairKeepsQueuedWorkBeforeLaterPageUpdates(t *testing.T) {
 		}
 	}
 	t.Fatal("queued work did not settle")
+}
+
+func TestMailboxScanFindsUpdatePublishedAfterComplete(t *testing.T) {
+	s, c := fixture(t)
+	t.Cleanup(s.CloseScans)
+	if _, err := fgs.Emit(t.Context(), c, "scan", []fgs.Operation{{Op: "goal.create", Key: "goal:first", Title: "First", SuccessCriteria: "Checked"}}); err != nil {
+		t.Fatal(err)
+	}
+	complete := false
+	for i := 0; i < 20; i++ {
+		page, err := s.ReceivePage(t.Context(), c, "scan", 64)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if page.Complete {
+			complete = true
+			break
+		}
+	}
+	if !complete {
+		t.Fatal("initial scan did not complete")
+	}
+	second, err := fgs.Emit(t.Context(), c, "scan", []fgs.Operation{{Op: "goal.create", Key: "goal:second", Title: "Second", SuccessCriteria: "Checked"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i := 0; i < 20; i++ {
+		if _, err = s.ReceivePage(t.Context(), c, "scan", 64); err != nil {
+			t.Fatal(err)
+		}
+		if receipt, receiptErr := s.Receipt(t.Context(), c, "scan", second.ID); receiptErr == nil {
+			if receipt.State != "applied" {
+				t.Fatalf("second receipt: %+v", receipt)
+			}
+			return
+		}
+	}
+	t.Fatal("scan did not ingest update published after completion")
+}
+
+func TestMailboxScanRestoresReceiptAfterDeliveryFailure(t *testing.T) {
+	s, c := fixture(t)
+	t.Cleanup(s.CloseScans)
+	continuation := "scan"
+	update, err := fgs.Emit(t.Context(), c, continuation, []fgs.Operation{{Op: "goal.create", Key: "goal:receipt", Title: "Receipt", SuccessCriteria: "Checked"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	receiptDir := filepath.Join(c.Workdir, "graph", "receipts", continuation)
+	if err = os.MkdirAll(filepath.Dir(receiptDir), 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err = os.WriteFile(receiptDir, []byte("blocked receipt directory"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	var scanErr error
+	for i := 0; i < 20; i++ {
+		if _, scanErr = s.ReceivePage(t.Context(), c, continuation, 64); scanErr != nil {
+			break
+		}
+	}
+	if scanErr == nil {
+		t.Fatal("blocked receipt delivery should fail")
+	}
+	if err = os.Remove(receiptDir); err != nil {
+		t.Fatal(err)
+	}
+	for i := 0; i < 20; i++ {
+		if _, err = s.ReceivePage(t.Context(), c, continuation, 64); err != nil {
+			t.Fatal(err)
+		}
+		if _, err = os.Stat(filepath.Join(receiptDir, update.ID+".json")); err == nil {
+			return
+		}
+	}
+	t.Fatal("scan did not restore the missing receipt")
 }
