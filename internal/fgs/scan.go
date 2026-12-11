@@ -15,15 +15,16 @@ import (
 )
 
 type mailboxScan struct {
-	root              *os.Root
-	directory         *os.File
-	cursor            string
-	discoveryComplete bool
-	discoveryModTime  time.Time
-	receiptsSynced    bool
-	receiptsModTime   time.Time
-	discoveredThrough string
-	pending           map[string]bool
+	root                *os.Root
+	directory           *os.File
+	cursor              string
+	discoveryComplete   bool
+	discoveryModTime    time.Time
+	discoveryStartStamp time.Time
+	receiptsSynced      bool
+	receiptsModTime     time.Time
+	discoveredThrough   string
+	pending             map[string]bool
 }
 
 type ScanResult struct {
@@ -103,6 +104,7 @@ func (s *Service) ReceivePage(ctx context.Context, c owner.Contract, continuatio
 				}
 				scan.directory = dir
 				scan.discoveryComplete = false
+				scan.discoveryStartStamp = time.Time{}
 			}
 		}
 		if !scan.discoveryComplete {
@@ -138,11 +140,29 @@ func (s *Service) ReceivePage(ctx context.Context, c owner.Contract, continuatio
 			if e = tx.Commit(); e != nil {
 				return fail(e)
 			}
+			if scan.discoveryStartStamp.IsZero() {
+				scan.discoveryStartStamp = info.ModTime()
+			}
 			if !errors.Is(err, io.EOF) {
 				return result, nil
 			}
+			endInfo, endErr := scan.directory.Stat()
+			if endErr != nil {
+				return fail(endErr)
+			}
+			if !endInfo.ModTime().Equal(scan.discoveryStartStamp) {
+				scan.directory.Close()
+				scan.directory = nil
+				dir, openErr := scan.root.Open(outbox)
+				if openErr != nil {
+					return fail(openErr)
+				}
+				scan.directory = dir
+				scan.discoveryStartStamp = time.Time{}
+				return result, nil
+			}
 			scan.discoveryComplete = true
-			scan.discoveryModTime = info.ModTime()
+			scan.discoveryModTime = endInfo.ModTime()
 		}
 	}
 	rows, err := s.db.QueryContext(ctx, `SELECT i.name FROM fgs_outbox_inventory i WHERE i.owner_kind=? AND i.owner_id=? AND i.continuation_id=? AND i.name>? AND NOT EXISTS (SELECT 1 FROM fgs_receipts r WHERE r.owner_kind=i.owner_kind AND r.owner_id=i.owner_id AND r.continuation_id=i.continuation_id AND r.intent_id=substr(i.name,1,length(i.name)-5)) ORDER BY i.name LIMIT ?`, c.Kind, c.ID, continuation, scan.cursor, limit)
