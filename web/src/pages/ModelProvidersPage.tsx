@@ -8,7 +8,7 @@ import { SaveActionButton } from "@/components/SaveActionButton";
 import { SettingsAlert, SettingsPageHeader, SettingsSplitLayout, SettingsPageShell } from "@/components/shared";
 import { SettingsDetailPane } from "@/components/settingsLibrary";
 import { buildModelProviderPayload, canSubmitModelProvider, endpointValidationErrors, providerToModelProviderForm } from "./modelProviderForm";
-import { draftModelListKey, endpointsKey } from "./modelProviderDrafts";
+import { draftModelListKey, dropInvalidatedDraftDefault, dropMissingDraftDefault, endpointsKey, type DraftModelList } from "./modelProviderDrafts";
 import { saveCredentialSource } from "./modelProviderCredentials";
 import { type Form, providerProtocols, splitLines } from "./modelProviderProtocols";
 import { ModelProviderCatalogSection, ModelProviderConnectionSection } from "./ModelProviderSections";
@@ -44,7 +44,7 @@ export function ModelProvidersPage() {
   const [cacheRefreshedAt, setCacheRefreshedAt] = useState("");
   const [cacheRefreshing, setCacheRefreshing] = useState(false);
   const [listingModels, setListingModels] = useState(false);
-  const [draftModelList, setDraftModelList] = useState<{ key: string; models: string[] } | null>(null);
+  const [draftModelList, setDraftModelList] = useState<DraftModelList | null>(null);
   const savedNoticeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const selected = providers.find((p) => p.id === selectedId) ?? null;
   const selectedBinding = selected ? bindings.find((binding) => binding.credential_ref === selected.api_key_env) : undefined;
@@ -272,7 +272,9 @@ export function ModelProvidersPage() {
         endpoints: payload.endpoints,
         api_key: typedApiKey,
       });
-      setDraftModelList({ key: currentDraftModelListKey, models: data.models ?? [] });
+      const listedModels = data.models ?? [];
+      setDraftModelList({ key: currentDraftModelListKey, models: listedModels });
+      setForm((current) => dropMissingDraftDefault(current, listedModels, currentDraftModelListKey, selected?.id ?? "", creating));
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -283,13 +285,7 @@ export function ModelProvidersPage() {
   const setConnectionForm: Dispatch<SetStateAction<Form>> = (value) => {
     setForm((current) => {
       const next = typeof value === "function" ? value(current) : value;
-      if (!draftModelList) return next;
-      const nextKey = draftModelListKey(next, selected?.id ?? "", creating);
-      if (nextKey === draftModelList.key) return next;
-      const defaultModel = next.default_model;
-      if (!defaultModel || !draftModelList.models.includes(defaultModel)) return next;
-      const stillAvailable = splitLines(next.manual_models).includes(defaultModel) || (next.refreshed_models ?? []).includes(defaultModel);
-      return stillAvailable ? next : { ...next, default_model: "" };
+      return dropInvalidatedDraftDefault(next, draftModelList, selected?.id ?? "", creating);
     });
   };
 
