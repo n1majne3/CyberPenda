@@ -251,3 +251,54 @@ func TestMailboxScanRefreshesRejectionReceiptAfterCrossContinuationRepair(t *tes
 		t.Fatalf("old receipt file: %+v", receipt)
 	}
 }
+
+func TestMailboxScanSettlesWhilePublishingContinues(t *testing.T) {
+	s, c := fixture(t)
+	t.Cleanup(s.CloseScans)
+	for i := 0; i < 6; i++ {
+		if _, err := fgs.Emit(t.Context(), c, "scan", []fgs.Operation{{Op: "goal.create", Key: fmt.Sprintf("goal:initial-%d", i), Title: "Initial", SuccessCriteria: "Checked"}}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := s.ReceivePage(t.Context(), c, "scan", 1); err != nil {
+		t.Fatal(err)
+	}
+	publish := make(chan struct{}, 80)
+	publisherDone := make(chan error, 1)
+	go func() {
+		count := 0
+		for range publish {
+			_, err := fgs.Emit(t.Context(), c, "scan", []fgs.Operation{{Op: "goal.create", Key: fmt.Sprintf("goal:live-%d", count), Title: "Live", SuccessCriteria: "Checked"}})
+			if err != nil {
+				publisherDone <- err
+				return
+			}
+			count++
+		}
+		publisherDone <- nil
+	}()
+	var scanErr error
+	settled := false
+	for i := 0; i < 80; i++ {
+		publish <- struct{}{}
+		page, err := s.ReceivePage(t.Context(), c, "scan", 1)
+		if err != nil {
+			scanErr = err
+			break
+		}
+		if len(page.Receipts) != 0 {
+			settled = true
+			break
+		}
+	}
+	close(publish)
+	if err := <-publisherDone; err != nil {
+		t.Fatal(err)
+	}
+	if scanErr != nil {
+		t.Fatal(scanErr)
+	}
+	if !settled {
+		t.Fatal("scan made no settlement progress while publishing continued")
+	}
+}
