@@ -331,6 +331,7 @@ func APIKeyEnv(providerID string) string {
 }
 
 func mergeCatalog(existing, incoming Catalog) (Catalog, error) {
+	replaceRefreshed := incoming.Refreshed != nil
 	incoming = incomingCatalogForMerge(incoming)
 	next := Catalog{
 		Manual:       incoming.Manual,
@@ -338,7 +339,7 @@ func mergeCatalog(existing, incoming Catalog) (Catalog, error) {
 		DefaultModel: incoming.DefaultModel,
 		Limits:       existing.Limits,
 	}
-	if len(incoming.Refreshed) > 0 {
+	if replaceRefreshed {
 		next.Refreshed = incoming.Refreshed
 	}
 	if incoming.Limits != nil {
@@ -349,7 +350,9 @@ func mergeCatalog(existing, incoming Catalog) (Catalog, error) {
 
 func incomingCatalogForMerge(incoming Catalog) Catalog {
 	incoming.Manual = uniqueSortedStrings(incoming.Manual)
-	incoming.Refreshed = uniqueSortedStrings(incoming.Refreshed)
+	if incoming.Refreshed != nil {
+		incoming.Refreshed = uniqueSortedStrings(incoming.Refreshed)
+	}
 	incoming.DefaultModel = strings.TrimSpace(incoming.DefaultModel)
 	return incoming
 }
