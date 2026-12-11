@@ -1,6 +1,7 @@
 package fgs_test
 
 import (
+	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -211,4 +212,42 @@ func TestMailboxScanFindsUpdatePublishedDuringDiscovery(t *testing.T) {
 		}
 	}
 	t.Fatal("scan missed update published during discovery")
+}
+
+func TestMailboxScanRefreshesRejectionReceiptAfterCrossContinuationRepair(t *testing.T) {
+	s, c := fixture(t)
+	t.Cleanup(s.CloseScans)
+	first, err := fgs.Emit(t.Context(), c, "old", []fgs.Operation{{Op: "step.create", Key: "step:missing", Goal: "goal:missing", Action: "Check"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	settle := func(continuation string) {
+		for i := 0; i < 30; i++ {
+			if _, err = s.ReceivePage(t.Context(), c, continuation, 64); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	settle("old")
+	if _, err = fgs.Emit(t.Context(), c, "new", []fgs.Operation{{Op: "goal.create", Key: "goal:new", Title: "New", SuccessCriteria: "Checked"}}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = fgs.EmitResolution(t.Context(), c, "new", fgs.Identity{ContinuationID: "old", IntentID: first.ID}, nil, "No longer needed"); err != nil {
+		t.Fatal(err)
+	}
+	settle("new")
+	if _, err = s.ReceivePage(t.Context(), c, "old", 64); err != nil {
+		t.Fatal(err)
+	}
+	raw, err := os.ReadFile(filepath.Join(c.Workdir, "graph", "receipts", "old", first.ID+".json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var receipt fgs.Receipt
+	if err = json.Unmarshal(raw, &receipt); err != nil {
+		t.Fatal(err)
+	}
+	if receipt.State != "superseded" {
+		t.Fatalf("old receipt file: %+v", receipt)
+	}
 }
