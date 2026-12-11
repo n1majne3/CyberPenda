@@ -290,7 +290,7 @@ export function ModelProvidersPage() {
   const setConnectionForm: Dispatch<SetStateAction<Form>> = (value) => {
     setForm((current) => {
       const next = typeof value === "function" ? value(current) : value;
-      return dropInvalidatedDraftDefault(next, draftModelList, selected?.id ?? "", creating);
+      return dropInvalidatedDraftDefault(next, draftModelList, selected?.id ?? "", creating, persistedForm?.default_model ?? "");
     });
   };
 

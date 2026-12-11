@@ -16,10 +16,10 @@ export function draftModelListKey(form: Form, providerId: string, creating: bool
   return [creating ? "new" : providerId, endpointsKey(buildModelProviderPayload(form).endpoints), credentialKey].join("\0");
 }
 
-export function dropInvalidatedDraftDefault(next: Form, draft: DraftModelList | null, providerId: string, creating: boolean): Form {
+export function dropInvalidatedDraftDefault(next: Form, draft: DraftModelList | null, providerId: string, creating: boolean, persistedDefault: string): Form {
   if (!draft || draftModelListKey(next, providerId, creating) === draft.key) return next;
   const defaultModel = next.default_model;
-  if (!defaultModel || !draft.models.includes(defaultModel)) return next;
+  if (!defaultModel || defaultModel === persistedDefault) return next;
   const stillAvailable = splitLines(next.manual_models).includes(defaultModel) || (next.refreshed_models ?? []).includes(defaultModel);
   return stillAvailable ? next : { ...next, default_model: "" };
 }
