@@ -56,11 +56,12 @@ export function providerToModelProviderForm(provider: ModelProvider, binding?: C
   };
 }
 
-export function buildModelProviderPayload(form: ModelProviderForm) {
-  const limits = formLimitsPayload(form.limits, [
-    ...splitLines(form.manual_models),
-    ...(form.refreshed_models ?? []),
-  ]);
+export function buildModelProviderPayload(form: ModelProviderForm, draftRefreshedModels?: string[]) {
+  const manual = splitLines(form.manual_models);
+  const catalogRefreshed = draftRefreshedModels ?? form.refreshed_models ?? [];
+  const limits = formLimitsPayload(form.limits, [...manual, ...catalogRefreshed]);
+  const replacingRefreshed = draftRefreshedModels !== undefined;
+  const defaultAvailable = !replacingRefreshed || manual.includes(form.default_model) || (draftRefreshedModels ?? []).includes(form.default_model);
   return {
     name: form.name,
     base_url: normalizedBaseURL(form.base_url),
@@ -69,9 +70,10 @@ export function buildModelProviderPayload(form: ModelProviderForm) {
       base_url: endpointBaseURLForProtocol(form, protocol),
     })),
     catalog: {
-      manual: splitLines(form.manual_models),
-      default_model: form.default_model || undefined,
-      ...(limits ? { limits } : {}),
+      manual,
+      ...(replacingRefreshed ? { refreshed: draftRefreshedModels } : {}),
+      ...(form.default_model && defaultAvailable ? { default_model: form.default_model } : {}),
+      ...(limits ? { limits } : replacingRefreshed ? { limits: {} } : {}),
     },
   };
 }

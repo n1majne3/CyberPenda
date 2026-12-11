@@ -9,8 +9,6 @@ import { PROTOCOLS, toggleProtocol, PROTOCOL_LABELS } from "./modelProviderProto
 
 export function ModelProviderCatalogSection({
   selected,
-  creating,
-  refresh,
   refreshCapabilityCache,
   cacheRefreshing,
   form,
@@ -18,10 +16,12 @@ export function ModelProviderCatalogSection({
   models,
   cacheRefreshedAt,
   cacheHints,
+  listModels,
+  listLabel,
+  listDisabled,
+  listingModels,
 }: {
   selected: ModelProvider | null;
-  creating: boolean;
-  refresh: (provider: ModelProvider) => Promise<void>;
   refreshCapabilityCache: () => Promise<void>;
   cacheRefreshing: boolean;
   form: ModelProviderForm;
@@ -29,17 +29,19 @@ export function ModelProviderCatalogSection({
   models: string[];
   cacheRefreshedAt: string;
   cacheHints: Record<string, { context_window?: number | undefined; max_output_tokens?: number | undefined; }>;
+  listModels: () => Promise<void>;
+  listLabel: string;
+  listDisabled: boolean;
+  listingModels: boolean;
 }) {
   return (
     <section className="rounded-lg border border-border bg-card shadow-sm">
       <div className="flex items-center justify-between border-b border-border px-4 py-3">
         <span className="text-sm font-medium">Catalog</span>
         <div className="flex items-center gap-1.5">
-          {selected && !creating && (
-            <Button variant="outline" size="sm" onClick={() => refresh(selected)}>
-              <RefreshCw className="h-3 w-3" /> Refresh models
-            </Button>
-          )}
+          <Button variant="outline" size="sm" onClick={() => void listModels()} disabled={listDisabled}>
+            <RefreshCw className={`h-3 w-3 ${listingModels ? "animate-spin motion-reduce:animate-none" : ""}`} /> {listLabel}
+          </Button>
           <Button variant="outline" size="sm" onClick={() => void refreshCapabilityCache()} disabled={cacheRefreshing}>
             <Zap className={`h-3 w-3 ${cacheRefreshing ? "animate-spin motion-reduce:animate-none" : ""}`} />
             Refresh capability cache

@@ -1,13 +1,15 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type Dispatch, type SetStateAction } from "react";
 import { useSearchParams } from "react-router-dom";
 import { LoaderCircle, Plus, RefreshCw, Trash2, X } from "lucide-react";
-import { apiDelete, apiGet, apiPatch, apiPost, apiPut, ApiError, type CredentialBinding, type ModelProvider } from "@/lib/api";
+import { apiDelete, apiGet, apiPatch, apiPost, ApiError, type CredentialBinding, type ModelProvider } from "@/lib/api";
 import { Button, Chip } from "@/components/ui";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { SaveActionButton } from "@/components/SaveActionButton";
 import { SettingsAlert, SettingsPageHeader, SettingsSplitLayout, SettingsPageShell } from "@/components/shared";
 import { SettingsDetailPane } from "@/components/settingsLibrary";
 import { buildModelProviderPayload, canSubmitModelProvider, endpointValidationErrors, providerToModelProviderForm } from "./modelProviderForm";
+import { draftModelListKey, dropInvalidatedDraftDefault, endpointsKey, type DraftModelList } from "./modelProviderDrafts";
+import { saveCredentialSource } from "./modelProviderCredentials";
 import { type Form, providerProtocols, splitLines } from "./modelProviderProtocols";
 import { ModelProviderCatalogSection, ModelProviderConnectionSection } from "./ModelProviderSections";
 import { ModelProviderListColumn } from "./ModelProviderList";
@@ -41,6 +43,8 @@ export function ModelProvidersPage() {
   const [cacheHints, setCacheHints] = useState<Record<string, { context_window?: number; max_output_tokens?: number }>>({});
   const [cacheRefreshedAt, setCacheRefreshedAt] = useState("");
   const [cacheRefreshing, setCacheRefreshing] = useState(false);
+  const [listingModels, setListingModels] = useState(false);
+  const [draftModelList, setDraftModelList] = useState<DraftModelList | null>(null);
   const savedNoticeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const selected = providers.find((p) => p.id === selectedId) ?? null;
   const selectedBinding = selected ? bindings.find((binding) => binding.credential_ref === selected.api_key_env) : undefined;
@@ -54,6 +58,7 @@ export function ModelProvidersPage() {
   const [unsavedApiKey, setUnsavedApiKey] = useState<{ providerId: string; value: string } | null>(null);
   if (lastFormKey !== formSelectionKey) {
     setLastFormKey(formSelectionKey);
+    setDraftModelList(null);
     if (selected && !creating) {
       const next = providerToModelProviderForm(selected, selectedBinding);
       if (unsavedApiKey?.providerId === selected.id) {
@@ -122,12 +127,22 @@ export function ModelProvidersPage() {
     setCreating(true);
     setSelectedId("");
     setForm(emptyForm);
+    setDraftModelList(null);
     setSavedNotice(false);
   }
 
-  const baseModels = selected ? catalogModels(selected) : [];
+  const typedApiKey = form.api_key.trim();
+  const currentDraftModelListKey = draftModelListKey(form, selected?.id ?? "", creating);
+  const activeDraftModelList = draftModelList?.key === currentDraftModelListKey ? draftModelList : null;
+  const baseModels = activeDraftModelList?.models ?? form.refreshed_models ?? [];
   const manualModels = splitLines(form.manual_models);
-  const extraModels = form.default_model ? [form.default_model] : [];
+  const defaultMissingFromActiveDraft = Boolean(
+    activeDraftModelList &&
+    form.default_model &&
+    !activeDraftModelList.models.includes(form.default_model) &&
+    !manualModels.includes(form.default_model),
+  );
+  const extraModels = form.default_model && !defaultMissingFromActiveDraft ? [form.default_model] : [];
   const models = Array.from(new Set([...baseModels, ...manualModels, ...extraModels])).sort();
   const catalogModelKey = models.join("\0");
   useEffect(() => {
@@ -184,7 +199,7 @@ export function ModelProvidersPage() {
     setSavedNotice(false);
     let created: ModelProvider | null = null;
     try {
-      created = await apiPost<ModelProvider>("/api/model-providers", buildModelProviderPayload(form));
+      created = await apiPost<ModelProvider>("/api/model-providers", buildModelProviderPayload(form, activeDraftModelList?.models));
       await saveCredentialSource(created, form);
       setCreating(false);
       await load();
@@ -210,7 +225,7 @@ export function ModelProvidersPage() {
     setError(null);
     setSavedNotice(false);
     try {
-      await apiPatch<ModelProvider>(`/api/model-providers/${encodeURIComponent(selected.id)}`, buildModelProviderPayload(form));
+      await apiPatch<ModelProvider>(`/api/model-providers/${encodeURIComponent(selected.id)}`, buildModelProviderPayload(form, activeDraftModelList?.models));
       await saveCredentialSource(selected, form);
       setUnsavedApiKey(null);
       await load();
@@ -235,6 +250,41 @@ export function ModelProvidersPage() {
       setCacheRefreshing(false);
     }
   }
+
+  const hasDraftApiKey = typedApiKey !== "" && typedApiKey !== "[configured]";
+  const hasOpenAIModelListEndpoint = form.protocols.some((protocol) => protocol === "openai_chat_completions" || protocol === "openai_responses");
+  const canListModels = !listingModels && hasOpenAIModelListEndpoint && Object.keys(endpointErrors).length === 0 && hasDraftApiKey;
+  const persistedForm = selected && !creating ? providerToModelProviderForm(selected, selectedBinding) : null;
+  const endpointDraftDirty = Boolean(
+    persistedForm && endpointsKey(buildModelProviderPayload(form).endpoints) !== endpointsKey(buildModelProviderPayload(persistedForm).endpoints),
+  );
+  const useDraftModelList = creating || hasDraftApiKey || endpointDraftDirty;
+
+  async function listModels() {
+    if (listingModels) return;
+    setListingModels(true);
+    setError(null);
+    try {
+      const payload = buildModelProviderPayload(form);
+      const data = await apiPost<{ models?: string[] }>("/api/model-providers/list-models", {
+        endpoints: payload.endpoints,
+        api_key: typedApiKey,
+      });
+      const listedModels = data.models ?? [];
+      setDraftModelList({ key: currentDraftModelListKey, models: listedModels });
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setListingModels(false);
+    }
+  }
+
+  const setConnectionForm: Dispatch<SetStateAction<Form>> = (value) => {
+    setForm((current) => {
+      const next = typeof value === "function" ? value(current) : value;
+      return dropInvalidatedDraftDefault(next, draftModelList, selected?.id ?? "", creating, persistedForm?.default_model ?? "");
+    });
+  };
 
   async function refresh(provider: ModelProvider) {
     try {
@@ -361,7 +411,7 @@ export function ModelProvidersPage() {
             <>
               <ModelProviderConnectionSection
                 form={form}
-                setForm={setForm}
+                setForm={setConnectionForm}
                 selected={selected}
                 selectedBinding={selectedBinding}
                 endpointErrors={endpointErrors}
@@ -369,8 +419,6 @@ export function ModelProvidersPage() {
 
               <ModelProviderCatalogSection
                 selected={selected}
-                creating={creating}
-                refresh={refresh}
                 refreshCapabilityCache={refreshCapabilityCache}
                 cacheRefreshing={cacheRefreshing}
                 form={form}
@@ -378,6 +426,12 @@ export function ModelProvidersPage() {
                 models={models}
                 cacheRefreshedAt={cacheRefreshedAt}
                 cacheHints={cacheHints}
+                listModels={useDraftModelList ? listModels : async () => {
+                  if (selected) await refresh(selected);
+                }}
+                listLabel={useDraftModelList ? "List models" : "Refresh models"}
+                listDisabled={useDraftModelList ? !canListModels : false}
+                listingModels={listingModels}
               />
 
               <div className="flex items-center justify-between">
@@ -434,15 +488,3 @@ export function ModelProvidersPage() {
   );
 }
 
-async function saveCredentialSource(provider: ModelProvider, form: Form) {
-  const value = form.api_key.trim();
-  if (!value || value === "[configured]") return;
-  await apiPut("/api/credential-bindings", {
-    credential_ref: provider.api_key_env,
-    source: { kind: "literal", value, destination_env: provider.api_key_env },
-  });
-}
-
-function catalogModels(provider: ModelProvider): string[] {
-  return Array.from(new Set([...(provider.catalog?.manual ?? []), ...(provider.catalog?.refreshed ?? [])])).sort();
-}

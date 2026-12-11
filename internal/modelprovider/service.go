@@ -221,50 +221,12 @@ func (s *Service) RefreshModelsWithKey(ctx context.Context, id string, client *h
 	if err != nil {
 		return Provider{}, err
 	}
-	key = strings.TrimSpace(key)
-	if key == "" {
+	if strings.TrimSpace(key) == "" {
 		return Provider{}, fmt.Errorf("model provider API key env %s is not configured", provider.APIKeyEnv)
 	}
-	if client == nil {
-		client = NewCatalogHTTPClient()
-	}
-	refreshURL, err := CatalogRefreshURL(provider)
+	ids, err := FetchModelCatalog(ctx, provider, client, key)
 	if err != nil {
 		return Provider{}, err
-	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, refreshURL, nil)
-	if err != nil {
-		return Provider{}, err
-	}
-	req.Header.Set("Authorization", "Bearer "+key)
-	resp, err := client.Do(req)
-	if err != nil {
-		return Provider{}, fmt.Errorf("refresh model catalog: %w", err)
-	}
-	defer resp.Body.Close()
-	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		return Provider{}, fmt.Errorf("refresh model catalog: upstream status %d", resp.StatusCode)
-	}
-	responseBody, err := io.ReadAll(io.LimitReader(resp.Body, int64(MaxCatalogResponseBytes)+1))
-	if err != nil {
-		return Provider{}, fmt.Errorf("read model catalog: %w", err)
-	}
-	if len(responseBody) > MaxCatalogResponseBytes {
-		return Provider{}, ErrCatalogResponseTooLarge
-	}
-	var payload struct {
-		Data []struct {
-			ID string `json:"id"`
-		} `json:"data"`
-	}
-	if err := json.Unmarshal(responseBody, &payload); err != nil {
-		return Provider{}, fmt.Errorf("parse model catalog: %w", err)
-	}
-	var ids []string
-	for _, item := range payload.Data {
-		if id := strings.TrimSpace(item.ID); id != "" {
-			ids = append(ids, id)
-		}
 	}
 	provider.Catalog = mergeRefreshed(provider.Catalog, ids)
 	provider.UpdatedAt = time.Now().UTC()
@@ -272,6 +234,55 @@ func (s *Service) RefreshModelsWithKey(ctx context.Context, id string, client *h
 		return Provider{}, err
 	}
 	return provider, nil
+}
+
+func FetchModelCatalog(ctx context.Context, provider Provider, client *http.Client, key string) ([]string, error) {
+	key = strings.TrimSpace(key)
+	if key == "" {
+		return nil, errors.New("model provider API key is required")
+	}
+	if client == nil {
+		client = NewCatalogHTTPClient()
+	}
+	refreshURL, err := CatalogRefreshURL(provider)
+	if err != nil {
+		return nil, err
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, refreshURL, nil)
+	if err != nil {
+		return nil, err
+	}
+	req.Header.Set("Authorization", "Bearer "+key)
+	resp, err := client.Do(req)
+	if err != nil {
+		return nil, fmt.Errorf("refresh model catalog: %w", err)
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+		return nil, fmt.Errorf("refresh model catalog: upstream status %d", resp.StatusCode)
+	}
+	responseBody, err := io.ReadAll(io.LimitReader(resp.Body, int64(MaxCatalogResponseBytes)+1))
+	if err != nil {
+		return nil, fmt.Errorf("read model catalog: %w", err)
+	}
+	if len(responseBody) > MaxCatalogResponseBytes {
+		return nil, ErrCatalogResponseTooLarge
+	}
+	var payload struct {
+		Data []struct {
+			ID string `json:"id"`
+		} `json:"data"`
+	}
+	if err := json.Unmarshal(responseBody, &payload); err != nil {
+		return nil, fmt.Errorf("parse model catalog: %w", err)
+	}
+	var ids []string
+	for _, item := range payload.Data {
+		if id := strings.TrimSpace(item.ID); id != "" {
+			ids = append(ids, id)
+		}
+	}
+	return ids, nil
 }
 
 func (s *Service) insert(provider Provider) error {
