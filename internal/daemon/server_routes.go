@@ -50,6 +50,7 @@ func (server *Server) routes() {
 	server.mux.HandleFunc("GET /api/runtime-profiles/{id}/projected-config", server.handleProjectedConfig)
 	server.mux.HandleFunc("GET /api/model-providers", server.handleListModelProviders)
 	server.mux.HandleFunc("POST /api/model-providers", server.handleCreateModelProvider)
+	server.mux.HandleFunc("POST /api/model-providers/list-models", server.handleListDraftModelProviderModels)
 	server.mux.HandleFunc("GET /api/model-providers/{id}", server.handleGetModelProvider)
 	server.mux.HandleFunc("PATCH /api/model-providers/{id}", server.handleUpdateModelProvider)
 	server.mux.HandleFunc("DELETE /api/model-providers/{id}", server.handleDeleteModelProvider)

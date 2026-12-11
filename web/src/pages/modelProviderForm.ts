@@ -70,6 +70,7 @@ export function buildModelProviderPayload(form: ModelProviderForm) {
     })),
     catalog: {
       manual: splitLines(form.manual_models),
+      ...(form.refreshed_models?.length ? { refreshed: form.refreshed_models } : {}),
       default_model: form.default_model || undefined,
       ...(limits ? { limits } : {}),
     },

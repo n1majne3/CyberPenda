@@ -41,6 +41,7 @@ export function ModelProvidersPage() {
   const [cacheHints, setCacheHints] = useState<Record<string, { context_window?: number; max_output_tokens?: number }>>({});
   const [cacheRefreshedAt, setCacheRefreshedAt] = useState("");
   const [cacheRefreshing, setCacheRefreshing] = useState(false);
+  const [listingModels, setListingModels] = useState(false);
   const savedNoticeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const selected = providers.find((p) => p.id === selectedId) ?? null;
   const selectedBinding = selected ? bindings.find((binding) => binding.credential_ref === selected.api_key_env) : undefined;
@@ -125,7 +126,7 @@ export function ModelProvidersPage() {
     setSavedNotice(false);
   }
 
-  const baseModels = selected ? catalogModels(selected) : [];
+  const baseModels = form.refreshed_models ?? (selected ? catalogModels(selected) : []);
   const manualModels = splitLines(form.manual_models);
   const extraModels = form.default_model ? [form.default_model] : [];
   const models = Array.from(new Set([...baseModels, ...manualModels, ...extraModels])).sort();
@@ -233,6 +234,35 @@ export function ModelProvidersPage() {
       setError((e as Error).message);
     } finally {
       setCacheRefreshing(false);
+    }
+  }
+
+  const typedApiKey = form.api_key.trim();
+  const hasDraftApiKey = typedApiKey !== "" && typedApiKey !== "[configured]";
+  const hasOpenAIModelListEndpoint = form.protocols.some((protocol) => protocol === "openai_chat_completions" || protocol === "openai_responses");
+  const canListModels = !listingModels && hasOpenAIModelListEndpoint && Object.keys(endpointErrors).length === 0 && (hasDraftApiKey || Boolean(selected && !creating));
+  const persistedForm = selected && !creating ? providerToModelProviderForm(selected, selectedBinding) : null;
+  const endpointDraftDirty = Boolean(
+    persistedForm && endpointsKey(buildModelProviderPayload(form).endpoints) !== endpointsKey(buildModelProviderPayload(persistedForm).endpoints),
+  );
+  const useDraftModelList = creating || hasDraftApiKey || endpointDraftDirty;
+
+  async function listModels() {
+    if (listingModels) return;
+    setListingModels(true);
+    setError(null);
+    try {
+      const payload = buildModelProviderPayload(form);
+      const data = await apiPost<{ models?: string[] }>("/api/model-providers/list-models", {
+        endpoints: payload.endpoints,
+        api_key: hasDraftApiKey ? typedApiKey : "",
+        ...(selected && !creating ? { provider_id: selected.id } : {}),
+      });
+      setForm((current) => ({ ...current, refreshed_models: data.models ?? [] }));
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setListingModels(false);
     }
   }
 
@@ -369,8 +399,6 @@ export function ModelProvidersPage() {
 
               <ModelProviderCatalogSection
                 selected={selected}
-                creating={creating}
-                refresh={refresh}
                 refreshCapabilityCache={refreshCapabilityCache}
                 cacheRefreshing={cacheRefreshing}
                 form={form}
@@ -378,6 +406,12 @@ export function ModelProvidersPage() {
                 models={models}
                 cacheRefreshedAt={cacheRefreshedAt}
                 cacheHints={cacheHints}
+                listModels={useDraftModelList ? listModels : async () => {
+                  if (selected) await refresh(selected);
+                }}
+                listLabel={useDraftModelList ? "List models" : "Refresh models"}
+                listDisabled={useDraftModelList ? !canListModels : false}
+                listingModels={listingModels}
               />
 
               <div className="flex items-center justify-between">
@@ -445,4 +479,11 @@ async function saveCredentialSource(provider: ModelProvider, form: Form) {
 
 function catalogModels(provider: ModelProvider): string[] {
   return Array.from(new Set([...(provider.catalog?.manual ?? []), ...(provider.catalog?.refreshed ?? [])])).sort();
+}
+
+function endpointsKey(endpoints: { protocol: string; base_url: string }[]): string {
+  return endpoints
+    .map((endpoint) => `${endpoint.protocol}\0${endpoint.base_url}`)
+    .sort()
+    .join("\0");
 }

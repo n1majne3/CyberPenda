@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"os"
 	"strings"
 	"time"
 
@@ -122,6 +123,52 @@ func (server *Server) writeModelProviderInUse(response http.ResponseWriter, id s
 		Error:    modelprovider.ErrInUse.Error(),
 		Profiles: profiles,
 	})
+}
+
+func (server *Server) handleListDraftModelProviderModels(response http.ResponseWriter, request *http.Request) {
+	var input struct {
+		ProviderID string                   `json:"provider_id"`
+		Endpoints  []modelprovider.Endpoint `json:"endpoints"`
+		APIKey     string                   `json:"api_key"`
+	}
+	if err := json.NewDecoder(request.Body).Decode(&input); err != nil {
+		writeError(response, http.StatusBadRequest, "invalid JSON body")
+		return
+	}
+	endpoints, err := modelprovider.NormalizeEndpoints(input.Endpoints)
+	if err != nil {
+		writeModelProviderError(response, err)
+		return
+	}
+	key := strings.TrimSpace(input.APIKey)
+	if key == "" && strings.TrimSpace(input.ProviderID) != "" {
+		provider, err := server.modelProviders.Get(input.ProviderID)
+		if err != nil {
+			writeModelProviderError(response, err)
+			return
+		}
+		if value, ok := server.materializeModelProviderCredential(provider.APIKeyEnv); ok {
+			key = value
+		} else {
+			key = strings.TrimSpace(os.Getenv(provider.APIKeyEnv))
+		}
+	}
+	if key == "" {
+		writeError(response, http.StatusBadRequest, "model provider API key is required")
+		return
+	}
+	client := server.modelRefreshClient
+	if client == nil {
+		client = modelprovider.NewCatalogHTTPClient()
+	}
+	models, err := modelprovider.FetchModelCatalog(request.Context(), modelprovider.Provider{Endpoints: endpoints}, client, key)
+	if err != nil {
+		writeModelProviderError(response, err)
+		return
+	}
+	writeJSON(response, http.StatusOK, struct {
+		Models []string `json:"models"`
+	}{Models: models})
 }
 
 func (server *Server) handleRefreshModelProviderModels(response http.ResponseWriter, request *http.Request) {
