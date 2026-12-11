@@ -8,7 +8,7 @@ import { SaveActionButton } from "@/components/SaveActionButton";
 import { SettingsAlert, SettingsPageHeader, SettingsSplitLayout, SettingsPageShell } from "@/components/shared";
 import { SettingsDetailPane } from "@/components/settingsLibrary";
 import { buildModelProviderPayload, canSubmitModelProvider, endpointValidationErrors, providerToModelProviderForm } from "./modelProviderForm";
-import { draftModelListKey, dropInvalidatedDraftDefault, dropMissingDraftDefault, endpointsKey, type DraftModelList } from "./modelProviderDrafts";
+import { draftModelListKey, dropInvalidatedDraftDefault, endpointsKey, type DraftModelList } from "./modelProviderDrafts";
 import { saveCredentialSource } from "./modelProviderCredentials";
 import { type Form, providerProtocols, splitLines } from "./modelProviderProtocols";
 import { ModelProviderCatalogSection, ModelProviderConnectionSection } from "./ModelProviderSections";
@@ -144,7 +144,13 @@ export function ModelProvidersPage() {
     !manualModels.includes(form.default_model) &&
     !(form.refreshed_models ?? []).includes(form.default_model),
   );
-  const extraModels = form.default_model && !invalidatedDraftDefault ? [form.default_model] : [];
+  const defaultMissingFromActiveDraft = Boolean(
+    activeDraftModelList &&
+    form.default_model &&
+    !activeDraftModelList.models.includes(form.default_model) &&
+    !manualModels.includes(form.default_model),
+  );
+  const extraModels = form.default_model && !invalidatedDraftDefault && !defaultMissingFromActiveDraft ? [form.default_model] : [];
   const models = Array.from(new Set([...baseModels, ...manualModels, ...extraModels])).sort();
   const catalogModelKey = models.join("\0");
   useEffect(() => {
@@ -274,7 +280,6 @@ export function ModelProvidersPage() {
       });
       const listedModels = data.models ?? [];
       setDraftModelList({ key: currentDraftModelListKey, models: listedModels });
-      setForm((current) => dropMissingDraftDefault(current, listedModels, currentDraftModelListKey, selected?.id ?? "", creating));
     } catch (e) {
       setError((e as Error).message);
     } finally {

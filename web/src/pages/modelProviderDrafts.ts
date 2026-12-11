@@ -24,9 +24,3 @@ export function dropInvalidatedDraftDefault(next: Form, draft: DraftModelList | 
   return stillAvailable ? next : { ...next, default_model: "" };
 }
 
-export function dropMissingDraftDefault(current: Form, listedModels: string[], expectedKey: string, providerId: string, creating: boolean): Form {
-  if (draftModelListKey(current, providerId, creating) !== expectedKey) return current;
-  const defaultModel = current.default_model;
-  if (!defaultModel || listedModels.includes(defaultModel) || splitLines(current.manual_models).includes(defaultModel)) return current;
-  return { ...current, default_model: "" };
-}
