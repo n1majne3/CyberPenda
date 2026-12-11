@@ -126,7 +126,7 @@ export function ModelProvidersPage() {
     setSavedNotice(false);
   }
 
-  const baseModels = form.refreshed_models ?? (selected ? catalogModels(selected) : []);
+  const baseModels = form.refreshed_models ?? [];
   const manualModels = splitLines(form.manual_models);
   const extraModels = form.default_model ? [form.default_model] : [];
   const models = Array.from(new Set([...baseModels, ...manualModels, ...extraModels])).sort();
@@ -475,10 +475,6 @@ async function saveCredentialSource(provider: ModelProvider, form: Form) {
     credential_ref: provider.api_key_env,
     source: { kind: "literal", value, destination_env: provider.api_key_env },
   });
-}
-
-function catalogModels(provider: ModelProvider): string[] {
-  return Array.from(new Set([...(provider.catalog?.manual ?? []), ...(provider.catalog?.refreshed ?? [])])).sort();
 }
 
 function endpointsKey(endpoints: { protocol: string; base_url: string }[]): string {
