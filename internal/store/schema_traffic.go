@@ -1,10 +1,7 @@
 package store
 
-import "database/sql"
-
-func ensureTrafficSchema(db *sql.DB) error {
-	statements := []string{
-		`CREATE TABLE IF NOT EXISTS traffic_exchanges (
+var baselineTrafficStatements = []string{
+	`CREATE TABLE traffic_exchanges (
 	id TEXT PRIMARY KEY,
 	project_id TEXT NOT NULL DEFAULT '',
 	owner_kind TEXT NOT NULL CHECK (owner_kind IN ('operator','task','session')),
@@ -36,18 +33,18 @@ func ensureTrafficSchema(db *sql.DB) error {
 	masker TEXT NOT NULL,
 	created_at TEXT NOT NULL
 )`,
-		`CREATE INDEX IF NOT EXISTS idx_traffic_exchanges_project_created ON traffic_exchanges(project_id,created_at DESC)`,
-		`CREATE INDEX IF NOT EXISTS idx_traffic_exchanges_session_created ON traffic_exchanges(session_id,created_at DESC)`,
-		`CREATE INDEX IF NOT EXISTS idx_traffic_exchanges_project_host ON traffic_exchanges(project_id,host)`,
-		`CREATE INDEX IF NOT EXISTS idx_traffic_exchanges_asset ON traffic_exchanges(project_id,asset_id)`,
-		`CREATE TABLE IF NOT EXISTS traffic_excluded_provider_endpoints (
+	`CREATE INDEX idx_traffic_exchanges_project_created ON traffic_exchanges(project_id,created_at DESC)`,
+	`CREATE INDEX idx_traffic_exchanges_session_created ON traffic_exchanges(session_id,created_at DESC)`,
+	`CREATE INDEX idx_traffic_exchanges_project_host ON traffic_exchanges(project_id,host)`,
+	`CREATE INDEX idx_traffic_exchanges_asset ON traffic_exchanges(project_id,asset_id)`,
+	`CREATE TABLE traffic_excluded_provider_endpoints (
 	host TEXT NOT NULL,
 	port TEXT NOT NULL,
 	path_prefix TEXT NOT NULL DEFAULT '',
 	created_at TEXT NOT NULL,
 	PRIMARY KEY (host,port,path_prefix)
 )`,
-		`CREATE TABLE IF NOT EXISTS traffic_recording_policies (
+	`CREATE TABLE traffic_recording_policies (
 	owner_kind TEXT NOT NULL CHECK (owner_kind IN ('project','session')),
 	owner_id TEXT NOT NULL,
 	enabled INTEGER NOT NULL CHECK (enabled IN (0,1)),
@@ -56,11 +53,4 @@ func ensureTrafficSchema(db *sql.DB) error {
 	updated_at TEXT NOT NULL,
 	PRIMARY KEY (owner_kind,owner_id)
 )`,
-	}
-	for _, statement := range statements {
-		if _, err := db.Exec(statement); err != nil {
-			return err
-		}
-	}
-	return nil
 }

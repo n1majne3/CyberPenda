@@ -134,7 +134,7 @@ func TestOpenDefaultsCanonicalStoreToBlackboardV2(t *testing.T) {
 			t.Fatalf("expected table %s", table)
 		}
 	}
-	for _, table := range []string{"blackboard_graph_mutations", "blackboard_nodes", "blackboard_migration_runs", "assisted_conclusion_receipts", "assisted_conclusion_retry_keys", "session_assisted_conclusion_receipts", "session_assisted_conclusion_retry_keys", "blackboard_v2_finish_intents", "blackboard_v2_session_finish_intents", "blackboard_v2_session_key_redirects", "blackboard_v2_session_attempt_origins", "reason_tasks", "reason_task_proposals"} {
+	for _, table := range []string{"blackboard_graph_mutations", "blackboard_nodes", "blackboard_migration_runs", "assisted_conclusion_receipts", "assisted_conclusion_retry_keys", "session_assisted_conclusion_receipts", "session_assisted_conclusion_retry_keys", "blackboard_v2_finish_intents", "blackboard_v2_session_finish_intents", "blackboard_v2_session_key_redirects", "blackboard_v2_session_attempt_origins", "reason_tasks", "reason_task_proposals", "working_graph_intents", "pending_blackboard_conclusions", "conclusion_dispatches", "session_pending_blackboard_conclusions", "session_conclusion_dispatches"} {
 		if tableExists(t, db.DB, table) {
 			t.Fatalf("retired table %s remains", table)
 		}
@@ -159,6 +159,19 @@ func TestOpenDefaultsCanonicalStoreToBlackboardV2(t *testing.T) {
 	} {
 		if !columnExists(t, db.DB, col.table, col.column) {
 			t.Fatalf("expected column %s.%s", col.table, col.column)
+		}
+	}
+}
+
+func TestOpenDoesNotRetainRetiredChallengeOperationPayloads(t *testing.T) {
+	db, err := store.Open(filepath.Join(t.TempDir(), "pentest.db"))
+	if err != nil {
+		t.Fatalf("open: %v", err)
+	}
+	defer db.Close()
+	for _, column := range []string{"request_hash", "request_json", "response_json", "recovery_error"} {
+		if columnExists(t, db.DB, "challenge_operations", column) {
+			t.Fatalf("retired challenge operation payload column %s remains", column)
 		}
 	}
 }

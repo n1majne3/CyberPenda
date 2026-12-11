@@ -21,6 +21,11 @@ var baselineConstraintStatements = []string{
 	ON sessions(lifecycle, last_activity_at DESC, created_at DESC)`,
 	`CREATE INDEX idx_session_events_session_seq
 	ON session_events(session_id, seq ASC)`,
+	`CREATE INDEX idx_session_events_permissions
+	ON session_events(session_id, seq ASC)
+	WHERE kind IN ('permission','lifecycle')`,
+	`CREATE INDEX idx_session_events_session_kind_seq
+	ON session_events(session_id, kind, seq ASC)`,
 	`CREATE INDEX idx_session_runtime_configs_session_version
 	ON session_runtime_config_versions(session_id, version ASC)`,
 	`CREATE INDEX idx_session_continuations_session_number
@@ -47,20 +52,6 @@ var baselineConstraintStatements = []string{
 	`CREATE INDEX idx_tasks_project_activity
 	ON tasks(project_id, deleted_at, updated_at DESC, created_at DESC)`,
 	`CREATE INDEX idx_tasks_updated_at ON tasks(updated_at)`,
-	`CREATE INDEX idx_pending_blackboard_conclusions_task_created
-	ON pending_blackboard_conclusions(task_id, created_at DESC)`,
-	`CREATE UNIQUE INDEX idx_conclusion_dispatches_one_active
-	ON conclusion_dispatches(obligation_id)
-	WHERE delivery_state IN ('dispatch_requested','awaiting_result','validated')`,
-	`CREATE INDEX idx_conclusion_dispatches_obligation
-	ON conclusion_dispatches(obligation_id)`,
-	`CREATE INDEX idx_session_pending_blackboard_conclusions_created
-	ON session_pending_blackboard_conclusions(session_id, created_at DESC)`,
-	`CREATE UNIQUE INDEX idx_session_conclusion_dispatches_one_active
-	ON session_conclusion_dispatches(obligation_id)
-	WHERE delivery_state IN ('dispatch_requested','awaiting_result','validated')`,
-	`CREATE INDEX idx_session_conclusion_dispatches_obligation
-	ON session_conclusion_dispatches(obligation_id)`,
 	`CREATE INDEX idx_challenge_attempts_task_status
 	ON challenge_attempts (task_id, status, created_at)`,
 	`CREATE INDEX idx_challenge_operations_recovery ON challenge_operations (state, updated_at)`,
@@ -73,8 +64,6 @@ var baselineConstraintStatements = []string{
 	ON blackboard_v2_operator_evidence_origins (source_task_id)`,
 	`CREATE INDEX idx_blackboard_v2_operator_evidence_request_continuation
 	ON blackboard_v2_operator_evidence_requests (source_continuation_id)`,
-	`CREATE INDEX idx_working_graph_intents_settlement
- ON working_graph_intents(owner_kind,owner_id,continuation_id,state,sequence)`,
 	`CREATE INDEX child_history_items_page ON child_history_items(owner_kind,owner_id,child_id,position)`,
 	`CREATE INDEX child_history_items_event ON child_history_items(owner_kind,owner_id,child_id,first_seq,position)`,
 	`CREATE INDEX child_history_changes_page ON child_history_changes(owner_kind,owner_id,child_id,cursor)`,

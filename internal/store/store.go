@@ -57,30 +57,6 @@ func Open(path string) (*DB, error) {
 		return nil, err
 	}
 
-	if err := ensurePerformanceIndexes(db); err != nil {
-		_ = db.Close()
-		return nil, err
-	}
-	if err := ensureSessionRunControlsSchema(db); err != nil {
-		_ = db.Close()
-		return nil, err
-	}
-	if err := ensureNativeRecoverySchema(db); err != nil {
-		_ = db.Close()
-		return nil, err
-	}
-	if err := ensureExecutionSchema(db); err != nil {
-		_ = db.Close()
-		return nil, err
-	}
-	if err := ensureTrafficSchema(db); err != nil {
-		_ = db.Close()
-		return nil, err
-	}
-	if err := ensureOrchestrationSchema(db); err != nil {
-		_ = db.Close()
-		return nil, err
-	}
 	return &DB{db}, nil
 }
 

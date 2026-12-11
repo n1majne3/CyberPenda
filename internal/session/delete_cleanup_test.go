@@ -50,34 +50,15 @@ func TestDeleteRemovesSessionOwnedRowsAcrossAuxiliaryTables(t *testing.T) {
 		{"fgs_receipts", `SELECT COUNT(*) FROM fgs_receipts WHERE owner_kind='session' AND owner_id=?`},
 		{"fgs_outbox_inventory", `SELECT COUNT(*) FROM fgs_outbox_inventory WHERE owner_kind='session' AND owner_id=?`},
 		{"accepted_steering", `SELECT COUNT(*) FROM accepted_steering WHERE owner_kind='session' AND owner_id=?`},
-		{"working_graph_intents", `SELECT COUNT(*) FROM working_graph_intents WHERE owner_kind='session' AND owner_id=?`},
-		{"session_pending_blackboard_conclusions", `SELECT COUNT(*) FROM session_pending_blackboard_conclusions WHERE session_id=?`},
-		{"session_conclusion_dispatches", `SELECT COUNT(*) FROM session_conclusion_dispatches WHERE obligation_id IN ('obl-target')`},
 	}
 
 	for _, check := range sessionScopedChecks {
 		var targetCount int
-		if check.name == "session_conclusion_dispatches" {
-			if err := db.QueryRow(check.query).Scan(&targetCount); err != nil {
-				t.Fatalf("count target %s: %v", check.name, err)
-			}
-		} else {
-			if err := db.QueryRow(check.query, target.ID).Scan(&targetCount); err != nil {
-				t.Fatalf("count target %s: %v", check.name, err)
-			}
+		if err := db.QueryRow(check.query, target.ID).Scan(&targetCount); err != nil {
+			t.Fatalf("count target %s: %v", check.name, err)
 		}
 		if targetCount != 0 {
 			t.Errorf("%s: expected 0 rows for deleted session, got %d", check.name, targetCount)
-		}
-		if check.name == "session_conclusion_dispatches" {
-			var survivorCount int
-			if err := db.QueryRow(`SELECT COUNT(*) FROM session_conclusion_dispatches WHERE obligation_id='obl-survivor'`).Scan(&survivorCount); err != nil {
-				t.Fatalf("count survivor %s: %v", check.name, err)
-			}
-			if survivorCount != 1 {
-				t.Errorf("%s: expected 1 row for survivor session, got %d", check.name, survivorCount)
-			}
-			continue
 		}
 		var survivorCount int
 		if err := db.QueryRow(check.query, survivor.ID).Scan(&survivorCount); err != nil {
@@ -104,7 +85,6 @@ func TestDeleteRemovesSessionOwnedRowsAcrossAuxiliaryTables(t *testing.T) {
 		{"fgs_receipts(task)", `SELECT COUNT(*) FROM fgs_receipts WHERE owner_kind='task' AND owner_id=?`},
 		{"fgs_outbox_inventory(task)", `SELECT COUNT(*) FROM fgs_outbox_inventory WHERE owner_kind='task' AND owner_id=?`},
 		{"accepted_steering(task)", `SELECT COUNT(*) FROM accepted_steering WHERE owner_kind='task' AND owner_id=?`},
-		{"working_graph_intents(task)", `SELECT COUNT(*) FROM working_graph_intents WHERE owner_kind='task' AND owner_id=?`},
 	}
 	for _, check := range nonSessionChecks {
 		var count int
@@ -136,9 +116,6 @@ func seedSessionAuxiliaryRows(t *testing.T, db *store.DB, ownerKind, ownerID, su
 		{`INSERT INTO fgs_receipts (owner_kind, owner_id, continuation_id, intent_id, sequence, request_hash, payload_json, receipt_json) VALUES (?, ?, 'cont-1', 'intent-1', 1, 'hash', '{}', '{}')`, []any{ownerKind, ownerID}},
 		{`INSERT INTO fgs_outbox_inventory (owner_kind, owner_id, continuation_id, name) VALUES (?, ?, 'cont-1', '0001.json')`, []any{ownerKind, ownerID}},
 		{`INSERT INTO accepted_steering (id, owner_kind, owner_id, request_id, message, mode, state, queue_order, created_at, updated_at) VALUES (?, ?, ?, 'req-1', 'steer', 'send_turn', 'applied', 1, ?, ?)`, []any{"steer-" + suffix, ownerKind, ownerID, now, now}},
-		{`INSERT INTO working_graph_intents (id, owner_kind, owner_id, continuation_id, intent_id, sequence, request_hash, kind, state, created_at, updated_at) VALUES (?, ?, ?, 'cont-1', 'intent-1', 1, 'hash', 'semantic_changes', 'applied', ?, ?)`, []any{"wgi-" + suffix, ownerKind, ownerID, now, now}},
-		{`INSERT INTO session_pending_blackboard_conclusions (id, session_id, source_request_id, source_request_correlation_exact, source_continuation_id, source_session_id, source_turn_id, state, source_work_watermark, semantic_persistence_watermark, created_at, updated_at) VALUES (?, ?, 'req-1', 1, 'cont-1', 'src-sess', 'turn-1', 'clean', 1, 1, ?, ?)`, []any{"obl-" + suffix, ownerID, now, now}},
-		{`INSERT INTO session_conclusion_dispatches (id, obligation_id, kind, continuation_id, source_session_id, delivery_state, created_at, updated_at) VALUES (?, ?, 'initial', 'cont-1', 'src-sess', 'dispatch_requested', ?, ?)`, []any{"disp-" + suffix, "obl-" + suffix, now, now}},
 	}
 	for _, stmt := range stmts {
 		if _, err := db.Exec(stmt.query, stmt.args...); err != nil {
@@ -166,7 +143,6 @@ func seedNonSessionAuxiliaryRows(t *testing.T, db *store.DB, sameID string) {
 		{`INSERT INTO fgs_receipts (owner_kind, owner_id, continuation_id, intent_id, sequence, request_hash, payload_json, receipt_json) VALUES ('task', ?, 'cont-1', 'intent-1', 1, 'hash', '{}', '{}')`, []any{sameID}},
 		{`INSERT INTO fgs_outbox_inventory (owner_kind, owner_id, continuation_id, name) VALUES ('task', ?, 'cont-1', '0001.json')`, []any{sameID}},
 		{`INSERT INTO accepted_steering (id, owner_kind, owner_id, request_id, message, mode, state, queue_order, created_at, updated_at) VALUES ('steer-task', 'task', ?, 'req-1', 'steer', 'send_turn', 'applied', 1, ?, ?)`, []any{sameID, now, now}},
-		{`INSERT INTO working_graph_intents (id, owner_kind, owner_id, continuation_id, intent_id, sequence, request_hash, kind, state, created_at, updated_at) VALUES ('wgi-task', 'task', ?, 'cont-1', 'intent-1', 1, 'hash', 'semantic_changes', 'applied', ?, ?)`, []any{sameID, now, now}},
 	}
 	for _, stmt := range stmts {
 		if _, err := db.Exec(stmt.query, stmt.args...); err != nil {

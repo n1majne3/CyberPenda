@@ -113,18 +113,6 @@ func seedLegacyDisabledFinishDebtFixture(t *testing.T, db *store.DB, taskID, con
 	if _, err := db.Exec(`UPDATE task_continuations SET blackboard_reconciliation_status=? WHERE id=?`, task.ReconciliationPending, continuationID); err != nil {
 		t.Fatalf("seed legacy reconciliation debt: %v", err)
 	}
-	now := time.Now().UTC().Format(time.RFC3339Nano)
-	if _, err := db.Exec(`
-		INSERT INTO pending_blackboard_conclusions (
-			id,task_id,source_request_id,source_request_correlation_exact,source_continuation_id,
-			source_session_id,source_turn_id,state,source_work_watermark,semantic_persistence_watermark,
-			created_at,updated_at
-		) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`,
-		"disabled-finish-debt", taskID, "legacy-disabled-request", 1, continuationID,
-		"legacy-disabled-session", "legacy-disabled-turn", "pending", 1, 0, now, now,
-	); err != nil {
-		t.Fatalf("seed legacy Pending Blackboard Conclusion: %v", err)
-	}
 }
 
 func seedLegacyDisabledTerminalReconciliationFailureFixture(t *testing.T, db *store.DB, projectID, continuationID string) {

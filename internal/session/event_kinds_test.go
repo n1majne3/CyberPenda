@@ -32,19 +32,8 @@ func TestConversationDoesNotDecodeUnrelatedRuntimePayloads(t *testing.T) {
 	}
 }
 
-func TestSessionKindProjectionUsesIndexAfterExistingStoreReopens(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "existing.db")
-	db, err := store.Open(path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := db.Exec(`DROP INDEX idx_session_events_session_kind_seq`); err != nil {
-		t.Fatal(err)
-	}
-	if err := db.Close(); err != nil {
-		t.Fatal(err)
-	}
-	db, err = store.Open(path)
+func TestSessionKindProjectionUsesBaselineIndex(t *testing.T) {
+	db, err := store.Open(filepath.Join(t.TempDir(), "session.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

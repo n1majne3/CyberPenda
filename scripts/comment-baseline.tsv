@@ -397,8 +397,7 @@ internal/skill/service.go	6
 internal/steering/latest_batch.go	2
 internal/steering/steering.go	46
 internal/steering/steering_test.go	1
-internal/store/performance_indexes.go	2
-internal/store/schema.go	6
+internal/store/schema.go	5
 internal/store/store.go	21
 internal/store/store_test.go	12
 internal/task/navigation_query_internal_test.go	19

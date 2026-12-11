@@ -1,10 +1,7 @@
 package store
 
-import "database/sql"
-
-func ensureExecutionSchema(db *sql.DB) error {
-	statements := []string{
-		`CREATE TABLE IF NOT EXISTS runtime_executions (
+var baselineExecutionStatements = []string{
+	`CREATE TABLE runtime_executions (
 	id TEXT PRIMARY KEY,
 	owner_kind TEXT NOT NULL CHECK (owner_kind IN ('task','session')),
 	owner_id TEXT NOT NULL,
@@ -31,7 +28,7 @@ func ensureExecutionSchema(db *sql.DB) error {
 	idempotency_key TEXT,
 	UNIQUE (owner_kind, owner_id, continuation_id, idempotency_key)
 )`,
-		`CREATE TABLE IF NOT EXISTS runtime_execution_cleanups (
+	`CREATE TABLE runtime_execution_cleanups (
 	owner_kind TEXT NOT NULL CHECK (owner_kind IN ('task','session')),
 	owner_id TEXT NOT NULL,
 	continuation_id TEXT NOT NULL,
@@ -41,13 +38,15 @@ func ensureExecutionSchema(db *sql.DB) error {
 	updated_at TEXT NOT NULL,
 	PRIMARY KEY (owner_kind, owner_id, continuation_id)
 )`,
-		`CREATE INDEX IF NOT EXISTS idx_runtime_executions_owner_status ON runtime_executions(owner_kind, owner_id, status)`,
-		`CREATE INDEX IF NOT EXISTS idx_runtime_executions_continuation ON runtime_executions(continuation_id, status)`,
-	}
-	for _, statement := range statements {
-		if _, err := db.Exec(statement); err != nil {
-			return err
-		}
-	}
-	return nil
+	`CREATE INDEX idx_runtime_executions_owner_status ON runtime_executions(owner_kind, owner_id, status)`,
+	`CREATE INDEX idx_runtime_executions_continuation ON runtime_executions(continuation_id, status)`,
+	`CREATE TABLE runtime_continuation_native_states (
+	continuation_id TEXT PRIMARY KEY,
+	owner_kind TEXT NOT NULL CHECK (owner_kind IN ('task','session')),
+	owner_id TEXT NOT NULL,
+	provider TEXT NOT NULL,
+	state_json TEXT NOT NULL,
+	captured_at TEXT NOT NULL,
+	updated_at TEXT NOT NULL
+)`,
 }
