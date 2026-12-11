@@ -58,7 +58,7 @@ func BenchmarkWorkingSnapshotChangedRecord(b *testing.B) {
 	if _, err := tx.Exec(`UPDATE blackboard_v2_project_state SET revision=501 WHERE project_id=?`, p.ID); err != nil {
 		b.Fatal(err)
 	}
-	changes := []workingSnapshotChanges{{baseRevision: 500, records: map[string]int{"fact:0": 2}}}
+	changes := []workingSnapshotChanges{{baseRevision: 500, records: map[string]int{"fact:0": 2}, revision: 501}}
 	for _, mode := range []string{"full", "changed_record"} {
 		b.Run(mode, func(b *testing.B) {
 			b.ReportAllocs()

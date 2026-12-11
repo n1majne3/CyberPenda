@@ -116,17 +116,28 @@ func (s *Service) runtimeSnapshotForKeysTx(ctx context.Context, tx *sql.Tx, proj
 	if err != nil {
 		return RuntimeSnapshot{}, err
 	}
+	return s.runtimeSnapshotForKeysAtRevisionTx(ctx, tx, projectID, keys, revision, true)
+}
+
+func (s *Service) runtimeSnapshotForKeysAtRevisionTx(ctx context.Context, tx *sql.Tx, projectID string, keys []string, revision int, includeRelations bool) (RuntimeSnapshot, error) {
+	if keys != nil && len(keys) == 0 {
+		relationships := []RelationshipTuple{}
+		if includeRelations {
+			var err error
+			relationships, err = loadAllCurrentRelationships(ctx, tx, projectID)
+			if err != nil {
+				return RuntimeSnapshot{}, err
+			}
+		}
+		return RuntimeSnapshot{Schema: snapshotSchema, Semantics: snapshotSemantics, Revision: revision, Relations: relationships}, nil
+	}
 	query := `SELECT key, type, version, record_json FROM blackboard_v2_records
  WHERE project_id=? AND type IN ('entity','objective','attempt','fact','finding','solution','evidence')`
 	args := []any{projectID}
 	if keys != nil {
-		if len(keys) == 0 {
-			query += ` AND 0`
-		} else {
-			query += ` AND key IN (` + strings.TrimSuffix(strings.Repeat("?,", len(keys)), ",") + `)`
-			for _, key := range keys {
-				args = append(args, key)
-			}
+		query += ` AND key IN (` + strings.TrimSuffix(strings.Repeat("?,", len(keys)), ",") + `)`
+		for _, key := range keys {
+			args = append(args, key)
 		}
 	}
 	rows, err := tx.QueryContext(ctx, query+` ORDER BY key ASC`, args...)
@@ -228,9 +239,13 @@ func (s *Service) runtimeSnapshotForKeysTx(ctx context.Context, tx *sql.Tx, proj
 	if len(evidence) != 0 {
 		knowledge.Evidence = evidence
 	}
-	relationships, err := loadAllCurrentRelationships(ctx, tx, projectID)
-	if err != nil {
-		return RuntimeSnapshot{}, err
+	relationships := []RelationshipTuple{}
+	if includeRelations {
+		var err error
+		relationships, err = loadAllCurrentRelationships(ctx, tx, projectID)
+		if err != nil {
+			return RuntimeSnapshot{}, err
+		}
 	}
 	return RuntimeSnapshot{
 		Schema:    snapshotSchema,

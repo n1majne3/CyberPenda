@@ -38,6 +38,16 @@ func (s *Service) ApplyForContinuationAtRevision(ctx context.Context, projectID,
 	return s.apply(ctx, projectID, continuationID, batch, &expectedBaseRevision)
 }
 
+func semanticChangesMayChangeRelations(changes []Change) bool {
+	for _, change := range changes {
+		switch change.Op {
+		case "relate", "unrelate", "transition", "supersede", "merge":
+			return true
+		}
+	}
+	return false
+}
+
 func (s *Service) apply(ctx context.Context, projectID, continuationID string, batch ChangeBatch, expectedBaseRevision *int) (ChangeResult, error) {
 	s.writeMu.Lock()
 	writeLocked := true
@@ -333,7 +343,7 @@ func (s *Service) apply(ctx context.Context, projectID, continuationID string, b
 
 	workingAdvanced := false
 	if continuationID != "" {
-		_, _, workingAdvanced, err = s.advanceContinuationWorkingSnapshotTx(ctx, tx, projectID, continuationID, workingSnapshotChanges{baseRevision: baseRevision, records: kernel.ChangedRecords})
+		_, _, workingAdvanced, err = s.advanceContinuationWorkingSnapshotTx(ctx, tx, projectID, continuationID, workingSnapshotChanges{baseRevision: baseRevision, records: kernel.ChangedRecords, revision: kernel.Revision, relationsMayChange: semanticChangesMayChangeRelations(batch.Changes)})
 		if err != nil {
 			return ChangeResult{}, err
 		}

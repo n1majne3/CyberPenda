@@ -141,8 +141,10 @@ func (s *ContinuityService) ActiveSnapshots(ctx context.Context) ([]ActiveSnapsh
 }
 
 type workingSnapshotChanges struct {
-	baseRevision int
-	records      map[string]int
+	baseRevision       int
+	records            map[string]int
+	revision           int
+	relationsMayChange bool
 }
 
 func (s *Service) advanceContinuationWorkingSnapshotTx(ctx context.Context, tx *sql.Tx, projectID, continuationID string, changes ...workingSnapshotChanges) ([]byte, string, bool, error) {
@@ -166,9 +168,15 @@ func (s *Service) advanceContinuationWorkingSnapshotTx(ctx context.Context, tx *
 	if err != nil {
 		return nil, "", false, fmt.Errorf("read owning Working Blackboard Snapshot: %w", err)
 	}
-	revision, err := currentRevision(ctx, tx, projectID)
-	if err != nil {
-		return nil, "", false, err
+	revision := 0
+	if len(changes) == 1 {
+		revision = changes[0].revision
+	}
+	if revision == 0 {
+		revision, err = currentRevision(ctx, tx, projectID)
+		if err != nil {
+			return nil, "", false, err
+		}
 	}
 	if revision == previousRevision {
 		// The stored Working Snapshot already represents this revision. Keep
@@ -179,15 +187,15 @@ func (s *Service) advanceContinuationWorkingSnapshotTx(ctx context.Context, tx *
 	if err != nil {
 		return nil, "", false, err
 	}
-	if projection.Snapshot.Revision < previousRevision {
-		return nil, "", false, fmt.Errorf("acknowledged Blackboard revision moved backwards from %d to %d", previousRevision, projection.Snapshot.Revision)
+	if projection.revision < previousRevision {
+		return nil, "", false, fmt.Errorf("acknowledged Blackboard revision moved backwards from %d to %d", previousRevision, projection.revision)
 	}
 	result, err := tx.ExecContext(ctx, `
 		UPDATE blackboard_v2_continuation_state
 		SET last_acknowledged_revision=?,working_snapshot_bytes=?,updated_at=?
 		WHERE continuation_id=? AND last_acknowledged_revision<=?`,
-		projection.Snapshot.Revision, projection.Bytes, time.Now().UTC().Format(time.RFC3339Nano),
-		continuationID, projection.Snapshot.Revision,
+		projection.revision, projection.bytes, time.Now().UTC().Format(time.RFC3339Nano),
+		continuationID, projection.revision,
 	)
 	if err != nil {
 		return nil, "", false, fmt.Errorf("advance Working Blackboard Snapshot: %w", err)
@@ -199,7 +207,7 @@ func (s *Service) advanceContinuationWorkingSnapshotTx(ctx context.Context, tx *
 	if changed != 1 {
 		return nil, "", false, fmt.Errorf("stale Working Blackboard Snapshot acknowledgement")
 	}
-	return append([]byte(nil), projection.Bytes...), taskID, true, nil
+	return append([]byte(nil), projection.bytes...), taskID, true, nil
 }
 
 func (s *Service) rematerializeContinuationWorkingSnapshot(ctx context.Context, continuationID string) error {
