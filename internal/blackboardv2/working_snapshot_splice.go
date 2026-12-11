@@ -133,15 +133,11 @@ func scanWorkingSnapshotLayout(data []byte, needRelations bool) (workingSnapshot
 	layout.revisionStart = len(prefix)
 	layout.revisionEnd = len(prefix) + relativeWork
 	if needRelations {
-		relations := bytes.Index(data[layout.revisionEnd:], []byte(`relations":`))
+		relations := bytes.Index(data, []byte(`"relations":[`))
 		if relations < 0 {
 			return layout, false
 		}
-		relations += layout.revisionEnd
-		if relations < 2 || string(data[relations-2:relations]) != `,"` {
-			return layout, false
-		}
-		layout.relationsStart = relations + len(`relations":`)
+		layout.relationsStart = relations + len(`"relations":[`) - 1
 		layout.relationsEnd = len(data) - 1
 		if layout.relationsEnd <= layout.relationsStart || data[layout.relationsEnd] != '}' {
 			return workingSnapshotLayout{}, false
@@ -151,6 +147,9 @@ func scanWorkingSnapshotLayout(data []byte, needRelations bool) (workingSnapshot
 }
 
 func findSnapshotRecordValue(data []byte, key string) (int, int, bool) {
+	if isSnapshotSectionKey(key) {
+		return 0, 0, false
+	}
 	encodedKey, err := json.Marshal(key)
 	if err != nil {
 		return 0, 0, false
@@ -168,6 +167,15 @@ func findSnapshotRecordValue(data []byte, key string) (int, int, bool) {
 	}
 	valueEnd, ok := scanJSONComposite(data, valueStart)
 	return valueStart, valueEnd, ok
+}
+
+func isSnapshotSectionKey(key string) bool {
+	switch key {
+	case "work", "knowledge", "objectives", "attempts", "entities", "facts", "findings", "solutions", "evidence":
+		return true
+	default:
+		return false
+	}
 }
 
 func scanJSONComposite(data []byte, start int) (int, bool) {

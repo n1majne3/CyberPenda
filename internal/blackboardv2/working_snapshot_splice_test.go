@@ -63,6 +63,42 @@ func TestSpliceWorkingSnapshotBytesRejectsMissingRecord(t *testing.T) {
 	}
 }
 
+func TestSpliceWorkingSnapshotBytesIgnoresRecordNamedRelations(t *testing.T) {
+	previous := RuntimeSnapshot{
+		Schema:    snapshotSchema,
+		Semantics: snapshotSemantics,
+		Revision:  3,
+		Knowledge: SnapshotKnowledge{Facts: map[string]SnapshotFact{
+			"fact:a":    {Version: 1, Category: "test", Summary: "old", Confidence: "tentative"},
+			"relations": {Version: 1, Category: "test", Summary: "record", Confidence: "tentative"},
+		}},
+		Relations: []RelationshipTuple{},
+	}
+	patch := RuntimeSnapshot{Revision: 4, Relations: []RelationshipTuple{{"entity:a", "part_of", "entity:b"}}}
+	got, ok := spliceWorkingSnapshotBytes(mustSpliceJSON(t, previous), 3, nil, patch, true)
+	if !ok {
+		t.Fatal("splice rejected a relation-only change beside a record named relations")
+	}
+	want := previous
+	want.Revision = 4
+	want.Relations = patch.Relations
+	if !bytes.Equal(got, mustSpliceJSON(t, want)) {
+		t.Fatalf("relation splice bytes differ from canonical projection\ngot=%s\nwant=%s", got, mustSpliceJSON(t, want))
+	}
+}
+
+func TestSpliceWorkingSnapshotBytesRejectsRecordNamedWork(t *testing.T) {
+	previous := RuntimeSnapshot{Schema: snapshotSchema, Semantics: snapshotSemantics, Revision: 3, Relations: []RelationshipTuple{}}
+	patch := RuntimeSnapshot{
+		Revision:  4,
+		Knowledge: SnapshotKnowledge{Entities: map[string]SnapshotEntity{"work": {Version: 1, Status: "active", Kind: "host", Name: "work"}}},
+		Relations: []RelationshipTuple{},
+	}
+	if _, ok := spliceWorkingSnapshotBytes(mustSpliceJSON(t, previous), 3, []string{"work"}, patch, false); ok {
+		t.Fatal("splice accepted a record key that collides with a snapshot section")
+	}
+}
+
 func mustSpliceJSON(t *testing.T, value any) []byte {
 	t.Helper()
 	data, err := json.Marshal(value)
