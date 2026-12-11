@@ -264,6 +264,12 @@ RUN mkdir -p /root/.agent-browser /opt/cyberpenda /data /root/.pi/agent \
   && command -v tsecbench-local-validate || missing_hosted_tool tsecbench-local-validate \
   && python3 -c 'import pwn, capstone, pefile, yara, unicorn, volatility3, xdis, uncompyle6, PyInstaller; from PIL import Image'
 
+# npm's global install can skip Claude Code's platform-native optional
+# dependency, leaving bin/claude.exe as a stub. Run the package installer
+# and prove the CLI executes so the claude_code runtime works in the image.
+RUN node /usr/local/lib/node_modules/@anthropic-ai/claude-code/install.cjs \
+  && claude --version
+
 ENV CYBERPENDA_HOSTED_DATA_ROOT=/data \
     CYBERPENDA_PROVIDER_BRIDGE=/usr/local/bin/pentest-provider-bridge \
     CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1 \
