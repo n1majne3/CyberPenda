@@ -235,26 +235,39 @@ func (s *Service) projectReceipts(ctx context.Context, c owner.Contract, continu
 	if err != nil {
 		return err
 	}
-	defer rows.Close()
+	type receiptProjection struct {
+		id   string
+		body string
+	}
+	projections := []receiptProjection{}
+	for rows.Next() {
+		var projection receiptProjection
+		if err = rows.Scan(&projection.id, &projection.body); err != nil {
+			rows.Close()
+			return err
+		}
+		projections = append(projections, projection)
+	}
+	rowErr := rows.Err()
+	rows.Close()
+	if rowErr != nil {
+		return rowErr
+	}
 	receipts := filepath.Join("graph", "receipts", continuation)
 	if err = mkdirUnder(root, receipts); err != nil {
 		return err
 	}
-	for rows.Next() {
-		var id, body string
-		if err = rows.Scan(&id, &body); err != nil {
-			return err
-		}
-		path := filepath.Join(receipts, id+".json")
-		current, readErr := readRegular(root, path, len(body)+1)
-		if readErr == nil && bytes.Equal(current, append([]byte(body), '\n')) {
+	for _, projection := range projections {
+		path := filepath.Join(receipts, projection.id+".json")
+		current, readErr := readRegular(root, path, len(projection.body)+1)
+		if readErr == nil && bytes.Equal(current, append([]byte(projection.body), '\n')) {
 			continue
 		}
-		if err = publish(root, path, []byte(body), true); err != nil {
+		if err = publish(root, path, []byte(projection.body), true); err != nil {
 			return err
 		}
 	}
-	return rows.Err()
+	return nil
 }
 
 func (scan *mailboxScan) close() {
