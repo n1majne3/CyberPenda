@@ -22,6 +22,8 @@ type mailboxScan struct {
 	discoveryModTime  time.Time
 	receiptsSynced    bool
 	receiptsModTime   time.Time
+	discoveredThrough string
+	pending           map[string]bool
 }
 
 type ScanResult struct {
@@ -66,7 +68,7 @@ func (s *Service) ReceivePage(ctx context.Context, c owner.Contract, continuatio
 			root.Close()
 			return result, err
 		}
-		scan = &mailboxScan{root: root, directory: dir}
+		scan = &mailboxScan{root: root, directory: dir, pending: map[string]bool{}}
 		s.scans[key] = scan
 	}
 	fail := func(err error) (ScanResult, error) { scan.close(); delete(s.scans, key); return result, err }
@@ -189,11 +191,27 @@ func (s *Service) ReceivePage(ctx context.Context, c owner.Contract, continuatio
 		}
 	}
 	if len(files) > 0 {
+		receipted := map[string]bool{}
+		for _, receipt := range result.Receipts {
+			receipted[receipt.ID] = true
+		}
+		for _, name := range files {
+			id := strings.TrimSuffix(name, ".json")
+			if receipted[id] {
+				delete(scan.pending, id)
+			} else {
+				scan.pending[id] = true
+			}
+		}
 		scan.cursor = files[len(files)-1]
 	}
 	if len(files) < limit {
 		result.Complete = true
-		scan.cursor = ""
+		if len(scan.pending) == 0 && scan.discoveredThrough > scan.cursor {
+			scan.cursor = scan.discoveredThrough
+		} else if len(scan.pending) != 0 {
+			scan.cursor = ""
+		}
 	}
 	return result, nil
 }
