@@ -121,6 +121,36 @@ describe("canSubmitModelProvider", () => {
     expect(form.limits["gpt-reasoning"]).toEqual({ context_window: "1048576", max_output_tokens: "128000" });
   });
 
+  it("only replaces the refreshed catalog and stale limits after an explicit draft listing", () => {
+    const form = {
+      name: "Limits",
+      base_url: "https://api.example.test/v1",
+      protocols: ["openai_chat_completions"],
+      endpoint_base_urls: {},
+      manual_models: "",
+      default_model: "",
+      refreshed_models: ["stored-model"],
+      api_key: "sk-test",
+      limits: {
+        "stored-model": { context_window: "1000", max_output_tokens: "" },
+      },
+    };
+
+    const unrelatedSave = buildModelProviderPayload(form);
+    expect(unrelatedSave.catalog).not.toHaveProperty("refreshed");
+    expect(unrelatedSave.catalog).toMatchObject({
+      limits: { "stored-model": { context_window: 1000 } },
+    });
+
+    const draftSave = buildModelProviderPayload(form, ["draft-model"]);
+    expect(draftSave.catalog).toEqual({
+      manual: [],
+      refreshed: ["draft-model"],
+      limits: {},
+    });
+  });
+
+
   it("hydrates forms from endpoint-backed providers without provider-level protocols", () => {
     const form = providerToModelProviderForm({
       id: "split",

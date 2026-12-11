@@ -42,6 +42,7 @@ export function ModelProvidersPage() {
   const [cacheRefreshedAt, setCacheRefreshedAt] = useState("");
   const [cacheRefreshing, setCacheRefreshing] = useState(false);
   const [listingModels, setListingModels] = useState(false);
+  const [draftModelList, setDraftModelList] = useState<{ key: string; models: string[] } | null>(null);
   const savedNoticeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const selected = providers.find((p) => p.id === selectedId) ?? null;
   const selectedBinding = selected ? bindings.find((binding) => binding.credential_ref === selected.api_key_env) : undefined;
@@ -55,6 +56,7 @@ export function ModelProvidersPage() {
   const [unsavedApiKey, setUnsavedApiKey] = useState<{ providerId: string; value: string } | null>(null);
   if (lastFormKey !== formSelectionKey) {
     setLastFormKey(formSelectionKey);
+    setDraftModelList(null);
     if (selected && !creating) {
       const next = providerToModelProviderForm(selected, selectedBinding);
       if (unsavedApiKey?.providerId === selected.id) {
@@ -123,10 +125,14 @@ export function ModelProvidersPage() {
     setCreating(true);
     setSelectedId("");
     setForm(emptyForm);
+    setDraftModelList(null);
     setSavedNotice(false);
   }
 
-  const baseModels = form.refreshed_models ?? [];
+  const typedApiKey = form.api_key.trim();
+  const currentDraftModelListKey = draftModelListKey(form, selected?.id ?? "", creating);
+  const activeDraftModelList = draftModelList?.key === currentDraftModelListKey ? draftModelList : null;
+  const baseModels = activeDraftModelList?.models ?? form.refreshed_models ?? [];
   const manualModels = splitLines(form.manual_models);
   const extraModels = form.default_model ? [form.default_model] : [];
   const models = Array.from(new Set([...baseModels, ...manualModels, ...extraModels])).sort();
@@ -185,7 +191,7 @@ export function ModelProvidersPage() {
     setSavedNotice(false);
     let created: ModelProvider | null = null;
     try {
-      created = await apiPost<ModelProvider>("/api/model-providers", buildModelProviderPayload(form));
+      created = await apiPost<ModelProvider>("/api/model-providers", buildModelProviderPayload(form, activeDraftModelList?.models));
       await saveCredentialSource(created, form);
       setCreating(false);
       await load();
@@ -211,7 +217,7 @@ export function ModelProvidersPage() {
     setError(null);
     setSavedNotice(false);
     try {
-      await apiPatch<ModelProvider>(`/api/model-providers/${encodeURIComponent(selected.id)}`, buildModelProviderPayload(form));
+      await apiPatch<ModelProvider>(`/api/model-providers/${encodeURIComponent(selected.id)}`, buildModelProviderPayload(form, activeDraftModelList?.models));
       await saveCredentialSource(selected, form);
       setUnsavedApiKey(null);
       await load();
@@ -237,7 +243,6 @@ export function ModelProvidersPage() {
     }
   }
 
-  const typedApiKey = form.api_key.trim();
   const hasDraftApiKey = typedApiKey !== "" && typedApiKey !== "[configured]";
   const hasOpenAIModelListEndpoint = form.protocols.some((protocol) => protocol === "openai_chat_completions" || protocol === "openai_responses");
   const canListModels = !listingModels && hasOpenAIModelListEndpoint && Object.keys(endpointErrors).length === 0 && hasDraftApiKey;
@@ -257,7 +262,7 @@ export function ModelProvidersPage() {
         endpoints: payload.endpoints,
         api_key: typedApiKey,
       });
-      setForm((current) => ({ ...current, refreshed_models: data.models ?? [] }));
+      setDraftModelList({ key: currentDraftModelListKey, models: data.models ?? [] });
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -481,4 +486,10 @@ function endpointsKey(endpoints: { protocol: string; base_url: string }[]): stri
     .map((endpoint) => `${endpoint.protocol}\0${endpoint.base_url}`)
     .sort()
     .join("\0");
+}
+
+function draftModelListKey(form: Form, providerId: string, creating: boolean): string {
+  const apiKey = form.api_key.trim();
+  const credentialKey = apiKey && apiKey !== "[configured]" ? `typed:${apiKey}` : `provider:${providerId}`;
+  return [creating ? "new" : providerId, endpointsKey(buildModelProviderPayload(form).endpoints), credentialKey].join("\0");
 }
