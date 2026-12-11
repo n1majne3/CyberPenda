@@ -130,6 +130,7 @@ func (s *Service) applyRetainedEvidence(ctx context.Context, projectID, continua
 	if err != nil {
 		return ChangeResult{}, err
 	}
+	baseRevision := revision
 	now := time.Now().UTC().Format(time.RFC3339Nano)
 	changedRecords := make(map[string]int)
 	existing, err := loadCurrentRecord(ctx, tx, projectID, request.Key)
@@ -215,7 +216,7 @@ func (s *Service) applyRetainedEvidence(ctx context.Context, projectID, continua
 	}
 	workingAdvanced := false
 	if !operatorRequest {
-		_, _, workingAdvanced, err = s.advanceContinuationWorkingSnapshotTx(ctx, tx, projectID, continuationID)
+		_, _, workingAdvanced, err = s.advanceContinuationWorkingSnapshotTx(ctx, tx, projectID, continuationID, workingSnapshotChanges{baseRevision: baseRevision, records: changedRecords, revision: revision, relationsMayChange: len(changedRelations) != 0})
 		if err != nil {
 			return ChangeResult{}, err
 		}
