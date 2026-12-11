@@ -10,6 +10,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"time"
 
@@ -85,6 +86,7 @@ func (s *Service) ReceivePage(ctx context.Context, c owner.Contract, continuatio
 		s.scans[key] = scan
 	}
 	fail := func(err error) (ScanResult, error) { scan.close(); delete(s.scans, key); return result, err }
+	settleMax := ""
 	if err := ctx.Err(); err != nil {
 		return fail(err)
 	}
@@ -115,6 +117,9 @@ func (s *Service) ReceivePage(ctx context.Context, c owner.Contract, continuatio
 			if statErr != nil {
 				return fail(statErr)
 			}
+			if scan.discoveryStartStamp.IsZero() {
+				scan.discoveryStartStamp = info.ModTime()
+			}
 			entries, err := scan.directory.ReadDir(limit)
 			if err != nil && !errors.Is(err, io.EOF) {
 				return fail(err)
@@ -143,9 +148,6 @@ func (s *Service) ReceivePage(ctx context.Context, c owner.Contract, continuatio
 			if e = tx.Commit(); e != nil {
 				return fail(e)
 			}
-			if scan.discoveryStartStamp.IsZero() {
-				scan.discoveryStartStamp = info.ModTime()
-			}
 			if !errors.Is(err, io.EOF) {
 				return result, nil
 			}
@@ -154,6 +156,10 @@ func (s *Service) ReceivePage(ctx context.Context, c owner.Contract, continuatio
 				return fail(endErr)
 			}
 			if !endInfo.ModTime().Equal(scan.discoveryStartStamp) {
+				settleMax, err = s.contiguousInventoryMax(ctx, c, continuation)
+				if err != nil {
+					return fail(err)
+				}
 				scan.directory.Close()
 				scan.directory = nil
 				dir, openErr := scan.root.Open(outbox)
@@ -162,13 +168,17 @@ func (s *Service) ReceivePage(ctx context.Context, c owner.Contract, continuatio
 				}
 				scan.directory = dir
 				scan.discoveryStartStamp = time.Time{}
-				return result, nil
+			} else {
+				scan.discoveryComplete = true
+				scan.discoveryModTime = endInfo.ModTime()
 			}
-			scan.discoveryComplete = true
-			scan.discoveryModTime = endInfo.ModTime()
 		}
 	}
-	rows, err := s.db.QueryContext(ctx, `SELECT i.name FROM fgs_outbox_inventory i WHERE i.owner_kind=? AND i.owner_id=? AND i.continuation_id=? AND i.name>? AND NOT EXISTS (SELECT 1 FROM fgs_receipts r WHERE r.owner_kind=i.owner_kind AND r.owner_id=i.owner_id AND r.continuation_id=i.continuation_id AND r.intent_id=substr(i.name,1,length(i.name)-5)) ORDER BY i.name LIMIT ?`, c.Kind, c.ID, continuation, scan.cursor, limit)
+	settleUnbounded := 0
+	if scan.discoveryComplete {
+		settleUnbounded = 1
+	}
+	rows, err := s.db.QueryContext(ctx, `SELECT i.name FROM fgs_outbox_inventory i WHERE i.owner_kind=? AND i.owner_id=? AND i.continuation_id=? AND i.name>? AND (?=1 OR i.name<=?) AND NOT EXISTS (SELECT 1 FROM fgs_receipts r WHERE r.owner_kind=i.owner_kind AND r.owner_id=i.owner_id AND r.continuation_id=i.continuation_id AND r.intent_id=substr(i.name,1,length(i.name)-5)) ORDER BY i.name LIMIT ?`, c.Kind, c.ID, continuation, scan.cursor, settleUnbounded, settleMax, limit)
 	if err != nil {
 		return fail(err)
 	}
@@ -263,14 +273,42 @@ func (s *Service) ReceivePage(ctx context.Context, c owner.Contract, continuatio
 		scan.cursor = files[len(files)-1]
 	}
 	if len(files) < limit {
-		result.Complete = true
-		if len(scan.pending) == 0 && scan.discoveredThrough > scan.cursor {
+		result.Complete = scan.discoveryComplete
+		if scan.discoveryComplete && len(scan.pending) == 0 && scan.discoveredThrough > scan.cursor {
 			scan.cursor = scan.discoveredThrough
 		} else if len(scan.pending) != 0 {
 			scan.cursor = ""
 		}
 	}
 	return result, nil
+}
+
+func (s *Service) contiguousInventoryMax(ctx context.Context, c owner.Contract, continuation string) (string, error) {
+	rows, err := s.db.QueryContext(ctx, `SELECT name FROM fgs_outbox_inventory WHERE owner_kind=? AND owner_id=? AND continuation_id=? ORDER BY name`, c.Kind, c.ID, continuation)
+	if err != nil {
+		return "", err
+	}
+	max := ""
+	expected := 1
+	for rows.Next() {
+		var name string
+		if err = rows.Scan(&name); err != nil {
+			rows.Close()
+			return "", err
+		}
+		sequence, parseErr := strconv.Atoi(strings.TrimSuffix(strings.TrimPrefix(name, "intent_"), ".json"))
+		if parseErr != nil || sequence != expected {
+			break
+		}
+		max = name
+		expected++
+	}
+	rowErr := rows.Err()
+	rows.Close()
+	if rowErr != nil {
+		return "", rowErr
+	}
+	return max, nil
 }
 
 func (scan *mailboxScan) watchReceipt(receipt Receipt) {
