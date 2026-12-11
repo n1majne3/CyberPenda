@@ -60,12 +60,10 @@ func TestModelProviderAPIListModelsUsesDraftWithoutSaving(t *testing.T) {
 	}
 }
 
-func TestModelProviderAPIListModelsUsesProviderCredentialForDraftEndpoint(t *testing.T) {
-	var refreshURL string
-	var authHeader string
+func TestModelProviderAPIListModelsDoesNotUseProviderCredentialForDraftEndpoint(t *testing.T) {
+	called := false
 	transport := roundTripFunc(func(r *http.Request) (*http.Response, error) {
-		refreshURL = r.URL.String()
-		authHeader = r.Header.Get("Authorization")
+		called = true
 		return &http.Response{
 			StatusCode: http.StatusOK,
 			Body:       io.NopCloser(bytes.NewBufferString(`{"data":[{"id":"draft-model"}]}`)),
@@ -85,13 +83,10 @@ func TestModelProviderAPIListModelsUsesProviderCredentialForDraftEndpoint(t *tes
 	}`)))
 	resp := httptest.NewRecorder()
 	server.ServeHTTP(resp, list)
-	if resp.Code != http.StatusOK {
+	if resp.Code != http.StatusBadRequest {
 		t.Fatalf("list models status %d body %s", resp.Code, resp.Body.String())
 	}
-	if refreshURL != "https://draft.example.test/v1/models" {
-		t.Fatalf("refresh URL = %q, want draft endpoint origin plus /v1/models", refreshURL)
-	}
-	if authHeader != "Bearer sk-saved" {
-		t.Fatalf("authorization = %q", authHeader)
+	if called {
+		t.Fatal("draft list-models used a saved credential without an explicit API key")
 	}
 }

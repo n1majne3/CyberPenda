@@ -392,6 +392,9 @@ describe("ModelProvidersPage", () => {
 
     await userEvent.clear(baseURL);
     await userEvent.type(baseURL, "https://new.example.test/v2");
+    expect(screen.getByRole("button", { name: "List models" })).toBeDisabled();
+    await userEvent.clear(screen.getByLabelText("API key"));
+    await userEvent.type(screen.getByLabelText("API key"), "sk-new");
     await userEvent.click(screen.getByRole("button", { name: "List models" }));
 
     await waitFor(() => {
@@ -400,8 +403,8 @@ describe("ModelProvidersPage", () => {
           if (!String(input).includes("/api/model-providers/list-models") || init?.method !== "POST") return false;
           const body = JSON.parse(String(init.body));
           return (
-            body.provider_id === "mimo" &&
-            body.api_key === "" &&
+            body.provider_id === undefined &&
+            body.api_key === "sk-new" &&
             body.endpoints?.[0]?.protocol === "openai_chat_completions" &&
             body.endpoints?.[0]?.base_url === "https://new.example.test/v2"
           );

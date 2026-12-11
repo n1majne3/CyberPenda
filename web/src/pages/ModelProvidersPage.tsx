@@ -240,7 +240,7 @@ export function ModelProvidersPage() {
   const typedApiKey = form.api_key.trim();
   const hasDraftApiKey = typedApiKey !== "" && typedApiKey !== "[configured]";
   const hasOpenAIModelListEndpoint = form.protocols.some((protocol) => protocol === "openai_chat_completions" || protocol === "openai_responses");
-  const canListModels = !listingModels && hasOpenAIModelListEndpoint && Object.keys(endpointErrors).length === 0 && (hasDraftApiKey || Boolean(selected && !creating));
+  const canListModels = !listingModels && hasOpenAIModelListEndpoint && Object.keys(endpointErrors).length === 0 && hasDraftApiKey;
   const persistedForm = selected && !creating ? providerToModelProviderForm(selected, selectedBinding) : null;
   const endpointDraftDirty = Boolean(
     persistedForm && endpointsKey(buildModelProviderPayload(form).endpoints) !== endpointsKey(buildModelProviderPayload(persistedForm).endpoints),
@@ -255,8 +255,7 @@ export function ModelProvidersPage() {
       const payload = buildModelProviderPayload(form);
       const data = await apiPost<{ models?: string[] }>("/api/model-providers/list-models", {
         endpoints: payload.endpoints,
-        api_key: hasDraftApiKey ? typedApiKey : "",
-        ...(selected && !creating ? { provider_id: selected.id } : {}),
+        api_key: typedApiKey,
       });
       setForm((current) => ({ ...current, refreshed_models: data.models ?? [] }));
     } catch (e) {

@@ -6,7 +6,6 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
-	"os"
 	"strings"
 	"time"
 
@@ -127,9 +126,8 @@ func (server *Server) writeModelProviderInUse(response http.ResponseWriter, id s
 
 func (server *Server) handleListDraftModelProviderModels(response http.ResponseWriter, request *http.Request) {
 	var input struct {
-		ProviderID string                   `json:"provider_id"`
-		Endpoints  []modelprovider.Endpoint `json:"endpoints"`
-		APIKey     string                   `json:"api_key"`
+		Endpoints []modelprovider.Endpoint `json:"endpoints"`
+		APIKey    string                   `json:"api_key"`
 	}
 	if err := json.NewDecoder(request.Body).Decode(&input); err != nil {
 		writeError(response, http.StatusBadRequest, "invalid JSON body")
@@ -141,18 +139,6 @@ func (server *Server) handleListDraftModelProviderModels(response http.ResponseW
 		return
 	}
 	key := strings.TrimSpace(input.APIKey)
-	if key == "" && strings.TrimSpace(input.ProviderID) != "" {
-		provider, err := server.modelProviders.Get(input.ProviderID)
-		if err != nil {
-			writeModelProviderError(response, err)
-			return
-		}
-		if value, ok := server.materializeModelProviderCredential(provider.APIKeyEnv); ok {
-			key = value
-		} else {
-			key = strings.TrimSpace(os.Getenv(provider.APIKeyEnv))
-		}
-	}
 	if key == "" {
 		writeError(response, http.StatusBadRequest, "model provider API key is required")
 		return
