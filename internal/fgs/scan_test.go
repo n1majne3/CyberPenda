@@ -183,3 +183,32 @@ func TestMailboxScanRestoresReceiptAfterDeliveryFailure(t *testing.T) {
 	}
 	t.Fatal("scan did not restore the missing receipt")
 }
+
+func TestMailboxScanFindsUpdatePublishedDuringDiscovery(t *testing.T) {
+	s, c := fixture(t)
+	t.Cleanup(s.CloseScans)
+	for i := 0; i < 3; i++ {
+		if _, err := fgs.Emit(t.Context(), c, "scan", []fgs.Operation{{Op: "goal.create", Key: fmt.Sprintf("goal:early-%d", i), Title: "Early", SuccessCriteria: "Checked"}}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if page, err := s.ReceivePage(t.Context(), c, "scan", 1); err != nil || page.Complete {
+		t.Fatalf("first discovery page: %+v %v", page, err)
+	}
+	late, err := fgs.Emit(t.Context(), c, "scan", []fgs.Operation{{Op: "goal.create", Key: "goal:late", Title: "Late", SuccessCriteria: "Checked"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i := 0; i < 30; i++ {
+		if _, err = s.ReceivePage(t.Context(), c, "scan", 1); err != nil {
+			t.Fatal(err)
+		}
+		if receipt, receiptErr := s.Receipt(t.Context(), c, "scan", late.ID); receiptErr == nil {
+			if receipt.State != "applied" {
+				t.Fatalf("late receipt: %+v", receipt)
+			}
+			return
+		}
+	}
+	t.Fatal("scan missed update published during discovery")
+}
