@@ -96,11 +96,9 @@ func TestRetiredChallengeHistoryDoesNotBlockDisabledFinish(t *testing.T) {
 		t.Fatal(err)
 	}
 	if _, err := db.Exec(`INSERT INTO challenge_operations (
-		task_id,operation_id,project_id,platform,kind,request_hash,request_json,state,
-		external_attempt_id,response_json,created_at,updated_at
-	) VALUES (?,?,?,?,?,?,?,'completed',?,?,?,?)`,
-		created.ID, "disabled-legacy-claim", proj.ID, "arena", "claim",
-		"0000000000000000000000000000000000000000000000000000000000000000", "{}", "42", "{}",
+		task_id,operation_id,project_id,platform,kind,state,external_attempt_id,created_at,updated_at
+	) VALUES (?,?,?,?,?,'completed',?,?,?)`,
+		created.ID, "disabled-legacy-claim", proj.ID, "arena", "claim", "42",
 		"2026-08-30T00:00:00Z", "2026-08-30T00:00:00Z"); err != nil {
 		t.Fatal(err)
 	}

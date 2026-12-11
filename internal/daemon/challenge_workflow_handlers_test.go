@@ -46,7 +46,7 @@ func TestRetiredChallengeWorkflowPreservesHistoryAcrossRestart(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, state := range []string{"pending", "recording", "action_required", "completed"} {
-		if _, err := server.db.Exec(`INSERT INTO challenge_operations (task_id,operation_id,project_id,platform,kind,request_hash,request_json,state,external_attempt_id,response_json,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`, created.ID, state, proj.ID, "arena", "submit", strings.Repeat("0", 64), `{"candidate":"do-not-expose"}`, state, "attempt-42", `{"private":"do-not-expose"}`, stamp, stamp); err != nil {
+		if _, err := server.db.Exec(`INSERT INTO challenge_operations (task_id,operation_id,project_id,platform,kind,state,external_attempt_id,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?)`, created.ID, state, proj.ID, "arena", "submit", state, "attempt-42", stamp, stamp); err != nil {
 			t.Fatal(err)
 		}
 	}

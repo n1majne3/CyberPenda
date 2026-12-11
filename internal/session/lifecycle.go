@@ -232,7 +232,6 @@ func deleteSessionOwnedRowsTx(tx *sql.Tx, id string) error {
 		{"Session Events", `DELETE FROM session_events WHERE session_id=?`},
 		{"Session continuations", `DELETE FROM session_continuations WHERE session_id=?`},
 		{"Session Runtime configs", `DELETE FROM session_runtime_config_versions WHERE session_id=?`},
-		{"Session pending Blackboard conclusions", `DELETE FROM session_pending_blackboard_conclusions WHERE session_id=?`},
 		{"Session child history context", `DELETE FROM child_history_context WHERE owner_kind='session' AND owner_id=?`},
 		{"Session child history blocks", `DELETE FROM child_history_blocks WHERE owner_kind='session' AND owner_id=?`},
 		{"Session child history aliases", `DELETE FROM child_history_aliases WHERE owner_kind='session' AND owner_id=?`},
@@ -245,7 +244,6 @@ func deleteSessionOwnedRowsTx(tx *sql.Tx, id string) error {
 		{"Session FGS receipts", `DELETE FROM fgs_receipts WHERE owner_kind='session' AND owner_id=?`},
 		{"Session FGS outbox inventory", `DELETE FROM fgs_outbox_inventory WHERE owner_kind='session' AND owner_id=?`},
 		{"Session Accepted Steering", `DELETE FROM accepted_steering WHERE owner_kind='session' AND owner_id=?`},
-		{"Session working graph intents", `DELETE FROM working_graph_intents WHERE owner_kind='session' AND owner_id=?`},
 	}
 	for _, item := range deletes {
 		if _, err := tx.Exec(item.query, id); err != nil {

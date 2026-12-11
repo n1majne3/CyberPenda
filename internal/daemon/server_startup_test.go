@@ -190,40 +190,40 @@ func TestDaemonStartupRefusesUnsupportedSchemaWithStableGuidance(t *testing.T) {
 	}
 }
 
-func TestDaemonStartupRefusesUnknownEpochWithoutActiveServer(t *testing.T) {
-	const unknownEpoch = "future_v3"
-	dbPath := filepath.Join(t.TempDir(), "unknown-epoch.db")
+func TestDaemonStartupRefusesUnsupportedBaselineWithoutActiveServer(t *testing.T) {
+	const unsupportedName = "baseline_future_v3"
+	dbPath := filepath.Join(t.TempDir(), "unsupported-baseline.db")
 	db, err := store.Open(dbPath)
 	if err != nil {
 		t.Fatalf("bootstrap disposable v2 store: %v", err)
 	}
-	if _, err := db.Exec(`UPDATE blackboard_store_state SET canonical_store=? WHERE id=1`, unknownEpoch); err != nil {
+	if _, err := db.Exec(`UPDATE store_schema_state SET name=?`, unsupportedName); err != nil {
 		_ = db.Close()
-		t.Fatalf("set unknown canonical store epoch: %v", err)
+		t.Fatalf("set unsupported baseline name: %v", err)
 	}
 	if err := db.Close(); err != nil {
-		t.Fatalf("close unknown-epoch fixture: %v", err)
+		t.Fatalf("close unsupported-baseline fixture: %v", err)
 	}
 
 	server, err := daemon.NewServer(daemon.Config{Version: "v", DBPath: dbPath, ListenAddr: "127.0.0.1:0", DisableBuiltinSkills: true})
 	if server != nil {
 		_ = server.Close()
-		t.Fatal("unknown epoch startup returned an active daemon server")
+		t.Fatal("unsupported baseline startup returned an active daemon server")
 	}
 	if !errors.Is(err, store.ErrUnsupportedStoreSchema) {
-		t.Fatalf("unknown epoch startup error = %v, want ErrUnsupportedStoreSchema", err)
+		t.Fatalf("unsupported baseline startup error = %v, want ErrUnsupportedStoreSchema", err)
 	}
 
 	after, err := sql.Open("sqlite", dbPath)
 	if err != nil {
-		t.Fatalf("reopen refused unknown-epoch source: %v", err)
+		t.Fatalf("reopen refused unsupported baseline: %v", err)
 	}
 	defer after.Close()
-	var afterEpoch string
-	if err := after.QueryRow(`SELECT canonical_store FROM blackboard_store_state WHERE id=1`).Scan(&afterEpoch); err != nil {
-		t.Fatalf("read refused unknown epoch: %v", err)
+	var afterName string
+	if err := after.QueryRow(`SELECT name FROM store_schema_state`).Scan(&afterName); err != nil {
+		t.Fatalf("read refused baseline name: %v", err)
 	}
-	if afterEpoch != unknownEpoch {
-		t.Fatalf("refused source epoch = %q, want %q", afterEpoch, unknownEpoch)
+	if afterName != unsupportedName {
+		t.Fatalf("refused baseline name = %q, want %q", afterName, unsupportedName)
 	}
 }

@@ -12,7 +12,6 @@ import (
 
 	"pentest/internal/runner"
 	"pentest/internal/runtime"
-	"pentest/internal/store"
 	"pentest/internal/task"
 )
 
@@ -238,7 +237,7 @@ func (server *Server) prepareNativeResumeContinuation(found task.Task, resumedMe
 	var steeringEventIDs []string
 	if found.RunControls.BlackboardMode == task.BlackboardModeDisabled {
 		resumedMessage, steeringEventIDs, err = server.taskResumeContextWithoutBlackboard(found)
-	} else if server.canonicalStore == store.CanonicalStoreBlackboardV2 && server.isBlackboardV2Task(found) {
+	} else if server.isBlackboardV2Task(found) {
 		resumedMessage, steeringEventIDs, err = server.blackboardV2ResumeContext(found)
 	}
 	if err != nil {
@@ -293,7 +292,7 @@ func (server *Server) prepareFreshResumeContinuation(found task.Task) (task.Task
 	var steeringEventIDs []string
 	if found.RunControls.BlackboardMode == task.BlackboardModeDisabled {
 		resumeGoal, steeringEventIDs, err = server.taskResumeContextWithoutBlackboard(found)
-	} else if server.canonicalStore == store.CanonicalStoreBlackboardV2 && runner.BlackboardV2SupportsProvider(effectiveProfile.Provider) {
+	} else if runner.BlackboardV2SupportsProvider(effectiveProfile.Provider) {
 		resumeGoal, steeringEventIDs, err = server.blackboardV2ResumeContext(found)
 	} else {
 		resumeGoal, err = server.buildResumeGoal(found)
@@ -329,15 +328,10 @@ func (server *Server) buildResumeGoal(found task.Task) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	if server.canonicalStore == store.CanonicalStoreBlackboardV2 {
-		if server.isBlackboardV2Task(found) {
-			goal, _, err := server.blackboardV2ResumeContext(found)
-			return goal, err
-		}
-		directives := unconsumedHarnessSteering(events)
-		return adapters.BuildBlackboardV2ResumePrompt(adapters.BlackboardV2ResumeRequest{TaskGoal: found.Goal, Steering: directives}), nil
+	if server.isBlackboardV2Task(found) {
+		goal, _, err := server.blackboardV2ResumeContext(found)
+		return goal, err
 	}
-
 	return adapters.BuildBlackboardV2ResumePrompt(adapters.BlackboardV2ResumeRequest{
 		TaskGoal: found.Goal, Steering: unconsumedHarnessSteering(events),
 	}), nil

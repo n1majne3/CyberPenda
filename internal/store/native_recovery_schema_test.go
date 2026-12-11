@@ -1,18 +1,30 @@
 package store
 
 import (
+	"errors"
 	"path/filepath"
 	"testing"
 )
 
-func TestOpenAddsNativeRecoveryTableToExistingBaseline(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "store.db")
-	db, err := Open(path)
+func TestOpenInstallsNativeRecoveryTableInBaseline(t *testing.T) {
+	db, err := Open(filepath.Join(t.TempDir(), "store.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	var checksum string
-	if err := db.QueryRow(`SELECT checksum FROM schema_migrations`).Scan(&checksum); err != nil {
+	defer db.Close()
+	var count int
+	if err := db.QueryRow(`SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='runtime_continuation_native_states'`).Scan(&count); err != nil {
+		t.Fatal(err)
+	}
+	if count != 1 {
+		t.Fatal("native recovery table is missing")
+	}
+}
+
+func TestOpenRefusesStoreMissingNativeRecoveryTable(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "store.db")
+	db, err := Open(path)
+	if err != nil {
 		t.Fatal(err)
 	}
 	if _, err := db.Exec(`DROP TABLE runtime_continuation_native_states`); err != nil {
@@ -21,23 +33,7 @@ func TestOpenAddsNativeRecoveryTableToExistingBaseline(t *testing.T) {
 	if err := db.Close(); err != nil {
 		t.Fatal(err)
 	}
-	reopened, err := Open(path)
-	if err != nil {
-		t.Fatalf("open baseline without native recovery table: %v", err)
-	}
-	defer reopened.Close()
-	var got string
-	if err := reopened.QueryRow(`SELECT checksum FROM schema_migrations`).Scan(&got); err != nil {
-		t.Fatal(err)
-	}
-	if got != checksum {
-		t.Fatalf("baseline checksum changed: %s -> %s", checksum, got)
-	}
-	var count int
-	if err := reopened.QueryRow(`SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='runtime_continuation_native_states'`).Scan(&count); err != nil {
-		t.Fatal(err)
-	}
-	if count != 1 {
-		t.Fatal("native recovery table is missing")
+	if _, err := Open(path); !errors.Is(err, ErrUnsupportedStoreSchema) {
+		t.Fatalf("open store without native recovery table error = %v, want ErrUnsupportedStoreSchema", err)
 	}
 }
