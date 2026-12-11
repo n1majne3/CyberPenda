@@ -61,9 +61,6 @@ export function buildModelProviderPayload(form: ModelProviderForm, draftRefreshe
   const catalogRefreshed = draftRefreshedModels ?? form.refreshed_models ?? [];
   const limits = formLimitsPayload(form.limits, [...manual, ...catalogRefreshed]);
   const replacingRefreshed = draftRefreshedModels !== undefined;
-  const defaultModel = catalogRefreshed.includes(form.default_model) || manual.includes(form.default_model)
-    ? form.default_model
-    : undefined;
   return {
     name: form.name,
     base_url: normalizedBaseURL(form.base_url),
@@ -74,7 +71,7 @@ export function buildModelProviderPayload(form: ModelProviderForm, draftRefreshe
     catalog: {
       manual,
       ...(replacingRefreshed ? { refreshed: draftRefreshedModels } : {}),
-      ...(defaultModel ? { default_model: defaultModel } : {}),
+      default_model: form.default_model || undefined,
       ...(limits ? { limits } : replacingRefreshed ? { limits: {} } : {}),
     },
   };

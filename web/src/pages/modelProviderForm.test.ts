@@ -149,12 +149,12 @@ describe("canSubmitModelProvider", () => {
       limits: {},
     });
 
-    const staleDefaultSave = buildModelProviderPayload({
+    const unavailableSavedDefault = buildModelProviderPayload({
       ...form,
-      refreshed_models: [],
-      default_model: "draft-model",
+      refreshed_models: ["new-model"],
+      default_model: "stored-model",
     });
-    expect(staleDefaultSave.catalog).not.toHaveProperty("default_model");
+    expect(unavailableSavedDefault.catalog).toMatchObject({ default_model: "stored-model" });
   });
 
 
