@@ -118,6 +118,9 @@ func (s *Service) ReceivePage(ctx context.Context, c owner.Contract, continuatio
 					tx.Rollback()
 					return fail(fmt.Errorf("invalid FGS Outbox entry %s", name))
 				}
+				if name > scan.discoveredThrough {
+					scan.discoveredThrough = name
+				}
 				if _, e = tx.ExecContext(ctx, `INSERT INTO fgs_outbox_inventory(owner_kind,owner_id,continuation_id,name) VALUES(?,?,?,?) ON CONFLICT DO NOTHING`, c.Kind, c.ID, continuation, name); e != nil {
 					tx.Rollback()
 					return fail(e)
