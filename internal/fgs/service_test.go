@@ -19,7 +19,10 @@ func fixture(t *testing.T) (*fgs.Service, owner.Contract) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { db.Close() })
-	return fgs.NewService(db), owner.NewSessionContract("session-a", t.TempDir())
+	workdir := t.TempDir()
+	service := fgs.NewService(db)
+	t.Cleanup(service.CloseScans)
+	return service, owner.NewSessionContract("session-a", workdir)
 }
 
 func submit(t *testing.T, s *fgs.Service, c owner.Contract, sequence int, ops ...fgs.Operation) fgs.Receipt {
