@@ -136,21 +136,13 @@ export function ModelProvidersPage() {
   const activeDraftModelList = draftModelList?.key === currentDraftModelListKey ? draftModelList : null;
   const baseModels = activeDraftModelList?.models ?? form.refreshed_models ?? [];
   const manualModels = splitLines(form.manual_models);
-  const invalidatedDraftDefault = Boolean(
-    form.default_model &&
-    draftModelList &&
-    !activeDraftModelList &&
-    draftModelList.models.includes(form.default_model) &&
-    !manualModels.includes(form.default_model) &&
-    !(form.refreshed_models ?? []).includes(form.default_model),
-  );
   const defaultMissingFromActiveDraft = Boolean(
     activeDraftModelList &&
     form.default_model &&
     !activeDraftModelList.models.includes(form.default_model) &&
     !manualModels.includes(form.default_model),
   );
-  const extraModels = form.default_model && !invalidatedDraftDefault && !defaultMissingFromActiveDraft ? [form.default_model] : [];
+  const extraModels = form.default_model && !defaultMissingFromActiveDraft ? [form.default_model] : [];
   const models = Array.from(new Set([...baseModels, ...manualModels, ...extraModels])).sort();
   const catalogModelKey = models.join("\0");
   useEffect(() => {
