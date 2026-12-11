@@ -10,16 +10,7 @@ import (
 	"time"
 )
 
-const baselineSchemaVersion = 2
-const legacyReferenceMigrationSourceVersion = 1
-
-func CurrentSchemaVersion() int {
-	return baselineSchemaVersion
-}
-
-func LegacyReferenceMigrationSourceVersion() int {
-	return legacyReferenceMigrationSourceVersion
-}
+const baselineSchemaVersion = 3
 
 const baselineSchemaName = "baseline_blackboard_v2"
 
@@ -87,7 +78,7 @@ func createBaselineSchema(db *sql.DB, statements []string) error {
 		return fmt.Errorf("record Store baseline schema: %w", err)
 	}
 	if _, err := tx.Exec(
-		`INSERT INTO blackboard_store_state (id, canonical_store, cutover_state, migration_contract_version, graph_schema_version, updated_at) VALUES (1, ?, 'v2', 'blackboard_v2', 0, '1970-01-01T00:00:00Z')`,
+		`INSERT INTO blackboard_store_state (id, canonical_store, updated_at) VALUES (1, ?, '1970-01-01T00:00:00Z')`,
 		CanonicalStoreBlackboardV2,
 	); err != nil {
 		return fmt.Errorf("seed Store epoch: %w", err)
@@ -118,7 +109,7 @@ func validateBaselineSchema(db *sql.DB) error {
 	if err := rows.Err(); err != nil {
 		return fmt.Errorf("read Store baseline marker: %w", err)
 	}
-	if count != 1 || (version != baselineSchemaVersion && version != legacyReferenceMigrationSourceVersion) || name != baselineSchemaName || checksum != baselineSchemaChecksum() {
+	if count != 1 || version != baselineSchemaVersion || name != baselineSchemaName || checksum != baselineSchemaChecksum() {
 		return fmt.Errorf("%w: expected schema %q version %d", ErrUnsupportedStoreSchema, baselineSchemaName, baselineSchemaVersion)
 	}
 	var epoch string

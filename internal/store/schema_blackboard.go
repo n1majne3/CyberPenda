@@ -4,20 +4,6 @@ var baselineBlackboardStatements = []string{
 	`CREATE TABLE blackboard_store_state (
 	id INTEGER PRIMARY KEY CHECK (id = 1),
 	canonical_store TEXT NOT NULL,
-	cutover_state TEXT NOT NULL,
-	migration_contract_version TEXT NOT NULL DEFAULT '',
-	graph_schema_version INTEGER NOT NULL DEFAULT 0,
-	cutover_id TEXT NOT NULL DEFAULT '',
-	source_digest TEXT NOT NULL DEFAULT '',
-	mapping_digest TEXT NOT NULL DEFAULT '',
-	verified_backup_path TEXT NOT NULL DEFAULT '',
-	verified_backup_sha256 TEXT NOT NULL DEFAULT '',
-	cutover_application_version TEXT NOT NULL DEFAULT '',
-	cutover_started_at TEXT NOT NULL DEFAULT '',
-	cutover_committed_at TEXT NOT NULL DEFAULT '',
-	post_cutover_write_committed INTEGER NOT NULL DEFAULT 0,
-	latest_verification_at TEXT NOT NULL DEFAULT '',
-	latest_verification_result_hash TEXT NOT NULL DEFAULT '',
 	updated_at TEXT NOT NULL
 )`,
 	`CREATE TABLE blackboard_read_state (
@@ -256,45 +242,6 @@ var baselineBlackboardStatements = []string{
 	reason TEXT NOT NULL DEFAULT '',
 	recorded_at TEXT NOT NULL,
 	PRIMARY KEY (session_id, from_key, relation, to_key, version)
-)`,
-	`CREATE TABLE blackboard_v2_session_key_redirects (
-	session_id TEXT NOT NULL REFERENCES sessions(id) ON DELETE CASCADE,
-	source_key TEXT NOT NULL,
-	canonical_key TEXT NOT NULL,
-	created_at TEXT NOT NULL,
-	PRIMARY KEY (session_id, source_key),
-	UNIQUE (session_id, canonical_key)
-)`,
-	`CREATE TABLE blackboard_v2_session_attempt_origins (
-	session_id TEXT NOT NULL REFERENCES sessions(id) ON DELETE CASCADE,
-	key TEXT NOT NULL,
-	continuation_id TEXT NOT NULL,
-	created_at TEXT NOT NULL,
-	PRIMARY KEY (session_id, key)
-)`,
-	`CREATE TABLE blackboard_v2_finish_intents (
-	continuation_id TEXT PRIMARY KEY REFERENCES blackboard_v2_continuation_pins(continuation_id) ON DELETE RESTRICT,
-	project_id TEXT NOT NULL REFERENCES projects(id) ON DELETE RESTRICT,
-	idempotency_key TEXT NOT NULL,
-	request_hash TEXT NOT NULL CHECK (length(request_hash) = 64),
-	source_turn_id TEXT NOT NULL,
-	source_work_watermark INTEGER NOT NULL CHECK (source_work_watermark >= 0),
-	invalidated INTEGER NOT NULL DEFAULT 0 CHECK (invalidated IN (0, 1)),
-	invalidated_at TEXT NOT NULL DEFAULT '',
-	recorded_at TEXT NOT NULL,
-	UNIQUE (project_id, idempotency_key)
-)`,
-	`CREATE TABLE blackboard_v2_session_finish_intents (
-	continuation_id TEXT PRIMARY KEY,
-	session_id TEXT NOT NULL REFERENCES sessions(id) ON DELETE CASCADE,
-	idempotency_key TEXT NOT NULL,
-	request_hash TEXT NOT NULL CHECK (length(request_hash) = 64),
-	source_turn_id TEXT NOT NULL,
-	source_work_watermark INTEGER NOT NULL CHECK (source_work_watermark >= 0),
-	invalidated INTEGER NOT NULL DEFAULT 0 CHECK (invalidated IN (0, 1)),
-	invalidated_at TEXT NOT NULL DEFAULT '',
-	recorded_at TEXT NOT NULL,
-	UNIQUE (session_id, idempotency_key)
 )`,
 	`CREATE TABLE blackboard_v2_operator_attempt_origins (
 	project_id TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE,

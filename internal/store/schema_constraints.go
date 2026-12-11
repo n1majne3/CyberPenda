@@ -17,8 +17,6 @@ var baselineConstraintStatements = []string{
 	`CREATE UNIQUE INDEX ux_blackboard_v2_sync_delivery_open_claim
 	ON blackboard_v2_sync_delivery_receipts (continuation_id)
 	WHERE status = 'claimed'`,
-	`CREATE INDEX assisted_conclusion_receipts_task_created
-	ON assisted_conclusion_receipts(task_id, created_at DESC)`,
 	`CREATE INDEX idx_sessions_lifecycle_activity
 	ON sessions(lifecycle, last_activity_at DESC, created_at DESC)`,
 	`CREATE INDEX idx_session_events_session_seq
@@ -44,10 +42,6 @@ var baselineConstraintStatements = []string{
 		 BEGIN
 		  SELECT RAISE(ABORT, 'Session launch pin is immutable');
 		 END`,
-	`CREATE INDEX idx_session_assisted_conclusion_session_created
-    ON session_assisted_conclusion_receipts(session_id, created_at DESC)`,
-	`CREATE INDEX idx_session_assisted_conclusion_dispatch
-    ON session_assisted_conclusion_receipts(dispatch_request_id)`,
 	`CREATE INDEX idx_session_continuation_interface_grants_continuation
 	ON session_continuation_interface_grants (continuation_id)`,
 	`CREATE INDEX idx_tasks_project_activity
@@ -67,18 +61,10 @@ var baselineConstraintStatements = []string{
 	WHERE delivery_state IN ('dispatch_requested','awaiting_result','validated')`,
 	`CREATE INDEX idx_session_conclusion_dispatches_obligation
 	ON session_conclusion_dispatches(obligation_id)`,
-	`CREATE TRIGGER blackboard_v2_finish_intents_immutable_identity BEFORE UPDATE ON blackboard_v2_finish_intents WHEN NEW.continuation_id <> OLD.continuation_id OR NEW.project_id <> OLD.project_id OR NEW.idempotency_key <> OLD.idempotency_key OR NEW.request_hash <> OLD.request_hash OR NEW.source_turn_id <> OLD.source_turn_id OR NEW.source_work_watermark <> OLD.source_work_watermark OR NEW.recorded_at <> OLD.recorded_at BEGIN SELECT RAISE(ABORT, 'Blackboard v2 Finish Intent identity is immutable'); END`,
-	`CREATE TRIGGER blackboard_v2_finish_intents_invalidation_forward BEFORE UPDATE ON blackboard_v2_finish_intents WHEN NEW.invalidated < OLD.invalidated BEGIN SELECT RAISE(ABORT, 'Blackboard v2 Finish Intent invalidation cannot be cleared'); END`,
-	`CREATE TRIGGER blackboard_v2_finish_intents_no_delete_valid BEFORE DELETE ON blackboard_v2_finish_intents WHEN OLD.invalidated = 0 BEGIN SELECT RAISE(ABORT, 'Blackboard v2 Finish Intent cannot be deleted while valid'); END`,
-	`CREATE TRIGGER blackboard_v2_session_finish_intents_immutable_identity BEFORE UPDATE ON blackboard_v2_session_finish_intents WHEN NEW.continuation_id <> OLD.continuation_id OR NEW.session_id <> OLD.session_id OR NEW.idempotency_key <> OLD.idempotency_key OR NEW.request_hash <> OLD.request_hash OR NEW.source_turn_id <> OLD.source_turn_id OR NEW.source_work_watermark <> OLD.source_work_watermark OR NEW.recorded_at <> OLD.recorded_at BEGIN SELECT RAISE(ABORT, 'Blackboard v2 Session Finish Intent identity is immutable'); END`,
-	`CREATE TRIGGER blackboard_v2_session_finish_intents_invalidation_forward BEFORE UPDATE ON blackboard_v2_session_finish_intents WHEN NEW.invalidated < OLD.invalidated BEGIN SELECT RAISE(ABORT, 'Blackboard v2 Session Finish Intent invalidation cannot be cleared'); END`,
-	`CREATE TRIGGER blackboard_v2_session_finish_intents_no_delete_valid BEFORE DELETE ON blackboard_v2_session_finish_intents WHEN OLD.invalidated = 0 BEGIN SELECT RAISE(ABORT, 'Blackboard v2 Session Finish Intent cannot be deleted while valid'); END`,
 	`CREATE INDEX idx_challenge_attempts_task_status
 	ON challenge_attempts (task_id, status, created_at)`,
 	`CREATE INDEX idx_challenge_operations_recovery ON challenge_operations (state, updated_at)`,
 	`CREATE INDEX scope_expansions_project_status_idx ON scope_expansions(project_id,status,created_at)`,
-	`CREATE INDEX reason_tasks_project_created_idx ON reason_tasks(project_id,created_at)`,
-	`CREATE INDEX reason_task_proposals_project_status_idx ON reason_task_proposals(project_id,status,created_at)`,
 	`CREATE INDEX idx_accepted_steering_owner_queue
 	ON accepted_steering(owner_kind, owner_id, queue_order ASC)`,
 	`CREATE INDEX idx_accepted_steering_state

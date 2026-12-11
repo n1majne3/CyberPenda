@@ -134,7 +134,7 @@ func TestOpenDefaultsCanonicalStoreToBlackboardV2(t *testing.T) {
 			t.Fatalf("expected table %s", table)
 		}
 	}
-	for _, table := range []string{"blackboard_graph_mutations", "blackboard_nodes", "blackboard_migration_runs"} {
+	for _, table := range []string{"blackboard_graph_mutations", "blackboard_nodes", "blackboard_migration_runs", "assisted_conclusion_receipts", "assisted_conclusion_retry_keys", "session_assisted_conclusion_receipts", "session_assisted_conclusion_retry_keys", "blackboard_v2_finish_intents", "blackboard_v2_session_finish_intents", "blackboard_v2_session_key_redirects", "blackboard_v2_session_attempt_origins", "reason_tasks", "reason_task_proposals"} {
 		if tableExists(t, db.DB, table) {
 			t.Fatalf("retired table %s remains", table)
 		}

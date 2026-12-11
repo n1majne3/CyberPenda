@@ -45,51 +45,6 @@ var baselineSessionStatements = []string{
 	ended_at TEXT NOT NULL DEFAULT '',
 	UNIQUE (session_id, number)
 )`,
-	`CREATE TABLE session_assisted_conclusion_receipts (
-    id TEXT PRIMARY KEY,
-    session_id TEXT NOT NULL REFERENCES sessions(id) ON DELETE CASCADE,
-    continuation_id TEXT NOT NULL,
-    source_request_id TEXT NOT NULL CHECK (length(trim(source_request_id)) > 0),
-    source_request_correlation_exact INTEGER NOT NULL CHECK (source_request_correlation_exact IN (0,1)),
-    source_session_id TEXT NOT NULL,
-    source_turn_id TEXT NOT NULL,
-    state TEXT NOT NULL CHECK (state IN ('clean','pending','dispatch_requested','repair_dispatch_requested','version_sync_requested','version_regeneration_dispatch_requested','awaiting_result','action_required','validated','applied')),
-    source_work_watermark INTEGER NOT NULL CHECK (source_work_watermark >= 0),
-    semantic_persistence_watermark INTEGER NOT NULL CHECK (semantic_persistence_watermark >= 0),
-    dispatch_request_id TEXT UNIQUE,
-    control_turn_id TEXT,
-    base_revision INTEGER CHECK (base_revision >= 0),
-    synchronized_revision INTEGER CHECK (synchronized_revision >= 0),
-    source_model_provider_id TEXT NOT NULL DEFAULT '',
-    source_model TEXT NOT NULL DEFAULT '',
-    source_reasoning_effort TEXT NOT NULL DEFAULT '',
-    canonical_result_json BLOB,
-    canonical_result_sha256 TEXT,
-    apply_idempotency_key TEXT UNIQUE,
-    applied_revision INTEGER CHECK (applied_revision >= 0),
-    automatic_turn_count INTEGER NOT NULL DEFAULT 0 CHECK (automatic_turn_count >= 0),
-    repair_count INTEGER NOT NULL DEFAULT 0 CHECK (repair_count >= 0),
-    version_regeneration_count INTEGER NOT NULL DEFAULT 0 CHECK (version_regeneration_count IN (0,1)),
-    explicit_retry_count INTEGER NOT NULL DEFAULT 0 CHECK (explicit_retry_count >= 0),
-    operator_retry_key TEXT,
-    send_attempt_count INTEGER NOT NULL DEFAULT 0 CHECK (send_attempt_count IN (0,1)),
-    send_started_at TEXT,
-    next_eligible_at TEXT,
-    error_code TEXT,
-    created_at TEXT NOT NULL,
-    updated_at TEXT NOT NULL, validation_reason TEXT NOT NULL DEFAULT '', validation_field_path TEXT NOT NULL DEFAULT '', validation_expected TEXT NOT NULL DEFAULT '',
-    UNIQUE (session_id, continuation_id, source_turn_id),
-    CHECK ((send_attempt_count = 0 AND send_started_at IS NULL) OR (send_attempt_count = 1 AND send_started_at IS NOT NULL)),
-    CHECK ((state = 'clean' AND source_work_watermark = semantic_persistence_watermark) OR (state <> 'clean' AND source_work_watermark > semantic_persistence_watermark)),
-    CHECK (
-        (state IN ('clean','pending') AND dispatch_request_id IS NULL AND control_turn_id IS NULL AND base_revision IS NULL AND canonical_result_json IS NULL AND canonical_result_sha256 IS NULL AND apply_idempotency_key IS NULL AND applied_revision IS NULL) OR
-        (state IN ('dispatch_requested','repair_dispatch_requested','version_regeneration_dispatch_requested') AND dispatch_request_id IS NOT NULL AND control_turn_id IS NULL AND base_revision IS NOT NULL AND canonical_result_json IS NULL AND canonical_result_sha256 IS NULL AND apply_idempotency_key IS NOT NULL AND applied_revision IS NULL) OR
-        (state = 'awaiting_result' AND dispatch_request_id IS NOT NULL AND control_turn_id IS NOT NULL AND base_revision IS NOT NULL AND canonical_result_json IS NULL AND canonical_result_sha256 IS NULL AND apply_idempotency_key IS NOT NULL AND applied_revision IS NULL) OR
-        (state = 'action_required' AND applied_revision IS NULL AND ((dispatch_request_id IS NULL AND control_turn_id IS NULL AND base_revision IS NULL AND apply_idempotency_key IS NULL AND canonical_result_json IS NULL AND canonical_result_sha256 IS NULL) OR (dispatch_request_id IS NOT NULL AND base_revision IS NOT NULL AND apply_idempotency_key IS NOT NULL AND ((canonical_result_json IS NULL AND canonical_result_sha256 IS NULL) OR (control_turn_id IS NOT NULL AND canonical_result_json IS NOT NULL AND length(canonical_result_json) > 0 AND canonical_result_sha256 IS NOT NULL AND length(canonical_result_sha256) = 64))))) OR
-        (state IN ('validated','version_sync_requested') AND dispatch_request_id IS NOT NULL AND control_turn_id IS NOT NULL AND base_revision IS NOT NULL AND canonical_result_json IS NOT NULL AND length(canonical_result_json) > 0 AND canonical_result_sha256 IS NOT NULL AND length(canonical_result_sha256) = 64 AND apply_idempotency_key IS NOT NULL AND applied_revision IS NULL) OR
-        (state = 'applied' AND dispatch_request_id IS NOT NULL AND control_turn_id IS NOT NULL AND base_revision IS NOT NULL AND canonical_result_json IS NOT NULL AND length(canonical_result_json) > 0 AND canonical_result_sha256 IS NOT NULL AND length(canonical_result_sha256) = 64 AND apply_idempotency_key IS NOT NULL AND applied_revision IS NOT NULL)
-    )
-)`,
 	`CREATE TABLE session_continuation_interface_grants (
  grant_id TEXT PRIMARY KEY,
  token_hash TEXT NOT NULL UNIQUE,
@@ -162,13 +117,5 @@ var baselineSessionStatements = []string{
 	CHECK ((send_attempt_count = 0 AND send_started_at IS NULL) OR (send_attempt_count = 1 AND send_started_at IS NOT NULL)),
 	CHECK (delivery_state IN ('dispatch_requested','awaiting_result','validated') OR terminal_outcome <> ''),
 	CHECK (delivery_state NOT IN ('awaiting_result','validated','applied') OR (control_turn_id IS NOT NULL AND base_revision IS NOT NULL))
-)`,
-	`CREATE TABLE "session_assisted_conclusion_retry_keys" (
-	session_id TEXT NOT NULL REFERENCES sessions(id) ON DELETE CASCADE,
-	obligation_id TEXT NOT NULL REFERENCES session_pending_blackboard_conclusions(id) ON DELETE CASCADE,
-	idempotency_key TEXT NOT NULL,
-	dispatch_request_id TEXT NOT NULL,
-	created_at TEXT NOT NULL,
-	PRIMARY KEY (session_id, idempotency_key)
 )`,
 }

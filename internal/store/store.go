@@ -113,15 +113,12 @@ func (db *DB) CanonicalStore() (string, error) {
 }
 
 type BlackboardStoreState struct {
-	CanonicalStore         string
-	CutoverState           string
-	CutoverID              string
-	LatestVerificationHash string
+	CanonicalStore string
 }
 
 func (db *DB) BlackboardStoreState() (BlackboardStoreState, error) {
 	var state BlackboardStoreState
-	err := db.QueryRow(`SELECT canonical_store,cutover_state,cutover_id,latest_verification_result_hash FROM blackboard_store_state WHERE id=1`).Scan(&state.CanonicalStore, &state.CutoverState, &state.CutoverID, &state.LatestVerificationHash)
+	err := db.QueryRow(`SELECT canonical_store FROM blackboard_store_state WHERE id=1`).Scan(&state.CanonicalStore)
 	if err != nil {
 		return BlackboardStoreState{}, fmt.Errorf("read Blackboard store state: %w", err)
 	}

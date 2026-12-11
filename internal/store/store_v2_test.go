@@ -47,13 +47,13 @@ func TestOpenCreatesBaselineSchemaAndEpoch(t *testing.T) {
 	}
 }
 
-func TestOpenAcceptsLegacyReferenceMigrationSourceVersion(t *testing.T) {
+func TestOpenRefusesLegacyReferenceMigrationSourceVersion(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "pre-migration.db")
 	db, err := store.Open(path)
 	if err != nil {
 		t.Fatalf("open baseline store: %v", err)
 	}
-	if _, err := db.Exec(`UPDATE schema_migrations SET version=?`, store.LegacyReferenceMigrationSourceVersion()); err != nil {
+	if _, err := db.Exec(`UPDATE schema_migrations SET version=?`, 1); err != nil {
 		_ = db.Close()
 		t.Fatalf("set pre-migration marker: %v", err)
 	}
@@ -61,11 +61,9 @@ func TestOpenAcceptsLegacyReferenceMigrationSourceVersion(t *testing.T) {
 		t.Fatalf("close baseline store: %v", err)
 	}
 
-	reopened, err := store.Open(path)
-	if err != nil {
-		t.Fatalf("reopen pre-migration store: %v", err)
+	if _, err := store.Open(path); !errors.Is(err, store.ErrUnsupportedStoreSchema) {
+		t.Fatalf("reopen pre-migration store error = %v, want ErrUnsupportedStoreSchema", err)
 	}
-	defer reopened.Close()
 }
 
 func TestOpenRefusesSchemaWithoutBaselineMarker(t *testing.T) {
