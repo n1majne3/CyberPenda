@@ -1,0 +1,19 @@
+package daemon
+
+import (
+	"net/http/httptest"
+	"testing"
+
+	"pentest/internal/projectinterface"
+)
+
+func TestInvariantAuditReadOnlyV2WriteGateInconsistency(t *testing.T) {
+	principal := blackboardV2Principal{grant: projectinterface.Grant{Access: projectinterface.GrantAccessReadOnly}}
+	assetAllows := requireAssetV2WriteAccess(httptest.NewRecorder(), principal)
+	findingAllows := requireFindingV2WriteAccess(httptest.NewRecorder(), principal)
+	trafficAllows := requireTrafficWriteAccess(httptest.NewRecorder(), principal)
+	if !assetAllows || !findingAllows || trafficAllows {
+		t.Fatalf("write-gate semantics changed; update the audit inventory: asset=%v finding=%v traffic=%v", assetAllows, findingAllows, trafficAllows)
+	}
+	t.Logf("COUNTEREXAMPLE to uniform read-only write exclusion: asset gate=%v, finding gate=%v, traffic gate=%v", assetAllows, findingAllows, trafficAllows)
+}
