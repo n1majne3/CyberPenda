@@ -46,7 +46,7 @@ export function ReportPage() {
   if (current?.error) return <p role="alert" className="p-6">{current.error}</p>;
   if (!current?.kind) return <p className="p-6">Loading report…</p>;
   const kind = current.kind;
-  return kind === "ctf_challenge" ? <ProjectReportProtocol legacy={<LegacyReportPage />} /> : <ReportStudioPage />;
+  return kind === "ctf_challenge" || import.meta.env.VITE_DEMO_MODE === "true" ? <ProjectReportProtocol legacy={<LegacyReportPage />} /> : <ReportStudioPage />;
 }
 
 function LegacyReportPage() {

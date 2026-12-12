@@ -4,7 +4,7 @@ import { Link, MemoryRouter, Route, Routes } from "react-router-dom";
 import { afterEach, expect, it, vi } from "vitest";
 import { ReportPage } from "./ReportPage";
 
-afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
+afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.unstubAllEnvs(); });
 
 it("uses accepted FGS results for a new Project report", async () => {
   vi.stubGlobal("fetch", vi.fn(async (input: string) => {
@@ -34,4 +34,11 @@ it("clears a Project load error after navigation to another Project", async () =
   await userEvent.click(screen.getByRole("link", { name: "Open second Project" }));
   expect(await screen.findByText(/Second report/)).toBeInTheDocument();
   expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+});
+
+it("keeps the read-only demo report on the existing report surface", async () => {
+  vi.stubEnv("VITE_DEMO_MODE", "true");
+  render(<MemoryRouter initialEntries={["/projects/demo-project/report"]}><Routes><Route path="/projects/:projectId/report" element={<ReportPage />} /></Routes></MemoryRouter>);
+  expect(await screen.findByText(/Compromise DMZ hosts/)).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Render snapshot" })).not.toBeInTheDocument();
 });
