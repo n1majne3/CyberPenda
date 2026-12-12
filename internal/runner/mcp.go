@@ -85,8 +85,6 @@ func splitListenHostPort(addr string) (host, port string) {
 const HostBrowserMCPName = "host_browser"
 
 func collectMCPServers(profile runtimeprofile.Profile, req ProjectionRequest) ([]runtimeprofile.MCPServer, error) {
-	// Blackboard access is CLI + Mode Skill only. MCP servers in a Runtime
-	// Profile remain external configuration, except the managed Host Browser name.
 	servers := make([]runtimeprofile.MCPServer, 0, len(profile.Fields.MCPServers)+1)
 	for _, server := range profile.Fields.MCPServers {
 		if strings.TrimSpace(server.Name) != HostBrowserMCPName {
@@ -200,22 +198,17 @@ func writeRuntimeSmokeInstructions(workdir string, ctx RuntimeOwnerContext) erro
 	var b strings.Builder
 	if ctx.Owner.IsSession() {
 		b.WriteString("# Non-Project Session context\n\n")
-		b.WriteString("Session authority is supplied by the runtime capability; do not invent a Project identity. The Blackboard interface is the `pentestctl` CLI, and identifiers are projected as `PENTEST_*` environment variables:\n\n")
+		b.WriteString("Session authority is supplied by the runtime capability; do not invent a Project identity. No write-capable Blackboard interface is projected. Identifiers are projected as `PENTEST_*` environment variables:\n\n")
 		fmt.Fprintf(&b, "- session_id: `%s`\n", ctx.Owner.SessionID)
 	} else {
 		b.WriteString("# Pentest task context\n\n")
-		b.WriteString("This task's Blackboard interface is the `pentestctl` CLI. Owner identifiers are projected as `PENTEST_*` environment variables:\n\n")
+		b.WriteString("No write-capable Blackboard interface is projected. Owner identifiers are projected as `PENTEST_*` environment variables:\n\n")
 		fmt.Fprintf(&b, "- project_id: `%s`\n", ctx.Owner.ProjectID)
 	}
 	if ctx.Owner.TaskID != "" {
 		fmt.Fprintf(&b, "- task_id: `%s`\n", ctx.Owner.TaskID)
 	}
-	b.WriteString("\nRead `.pentest/context.json` or the matching `PENTEST_*` env vars if needed.\n")
-	b.WriteString("\n## Blackboard access\n\n")
-	b.WriteString("Follow the projected Mode Skill for the required Blackboard workflow. Use `pentestctl blackboard` as the only Blackboard interface; do not rely on chat alone.\n\n")
-	if ctx.Owner.IsSession() {
-		b.WriteString("Keep Session Facts and Attempts self-contained; Project Evidence retention is unavailable.\n\n")
-	}
+	b.WriteString("\nRead `.pentest/context.json` or the matching `PENTEST_*` env vars if needed. If `.pentest/blackboard.json` exists, treat it as a historical read-only snapshot.\n")
 	b.WriteString("For black-box web targets, discover APIs with `curl`/httpx first (including frontend bundles); use `agent-browser` when you need DOM, cookies, or interactive flows.\n")
 	if ctx.Owner.IsTask() {
 		b.WriteString("\n## Authorized scope\n\n")

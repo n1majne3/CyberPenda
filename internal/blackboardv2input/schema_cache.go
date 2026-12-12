@@ -41,7 +41,7 @@ func (cache *contractInputSchemaCache) load(key string, compile func() (*detaile
 	return schema, err
 }
 
-func loadContractInputSchema(schemaName string, sessionOwner bool) (*detailedjsonschema.Schema, error) {
+func loadContractInputSchema(schemaName string) (*detailedjsonschema.Schema, error) {
 	harness, err := blackboardv2contract.NewHarness()
 	if err != nil {
 		return nil, fmt.Errorf("load Blackboard v2 Contract input %s: %w", schemaName, err)
@@ -49,9 +49,6 @@ func loadContractInputSchema(schemaName string, sessionOwner bool) (*detailedjso
 	inputSchema, err := harness.ToolInputSchema(schemaName)
 	if err != nil {
 		return nil, fmt.Errorf("load Blackboard v2 input Schema %s: %w", schemaName, err)
-	}
-	if sessionOwner {
-		inputSchema = SessionToolInputSchema(inputSchema)
 	}
 	schema, err := compileDetailedToolSchema(inputSchema)
 	if err != nil {

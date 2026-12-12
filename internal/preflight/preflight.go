@@ -81,7 +81,6 @@ type Result struct {
 	Pass              bool                      `json:"pass"`
 	Checks            []Check                   `json:"checks"`
 	Skills            []SkillPreview            `json:"skills,omitempty"`
-	ModeSkill         *SkillPreview             `json:"mode_skill,omitempty"`
 	RuntimeExtensions []RuntimeExtensionPreview `json:"runtime_extensions,omitempty"`
 	ModelProvider     *ModelProviderPreview     `json:"model_provider,omitempty"`
 	CodexMultiAgent   *CodexMultiAgentPreview   `json:"codex_multi_agent,omitempty"`

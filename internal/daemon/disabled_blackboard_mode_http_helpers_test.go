@@ -106,30 +106,19 @@ func createDisabledTaskHTTP(t *testing.T, server *Server, projectID, profileID, 
 	return created
 }
 
-// These fixtures represent old inconsistent data only. Behavior assertions
-// remain at HTTP and ProviderSession boundaries.
-func seedLegacyDisabledFinishDebtFixture(t *testing.T, db *store.DB, taskID, continuationID string) {
-	t.Helper()
-	if _, err := db.Exec(`UPDATE task_continuations SET blackboard_reconciliation_status=? WHERE id=?`, task.ReconciliationPending, continuationID); err != nil {
-		t.Fatalf("seed legacy reconciliation debt: %v", err)
-	}
-}
-
-func seedLegacyDisabledTerminalReconciliationFailureFixture(t *testing.T, db *store.DB, projectID, continuationID string) {
+func seedCorruptBlackboardRecordFixture(t *testing.T, db *store.DB, projectID, continuationID string) {
 	t.Helper()
 	now := time.Now().UTC().Format(time.RFC3339Nano)
 	statements := []struct {
 		query string
 		args  []any
 	}{
-		{`UPDATE task_continuations SET blackboard_reconciliation_status=? WHERE id=?`, []any{task.ReconciliationPending, continuationID}},
 		{`INSERT OR IGNORE INTO blackboard_v2_project_state(project_id,revision) VALUES (?,0)`, []any{projectID}},
 		{`INSERT INTO blackboard_v2_records(project_id,key,type,version,record_json,created_at,updated_at) VALUES (?,?,?,?,?,?,?)`, []any{projectID, "attempt/legacy-disabled-corrupt", "attempt", 1, "{", now, now}},
-		{`INSERT INTO blackboard_v2_attempt_origins(project_id,key,continuation_id,created_at) VALUES (?,?,?,?)`, []any{projectID, "attempt/legacy-disabled-corrupt", continuationID, now}},
 	}
 	for _, statement := range statements {
 		if _, err := db.Exec(statement.query, statement.args...); err != nil {
-			t.Fatalf("seed legacy terminal reconciliation failure: %v", err)
+			t.Fatalf("seed corrupt historical Blackboard record: %v", err)
 		}
 	}
 }
@@ -159,11 +148,9 @@ func assertDisabledTaskLaunch(t *testing.T, server *Server, factory *recordingPr
 	var detail task.Task
 	getDisabledOwnerHTTP(t, server, "/api/projects/"+created.ProjectID+"/tasks/"+created.ID, &detail)
 	if detail.RunControls.BlackboardMode != task.BlackboardModeDisabled ||
-		detail.BlackboardConclusion.Mode != task.BlackboardModeDisabled ||
-		detail.BlackboardConclusion.State != task.BlackboardConclusionStateClean ||
 		detail.Goal != created.Goal || detail.LatestContinuation == nil ||
 		detail.LatestContinuation.ID != launch.Continuation.ID ||
-		detail.LatestContinuation.BlackboardReconciliationStatus != task.ReconciliationCompleted {
+		detail.LatestContinuation.Status == "" {
 		t.Fatalf("Task public detail lost Disabled mode or ordinary continuation: %#v", detail)
 	}
 
@@ -205,8 +192,6 @@ func assertDisabledSessionLaunch(t *testing.T, server *Server, factory *recordin
 	var detail session.Session
 	getDisabledOwnerHTTP(t, server, "/api/sessions/"+created.ID, &detail)
 	if detail.RunControls.BlackboardMode != session.BlackboardModeDisabled ||
-		detail.BlackboardConclusion.Mode != session.BlackboardModeDisabled ||
-		detail.BlackboardConclusion.State != session.BlackboardConclusionStateClean ||
 		detail.LatestContinuation == nil || detail.LatestContinuation.ID != launch.Continuation.ID ||
 		detail.LatestContinuation.RuntimeConfigID == "" {
 		t.Fatalf("Session public detail lost Disabled mode or ordinary continuation: %#v", detail)
@@ -282,8 +267,6 @@ func assertDisabledOwnerTimelineOmitsContent(t *testing.T, server *Server, path,
 
 func assertNoBlackboardLaunchMaterial(t *testing.T, launch ProviderSessionLaunchRequest) {
 	t.Helper()
-	// Snapshot settings are inert owner-local source data. Authority leakage is
-	// checked on the actual Config Projection, launch goal, adapter env and argv.
 	projected := make(map[string]any, len(launch.RuntimeConfig))
 	for key, value := range launch.RuntimeConfig {
 		if key != "settings" {
@@ -314,11 +297,9 @@ func assertNoBlackboardLaunchMaterial(t *testing.T, launch ProviderSessionLaunch
 func assertDisabledTaskPublicContinuation(t *testing.T, detail task.Task, number int, status task.Status) {
 	t.Helper()
 	if detail.RunControls.BlackboardMode != task.BlackboardModeDisabled ||
-		detail.BlackboardConclusion.Mode != task.BlackboardModeDisabled ||
-		detail.BlackboardConclusion.State != task.BlackboardConclusionStateClean ||
 		detail.LatestContinuation == nil || detail.LatestContinuation.Number != number ||
 		detail.LatestContinuation.Status != status ||
-		detail.LatestContinuation.BlackboardReconciliationStatus != task.ReconciliationCompleted {
+		detail.LatestContinuation.Status == "" {
 		t.Fatalf("Disabled Task public detail = %#v", detail)
 	}
 }
@@ -326,8 +307,6 @@ func assertDisabledTaskPublicContinuation(t *testing.T, detail task.Task, number
 func assertDisabledSessionPublicContinuation(t *testing.T, detail session.Session, number int, status session.RuntimeStatus) {
 	t.Helper()
 	if detail.RunControls.BlackboardMode != session.BlackboardModeDisabled ||
-		detail.BlackboardConclusion.Mode != session.BlackboardModeDisabled ||
-		detail.BlackboardConclusion.State != session.BlackboardConclusionStateClean ||
 		detail.LatestContinuation == nil || detail.LatestContinuation.Number != number ||
 		detail.LatestContinuation.Status != status {
 		t.Fatalf("Disabled Session public detail = %#v", detail)

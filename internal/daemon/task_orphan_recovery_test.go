@@ -1,13 +1,10 @@
 package daemon
 
 import (
-	"context"
 	"encoding/json"
 	"net/http"
 	"testing"
-	"time"
 
-	"pentest/internal/blackboardv2"
 	"pentest/internal/task"
 )
 
@@ -72,9 +69,6 @@ func TestOrphanOwnershipResolvedBeforeReplacementLaunch(t *testing.T) {
 		if cont.Status == task.StatusRunning || cont.Status == task.StatusPending {
 			_, _ = server.tasks.UpdateContinuationStatus(cont.ID, task.StatusStopped)
 		}
-		if cont.BlackboardReconciliationStatus != task.ReconciliationCompleted {
-			_, _ = server.tasks.MarkContinuationReconciliation(context.Background(), cont.ID, task.ReconciliationCompleted, "orphan", time.Now().UTC())
-		}
 	}
 	if _, err := server.tasks.UpdateStatus(created.ID, task.StatusStopped); err != nil {
 		t.Fatal(err)
@@ -94,33 +88,5 @@ func TestOrphanOwnershipResolvedBeforeReplacementLaunch(t *testing.T) {
 	waitForTaskRunning(t, server, created.ID)
 	if factory.openCount() != opensBefore+1 {
 		t.Fatalf("replacement opens before=%d after=%d", opensBefore, factory.openCount())
-	}
-}
-
-func TestBlackboardFinishDoesNotCompleteTask(t *testing.T) {
-	session, adapter := newFinishSessionPair("bb-finish-guard")
-	factory := &finishSessionFactory{session: session, adapter: adapter}
-	server, created, _ := newFinishTaskFixture(t, factory)
-	launchFinishTask(t, server, created)
-
-	cont, err := server.tasks.ActiveContinuation(created.ID)
-	if err != nil || cont == nil {
-		t.Fatalf("active continuation: %v %#v", err, cont)
-	}
-	if server.blackboardV2 != nil {
-		// Blackboard Finish may succeed or fail on open work; either way Task must stay active.
-		_, _ = server.blackboardV2.FinishContinuation(context.Background(), created.ProjectID, cont.ID, blackboardv2.FinishContinuationRequest{
-			IdempotencyKey: "bb-only-finish",
-		})
-	}
-	found, err := server.tasks.Get(created.ID)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if found.Status == task.StatusCompleted {
-		t.Fatal("Blackboard Finish must not complete the Task")
-	}
-	if _, ok := server.providerSessions.get(created.ID); !ok {
-		t.Fatal("Blackboard Finish must not close Runtime ownership by itself")
 	}
 }

@@ -255,7 +255,7 @@ export function RuntimeLaunchControls({
           </ConfigAccordion>
 
           <ConfigAccordion icon={GitBranch} title={t("launch.blackboardMode")} summary={blackboardMode === "disabled" ? t("launch.disabled") : "FGS"}>
-            <div role="radiogroup" aria-label={t("launch.blackboardConclusions")} className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div role="radiogroup" aria-label={t("launch.blackboardMode")} className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               {blackboardModeCards.map((card) => {
                 const CardIcon = card.icon;
                 const selected = blackboardMode === card.mode;

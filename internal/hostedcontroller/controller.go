@@ -19,7 +19,6 @@ import (
 	"time"
 
 	"pentest/internal/daemon"
-	"pentest/internal/modeskill"
 	"pentest/internal/runtimeplugin"
 	"pentest/internal/runtimeprofile"
 )
@@ -35,17 +34,30 @@ const (
 	ClaudeMaxOutputTokens         = "CLAUDE_CODE_MAX_OUTPUT_TOKENS"
 )
 
-// HostedTaskGoal is the required Task Goal for one Hosted Evaluation Run.
-// It invokes the hosted orchestrator Skill. Disabled Blackboard Mode has no
-// Mode Skill.
-var HostedTaskGoal = mustHostedTaskGoal()
+var HostedTaskGoal = injectRequiredSkills(hostedTaskGoalBody, hostedChallengeSkillID)
 
-func mustHostedTaskGoal() string {
-	goal, err := modeskill.InjectInvocation(hostedTaskGoalBody, modeskill.ModeDisabled, hostedChallengeSkillID)
-	if err != nil {
-		panic(err)
+func injectRequiredSkills(goal string, skillIDs ...string) string {
+	seen := map[string]bool{}
+	ids := make([]string, 0, len(skillIDs))
+	for _, id := range skillIDs {
+		id = strings.TrimSpace(id)
+		if id == "" || seen[id] {
+			continue
+		}
+		seen[id] = true
+		ids = append(ids, id)
 	}
-	return goal
+	if len(ids) == 0 {
+		return goal
+	}
+	var prompt strings.Builder
+	prompt.WriteString("REQUIRED SKILL INVOCATION\n\nBefore any task work, invoke and follow these projected Skills in order:\n")
+	for index, id := range ids {
+		fmt.Fprintf(&prompt, "%d. `%s`\n", index+1, id)
+	}
+	prompt.WriteString("\nUse the Runtime's native Skill invocation mechanism for each exact ID. If no invocation primitive exists, read that projected Skill's SKILL.md completely. Keep the loaded instructions active for this Runtime Turn.\n\nTASK GOAL:\n")
+	prompt.WriteString(goal)
+	return prompt.String()
 }
 
 const (

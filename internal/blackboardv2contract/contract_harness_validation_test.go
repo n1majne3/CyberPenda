@@ -27,61 +27,19 @@ func TestHarnessRejectsAuthoritySmugglingUnknownFieldsAndUTF8Oversize(t *testing
 		schemaName string
 		value      string
 	}{
-		{
-			name:       "finish has no summary copy",
-			schemaName: "finishRequest",
-			value:      `{"idempotency_key":"finish","summary":"forbidden Task Summary"}`,
-		},
-		{
-			name:       "semantic batch has server-owned authority",
-			schemaName: "changeBatch",
-			value:      `{"schema":"semantic-change-batch/v2","idempotency_key":"smuggle","changes":[],"project_id":"other-project"}`,
-		},
+
 		{
 			name:       "Blackboard Key is at most 96 ASCII characters",
-			schemaName: "readRequest",
-			value:      `{"key":"` + strings.Repeat("k", 97) + `"}`,
+			schemaName: "retainEvidenceRequest",
+			value:      `{"idempotency_key":"retain","key":"` + strings.Repeat("k", 97) + `","source_path":"out.txt","artifact_type":"text","summary":"Captured output."}`,
 		},
-		{
-			name:       "primary semantic text is at most 1024 UTF-8 bytes",
-			schemaName: "checkpointAttemptRequest",
-			value:      `{"idempotency_key":"checkpoint","key":"attempt:unicode","version":1,"summary":"` + strings.Repeat("界", 342) + `"}`,
-		},
-		{
-			name:       "relationship reason is at most 512 UTF-8 bytes",
-			schemaName: "changeBatch",
-			value:      `{"schema":"semantic-change-batch/v2","idempotency_key":"reason","changes":[{"op":"relate","from":"fact:a","relation":"supports","to":"fact:b","reason":"` + strings.Repeat("界", 171) + `"}]}`,
-		},
+
 		{
 			name:       "history records remain typed and closed",
 			schemaName: "semanticHistory",
 			value:      `{"schema":"semantic-history/v2","revision":2,"key":"fact:a","items":[{"version":1,"type":"fact","record":{"unknown":"storage leak"}}]}`,
 		},
-		{
-			name:       "update clear list is type-specific",
-			schemaName: "changeBatch",
-			value:      `{"schema":"semantic-change-batch/v2","idempotency_key":"clear","changes":[{"op":"update","key":"entity:a","version":1,"type":"entity","record":{"name":"A"},"clear":["body"]}]}`,
-		},
-		{
-			name:       "merge clear list is closed",
-			schemaName: "changeBatch",
-			value:      `{"schema":"semantic-change-batch/v2","idempotency_key":"merge-clear","changes":[{"op":"merge","source":"fact:a","source_version":1,"canonical":"fact:b","canonical_version":1,"clear":["storage_id"]}]}`,
-		},
-		{
-			name:       "merge clear is never null",
-			schemaName: "changeBatch",
-			value:      `{"schema":"semantic-change-batch/v2","idempotency_key":"merge-null-clear","changes":[{"op":"merge","source":"fact:a","source_version":1,"canonical":"fact:b","canonical_version":1,"clear":null}]}`,
-		},
-		{
-			name:       "merge clear entries are unique",
-			schemaName: "changeBatch",
-			value:      `{"schema":"semantic-change-batch/v2","idempotency_key":"merge-duplicate-clear","changes":[{"op":"merge","source":"fact:a","source_version":1,"canonical":"fact:b","canonical_version":1,"clear":["body","body"]}]}`,
-		},
-		{
-			name:       "relationship version changes a supplied reason",
-			schemaName: "changeBatch",
-			value:      `{"schema":"semantic-change-batch/v2","idempotency_key":"relation-version","changes":[{"op":"relate","from":"fact:a","relation":"supports","to":"fact:b","version":1}]}`,
-		},
+
 		{
 			name:       "empty snapshot groups are omitted",
 			schemaName: "runtimeSnapshot",
@@ -106,8 +64,8 @@ func TestHarnessRejectsAuthoritySmugglingUnknownFieldsAndUTF8Oversize(t *testing
 		})
 	}
 
-	valid := `{"idempotency_key":"checkpoint","key":"attempt:unicode","version":1,"summary":"` + strings.Repeat("界", 341) + `"}`
-	if err := harness.Validate("checkpointAttemptRequest", []byte(valid)); err != nil {
+	valid := `{"idempotency_key":"evidence","key":"evidence:unicode","source_path":"output.txt","artifact_type":"text","summary":"` + strings.Repeat("界", 341) + `"}`
+	if err := harness.Validate("retainEvidenceRequest", []byte(valid)); err != nil {
 		t.Fatalf("1023-byte semantic text rejected: %v", err)
 	}
 }

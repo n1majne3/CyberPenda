@@ -1,6 +1,5 @@
 import type {
   BlackboardMode,
-  BlackboardConclusionView,
   FinishReadiness,
   RuntimeActivity,
   RuntimeControls,
@@ -34,7 +33,6 @@ export type RuntimeOwnerView = {
   runtimeConfiguration?: RuntimeConfigurationSummary;
   blackboardProtocol?: "legacy" | "fgs";
   blackboardMode?: BlackboardMode;
-  blackboardConclusion?: BlackboardConclusionView;
   challengeHistoryAvailable?: boolean;
   runtimeControls?: RuntimeControls;
   runtimeActivity?: RuntimeActivity;

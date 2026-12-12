@@ -90,7 +90,7 @@ func (server *Server) acceptSessionNoProgressRecoverySteering(ctx context.Contex
 		return err
 	}
 	provider := runtimeprofile.Provider(active.RuntimeProvider)
-	settlement := server.sessionConclusionSettlementForID(found.ID)
+	settlement := server.sessionWorkingGraphSettlementForID(found.ID)
 	prepared, err := prepareNoProgressRecoverySteer(ctx, boundSession, provider, settlement)
 	if err != nil {
 		return err

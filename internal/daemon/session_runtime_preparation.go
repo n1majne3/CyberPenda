@@ -75,7 +75,7 @@ func (server *Server) prepareSessionRuntime(ctx context.Context, mode session.Bl
 		priorSnapshot = &captured
 	}
 	preflightRequest := preflightRequestForSession(server, profile, input, run, input.selectedModel())
-	preflightRequest.BlackboardMode = modeskill.Mode(mode)
+	preflightRequest.BlackboardMode = modeskill.Canonical(string(mode))
 	if priorSnapshot != nil && (strings.TrimSpace(input.ModelProviderID) == "" || strings.TrimSpace(input.ModelProviderID) == priorSnapshot.TurnSelection.ModelProviderID) {
 		captured := priorSnapshot.ModelProvider
 		captured.Model = firstNonBlank(input.selectedModel(), priorSnapshot.TurnSelection.Model, captured.Model)

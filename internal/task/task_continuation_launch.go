@@ -128,20 +128,16 @@ func (s *Service) CreateContinuationLaunchTx(ctx context.Context, tx *sql.Tx, re
 	if err := json.Unmarshal([]byte(runControlsJSON), &runControls); err != nil {
 		return RuntimeConfigVersion{}, TaskContinuation{}, fmt.Errorf("decode launch task Run Controls: %w", err)
 	}
-	blackboardDisabled := runControls.BlackboardMode == BlackboardModeDisabled
 	if projectID != req.ProjectID {
 		return RuntimeConfigVersion{}, TaskContinuation{}, fmt.Errorf("launch task does not belong to project")
 	}
-	var latestStatus, latestReconciliation string
+	var latestStatus string
 	err := tx.QueryRowContext(ctx, `
-		SELECT status,blackboard_reconciliation_status FROM task_continuations
+		SELECT status FROM task_continuations
 		WHERE task_id=? ORDER BY number DESC LIMIT 1`, req.TaskID,
-	).Scan(&latestStatus, &latestReconciliation)
+	).Scan(&latestStatus)
 	if err == nil && !isTerminalStatus(Status(latestStatus)) {
 		return RuntimeConfigVersion{}, TaskContinuation{}, ErrActiveContinuation
-	}
-	if !blackboardDisabled && err == nil && (Status(latestStatus) == StatusFailed || Status(latestStatus) == StatusStopped || Status(latestStatus) == StatusInterrupted) && latestReconciliation != string(ReconciliationCompleted) {
-		return RuntimeConfigVersion{}, TaskContinuation{}, ErrContinuationReconciliationIncomplete
 	}
 	if err != nil && !errors.Is(err, sql.ErrNoRows) {
 		return RuntimeConfigVersion{}, TaskContinuation{}, fmt.Errorf("read current Continuation before launch: %w", err)
@@ -173,7 +169,7 @@ func (s *Service) CreateContinuationLaunchTx(ctx context.Context, tx *sql.Tx, re
 		ID:                     newID(), TaskID: req.TaskID, RuntimeProfileID: req.RuntimeProfileID,
 		RuntimeProvider: req.RuntimeProvider, Runner: req.Runner,
 		NativeSessionID: strings.TrimSpace(req.NativeSessionID), NativeSessionPath: strings.TrimSpace(req.NativeSessionPath),
-		Status: StatusPending, BlackboardReconciliationStatus: ReconciliationPending,
+		Status:    StatusPending,
 		StartedAt: now, UpdatedAt: now,
 	}
 	var maxContinuationNumber sql.NullInt64
@@ -182,13 +178,13 @@ func (s *Service) CreateContinuationLaunchTx(ctx context.Context, tx *sql.Tx, re
 	}
 	continuation.Number = int(maxContinuationNumber.Int64) + 1
 	if _, err := tx.ExecContext(ctx,
-		`INSERT INTO task_continuations (id,task_id,number,runtime_profile_id,runtime_provider,runner,status,container_id,native_session_id,native_session_path,started_at,updated_at,ended_at,runtime_config_version_id,blackboard_reconciliation_status)
-		 VALUES (?,?,?,?,?,?,?,'',?,?,?,?,'',?,?)`,
+		`INSERT INTO task_continuations (id,task_id,number,runtime_profile_id,runtime_provider,runner,status,container_id,native_session_id,native_session_path,started_at,updated_at,ended_at,runtime_config_version_id)
+		 VALUES (?,?,?,?,?,?,?,'',?,?,?,?,'',?)`,
 		continuation.ID, continuation.TaskID, continuation.Number, continuation.RuntimeProfileID,
 		continuation.RuntimeProvider, string(continuation.Runner), string(continuation.Status),
 		continuation.NativeSessionID, continuation.NativeSessionPath,
 		continuation.StartedAt.Format(time.RFC3339Nano), continuation.UpdatedAt.Format(time.RFC3339Nano),
-		continuation.RuntimeConfigVersionID, string(continuation.BlackboardReconciliationStatus),
+		continuation.RuntimeConfigVersionID,
 	); err != nil {
 		return RuntimeConfigVersion{}, TaskContinuation{}, fmt.Errorf("store launch continuation: %w", err)
 	}
@@ -213,13 +209,6 @@ func (s *Service) CreateContinuationLaunchWithoutBlackboard(ctx context.Context,
 	if err != nil {
 		return RuntimeConfigVersion{}, TaskContinuation{}, err
 	}
-	if _, err := tx.ExecContext(ctx,
-		`UPDATE task_continuations SET blackboard_reconciliation_status=? WHERE id=?`,
-		string(ReconciliationCompleted), continuation.ID,
-	); err != nil {
-		return RuntimeConfigVersion{}, TaskContinuation{}, fmt.Errorf("settle omitted Blackboard reconciliation: %w", err)
-	}
-	continuation.BlackboardReconciliationStatus = ReconciliationCompleted
 	if err := tx.Commit(); err != nil {
 		return RuntimeConfigVersion{}, TaskContinuation{}, fmt.Errorf("commit Task Continuation launch: %w", err)
 	}

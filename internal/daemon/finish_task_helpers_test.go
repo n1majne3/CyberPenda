@@ -20,39 +20,6 @@ import (
 	"pentest/internal/testsupport/fakeprovider"
 )
 
-// failingFinishReconciler injects Continuation reconciliation failure so Finish
-// cannot claim Task completed without a durable recon marker.
-type failingFinishReconciler struct {
-	err error
-}
-
-func (f failingFinishReconciler) ReconcileTerminalContinuation(context.Context, string, string) error {
-	return f.err
-}
-
-// countingFinishReconciler records successful recon for order assertions.
-type countingFinishReconciler struct {
-	mu    sync.Mutex
-	calls int
-	inner task.ContinuationReconciler
-}
-
-func (c *countingFinishReconciler) ReconcileTerminalContinuation(ctx context.Context, continuationID, reason string) error {
-	c.mu.Lock()
-	c.calls++
-	c.mu.Unlock()
-	if c.inner != nil {
-		return c.inner.ReconcileTerminalContinuation(ctx, continuationID, reason)
-	}
-	return nil
-}
-
-func (c *countingFinishReconciler) callCount() int {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	return c.calls
-}
-
 type finishSessionFactory struct {
 	mu       sync.Mutex
 	session  runtime.ProviderSession

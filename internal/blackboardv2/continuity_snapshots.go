@@ -5,7 +5,6 @@ import (
 	"context"
 	"crypto/rand"
 	"crypto/sha256"
-	"database/sql"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
@@ -15,7 +14,6 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
-	"time"
 
 	"pentest/internal/task"
 )
@@ -138,103 +136,6 @@ func (s *ContinuityService) ActiveSnapshots(ctx context.Context) ([]ActiveSnapsh
 		snapshots = append(snapshots, found)
 	}
 	return snapshots, rows.Err()
-}
-
-type workingSnapshotChanges struct {
-	baseRevision       int
-	records            map[string]int
-	revision           int
-	relationsMayChange bool
-}
-
-func (s *Service) advanceContinuationWorkingSnapshotTx(ctx context.Context, tx *sql.Tx, projectID, continuationID string, changes ...workingSnapshotChanges) ([]byte, string, bool, error) {
-	var taskID string
-	var previousRevision int
-	var previousBytes []byte
-	err := tx.QueryRowContext(ctx, `
-		SELECT c.task_id,state.last_acknowledged_revision,state.working_snapshot_bytes
-		FROM task_continuations c
-		JOIN tasks t ON t.id=c.task_id
-		JOIN blackboard_v2_continuation_state state ON state.continuation_id=c.id
-		WHERE c.id=? AND t.project_id=? AND c.status IN ('pending','running','paused')
-		  AND NOT EXISTS (
-			SELECT 1 FROM task_continuations newer
-			WHERE newer.task_id=c.task_id AND newer.number>c.number
-		  )`, continuationID, projectID,
-	).Scan(&taskID, &previousRevision, &previousBytes)
-	if errors.Is(err, sql.ErrNoRows) {
-		return nil, "", false, nil
-	}
-	if err != nil {
-		return nil, "", false, fmt.Errorf("read owning Working Blackboard Snapshot: %w", err)
-	}
-	revision := 0
-	if len(changes) == 1 {
-		revision = changes[0].revision
-	}
-	if revision == 0 {
-		revision, err = currentRevision(ctx, tx, projectID)
-		if err != nil {
-			return nil, "", false, err
-		}
-	}
-	if revision == previousRevision {
-		// The stored Working Snapshot already represents this revision. Keep
-		// its exact bytes and avoid a redundant publication after commit.
-		return nil, "", false, nil
-	}
-	projection, err := s.projectWorkingSnapshotTx(ctx, tx, projectID, previousRevision, previousBytes, changes)
-	if err != nil {
-		return nil, "", false, err
-	}
-	if projection.revision < previousRevision {
-		return nil, "", false, fmt.Errorf("acknowledged Blackboard revision moved backwards from %d to %d", previousRevision, projection.revision)
-	}
-	result, err := tx.ExecContext(ctx, `
-		UPDATE blackboard_v2_continuation_state
-		SET last_acknowledged_revision=?,working_snapshot_bytes=?,updated_at=?
-		WHERE continuation_id=? AND last_acknowledged_revision<=?`,
-		projection.revision, projection.bytes, time.Now().UTC().Format(time.RFC3339Nano),
-		continuationID, projection.revision,
-	)
-	if err != nil {
-		return nil, "", false, fmt.Errorf("advance Working Blackboard Snapshot: %w", err)
-	}
-	changed, err := result.RowsAffected()
-	if err != nil {
-		return nil, "", false, err
-	}
-	if changed != 1 {
-		return nil, "", false, fmt.Errorf("stale Working Blackboard Snapshot acknowledgement")
-	}
-	return append([]byte(nil), projection.bytes...), taskID, true, nil
-}
-
-func (s *Service) rematerializeContinuationWorkingSnapshot(ctx context.Context, continuationID string) error {
-	if strings.TrimSpace(s.runtimeRoot) == "" {
-		return nil
-	}
-	s.snapshotMu.Lock()
-	defer s.snapshotMu.Unlock()
-	var taskID string
-	var data []byte
-	err := s.db.QueryRowContext(ctx, `
-		SELECT c.task_id,state.working_snapshot_bytes
-		FROM task_continuations c
-		JOIN blackboard_v2_continuation_state state ON state.continuation_id=c.id
-		WHERE c.id=? AND c.status IN ('pending','running','paused')
-		  AND NOT EXISTS (
-			SELECT 1 FROM task_continuations newer
-			WHERE newer.task_id=c.task_id AND newer.number>c.number
-		  )`, continuationID,
-	).Scan(&taskID, &data)
-	if errors.Is(err, sql.ErrNoRows) {
-		return nil
-	}
-	if err != nil {
-		return err
-	}
-	return materializeWorkingSnapshot(s.runtimeRoot, taskID, data)
 }
 
 func materializeWorkingSnapshot(runtimeRoot, taskID string, data []byte) error {

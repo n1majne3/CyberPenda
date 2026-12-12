@@ -52,7 +52,7 @@ Run config recorded on the board: `deepseek-v4.1-flash-expires-on-0910` · wall 
 | Sandbox runner | Default runner — isolates runtime home, workdir, and process env (Docker/Podman) |
 | Host runner | Explicit opt-in; never an automatic fallback from sandbox |
 | Runtime Outbox | Continuation-scoped FGS updates with durable Receipts |
-| `pentestctl` | FGS publication and reads inside a projected Runtime; retained legacy commands |
+| `pentestctl` | FGS publication and reads inside a projected Runtime |
 | Runtime plugins | Declarative adapters (Codex, Claude Code, Pi, fake) |
 | Skills / extensions | Runtime-agnostic skill bundles + runtime-specific extension packs |
 
@@ -280,6 +280,12 @@ publication, compilation, and settlement are retired. Disabled Runtime
 Owners receive no Blackboard context or authority. Historical Blackboard records
 and Evidence files are preserved without conversion to FGS.
 
+Upgrade note: legacy v2 write retirement changes the exact Store baseline
+checksum while baseline version stays 3. This build refuses nonmatching databases,
+including files initialized by the previous baseline; there is no migration for
+those files. Keep the prior build for direct access, or move the old file aside
+and start a new database. Retained v2 reads are not a migration path.
+
 The FGS export describes accepted Goals, Steps, and Facts. It does not assert
 CVSS scoring, a verified Finding, or Challenge Platform acceptance.
 
@@ -370,8 +376,7 @@ not republish or withdraw an update because its Receipt is missing.
 Read and history commands use the trusted HTTP interface. Disabled Runtime
 Owners cannot use these commands.
 
-The older `blackboard` commands remain for retained legacy interfaces and
-history. They are not the FGS write path. `/mcp` is retired and returns 404.
+The legacy `blackboard` commands are retired. `/mcp` is retired and returns 404.
 
 ## Project layout
 

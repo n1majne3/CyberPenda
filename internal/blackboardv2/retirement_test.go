@@ -97,6 +97,9 @@ func TestBlackboardV2HasNoCurrentGraphV1ReadOrAuditProjection(t *testing.T) {
 		"internal/runner/projection.go",
 	} {
 		body, err := os.ReadFile(filepath.Join(root, relativePath))
+		if os.IsNotExist(err) {
+			continue
+		}
 		if err != nil {
 			t.Fatalf("read %s: %v", relativePath, err)
 		}

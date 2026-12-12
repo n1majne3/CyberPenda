@@ -139,115 +139,6 @@ const (
 	BlackboardModeDisabled     BlackboardMode = "disabled"
 )
 
-type BlackboardConclusionState string
-
-const (
-	BlackboardConclusionStateClean          BlackboardConclusionState = "clean"
-	BlackboardConclusionStatePending        BlackboardConclusionState = "pending"
-	BlackboardConclusionStateConcluding     BlackboardConclusionState = "concluding"
-	BlackboardConclusionStateActionRequired BlackboardConclusionState = "action_required"
-)
-
-type BlackboardConclusionErrorCode = owner.BlackboardConclusionErrorCode
-
-// ConclusionValidationDetail is the bounded public reason for one rejected
-// closed conclusion result, safe for repair directives and durable state.
-type ConclusionValidationDetail = owner.ConclusionValidationDetail
-
-const (
-	BlackboardConclusionErrorInvalidResult           = owner.BlackboardConclusionErrorInvalidResult
-	BlackboardConclusionErrorToolUseForbidden        = owner.BlackboardConclusionErrorToolUseForbidden
-	BlackboardConclusionErrorRepairExhausted         = owner.BlackboardConclusionErrorRepairExhausted
-	BlackboardConclusionErrorVersionConflict         = owner.BlackboardConclusionErrorVersionConflict
-	BlackboardConclusionErrorRuntimeRecoveryRequired = owner.BlackboardConclusionErrorRuntimeRecoveryRequired
-	BlackboardConclusionErrorWorkTurnNeverSettled    = owner.BlackboardConclusionErrorWorkTurnNeverSettled
-	BlackboardConclusionAutomaticTurnLimit           = owner.BlackboardConclusionAutomaticTurnLimit
-	BlackboardConclusionWorkTurnConflictLimit        = owner.BlackboardConclusionWorkTurnConflictLimit
-)
-
-type BlackboardConclusionReceiptState = owner.BlackboardConclusionReceiptState
-
-const (
-	BlackboardConclusionReceiptClean                                = owner.BlackboardConclusionReceiptClean
-	BlackboardConclusionReceiptPending                              = owner.BlackboardConclusionReceiptPending
-	BlackboardConclusionReceiptDispatchRequested                    = owner.BlackboardConclusionReceiptDispatchRequested
-	BlackboardConclusionReceiptAwaitingResult                       = owner.BlackboardConclusionReceiptAwaitingResult
-	BlackboardConclusionReceiptRepairDispatchRequested              = owner.BlackboardConclusionReceiptRepairDispatchRequested
-	BlackboardConclusionReceiptVersionSyncRequested                 = owner.BlackboardConclusionReceiptVersionSyncRequested
-	BlackboardConclusionReceiptVersionRegenerationDispatchRequested = owner.BlackboardConclusionReceiptVersionRegenerationDispatchRequested
-	BlackboardConclusionReceiptActionRequired                       = owner.BlackboardConclusionReceiptActionRequired
-	BlackboardConclusionReceiptValidated                            = owner.BlackboardConclusionReceiptValidated
-	BlackboardConclusionReceiptApplied                              = owner.BlackboardConclusionReceiptApplied
-)
-
-// ConclusionDispatchKind is the immutable attempt category of one Conclusion
-// Dispatch (ADR 0021). Recovery-created dispatches are kind recovery.
-type ConclusionDispatchKind = owner.ConclusionDispatchKind
-
-const (
-	ConclusionDispatchKindInitial             = owner.ConclusionDispatchKindInitial
-	ConclusionDispatchKindRepair              = owner.ConclusionDispatchKindRepair
-	ConclusionDispatchKindVersionRegeneration = owner.ConclusionDispatchKindVersionRegeneration
-	ConclusionDispatchKindRetry               = owner.ConclusionDispatchKindRetry
-	ConclusionDispatchKindRecovery            = owner.ConclusionDispatchKindRecovery
-)
-
-// ConclusionDirectiveKind is the semantic control instruction carried by a
-// dispatch. Recovery changes delivery lineage, not directive semantics.
-type ConclusionDirectiveKind = owner.ConclusionDirectiveKind
-
-const (
-	ConclusionDirectiveKindInitial             = owner.ConclusionDirectiveKindInitial
-	ConclusionDirectiveKindRepair              = owner.ConclusionDirectiveKindRepair
-	ConclusionDirectiveKindVersionRegeneration = owner.ConclusionDirectiveKindVersionRegeneration
-)
-
-type ConclusionDispatchState = owner.ConclusionDispatchState
-
-const (
-	ConclusionDispatchRequested      = owner.ConclusionDispatchRequested
-	ConclusionDispatchAwaitingResult = owner.ConclusionDispatchAwaitingResult
-	ConclusionDispatchValidated      = owner.ConclusionDispatchValidated
-	ConclusionDispatchApplied        = owner.ConclusionDispatchApplied
-	ConclusionDispatchActionRequired = owner.ConclusionDispatchActionRequired
-	ConclusionDispatchSuperseded     = owner.ConclusionDispatchSuperseded
-	ConclusionDispatchLateTerminal   = owner.ConclusionDispatchLateTerminal
-)
-
-type ConclusionRecoveryReason = owner.ConclusionRecoveryReason
-
-const (
-	ConclusionRecoveryRuntimeOwnershipNotProven      = owner.ConclusionRecoveryRuntimeOwnershipNotProven
-	ConclusionRecoveryWritableReplacementUnavailable = owner.ConclusionRecoveryWritableReplacementUnavailable
-	ConclusionRecoveryAcceptanceAmbiguous            = owner.ConclusionRecoveryAcceptanceAmbiguous
-	ConclusionRecoveryDispatchFailed                 = owner.ConclusionRecoveryDispatchFailed
-	ConclusionRecoveryLegacyCorrelationUnproven      = owner.ConclusionRecoveryLegacyCorrelationUnproven
-)
-
-// BlackboardConclusion is the compact Session read view for the latest
-// assisted Work Runtime Turn checkpoint and any conclusion progress it
-// triggered. Result bytes and provider correlation remain private.
-type BlackboardConclusion struct {
-	Mode                         BlackboardMode                `json:"mode"`
-	State                        BlackboardConclusionState     `json:"state"`
-	SourceTurnID                 string                        `json:"source_turn_id,omitempty"`
-	SourceWorkWatermark          int                           `json:"source_work_watermark"`
-	SemanticPersistenceWatermark int                           `json:"semantic_persistence_watermark"`
-	AppliedRevision              *int                          `json:"applied_revision,omitempty"`
-	ErrorCode                    BlackboardConclusionErrorCode `json:"error_code,omitempty"`
-	// ValidationReason, ValidationFieldPath, and ValidationExpected expose the
-	// bounded public reason for the last rejected closed result. They are
-	// closed tokens only; raw provider output never appears.
-	ValidationReason    string `json:"validation_reason,omitempty"`
-	ValidationFieldPath string `json:"validation_field_path,omitempty"`
-	ValidationExpected  string `json:"validation_expected,omitempty"`
-	// RecoveryReason is the closed operator-visible reason for a fail-closed
-	// action_required obligation (ADR 0021).
-	RecoveryReason string     `json:"recovery_reason,omitempty"`
-	RetryAvailable bool       `json:"retry_available"`
-	NextEligibleAt *time.Time `json:"next_eligible_at,omitempty"`
-}
-
 // ProviderPermission is a redacted provider approval request owned by one
 // Session and one active continuation.
 type ProviderPermission struct {
@@ -309,7 +200,6 @@ type Session struct {
 	Lifecycle            Lifecycle              `json:"lifecycle"`
 	Workdir              string                 `json:"-"`
 	RunControls          RunControls            `json:"run_controls"`
-	BlackboardConclusion BlackboardConclusion   `json:"blackboard_conclusion"`
 	RuntimeActivity      RuntimeActivity        `json:"runtime_activity"`
 	RuntimeControls      RuntimeControls        `json:"runtime_controls"`
 	RuntimeConfiguration *runtimeconfig.Summary `json:"runtime_configuration,omitempty"`
@@ -391,6 +281,6 @@ var (
 	ErrContinuationNotFound       = errors.New("session continuation not found")
 	ErrContinuationStatusConflict = errors.New("session continuation status conflicts with its terminal state")
 	ErrMissingRuntimeProfile      = errors.New("session runtime profile is required")
-	ErrInvalidBlackboardMode      = errors.New("Session Blackboard Mode must be interactive, working_graph, or disabled")
+	ErrInvalidBlackboardMode      = errors.New("Session Blackboard Mode must be working_graph or disabled")
 	ErrInvalidRunControls         = errors.New("invalid session run controls")
 )

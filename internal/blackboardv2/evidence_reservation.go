@@ -37,21 +37,6 @@ func (s *Service) reserveEvidenceRequest(ctx context.Context, projectID, continu
 		return evidenceRequestRow{}, false, fmt.Errorf("begin Evidence reservation: %w", err)
 	}
 	defer func() { _ = tx.Rollback() }()
-	status, err := continuationProjectStatus(ctx, tx, projectID, continuationID)
-	if err != nil {
-		return evidenceRequestRow{}, false, err
-	}
-	_, operatorRequest := operatorAuthorityFromContext(ctx)
-	if !operatorRequest && !continuationCanWrite(status) {
-		return evidenceRequestRow{}, false, semanticError("closed_continuation", "trusted Continuation is closed for new Blackboard writes", "", nil)
-	}
-	currentOwner, pinned, err := continuationOwnsCurrentWorkingPath(ctx, tx, continuationID)
-	if err != nil {
-		return evidenceRequestRow{}, false, err
-	}
-	if pinned && !currentOwner {
-		return evidenceRequestRow{}, false, semanticError("closed_continuation", "trusted Continuation no longer owns the Task Working Snapshot", "", nil)
-	}
 	now := time.Now().UTC().Format(time.RFC3339Nano)
 	result, err := tx.ExecContext(ctx, `INSERT OR IGNORE INTO blackboard_v2_evidence_requests(project_id,continuation_id,idempotency_key,request_hash,source_identity,source_sha256,source_size_bytes,managed_internal_path,temp_internal_path,status,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?, 'reserved',?,?)`, projectID, continuationID, key, requestHash, source.identity, source.sha256, source.size, internalPath, tempPath, now, now)
 	if err != nil {

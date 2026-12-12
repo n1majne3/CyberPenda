@@ -97,8 +97,6 @@ func (server *Server) decorateSessionFromData(found session.Session, data sessio
 		summary := runtimeconfig.Summarize(snapshot)
 		found.RuntimeConfiguration = &summary
 	}
-	found.BlackboardConclusion.Mode = found.RunControls.BlackboardMode
-	found.BlackboardConclusion.State = session.BlackboardConclusionStateClean
 	return found, nil
 }
 

@@ -40,7 +40,6 @@ func NewClaudeCodeProviderSession(config ClaudeCodeProviderSessionConfig) *Claud
 // provider change still restarts through Config Projection.
 func claudeCodeParams(sessionID, turnID string, request ProviderSessionRequest) map[string]any {
 	params := providerParams(sessionID, turnID, request)
-	params["turn_kind"] = string(normalizeRuntimeTurnKind(request.TurnKind))
 	if providerID := strings.TrimSpace(request.ModelProviderID); providerID != "" {
 		params["model_provider_id"] = providerID
 	}

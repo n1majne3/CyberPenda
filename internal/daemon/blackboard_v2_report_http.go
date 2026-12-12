@@ -1,7 +1,6 @@
 package daemon
 
 import (
-	"context"
 	"net/http"
 	"strings"
 
@@ -10,52 +9,57 @@ import (
 )
 
 func (server *Server) handleBlackboardV2PentestReport(response http.ResponseWriter, request *http.Request) {
-	principal, authErr := server.authenticateBlackboardV2(request, false)
+	principal, authErr := server.authenticateBlackboardV2(request)
 	if authErr != nil {
-		writeBlackboardV2Error(response, authErr, nil)
+		writeBlackboardV2Error(response, authErr)
+		return
+	}
+	if authErr = server.authorizeBlackboardV2Read(request, principal); authErr != nil {
+		writeBlackboardV2Error(response, authErr)
 		return
 	}
 	format, formatErr := blackboardV2ReportFormat(request)
 	if formatErr != nil {
-		writeBlackboardV2Error(response, formatErr, nil)
+		writeBlackboardV2Error(response, formatErr)
 		return
 	}
-	// Report-only response: conditional/auth + revision ETag, but never attach
-	// continuation synchronization / full Runtime Snapshot sibling.
-	server.serveBlackboardV2Conditional(response, request, principal, true, false, func(ctx context.Context, live blackboardv2.ContinuationAuthority) (any, int, error) {
-		projection, revision, err := server.blackboardV2.ProjectPentestReport(ctx, principal.projectID)
-		if err != nil {
-			return nil, 0, err
-		}
-		if format == "json" {
-			return projection, revision, nil
-		}
-		return blackboardv2.NewReportMarkdown(report.RenderV2Markdown(projection)), revision, nil
-	})
+	projection, revision, err := server.blackboardV2.ProjectPentestReport(request.Context(), principal.projectID)
+	if err != nil {
+		writeBlackboardV2Error(response, asBlackboardV2Error(err))
+		return
+	}
+	if format == "json" {
+		writeBlackboardV2ConditionalSuccess(response, request, revision, projection)
+		return
+	}
+	writeBlackboardV2ConditionalSuccess(response, request, revision, blackboardv2.NewReportMarkdown(report.RenderV2Markdown(projection)))
 }
 
 func (server *Server) handleBlackboardV2CTFSolution(response http.ResponseWriter, request *http.Request) {
-	principal, authErr := server.authenticateBlackboardV2(request, false)
+	principal, authErr := server.authenticateBlackboardV2(request)
 	if authErr != nil {
-		writeBlackboardV2Error(response, authErr, nil)
+		writeBlackboardV2Error(response, authErr)
+		return
+	}
+	if authErr = server.authorizeBlackboardV2Read(request, principal); authErr != nil {
+		writeBlackboardV2Error(response, authErr)
 		return
 	}
 	format, formatErr := blackboardV2ReportFormat(request)
 	if formatErr != nil {
-		writeBlackboardV2Error(response, formatErr, nil)
+		writeBlackboardV2Error(response, formatErr)
 		return
 	}
-	// CTF solution is report-only: never attach sync / full Runtime Snapshot.
-	server.serveBlackboardV2Conditional(response, request, principal, true, false, func(ctx context.Context, live blackboardv2.ContinuationAuthority) (any, int, error) {
-		projection, revision, err := server.blackboardV2.ProjectCTFSolution(ctx, principal.projectID)
-		if err != nil {
-			return nil, 0, err
-		}
-		if format == "json" {
-			return projection, revision, nil
-		}
-		return blackboardv2.NewReportMarkdown(report.RenderCTFV2Markdown(projection)), revision, nil
-	})
+	projection, revision, err := server.blackboardV2.ProjectCTFSolution(request.Context(), principal.projectID)
+	if err != nil {
+		writeBlackboardV2Error(response, asBlackboardV2Error(err))
+		return
+	}
+	if format == "json" {
+		writeBlackboardV2ConditionalSuccess(response, request, revision, projection)
+		return
+	}
+	writeBlackboardV2ConditionalSuccess(response, request, revision, blackboardv2.NewReportMarkdown(report.RenderCTFV2Markdown(projection)))
 }
 
 func blackboardV2ReportFormat(request *http.Request) (string, *blackboardv2.Error) {

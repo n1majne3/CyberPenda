@@ -1,4 +1,4 @@
-import type { BlackboardMode, BlackboardConclusionView } from "./runtimeTypes";
+import type { BlackboardMode } from "./runtimeTypes";
 import type { RuntimeActivity, RuntimeConfigurationSummary } from "./taskTypes";
 
 export type SessionLifecycle = "open" | "archived";
@@ -9,7 +9,6 @@ export interface Session {
   title: string;
   lifecycle: SessionLifecycle;
   run_controls?: { blackboard_mode?: BlackboardMode; no_progress_recovery_seconds?: number };
-  blackboard_conclusion?: BlackboardConclusionView;
   runtime_controls?: SessionRuntimeControls;
   runtime_activity?: RuntimeActivity;
   runtime_configuration?: RuntimeConfigurationSummary;

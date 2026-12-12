@@ -6,9 +6,8 @@
     "record-partials.json",
     "snapshot-records.json",
     "read-models.json",
-    "change-requests.json",
-    "sync-responses.json",
-    "runtime-requests.json",
+    "errors.json",
+    "evidence-retention.json",
     "migration.json",
     "health-reports.json"
   ]

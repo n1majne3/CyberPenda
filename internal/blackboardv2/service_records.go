@@ -101,7 +101,7 @@ type SolutionPatch struct {
 }
 
 // EvidenceRecord is the complete semantic Evidence detail DTO. Filesystem and
-// integrity fields are server-derived by RetainEvidenceForContinuation.
+// integrity fields are server-derived during operator Evidence retention.
 type EvidenceRecord struct {
 	Status       string `json:"status"`
 	ArtifactType string `json:"artifact_type"`
@@ -278,4 +278,8 @@ func (record Record) evidenceRecord() EvidenceRecord {
 		Size:         record.Size,
 		CapturedAt:   record.CapturedAt,
 	}
+}
+
+func evidenceEqual(a, b EvidenceRecord) bool {
+	return a == b
 }

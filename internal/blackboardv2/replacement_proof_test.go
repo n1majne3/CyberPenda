@@ -90,16 +90,17 @@ func TestBlackboardV2HistoricalContractsAndCurrentDocsAgree(t *testing.T) {
 		t.Fatalf("OpenAPI version = %q, want 3.1.0", openAPI.OpenAPI)
 	}
 	wantPaths := []string{
-		"/api/v2/projects/{project_id}/blackboard/attempts/{key}:checkpoint",
-		"/api/v2/projects/{project_id}/blackboard/changes",
-		"/api/v2/projects/{project_id}/blackboard/evidence:retain",
 		"/api/v2/projects/{project_id}/blackboard/health",
 		"/api/v2/projects/{project_id}/blackboard/records/{key}",
 		"/api/v2/projects/{project_id}/blackboard/records/{key}/history",
 		"/api/v2/projects/{project_id}/blackboard/snapshot",
-		"/api/v2/projects/{project_id}/continuation:finish",
 		"/api/v2/projects/{project_id}/reports/ctf-solution",
 		"/api/v2/projects/{project_id}/reports/pentest",
+		"/api/v2/projects/{project_id}/tasks/{task_id}/blackboard/evidence:retain",
+		"/api/v2/sessions/{session_id}/blackboard/health",
+		"/api/v2/sessions/{session_id}/blackboard/records/{key}",
+		"/api/v2/sessions/{session_id}/blackboard/records/{key}/history",
+		"/api/v2/sessions/{session_id}/blackboard/snapshot",
 	}
 	gotPaths := make([]string, 0, len(openAPI.Paths))
 	for path := range openAPI.Paths {
@@ -118,35 +119,37 @@ func TestBlackboardV2HistoricalContractsAndCurrentDocsAgree(t *testing.T) {
 		} `json:"tools"`
 	}
 	decodeRepositoryJSON(t, filepath.Join(root, "internal/blackboardv2contract/contractdata/trusted-tools.json"), &tools)
-	wantTools := []string{
-		"blackboard_change", "blackboard_record_attempt_result", "blackboard_read", "blackboard_history",
-		"blackboard_retain_evidence", "blackboard_checkpoint_attempt", "blackboard_finish",
-	}
-	if tools.Schema != "trusted-blackboard-tools/v2" || len(tools.Tools) != len(wantTools) {
+	if tools.Schema != "trusted-blackboard-tools/v2" || len(tools.Tools) != 0 {
 		t.Fatalf("trusted tool catalog schema/count = %q/%d", tools.Schema, len(tools.Tools))
 	}
+
 	spec := readRepositoryFile(t, root, "docs/specs/blackboard-v2-spec.md")
 	adr := readRepositoryFile(t, root, "docs/adr/0014-use-one-versioned-blackboard-v2-project-interface.md")
 	readme := readRepositoryFile(t, root, "README.md")
-	for index, name := range wantTools {
-		if tools.Tools[index].Name != name || strings.TrimSpace(tools.Tools[index].Description) == "" {
-			t.Errorf("trusted tool %d = %#v, want named %q with a description", index, tools.Tools[index], name)
-		}
-		if !strings.Contains(spec, "`"+name+"`") {
-			t.Errorf("accepted v2 spec omits trusted tool %q", name)
-		}
-	}
 	for _, document := range []struct {
 		name string
 		body string
 	}{
 		{"ADR 0014", adr},
+		{"Blackboard v2 spec", spec},
 	} {
-		if !strings.Contains(document.body, "seven") && !strings.Contains(document.body, "Exactly seven") {
-			t.Errorf("%s does not state the seven-tool contract", document.name)
+		for _, retired := range []string{
+			"blackboard_change", "blackboard_record_attempt_result", "blackboard_retain_evidence",
+			"blackboard_checkpoint_attempt", "blackboard_finish",
+			"/api/v2/projects/{project_id}/blackboard/changes",
+			"/api/v2/projects/{project_id}/continuation:finish",
+		} {
+			if !strings.Contains(document.body, retired) {
+				t.Errorf("%s does not name retired write interface %q", document.name, retired)
+			}
 		}
 		if strings.Contains(document.body, "/api/v1/") || strings.Contains(document.body, "get_current_graph") {
 			t.Errorf("%s advertises a retired public v1 interface", document.name)
+		}
+		for _, required := range []string{"read-only", "operator-owned Evidence retention", "not callable"} {
+			if !strings.Contains(document.body, required) {
+				t.Errorf("%s does not state %q", document.name, required)
+			}
 		}
 	}
 	if !strings.Contains(readme, "FGS") || !strings.Contains(readme, "built-in Blackboard MCP") || !strings.Contains(readme, "retired") {

@@ -22,12 +22,11 @@ func TestConcurrentExactRetainRetryCannotReplaceActivePublisherTemp(t *testing.T
 		RuntimeRoot: fixture.runtimeRoot, ArtifactRoot: fixture.runtimeRoot, Failures: barrier,
 	})
 	request := blackboardv2.RetainEvidenceRequest{
-		IdempotencyKey: "retain-overlapping-exact", Key: "evidence:overlapping-exact", Attempt: "attempt:evidence",
-		SourcePath: "overlap.txt", ArtifactType: "text", Summary: "Concurrent exact retries share one publisher",
+		IdempotencyKey: "retain-overlapping-exact", Key: "evidence:overlapping-exact", SourcePath: "overlap.txt", ArtifactType: "text", Summary: "Concurrent exact retries share one publisher",
 	}
 	firstResult := make(chan error, 1)
 	go func() {
-		_, err := service.RetainEvidenceForContinuation(context.Background(), fixture.projectID, fixture.continuationID, request)
+		_, err := fixture.retain(context.Background(), service, request)
 		firstResult <- err
 	}()
 	select {
@@ -37,7 +36,7 @@ func TestConcurrentExactRetainRetryCannotReplaceActivePublisherTemp(t *testing.T
 	}
 	secondResult := make(chan error, 1)
 	go func() {
-		_, err := service.RetainEvidenceForContinuation(context.Background(), fixture.projectID, fixture.continuationID, request)
+		_, err := fixture.retain(context.Background(), service, request)
 		secondResult <- err
 	}()
 	var secondErr error
@@ -81,7 +80,7 @@ func TestConcurrentExactRetainRetryCannotReplaceActivePublisherTemp(t *testing.T
 	if publisherToken != "" || publisherIdentity != "" {
 		t.Fatalf("completed publisher claim = token %q identity %q, want cleared", publisherToken, publisherIdentity)
 	}
-	if _, err := service.RetainEvidenceForContinuation(context.Background(), fixture.projectID, fixture.continuationID, request); err != nil {
+	if _, err := fixture.retain(context.Background(), service, request); err != nil {
 		t.Fatalf("exact replay after active publisher completed: %v", err)
 	}
 	files := retainedEvidenceFiles(t, fixture.runtimeRoot)
@@ -102,8 +101,7 @@ func TestLongIdempotencyKeyUsesFixedLengthStagingForRetryAndCleanup(t *testing.T
 			fixture.writeSource(t, "long-key.txt", payload)
 			longKey := strings.Repeat("long-valid-idempotency-key-", 512) + mode
 			request := blackboardv2.RetainEvidenceRequest{
-				IdempotencyKey: longKey, Key: "evidence:long-key-" + mode, Attempt: "attempt:evidence",
-				SourcePath: "long-key.txt", ArtifactType: "text", Summary: "Long idempotency key stays outside filesystem names",
+				IdempotencyKey: longKey, Key: "evidence:long-key-" + mode, SourcePath: "long-key.txt", ArtifactType: "text", Summary: "Long idempotency key stays outside filesystem names",
 			}
 			point := blackboardv2.EvidenceFailureAfterTempDirectorySync
 			if mode == "cleanup" {
@@ -113,7 +111,7 @@ func TestLongIdempotencyKeyUsesFixedLengthStagingForRetryAndCleanup(t *testing.T
 				RuntimeRoot: fixture.runtimeRoot, ArtifactRoot: fixture.runtimeRoot,
 				Failures: &failEvidenceV2Once{point: point},
 			})
-			if _, err := failing.RetainEvidenceForContinuation(context.Background(), fixture.projectID, fixture.continuationID, request); err == nil {
+			if _, err := fixture.retain(context.Background(), failing, request); err == nil {
 				t.Fatal("long-key staging crash unexpectedly succeeded")
 			}
 			var tempPath string
@@ -134,7 +132,7 @@ func TestLongIdempotencyKeyUsesFixedLengthStagingForRetryAndCleanup(t *testing.T
 					t.Fatalf("change long-key source: %v", err)
 				}
 				service := blackboardv2.NewServiceWithEvidence(fixture.db, blackboardv2.EvidenceConfig{RuntimeRoot: fixture.runtimeRoot, ArtifactRoot: fixture.runtimeRoot})
-				if _, err := service.RetainEvidenceForContinuation(context.Background(), fixture.projectID, fixture.continuationID, request); !isSemanticCode(err, "evidence_source_changed") {
+				if _, err := fixture.retain(context.Background(), service, request); !isSemanticCode(err, "evidence_source_changed") {
 					t.Fatalf("long-key cleanup error = %#v, want evidence_source_changed", err)
 				}
 				var requestCount int
@@ -158,7 +156,7 @@ func TestLongIdempotencyKeyUsesFixedLengthStagingForRetryAndCleanup(t *testing.T
 			}
 			t.Cleanup(func() { _ = reopened.Close() })
 			restarted := blackboardv2.NewServiceWithEvidence(reopened, blackboardv2.EvidenceConfig{RuntimeRoot: fixture.runtimeRoot, ArtifactRoot: fixture.runtimeRoot})
-			if _, err := restarted.RetainEvidenceForContinuation(context.Background(), fixture.projectID, fixture.continuationID, request); err != nil {
+			if _, err := fixture.retain(context.Background(), restarted, request); err != nil {
 				t.Fatalf("retry long-key Evidence reservation: %v", err)
 			}
 		})
@@ -169,23 +167,22 @@ func TestConcurrentEvidenceReservationAtomicallyRejectsConflictingSemantics(t *t
 	fixture := newEvidenceV2Fixture(t, "Concurrent Evidence Reservation")
 	fixture.writeSource(t, "race-a.txt", "reservation A\n")
 	fixture.writeSource(t, "race-b.txt", "reservation B\n")
-	barrier := newEvidenceReservationBarrier(2)
-	serviceA := blackboardv2.NewServiceWithEvidence(fixture.db, blackboardv2.EvidenceConfig{RuntimeRoot: fixture.runtimeRoot, ArtifactRoot: fixture.runtimeRoot, Failures: barrier})
-	serviceB := blackboardv2.NewServiceWithEvidence(fixture.db, blackboardv2.EvidenceConfig{RuntimeRoot: fixture.runtimeRoot, ArtifactRoot: fixture.runtimeRoot, Failures: barrier})
+	serviceA := blackboardv2.NewServiceWithEvidence(fixture.db, blackboardv2.EvidenceConfig{RuntimeRoot: fixture.runtimeRoot, ArtifactRoot: fixture.runtimeRoot})
+	serviceB := blackboardv2.NewServiceWithEvidence(fixture.db, blackboardv2.EvidenceConfig{RuntimeRoot: fixture.runtimeRoot, ArtifactRoot: fixture.runtimeRoot})
 	requests := []blackboardv2.RetainEvidenceRequest{
-		{IdempotencyKey: "reservation-race", Key: "evidence:race-a", Attempt: "attempt:evidence", SourcePath: "race-a.txt", ArtifactType: "text", Summary: "Reservation A"},
-		{IdempotencyKey: "reservation-race", Key: "evidence:race-b", Attempt: "attempt:evidence", SourcePath: "race-b.txt", ArtifactType: "text", Summary: "Reservation B"},
+		{IdempotencyKey: "reservation-race", Key: "evidence:race-a", SourcePath: "race-a.txt", ArtifactType: "text", Summary: "Reservation A"},
+		{IdempotencyKey: "reservation-race", Key: "evidence:race-b", SourcePath: "race-b.txt", ArtifactType: "text", Summary: "Reservation B"},
 	}
 	services := []*blackboardv2.Service{serviceA, serviceB}
 	type outcome struct {
 		index  int
-		result blackboardv2.ChangeResult
+		result blackboardv2.EvidenceRetentionResult
 		err    error
 	}
 	outcomes := make(chan outcome, 2)
 	for index := range requests {
 		go func(index int) {
-			result, err := services[index].RetainEvidenceForContinuation(context.Background(), fixture.projectID, fixture.continuationID, requests[index])
+			result, err := fixture.retain(context.Background(), services[index], requests[index])
 			outcomes <- outcome{index: index, result: result, err: err}
 		}(index)
 	}
@@ -207,11 +204,11 @@ func TestConcurrentEvidenceReservationAtomicallyRejectsConflictingSemantics(t *t
 	if winner == -1 {
 		t.Fatalf("neither conflicting reservation succeeded: %#v", results)
 	}
-	if _, err := services[winner].RetainEvidenceForContinuation(context.Background(), fixture.projectID, fixture.continuationID, requests[winner]); err != nil {
+	if _, err := fixture.retain(context.Background(), services[winner], requests[winner]); err != nil {
 		t.Fatalf("winner exact replay was poisoned: %v", err)
 	}
 	loser := 1 - winner
-	if _, err := services[loser].RetainEvidenceForContinuation(context.Background(), fixture.projectID, fixture.continuationID, requests[loser]); !isSemanticCode(err, "idempotency_conflict") {
+	if _, err := fixture.retain(context.Background(), services[loser], requests[loser]); !isSemanticCode(err, "idempotency_conflict") {
 		t.Fatalf("loser replay error = %#v, want idempotency_conflict", err)
 	}
 }
@@ -254,9 +251,8 @@ func TestRetainEvidenceConfinesSourcesAndRejectsSymlinkAndReplacementRaces(t *te
 		"other-task":        otherTaskSource,
 	} {
 		t.Run(name, func(t *testing.T) {
-			_, err := fixture.service.RetainEvidenceForContinuation(context.Background(), fixture.projectID, fixture.continuationID, blackboardv2.RetainEvidenceRequest{
-				IdempotencyKey: "forbidden-" + name, Key: "evidence:forbidden-" + name, Attempt: "attempt:evidence",
-				SourcePath: sourcePath, ArtifactType: "text", Summary: "Forbidden source must not be retained",
+			_, err := fixture.retain(context.Background(), fixture.service, blackboardv2.RetainEvidenceRequest{
+				IdempotencyKey: "forbidden-" + name, Key: "evidence:forbidden-" + name, SourcePath: sourcePath, ArtifactType: "text", Summary: "Forbidden source must not be retained",
 			})
 			var semanticErr *blackboardv2.Error
 			if !errors.As(err, &semanticErr) || semanticErr.Code != "evidence_source_forbidden" {
@@ -273,9 +269,8 @@ func TestRetainEvidenceConfinesSourcesAndRejectsSymlinkAndReplacementRaces(t *te
 	fixture.service = blackboardv2.NewServiceWithEvidence(fixture.db, blackboardv2.EvidenceConfig{
 		RuntimeRoot: fixture.runtimeRoot, ArtifactRoot: fixture.runtimeRoot, Failures: replaceEvidenceV2Source{path: replacePath},
 	})
-	_, err := fixture.service.RetainEvidenceForContinuation(context.Background(), fixture.projectID, fixture.continuationID, blackboardv2.RetainEvidenceRequest{
-		IdempotencyKey: "replacement-race", Key: "evidence:replacement-race", Attempt: "attempt:evidence",
-		SourcePath: "replace.txt", ArtifactType: "text", Summary: "Only original bytes may be retained",
+	_, err := fixture.retain(context.Background(), fixture.service, blackboardv2.RetainEvidenceRequest{
+		IdempotencyKey: "replacement-race", Key: "evidence:replacement-race", SourcePath: "replace.txt", ArtifactType: "text", Summary: "Only original bytes may be retained",
 	})
 	var semanticErr *blackboardv2.Error
 	if !errors.As(err, &semanticErr) || semanticErr.Code != "evidence_source_changed" {

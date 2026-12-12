@@ -326,7 +326,7 @@ func (server *Server) acceptTaskNoProgressRecoverySteering(ctx context.Context, 
 	if err != nil {
 		return err
 	}
-	settlement := server.taskConclusionSettlementForID(found.ID)
+	settlement := server.taskWorkingGraphSettlementForID(found.ID)
 	prepared, err := prepareNoProgressRecoverySteer(ctx, boundSession, runtimeProfile.Provider, settlement)
 	if err != nil {
 		return err

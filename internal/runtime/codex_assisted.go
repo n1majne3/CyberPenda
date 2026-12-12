@@ -6,14 +6,12 @@ import (
 	"strings"
 	"sync"
 
-	"pentest/internal/blackboardconclusion"
 	"pentest/internal/runtimeoutput"
 	"pentest/internal/task"
 )
 
 const (
 	maxCodexPendingAssistedEvents = 512
-	maxCodexAttemptResultBytes    = 64 << 10
 	maxCodexTerminalTurnIDs       = 4096
 )
 
@@ -22,14 +20,12 @@ type codexAssistedEventKind string
 const (
 	codexAssistedToolUse    codexAssistedEventKind = "tool_use"
 	codexAssistedToolResult codexAssistedEventKind = "tool_result"
-	codexAssistedMessage    codexAssistedEventKind = "agent_message"
 	codexAssistedTerminal   codexAssistedEventKind = "terminal"
 )
 
 // codexAssistedEvent is the complete in-memory assisted-observation boundary.
-// It contains only bounded correlation metadata and, for a possible control
-// result, at most one decoder-sized assistant message. Tool arguments/results
-// and reasoning never enter this semantic observation type; the separate
+// It contains only bounded correlation metadata. Tool arguments/results and
+// reasoning never enter this semantic observation type; the separate
 // runtime-output projection retains transcript-visible reasoning.
 type codexAssistedEvent struct {
 	kind      codexAssistedEventKind
@@ -38,17 +34,12 @@ type codexAssistedEvent struct {
 	callID    string
 	toolName  string
 	status    string
-	message   []byte
-	oversize  bool
 }
 
 type codexAssistedSession struct {
 	mu          sync.Mutex
 	observe     ProviderSessionObserve
-	result      ProviderSessionAttemptResultSink
-	invalid     ProviderSessionAttemptResultValidationFailureSink
 	pending     map[string][]codexAssistedEvent
-	candidates  map[string]codexAssistedEvent
 	terminals   map[string]struct{}
 	terminalIDs []string
 	pendingSize int
@@ -56,27 +47,14 @@ type codexAssistedSession struct {
 
 func newCodexAssistedSession() *codexAssistedSession {
 	return &codexAssistedSession{
-		pending:    map[string][]codexAssistedEvent{},
-		candidates: map[string]codexAssistedEvent{},
-		terminals:  map[string]struct{}{},
+		pending:   map[string][]codexAssistedEvent{},
+		terminals: map[string]struct{}{},
 	}
 }
 
 func (s *CodexProviderSession) SetObservationSink(sink ProviderSessionObserve) {
 	s.assisted.mu.Lock()
 	s.assisted.observe = sink
-	s.assisted.mu.Unlock()
-}
-
-func (s *CodexProviderSession) SetAttemptResultSink(sink ProviderSessionAttemptResultSink) {
-	s.assisted.mu.Lock()
-	s.assisted.result = sink
-	s.assisted.mu.Unlock()
-}
-
-func (s *CodexProviderSession) SetAttemptResultValidationFailureSink(sink ProviderSessionAttemptResultValidationFailureSink) {
-	s.assisted.mu.Lock()
-	s.assisted.invalid = sink
 	s.assisted.mu.Unlock()
 }
 
@@ -405,15 +383,7 @@ func (s *CodexProviderSession) deliverCodexAssisted(lineage ProviderSessionTurnL
 		s.assisted.mu.Unlock()
 		return
 	}
-	if event.kind == codexAssistedMessage {
-		if lineage.Kind == RuntimeTurnKindControl {
-			s.assisted.candidates[event.turnID] = event
-		}
-		s.assisted.mu.Unlock()
-		return
-	}
-	observe, resultSink, invalidSink := s.assisted.observe, s.assisted.result, s.assisted.invalid
-	var candidate codexAssistedEvent
+	observe := s.assisted.observe
 	if event.kind == codexAssistedTerminal {
 		s.assisted.terminals[event.turnID] = struct{}{}
 		s.assisted.terminalIDs = append(s.assisted.terminalIDs, event.turnID)
@@ -422,28 +392,9 @@ func (s *CodexProviderSession) deliverCodexAssisted(lineage ProviderSessionTurnL
 			s.assisted.terminalIDs = s.assisted.terminalIDs[1:]
 			delete(s.assisted.terminals, oldest)
 		}
-		candidate = s.assisted.candidates[event.turnID]
-		delete(s.assisted.candidates, event.turnID)
 	}
 	s.assisted.mu.Unlock()
 
-	if event.kind == codexAssistedTerminal && lineage.Kind == RuntimeTurnKindControl {
-		validated, err := blackboardconclusion.Decode(candidate.message)
-		if err == nil && !candidate.oversize {
-			if resultSink != nil {
-				resultSink(ProviderSessionAttemptResult{
-					RequestID: lineage.RequestID, SessionID: event.sessionID,
-					ProviderTurnID: event.turnID, Validated: validated,
-				})
-			}
-		} else if invalidSink != nil {
-			reason := blackboardconclusion.ValidationReasonInvalidResult
-			if candidate.oversize {
-				reason = blackboardconclusion.ValidationReasonResultTooLarge
-			}
-			invalidSink(attemptResultValidationFailure(lineage.RequestID, event.sessionID, event.turnID, err, reason))
-		}
-	}
 	observation, ok := codexObservation(lineage, event)
 	if ok && observation.Validate() == nil && observe != nil {
 		observe(observation)
@@ -455,7 +406,6 @@ func codexObservation(lineage ProviderSessionTurnLineage, event codexAssistedEve
 		RequestID: lineage.RequestID, SessionID: event.sessionID, ProviderTurnID: event.turnID,
 		ToolCallID: event.callID, ToolName: event.toolName, Status: event.status,
 	}
-	observation.BlackboardOperation, _ = ClassifyTrustedBlackboardTool(observation.ToolName)
 	switch event.kind {
 	case codexAssistedToolUse:
 		observation.Kind = ProviderSessionObservationToolUse
@@ -500,25 +450,6 @@ func parseCodexAssistedEvent(method string, raw json.RawMessage) (codexAssistedE
 		return codexAssistedEvent{}, false
 	}
 	itemType := strings.ToLower(providerJSONValue(item, "type"))
-	if itemType == "agentmessage" {
-		if method != "item/completed" {
-			return codexAssistedEvent{}, false
-		}
-		if phase := strings.ToLower(providerJSONValue(item, "phase")); phase != "" && phase != "final_answer" {
-			return codexAssistedEvent{}, false
-		}
-		text := providerJSONValue(item, "text")
-		if text == "" {
-			return codexAssistedEvent{}, false
-		}
-		event.kind = codexAssistedMessage
-		if len(text) > maxCodexAttemptResultBytes {
-			event.oversize = true
-			text = text[:maxCodexAttemptResultBytes]
-		}
-		event.message = []byte(text)
-		return event, true
-	}
 	event.callID = providerJSONValue(item, "id", "callId", "call_id")
 	event.toolName = codexToolName(itemType, item)
 	if event.callID == "" || event.toolName == "" {
@@ -610,5 +541,4 @@ func codexEventTurnID(raw json.RawMessage) string {
 var (
 	_ ProviderSessionObservationSink             = (*CodexProviderSession)(nil)
 	_ ProviderSessionCompleteTurnLineageResolver = (*CodexProviderSession)(nil)
-	_ ProviderSessionAttemptResultSource         = (*CodexProviderSession)(nil)
 )

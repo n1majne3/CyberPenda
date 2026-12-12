@@ -112,33 +112,6 @@ func TestRetiredChallengeHistoryDoesNotBlockDisabledFinish(t *testing.T) {
 	}
 }
 
-func TestRetiredChallengeOriginDoesNotHideOrdinaryOpenAttempt(t *testing.T) {
-	db, _, tasks, proj, created, _ := fixture(t)
-	continuation, err := tasks.LatestContinuation(created.ID)
-	if err != nil || continuation == nil {
-		t.Fatalf("continuation: %v %v", continuation, err)
-	}
-	stamp := "2026-09-01T00:00:00Z"
-	for _, key := range []string{"attempt:retired", "attempt:ordinary"} {
-		if _, err := db.Exec(`INSERT INTO blackboard_v2_records(project_id,key,type,version,record_json,created_at,updated_at) VALUES (?,?,'attempt',1,?,?,?)`, proj.ID, key, `{"status":"open"}`, stamp, stamp); err != nil {
-			t.Fatal(err)
-		}
-		if _, err := db.Exec(`INSERT INTO blackboard_v2_attempt_origins(project_id,key,continuation_id,created_at) VALUES (?,?,?,?)`, proj.ID, key, continuation.ID, stamp); err != nil {
-			t.Fatal(err)
-		}
-	}
-	if _, err := db.Exec(`INSERT INTO challenge_attempts(project_id,task_id,platform,external_attempt_id,challenge_id,attempt_key,objective_key,status,last_progress_at,created_at,updated_at) VALUES (?,?,?,?,?,?,?,'open',?,?,?)`, proj.ID, created.ID, "arena", "42", "42", "attempt:retired", "objective:retired", stamp, stamp, stamp); err != nil {
-		t.Fatal(err)
-	}
-	readiness, err := finishreadiness.NewService(db, tasks).Evaluate(t.Context(), proj.ID, created.ID)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if readiness.ReadyToFinish || len(readiness.Blockers) != 1 || readiness.Blockers[0].Code != finishreadiness.BlockerOpenAttempts || readiness.Blockers[0].Count != 1 {
-		t.Fatalf("only ordinary Attempt must block: %+v", readiness)
-	}
-}
-
 func TestUnfinishedExecutionBlocksFinish(t *testing.T) {
 	db, _, tasks, proj, created, _ := fixture(t)
 	continuation, err := tasks.LatestContinuation(created.ID)

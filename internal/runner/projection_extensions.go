@@ -28,17 +28,8 @@ func projectModeAndUserSkills(layout Layout, req ProjectionRequest) error {
 			return err
 		}
 	}
-	if req.BlackboardMode != modeskill.ModeDisabled && req.BlackboardProtocol != "fgs" {
-		if _, err := modeskill.Project(layout.SkillsRoot, req.BlackboardMode); err != nil {
-			return err
-		}
-	}
 	for _, bundle := range req.SkillBundles {
-		validate := modeskill.ValidateBundleCompatibility
-		if req.BlackboardProtocol == "fgs" {
-			validate = modeskill.ValidateFGSBundleCompatibility
-		}
-		if err := validate(req.BlackboardMode, bundle); err != nil {
+		if err := modeskill.ValidateBundleCompatibility(req.BlackboardMode, bundle); err != nil {
 			return err
 		}
 	}
@@ -46,22 +37,6 @@ func projectModeAndUserSkills(layout Layout, req ProjectionRequest) error {
 		return projectSkillBundles(layout, req.SkillBundles)
 	}
 	return nil
-}
-
-func addModeSkillProjectionPreview(projection *ConfigProjection, mode modeskill.Mode, layout Layout) {
-	if mode == modeskill.ModeDisabled {
-		return
-	}
-	spec, err := modeskill.Resolve(mode)
-	if err != nil {
-		return
-	}
-	if projection.Config == nil {
-		projection.Config = map[string]any{}
-	}
-	projection.Config["mode_skill"] = map[string]any{
-		"id": spec.ID, "name": spec.Name, "target": filepath.Join(layout.SkillsRoot, spec.ID), "system_owned": true,
-	}
 }
 
 func projectSkillBundles(layout Layout, bundles []skill.Bundle) error {

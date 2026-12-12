@@ -139,7 +139,7 @@ Operator removal of a terminal **Task** from normal task surfaces and counts whi
 _Avoid_: active task cancellation, provenance erasure, hard deletion
 
 **Task Finish**:
-An operator action confirming that a **Task** is complete, which closes its Runtime after required reconciliation and marks the Task completed; it is distinct from **Stop**.
+An operator action confirming that a **Task** is complete, which drains FGS updates, closes its Runtime, and marks the Task completed; it is distinct from **Stop**.
 _Avoid_: stop, auto-complete
 
 **Scope**:
@@ -864,7 +864,7 @@ The read-only assessment of whether **Task Finish** can proceed, with its curren
 _Avoid_: Task status, Runtime Activity Indicator, automatic completion
 
 **Finish Blocker**:
-A stable typed reason that prevents Task Finish, such as an unresolved FGS update, ordinary open Attempt, unsettled Blackboard conclusion, unsettled reconciliation, invalidated Finish Intent, or unfinished Runtime Execution Handles.
+A stable typed reason that prevents Task Finish, such as an unresolved FGS update or unfinished Runtime Execution Handles.
 _Avoid_: warning text, latest conclusion status, runtime error
 
 **Runtime Blackboard Snapshot**:
@@ -876,15 +876,15 @@ The immutable **Runtime Blackboard Snapshot** captured when a **Runtime Continua
 _Avoid_: live Blackboard, working file, refreshed snapshot
 
 **Working Blackboard Snapshot**:
-The Runtime-readable legacy Blackboard view for a **Runtime Continuation**, distinct from its immutable **Launch Blackboard Pin**.
+The historical legacy Blackboard launch view materialized for a **Runtime Continuation**. Runtime writes do not mutate it.
 _Avoid_: source of truth, immutable launch pin, automatic external refresh
 
 **Blackboard Change Notice**:
-A coalesced control signal telling an active **Runtime Continuation** that another Task advanced the current Blackboard beyond its last acknowledged revision and that the latest Snapshot will be delivered at the next trusted synchronization.
+A retired control signal for legacy trusted synchronization.
 _Avoid_: automatic snapshot injection, Task completion transcript, change payload
 
 **Semantic Change Batch**:
-An atomic, replay-safe set of typed Blackboard changes expressed with semantic verbs and **Blackboard Keys**.
+A retired atomic, replay-safe set of typed legacy Blackboard changes expressed with semantic verbs and **Blackboard Keys**.
 _Avoid_: graph operation envelope, arbitrary property map, storage mutation
 
 **Semantic History**:

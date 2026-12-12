@@ -1,9 +1,6 @@
 cmd/pentest-provider-bridge/main_test.go	1
 internal/daemon/blackboard_v2_boundary_test.go	1
-internal/daemon/blackboard_v2_continuity_steer_test.go	2
-internal/daemon/blackboard_v2_continuity_test.go	1
 internal/daemon/blackboard_v2_preprojection_security_test.go	1
-internal/daemon/continuation_after_blackboard_finish_test.go	1
 internal/daemon/disabled_blackboard_mode_http_helpers_test.go	5
 internal/daemon/execution_sandbox_smoke_test.go	2
 internal/daemon/fgs_cursor_regression_test.go	1

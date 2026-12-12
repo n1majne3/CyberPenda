@@ -35,9 +35,6 @@
         "items": {
           "$ref": "#/$defs/relationshipTuple"
         }
-      },
-      "sync": {
-        "$ref": "#/$defs/syncAttachment"
       }
     },
     "allOf": [
@@ -408,43 +405,6 @@
       "next_cursor": {
         "type": "string",
         "minLength": 1
-      },
-      "sync": {
-        "$ref": "#/$defs/syncAttachment"
-      }
-    }
-  },
-  "readRequest": {
-    "type": "object",
-    "additionalProperties": false,
-    "required": [
-      "key"
-    ],
-    "properties": {
-      "key": {
-        "$ref": "#/$defs/blackboardKey"
-      }
-    }
-  },
-  "historyRequest": {
-    "type": "object",
-    "additionalProperties": false,
-    "required": [
-      "key"
-    ],
-    "properties": {
-      "key": {
-        "$ref": "#/$defs/blackboardKey"
-      },
-      "cursor": {
-        "type": "string",
-        "minLength": 1
-      },
-      "limit": {
-        "type": "integer",
-        "minimum": 1,
-        "maximum": 100,
-        "default": 20
       }
     }
   }

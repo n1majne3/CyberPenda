@@ -10,7 +10,6 @@ import (
 	"strings"
 
 	"pentest/internal/blackboardv2"
-	"pentest/internal/blackboardv2input"
 )
 
 func requireBlackboardV2IdempotencyKey(request *http.Request) (string, *blackboardv2.Error) {
@@ -19,14 +18,6 @@ func requireBlackboardV2IdempotencyKey(request *http.Request) (string, *blackboa
 		return "", blackboardV2HTTPError("semantic_validation", "Idempotency-Key is required", "idempotency_key")
 	}
 	return key, nil
-}
-
-func decodeBlackboardV2HTTPContractJSON(request *http.Request, schemaName string, transportFields map[string]string, sessionOwner bool, target any) *blackboardv2.Error {
-	contractRaw, prepareErr := prepareBlackboardV2HTTPContractJSON(request, transportFields)
-	if prepareErr != nil {
-		return prepareErr
-	}
-	return blackboardv2input.DecodeContractInput(schemaName, sessionOwner, contractRaw, target)
 }
 
 func prepareBlackboardV2HTTPContractJSON(request *http.Request, transportFields map[string]string) ([]byte, *blackboardv2.Error) {
@@ -77,62 +68,30 @@ func readBlackboardV2HTTPBody(request *http.Request) ([]byte, *blackboardv2.Erro
 	return raw, nil
 }
 
-func writeBlackboardV2Success(response http.ResponseWriter, result any, sync *blackboardv2.SynchronizationAttachment) {
+func writeBlackboardV2Success(response http.ResponseWriter, result any) {
 	response.Header().Set("Cache-Control", "no-store")
-	writeBlackboardV2JSON(response, http.StatusOK, result, sync)
+	writeBlackboardV2JSON(response, http.StatusOK, result)
 }
 
-func writeBlackboardV2ConditionalSuccess(response http.ResponseWriter, request *http.Request, revision int, result any, sync *blackboardv2.SynchronizationAttachment) {
+func writeBlackboardV2ConditionalSuccess(response http.ResponseWriter, request *http.Request, revision int, result any) {
 	etag := blackboardV2RevisionETag(revision)
 	response.Header().Set("ETag", etag)
 	response.Header().Set("Cache-Control", "private, no-cache")
-	// Pending-only GET delivery acknowledges before this write. A 304 would
-	// discard the body (and sync sibling) after acknowledgement with no request
-	// identity to redeliver later — always return the body when sync exists.
-	if sync == nil && etagMatches(request.Header.Get("If-None-Match"), etag) {
+	if etagMatches(request.Header.Get("If-None-Match"), etag) {
 		// 304 responses carry validators but no body, and never an error envelope.
 		response.WriteHeader(http.StatusNotModified)
 		return
 	}
-	writeBlackboardV2JSON(response, http.StatusOK, result, sync)
+	writeBlackboardV2JSON(response, http.StatusOK, result)
 }
 
-func writeBlackboardV2JSON(response http.ResponseWriter, status int, result any, sync *blackboardv2.SynchronizationAttachment) {
-	if sync == nil {
-		writeJSON(response, status, result)
-		return
-	}
-	raw, err := json.Marshal(result)
-	if err != nil {
-		writeBlackboardV2Error(response, blackboardV2HTTPError("internal", "unexpected Blackboard v2 failure", "internal"), nil)
-		return
-	}
-	var object map[string]json.RawMessage
-	if err := json.Unmarshal(raw, &object); err != nil {
-		writeBlackboardV2Error(response, blackboardV2HTTPError("internal", "unexpected Blackboard v2 failure", "internal"), nil)
-		return
-	}
-	syncRaw, err := json.Marshal(sync)
-	if err != nil {
-		writeBlackboardV2Error(response, blackboardV2HTTPError("internal", "unexpected Blackboard v2 failure", "internal"), nil)
-		return
-	}
-	object["sync"] = syncRaw
-	writeJSON(response, status, object)
+func writeBlackboardV2JSON(response http.ResponseWriter, status int, result any) {
+	writeJSON(response, status, result)
 }
 
-func writeBlackboardV2Error(response http.ResponseWriter, err *blackboardv2.Error, sync *blackboardv2.SynchronizationAttachment) {
+func writeBlackboardV2Error(response http.ResponseWriter, err *blackboardv2.Error) {
 	if err == nil {
 		err = blackboardV2HTTPError("internal", "unexpected Blackboard v2 failure", "internal")
-	}
-	// Authenticated semantic errors — including service-origin invalid_schema
-	// such as unsupported schema after Continuation binding — may carry
-	// same-Project sync. Transport/body-parse invalid_schema and auth failures
-	// never reach this path with a non-nil sync: callers pass nil before
-	// authenticated semantic dispatch. Still strip codes that must never
-	// advertise synchronization (authority, internal, storage contention).
-	if sync != nil && (err.Code == "authority_denied" || err.Code == "internal" || err.Code == "storage_busy") {
-		sync = nil
 	}
 	status := blackboardV2HTTPStatus(err)
 	response.Header().Set("Cache-Control", "no-store")
@@ -140,9 +99,8 @@ func writeBlackboardV2Error(response http.ResponseWriter, err *blackboardv2.Erro
 		response.Header().Set("Retry-After", "1")
 	}
 	payload := struct {
-		Error *blackboardv2.Error                     `json:"error"`
-		Sync  *blackboardv2.SynchronizationAttachment `json:"sync,omitempty"`
-	}{Error: err, Sync: sync}
+		Error *blackboardv2.Error `json:"error"`
+	}{Error: err}
 	writeJSON(response, status, payload)
 }
 
@@ -215,7 +173,7 @@ func blackboardV2HTTPStatus(err *blackboardv2.Error) int {
 		return http.StatusGone
 	case "version_conflict", "key_conflict", "relationship_conflict", "idempotency_conflict", "finish_conflict":
 		return http.StatusConflict
-	case "semantic_validation", "continuation_open_attempts", "continuation_pending_writes", "project_kind_mismatch":
+	case "semantic_validation", "project_kind_mismatch":
 		return http.StatusUnprocessableEntity
 	case "internal":
 		return http.StatusInternalServerError

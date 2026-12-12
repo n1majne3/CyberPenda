@@ -50,37 +50,23 @@ describe("TaskDetailPage", () => {
     expect(screen.getByTestId("task-composer")).not.toHaveClass("border-t");
   });
 
-  it("shows pending Working Graph settlement state in the Task header", async () => {
-    stubTaskDetailApi({
-      blackboard_conclusion: {
-        mode: "working_graph",
-        state: "pending",
-        source_turn_id: "turn-7",
-      },
-    });
+  it("shows legacy Blackboard as read-only in the Task header", async () => {
+    stubTaskDetailApi();
 
     renderPage();
 
-    const badge = await screen.findByTestId("blackboard-conclusion-state");
-    expect(badge).toHaveTextContent("Blackboard · Working Graph · pending");
-    expect(badge).toHaveAttribute("title", expect.stringContaining("turn-7"));
+    expect(await screen.findByTestId("blackboard-mode")).toHaveTextContent("Blackboard · read-only");
   });
 
   it("shows Disabled mode and hides Task Blackboard surfaces", async () => {
     stubTaskDetailApi({
       status: "running",
       run_controls: { blackboard_mode: "disabled" },
-      blackboard_conclusion: {
-        mode: "disabled",
-        state: "action_required",
-        error_code: "semantic_conclusion_repair_exhausted",
-        retry_available: true,
-      },
     });
 
     renderPage();
 
-    expect(await screen.findByTestId("blackboard-conclusion-state")).toHaveTextContent("Blackboard: Disabled");
+    expect(await screen.findByTestId("blackboard-mode")).toHaveTextContent("Blackboard: Disabled");
     expect(screen.queryByRole("alert", { name: "Blackboard conclusion requires attention" })).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Conversation" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Timeline" })).toBeInTheDocument();
@@ -93,9 +79,9 @@ describe("TaskDetailPage", () => {
 		ready_to_finish: false,
 		blockers: [
 		  {
-			code: "blackboard_conclusion_action_required",
+			code: "fgs_action_required",
 			count: 1,
-			message: "A Blackboard conclusion needs operator action.",
+			message: "FGS updates need repair or withdrawal.",
 			links: ["/projects/project-1/blackboard"],
 		  },
 		  {
@@ -111,55 +97,17 @@ describe("TaskDetailPage", () => {
 	renderPage();
 
 	const readiness = await screen.findByRole("region", { name: "Finish Readiness" });
-	expect(within(readiness).getByText("A Blackboard conclusion needs operator action.")).toBeInTheDocument();
+	expect(within(readiness).getByText("FGS updates need repair or withdrawal.")).toBeInTheDocument();
 	expect(within(readiness).getByText("Challenge Attempts are not finalized.")).toBeInTheDocument();
-	expect(within(readiness).getByRole("link", { name: "Open blackboard_conclusion_action_required" })).toHaveAttribute("href", "/projects/project-1/blackboard");
+	expect(within(readiness).getByRole("link", { name: "Open fgs_action_required" })).toHaveAttribute("href", "/projects/project-1/blackboard");
 	expect(within(readiness).getByRole("link", { name: "Open unfinalized_challenge_attempts" })).toHaveAttribute("href", "/projects/project-1/tasks/task-1/challenges");
   });
 
-  it("shows Working Graph settlement in the Task header", async () => {
-	stubTaskDetailApi({
-	  blackboard_conclusion: {
-		mode: "working_graph",
-		state: "concluding",
-		source_turn_id: "turn-7",
-	  },
-	});
 
-	renderPage();
-	expect(await screen.findByTestId("blackboard-conclusion-state")).toHaveTextContent("Blackboard · Working Graph · concluding");
-  });
 
-  it("shows the applied Blackboard revision in the Task header", async () => {
-	stubTaskDetailApi({
-	  blackboard_conclusion: { mode: "working_graph", state: "clean", source_turn_id: "turn-7", applied_revision: 9 },
-	});
-	renderPage();
-	const badge = await screen.findByTestId("blackboard-conclusion-state");
-	expect(badge).toHaveTextContent("applied revision 9");
-	expect(badge).toHaveAttribute("title", expect.stringContaining("revision 9"));
-  });
 
-  it("surfaces action-required Blackboard recovery without blocking manual conversation", async () => {
-    const { fetchMock } = stubTaskDetailApi({
-      status: "running",
-      blackboard_conclusion: {
-        mode: "working_graph",
-        state: "action_required",
-        source_turn_id: "turn-7",
-        error_code: "semantic_conclusion_invalid_result",
-        retry_available: true,
-      },
-    });
 
-    renderPage();
 
-    expect(await screen.findByTestId("blackboard-conclusion-state")).toHaveTextContent(
-      "Blackboard · Working Graph · action required",
-    );
-    expect(screen.getByRole("textbox", { name: "Task message" })).toBeEnabled();
-    expect(fetchMock.mock.calls.some(([input]) => String(input).includes("blackboard-conclusion/retry"))).toBe(false);
-  });
 
   it("deep-links and updates the task view tab", async () => {
     const searches: string[] = [];
@@ -318,7 +266,7 @@ describe("TaskDetailPage", () => {
     expect(await screen.findByText("continuation #1")).toBeInTheDocument();
     const summary = screen.getByTestId("continuation-summary");
     expect(summary).toHaveClass("min-w-0", "overflow-hidden", "whitespace-nowrap");
-    const blackboardChip = screen.getByTestId("blackboard-conclusion-state");
+    const blackboardChip = screen.getByTestId("blackboard-mode");
     expect(blackboardChip).toHaveClass("min-w-0", "shrink");
   });
 

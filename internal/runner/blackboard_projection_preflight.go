@@ -89,13 +89,13 @@ func preflightOmittedBlackboardProjection(layout Layout, profile runtimeprofile.
 }
 
 func containsGeneratedBlackboardInstructions(raw []byte) bool {
-	if bytes.Contains(raw, []byte("# Blackboard workflow\n\n")) {
+	if bytes.Contains(raw, []byte("# Blackboard workflow\n\n")) || bytes.Contains(raw, []byte("# Blackboard compatibility\n\n")) {
 		return true
 	}
 	return (bytes.Contains(raw, []byte("# Pentest task context")) ||
 		bytes.Contains(raw, []byte("# Non-Project Session context"))) &&
-		bytes.Contains(raw, []byte("pentestctl blackboard")) &&
-		bytes.Contains(raw, []byte("only Blackboard interface"))
+		(bytes.Contains(raw, []byte("pentestctl blackboard")) ||
+			bytes.Contains(raw, []byte("No write-capable Blackboard interface")))
 }
 
 func containsTrustedMCPJSON(raw []byte, trustedNames map[string]struct{}) (bool, error) {

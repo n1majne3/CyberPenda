@@ -24,9 +24,9 @@
 .claude/skills/verify-cyberpenda/features/steering.md	8215
 .claude/skills/verify-cyberpenda/features/task-launch.md	5297
 AGENTS.md	192
-GLOSSARY.md	60019
-README.md	21323
-README.zh-CN.md	20459
+GLOSSARY.md	59725
+README.md	21615
+README.zh-CN.md	20733
 docs/README.md	2677
 docs/adr/0001-global-default-on-skills.md	1238
 docs/adr/0002-separate-model-providers-from-runtime-profiles.md	13382
@@ -41,7 +41,7 @@ docs/adr/0010-remove-observation-and-hypothesis-record-types.md	732
 docs/adr/0011-remove-project-directive-records.md	681
 docs/adr/0012-use-eleven-blackboard-relationship-types.md	2780
 docs/adr/0013-replace-the-blackboard-v1-implementation.md	991
-docs/adr/0014-use-one-versioned-blackboard-v2-project-interface.md	2073
+docs/adr/0014-use-one-versioned-blackboard-v2-project-interface.md	1798
 docs/adr/0015-project-all-global-model-providers-into-pi-runtimes.md	1527
 docs/adr/0016-use-task-scoped-persistent-runtimes-across-runners.md	2279
 docs/adr/0017-keep-persistence-inline-in-domain-services.md	1474
@@ -80,7 +80,7 @@ docs/adr/0046-continuation-interface-grant-authority.md	2663
 docs/agents/async-tests.md	2755
 docs/agents/issue-tracker.md	3863
 docs/platform-engines.md	3827
-docs/product/current-boundary.md	8663
+docs/product/current-boundary.md	8986
 docs/product/implementation-plan.md	14788
 docs/product/mvp.md	9806
 docs/product/prd.md	12056
@@ -94,7 +94,7 @@ docs/research/paseo-runtime-interactive-sandbox-comparison.md	16907
 docs/research/pi-subagents-event-shapes.md	22309
 docs/research/tsecbench-agent-12662.md	40077
 docs/reviews/2026-09-08-subtraction-audit.md	13591
-docs/specs/blackboard-v2-spec.md	31907
+docs/specs/blackboard-v2-spec.md	3796
 docs/specs/challenge-project-workflow/design.md	5817
 docs/specs/challenge-project-workflow/requirements.md	6816
 docs/specs/challenge-project-workflow/tasks.md	2280
@@ -112,8 +112,8 @@ docs/tsecbench/adapters/README.md	1622
 internal/hostedcontroller/assets/ctf-orchestrator/SKILL.md	16331
 internal/hostedcontroller/assets/ctf-orchestrator/references/execute-prompt.md	4800
 internal/hostedcontroller/assets/ctf-orchestrator/references/graph-protocol.md	4860
-internal/modeskill/bundles/cyberpenda-blackboard-interactive/SKILL.md	547
-internal/modeskill/bundles/cyberpenda-blackboard-working-graph/SKILL.md	1226
+internal/modeskill/testdata/legacy-interactive-skill.md	547
+internal/modeskill/testdata/legacy-working-graph-skill.md	1226
 internal/runner/assets/execute_agent.md	3063
 internal/skill/builtins/assets/ctf-orchestrator/SKILL.md	8265
 internal/skill/builtins/assets/ctf-orchestrator/references/execute-prompt.md	3628
