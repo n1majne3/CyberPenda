@@ -3,7 +3,6 @@ package daemon
 import (
 	"context"
 	"encoding/json"
-	"fmt"
 	"net"
 	"net/http"
 	"os"
@@ -110,7 +109,7 @@ func TestSandboxFGSOutboxLive(t *testing.T) {
 	defer cancel()
 	run := func(input string, command ...string) []byte {
 		t.Helper()
-		args := []string{"run", "--rm", "-i", "--user", fmt.Sprintf("%d:%d", os.Getuid(), os.Getgid()), "--add-host=host.docker.internal:host-gateway", "--mount", "type=bind,src=" + workdir + ",dst=/task/workdir", "--workdir", "/task/workdir"}
+		args := []string{"run", "--rm", "-i", "--add-host=host.docker.internal:host-gateway", "--mount", "type=bind,src=" + workdir + ",dst=/task/workdir", "--workdir", "/task/workdir"}
 		var env []string
 		for key, value := range processEnv {
 			if strings.HasPrefix(key, "PENTEST_") {
@@ -148,7 +147,7 @@ func TestSandboxFGSOutboxLive(t *testing.T) {
 		{"op":"fact.append","key":"fact:smoke","step":"step:smoke","summary":"Container Outbox reached the daemon","body":"Sandbox FGS smoke"},
 		{"op":"step.transition","key":"step:smoke","from":"open","to":"done","outputs":["fact:smoke"]},
 		{"op":"goal.transition","key":"goal:smoke","from":"open","to":"done","facts":["fact:smoke"],"summary":"Container delivery verified"}
-	]}`, "pentestctl", "working-graph", "emit", "--input", "-")
+	]}`, "sh", "-c", "umask 077; exec pentestctl working-graph emit --input -")
 	// Emit waits up to 5s for the receipt by default, so the response is
 	// "published" only when acceptance outlasts that window; a fast daemon
 	// receiver returns the settled receipt with state "applied".
