@@ -2,9 +2,13 @@ package store
 
 import (
 	"context"
+	"crypto/sha256"
 	"database/sql"
+	"encoding/hex"
 	"fmt"
+	"io"
 	"os"
+	"path/filepath"
 	"slices"
 	"time"
 )
@@ -185,25 +189,9 @@ func applySchemaMigration(db *sql.DB, path string, migration schemaMigration) er
 
 	backupPath := ""
 	if migration.backup && path != "" && path != ":memory:" {
-		backupPath = fmt.Sprintf("%s.pre-%s", path, migration.name)
-		_, statErr := os.Stat(backupPath)
-		if statErr != nil && !os.IsNotExist(statErr) {
-			return fmt.Errorf("inspect Store migration backup: %w", statErr)
-		}
-		if os.IsNotExist(statErr) {
-			backupTempPath := backupPath + ".tmp"
-			if err := os.Remove(backupTempPath); err != nil && !os.IsNotExist(err) {
-				return fmt.Errorf("remove stale Store migration backup: %w", err)
-			}
-			if _, err := conn.ExecContext(context.Background(), `VACUUM INTO ?`, backupTempPath); err != nil {
-				return fmt.Errorf("back up Store before schema migration %s: %w", migration.name, err)
-			}
-			if err := os.Chmod(backupTempPath, 0o600); err != nil {
-				return fmt.Errorf("restrict Store migration backup permissions: %w", err)
-			}
-			if err := os.Rename(backupTempPath, backupPath); err != nil {
-				return fmt.Errorf("commit Store migration backup: %w", err)
-			}
+		backupPath, err = prepareSchemaMigrationBackup(conn, path, migration.name)
+		if err != nil {
+			return err
 		}
 	}
 	if migration.tableRebuild {
@@ -251,6 +239,71 @@ func applySchemaMigration(db *sql.DB, path string, migration schemaMigration) er
 		return fmt.Errorf("commit Store schema migration %s: %w", migration.name, err)
 	}
 	return nil
+}
+
+func prepareSchemaMigrationBackup(conn *sql.Conn, path, migrationName string) (string, error) {
+	backupBase, err := filepath.Abs(fmt.Sprintf("%s.pre-%s", path, migrationName))
+	if err != nil {
+		return "", fmt.Errorf("resolve Store migration backup path: %w", err)
+	}
+	backupTemp, err := os.CreateTemp(filepath.Dir(backupBase), filepath.Base(backupBase)+".tmp-*")
+	if err != nil {
+		return "", fmt.Errorf("create Store migration backup: %w", err)
+	}
+	backupTempPath := backupTemp.Name()
+	if err := backupTemp.Close(); err != nil {
+		_ = os.Remove(backupTempPath)
+		return "", fmt.Errorf("create Store migration backup: %w", err)
+	}
+	defer func() { _ = os.Remove(backupTempPath) }()
+	if _, err := conn.ExecContext(context.Background(), `VACUUM INTO ?`, backupTempPath); err != nil {
+		return "", fmt.Errorf("back up Store before schema migration %s: %w", migrationName, err)
+	}
+	if err := os.Chmod(backupTempPath, 0o600); err != nil {
+		return "", fmt.Errorf("restrict Store migration backup permissions: %w", err)
+	}
+	backupHash, err := schemaMigrationFileHash(backupTempPath)
+	if err != nil {
+		return "", fmt.Errorf("hash Store migration backup: %w", err)
+	}
+	existingBackups, err := filepath.Glob(backupBase + "-*")
+	if err != nil {
+		return "", fmt.Errorf("inspect Store migration backups: %w", err)
+	}
+	for _, existingBackup := range existingBackups {
+		info, err := os.Stat(existingBackup)
+		if err != nil {
+			return "", fmt.Errorf("inspect Store migration backup: %w", err)
+		}
+		if !info.Mode().IsRegular() {
+			continue
+		}
+		existingHash, err := schemaMigrationFileHash(existingBackup)
+		if err != nil {
+			return "", fmt.Errorf("hash Store migration backup: %w", err)
+		}
+		if existingHash == backupHash {
+			return existingBackup, nil
+		}
+	}
+	backupPath := fmt.Sprintf("%s-%s", backupBase, time.Now().UTC().Format("20060102T150405.000000000Z"))
+	if err := os.Rename(backupTempPath, backupPath); err != nil {
+		return "", fmt.Errorf("commit Store migration backup: %w", err)
+	}
+	return backupPath, nil
+}
+
+func schemaMigrationFileHash(path string) (string, error) {
+	file, err := os.Open(path)
+	if err != nil {
+		return "", err
+	}
+	defer file.Close()
+	digest := sha256.New()
+	if _, err := io.Copy(digest, file); err != nil {
+		return "", err
+	}
+	return hex.EncodeToString(digest.Sum(nil)), nil
 }
 
 func migratePreReportCanonicalSchema(tx *sql.Tx) error {

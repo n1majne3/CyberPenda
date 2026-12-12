@@ -37,9 +37,8 @@ their original mode, and either enabled value uses FGS after Resume. Skill compa
 The Store creates the exact baseline, migrates databases in the canonical
 lineage, and refuses others. PR #466 was a one-time hard cut, not a rule
 against later migrations. Schema version 4 is the current migration revision.
-Data-changing migrations write a permission-restricted
-`<database>.pre-<migration>` backup. The exact baseline checksum
-validates schema objects after migration.
+Data-changing migrations write an owner-only `<database>.pre-<migration>-<timestamp>`
+backup. The baseline checksum validates schema objects after migration.
 
 Migration 77 changed the protocol without converting records or deleting
 Evidence. Retained v2 reads are not a migration path. Entity, Exploration
