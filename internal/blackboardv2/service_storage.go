@@ -287,3 +287,32 @@ func persistedRelationshipCycle(relationships []persistedRelationship) (string, 
 	}
 	return "", false
 }
+
+func resolveKeyRedirect(ctx context.Context, tx *sql.Tx, projectID, key string) (string, bool, error) {
+	var canonical string
+	err := tx.QueryRowContext(ctx, `
+		SELECT canonical_key
+		FROM blackboard_v2_key_redirects
+		WHERE project_id = ? AND source_key = ?`,
+		projectID, key,
+	).Scan(&canonical)
+	if errors.Is(err, sql.ErrNoRows) {
+		return key, false, nil
+	}
+	if err != nil {
+		return "", false, fmt.Errorf("resolve Blackboard v2 key redirect: %w", err)
+	}
+	var chained int
+	if err := tx.QueryRowContext(ctx, `
+		SELECT EXISTS(
+			SELECT 1 FROM blackboard_v2_key_redirects
+			WHERE project_id = ? AND source_key = ?
+		)`, projectID, canonical,
+	).Scan(&chained); err != nil {
+		return "", false, fmt.Errorf("validate Blackboard v2 key redirect: %w", err)
+	}
+	if chained != 0 {
+		return "", false, fmt.Errorf("invalid Blackboard v2 key redirect chain for %q", key)
+	}
+	return canonical, true, nil
+}

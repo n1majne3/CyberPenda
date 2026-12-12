@@ -141,8 +141,6 @@ func ProjectBlackboardV2RuntimeConfig(layout Layout, profile runtimeprofile.Prof
 		if err := ProjectFGSFiles(layout, taskContextFromProjection(req, profile.Provider, "")); err != nil {
 			return ConfigProjection{}, err
 		}
-	} else {
-		addModeSkillProjectionPreview(&projection, req.BlackboardMode, layout)
 	}
 	return projection, nil
 }

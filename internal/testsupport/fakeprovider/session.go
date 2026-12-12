@@ -7,7 +7,6 @@ import (
 	"strings"
 	"sync"
 
-	"pentest/internal/blackboardconclusion"
 	"pentest/internal/runtime"
 	"pentest/internal/runtimeplugin"
 	"pentest/internal/task"
@@ -49,16 +48,14 @@ type Session struct {
 	offline bool
 	// unexpectedOffline is true only for non-Close process death (MarkOffline).
 	// Explicit Close/Stop must not look like unexpected exit.
-	unexpectedOffline                  bool
-	healthUnknown                      bool
-	lastRequests                       []runtime.ProviderSessionRequest
-	observationSink                    runtime.ProviderSessionObserve
-	attemptResultSink                  runtime.ProviderSessionAttemptResultSink
-	attemptResultValidationFailureSink runtime.ProviderSessionAttemptResultValidationFailureSink
-	requestTurnKind                    map[string]runtime.RuntimeTurnKind
-	providerTurnKind                   map[string]runtime.RuntimeTurnKind
-	requestLineage                     map[string]runtime.ProviderSessionTurnLineage
-	providerLineage                    map[string]runtime.ProviderSessionTurnLineage
+	unexpectedOffline bool
+	healthUnknown     bool
+	lastRequests      []runtime.ProviderSessionRequest
+	observationSink   runtime.ProviderSessionObserve
+	requestTurnKind   map[string]runtime.RuntimeTurnKind
+	providerTurnKind  map[string]runtime.RuntimeTurnKind
+	requestLineage    map[string]runtime.ProviderSessionTurnLineage
+	providerLineage   map[string]runtime.ProviderSessionTurnLineage
 }
 
 func New(config Config) *Session {
@@ -105,70 +102,6 @@ func (s *Session) SetObservationSink(sink runtime.ProviderSessionObserve) {
 	s.mu.Lock()
 	s.observationSink = sink
 	s.mu.Unlock()
-}
-
-func (s *Session) SetAttemptResultSink(sink runtime.ProviderSessionAttemptResultSink) {
-	s.mu.Lock()
-	s.attemptResultSink = sink
-	s.mu.Unlock()
-}
-
-func (s *Session) SetAttemptResultValidationFailureSink(sink runtime.ProviderSessionAttemptResultValidationFailureSink) {
-	s.mu.Lock()
-	s.attemptResultValidationFailureSink = sink
-	s.mu.Unlock()
-}
-
-// EmitAttemptResult strictly decodes provider output before exposing a typed,
-// canonical semantic result to the Harness. Raw bytes are never forwarded.
-func (s *Session) EmitAttemptResult(raw []byte) error {
-	validated, err := blackboardconclusion.Decode(raw)
-	if err != nil {
-		s.mu.Lock()
-		requestID, providerTurnID, correlationErr := s.attemptResultCorrelationLocked()
-		sink := s.attemptResultValidationFailureSink
-		s.mu.Unlock()
-		if correlationErr == nil && sink != nil {
-			sink(attemptResultValidationFailure(requestID, s.id, providerTurnID, err, blackboardconclusion.ValidationReasonInvalidResult))
-		}
-		return err
-	}
-	s.mu.Lock()
-	requestID, providerTurnID, err := s.attemptResultCorrelationLocked()
-	if err != nil {
-		s.mu.Unlock()
-		return err
-	}
-	result := runtime.ProviderSessionAttemptResult{
-		RequestID:      requestID,
-		SessionID:      s.id,
-		ProviderTurnID: providerTurnID,
-		Validated:      validated,
-	}
-	sink := s.attemptResultSink
-	s.mu.Unlock()
-	if sink != nil {
-		sink(result)
-	}
-	return nil
-}
-
-func (s *Session) attemptResultCorrelationLocked() (string, string, error) {
-	if s.closed {
-		return "", "", runtime.ErrProviderSessionClosed
-	}
-	if len(s.lastRequests) == 0 {
-		return "", "", runtime.ErrInvalidProviderSessionRequest
-	}
-	requestID := s.lastRequests[len(s.lastRequests)-1].RequestID
-	providerTurnID := s.activeTurnID
-	if call := s.calls[requestID]; call != nil && strings.TrimSpace(call.result.ProviderTurnID) != "" {
-		providerTurnID = call.result.ProviderTurnID
-	}
-	if strings.TrimSpace(providerTurnID) == "" {
-		return "", "", runtime.ErrInvalidProviderSessionRequest
-	}
-	return requestID, providerTurnID, nil
 }
 
 func (s *Session) ResolveProviderSessionTurnKind(requestID, providerTurnID string) (runtime.RuntimeTurnKind, bool) {
@@ -537,18 +470,4 @@ func hasProviderSessionCapability(capabilities runtimeplugin.Capabilities, capab
 	default:
 		return false
 	}
-}
-
-func attemptResultValidationFailure(requestID, sessionID, providerTurnID string, err error, reason blackboardconclusion.ValidationReason) runtime.ProviderSessionAttemptResultValidationFailure {
-	failure := runtime.ProviderSessionAttemptResultValidationFailure{
-		RequestID: requestID, SessionID: sessionID, ProviderTurnID: providerTurnID,
-		ValidationErrorCode: runtime.ProviderSessionAttemptResultInvalid,
-	}
-	if err == nil {
-		failure.Reason = reason
-		return failure
-	}
-	detail := blackboardconclusion.DecodeDetailOf(err)
-	failure.Reason, failure.FieldPath, failure.Expected = detail.Reason, detail.FieldPath, detail.Expected
-	return failure
 }

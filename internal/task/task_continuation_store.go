@@ -19,13 +19,13 @@ func (s *Service) CreateContinuation(taskID, runtimeProfileID, runtimeProvider s
 // Task session while retaining the prior runtime configuration pin and any
 // discovered provider/container metadata.
 func (s *Service) CreateReplacementContinuation(previous TaskContinuation) (TaskContinuation, error) {
-	return s.createReplacementContinuation(previous, ReconciliationPending)
+	return s.createReplacementContinuation(previous)
 }
 
-func (s *Service) createReplacementContinuation(previous TaskContinuation, reconciliationStatus ReconciliationStatus) (TaskContinuation, error) {
-	next, err := s.createContinuationWithReconciliationStatus(
+func (s *Service) createReplacementContinuation(previous TaskContinuation) (TaskContinuation, error) {
+	next, err := s.createContinuation(
 		previous.TaskID, previous.RuntimeProfileID, previous.RuntimeProvider, previous.Runner,
-		previous.RuntimeConfigVersionID, reconciliationStatus,
+		previous.RuntimeConfigVersionID,
 	)
 	if err != nil {
 		return TaskContinuation{}, err
@@ -39,35 +39,21 @@ func (s *Service) createReplacementContinuation(previous TaskContinuation, recon
 	return next, nil
 }
 
-// CreateReplacementContinuationWithoutBlackboard creates the ordinary Runtime
-// turn boundary for a Disabled owner and records that no Blackboard
-// reconciliation is required for that boundary.
-func (s *Service) CreateReplacementContinuationWithoutBlackboard(previous TaskContinuation) (TaskContinuation, error) {
-	return s.createReplacementContinuation(previous, ReconciliationCompleted)
-}
-
 func (s *Service) createContinuation(taskID, runtimeProfileID, runtimeProvider string, runner Runner, runtimeConfigVersionID string) (TaskContinuation, error) {
-	return s.createContinuationWithReconciliationStatus(
-		taskID, runtimeProfileID, runtimeProvider, runner, runtimeConfigVersionID, ReconciliationPending,
-	)
-}
-
-func (s *Service) createContinuationWithReconciliationStatus(taskID, runtimeProfileID, runtimeProvider string, runner Runner, runtimeConfigVersionID string, reconciliationStatus ReconciliationStatus) (TaskContinuation, error) {
 	if _, err := s.Get(taskID); err != nil {
 		return TaskContinuation{}, err
 	}
 	now := time.Now().UTC()
 	continuation := TaskContinuation{
-		RuntimeConfigVersionID:         runtimeConfigVersionID,
-		ID:                             newID(),
-		TaskID:                         taskID,
-		RuntimeProfileID:               runtimeProfileID,
-		RuntimeProvider:                runtimeProvider,
-		Runner:                         runner,
-		Status:                         StatusPending,
-		BlackboardReconciliationStatus: reconciliationStatus,
-		StartedAt:                      now,
-		UpdatedAt:                      now,
+		RuntimeConfigVersionID: runtimeConfigVersionID,
+		ID:                     newID(),
+		TaskID:                 taskID,
+		RuntimeProfileID:       runtimeProfileID,
+		RuntimeProvider:        runtimeProvider,
+		Runner:                 runner,
+		Status:                 StatusPending,
+		StartedAt:              now,
+		UpdatedAt:              now,
 	}
 
 	tx, err := s.db.Begin()
@@ -96,12 +82,12 @@ func (s *Service) createContinuationWithReconciliationStatus(taskID, runtimeProf
 	continuation.Number = int(maxNumber.Int64) + 1
 
 	if _, err := tx.Exec(
-		`INSERT INTO task_continuations (id, task_id, number, runtime_profile_id, runtime_provider, runner, status, container_id, native_session_id, native_session_path, started_at, updated_at, ended_at, runtime_config_version_id, blackboard_reconciliation_status)
-		 VALUES (?, ?, ?, ?, ?, ?, ?, '', '', '', ?, ?, '', ?, ?)`,
+		`INSERT INTO task_continuations (id, task_id, number, runtime_profile_id, runtime_provider, runner, status, container_id, native_session_id, native_session_path, started_at, updated_at, ended_at, runtime_config_version_id)
+		 VALUES (?, ?, ?, ?, ?, ?, ?, '', '', '', ?, ?, '', ?)`,
 		continuation.ID, continuation.TaskID, continuation.Number, continuation.RuntimeProfileID,
 		continuation.RuntimeProvider, string(continuation.Runner), string(continuation.Status),
 		continuation.StartedAt.Format(time.RFC3339Nano), continuation.UpdatedAt.Format(time.RFC3339Nano),
-		continuation.RuntimeConfigVersionID, string(continuation.BlackboardReconciliationStatus),
+		continuation.RuntimeConfigVersionID,
 	); err != nil {
 		return TaskContinuation{}, fmt.Errorf("store continuation: %w", err)
 	}
@@ -159,62 +145,6 @@ func (s *Service) Continuation(continuationID string) (TaskContinuation, error) 
 		`SELECT `+continuationSelectColumns+` FROM task_continuations WHERE id = ?`,
 		continuationID,
 	))
-}
-
-// TerminalContinuations returns every durably terminal Continuation so daemon
-// startup can recover semantic reconciliation crash windows idempotently.
-func (s *Service) TerminalContinuations() ([]TaskContinuation, error) {
-	rows, err := s.db.Query(
-		`SELECT `+continuationSelectColumns+`
-		 FROM task_continuations
-		 WHERE status IN (?,?,?,?) AND blackboard_reconciliation_status<>'legacy_not_applicable'
-		 ORDER BY started_at,id`,
-		string(StatusCompleted), string(StatusFailed), string(StatusStopped), string(StatusInterrupted),
-	)
-	if err != nil {
-		return nil, fmt.Errorf("query terminal Continuations: %w", err)
-	}
-	defer rows.Close()
-	var continuations []TaskContinuation
-	for rows.Next() {
-		continuation, err := scanContinuation(rows)
-		if err != nil {
-			return nil, fmt.Errorf("scan terminal Continuation: %w", err)
-		}
-		continuations = append(continuations, continuation)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, fmt.Errorf("iterate terminal Continuations: %w", err)
-	}
-	return continuations, nil
-}
-
-// MarkContinuationReconciliation stores the durable outcome only after the
-// owning semantic reconciliation has completed.
-func (s *Service) MarkContinuationReconciliation(ctx context.Context, continuationID string, status ReconciliationStatus, mutationID string, reconciledAt time.Time) (TaskContinuation, error) {
-	if status != ReconciliationCompleted && status != ReconciliationFailed {
-		return TaskContinuation{}, fmt.Errorf("invalid Continuation reconciliation status %q", status)
-	}
-	stamp := reconciledAt.UTC().Format(time.RFC3339Nano)
-	tx, err := s.db.BeginTx(ctx, nil)
-	if err != nil {
-		return TaskContinuation{}, fmt.Errorf("begin Continuation reconciliation marker: %w", err)
-	}
-	defer func() { _ = tx.Rollback() }()
-	result, err := tx.ExecContext(ctx, `
-		UPDATE task_continuations
-		SET blackboard_reconciliation_status=?,blackboard_reconciliation_mutation_id=?,blackboard_reconciled_at=?,updated_at=?
-		WHERE id=?`, string(status), mutationID, stamp, stamp, continuationID)
-	if err != nil {
-		return TaskContinuation{}, fmt.Errorf("store Continuation reconciliation marker: %w", err)
-	}
-	if changed, _ := result.RowsAffected(); changed != 1 {
-		return TaskContinuation{}, ErrNotFound
-	}
-	if err := tx.Commit(); err != nil {
-		return TaskContinuation{}, fmt.Errorf("commit Continuation reconciliation marker: %w", err)
-	}
-	return s.Continuation(continuationID)
 }
 
 // UpdateContinuationStatus updates the lifecycle status of a recorded Runtime
@@ -276,17 +206,6 @@ func (s *Service) notifyTerminalContinuation(found TaskContinuation, reason stri
 	if s.terminalMarker != nil {
 		if err := s.terminalMarker.MarkContinuationTerminal(context.Background(), found.ID); err != nil {
 			return TaskContinuation{}, fmt.Errorf("mark continuation capabilities terminal: %w", err)
-		}
-	}
-	if s.reconciler != nil {
-		owner, err := s.Get(found.TaskID)
-		if err != nil {
-			return found, fmt.Errorf("load terminal Continuation Task: %w", err)
-		}
-		if owner.RunControls.BlackboardMode != BlackboardModeDisabled {
-			if err := s.reconciler.ReconcileTerminalContinuation(context.Background(), found.ID, reason); err != nil {
-				return found, fmt.Errorf("reconcile terminal Continuation: %w", err)
-			}
 		}
 	}
 	return found, nil

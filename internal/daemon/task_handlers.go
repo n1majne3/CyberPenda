@@ -125,7 +125,7 @@ func (server *Server) handleCreateTask(response http.ResponseWriter, request *ht
 		TaskVolume:          server.taskVolume,
 		TaskVolumeRoot:      server.taskVolumeRoot,
 		SandboxImage:        preflightSandboxImage(server, resolvedConfiguration.Profile),
-		BlackboardMode:      modeskill.Mode(input.RunControls.BlackboardMode),
+		BlackboardMode:      modeskill.Canonical(string(input.RunControls.BlackboardMode)),
 	})
 	server.logPreflightCustomArgConflict(input.RuntimeProfileID, preflightResult)
 	server.checkHostBrowser(&preflightResult, input.HostBrowserEnabled, resolvedConfiguration.Profile.Provider)

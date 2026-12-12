@@ -21,7 +21,7 @@ func removeJournaledEvidenceTemp(root *os.Root, name string) error {
 	return nil
 }
 
-func (s *Service) syncAndCheckpointPublishedEvidence(ctx context.Context, projectID, continuationID, key, internalPath, tempPath string) error {
+func (s *Service) markEvidencePublication(ctx context.Context, projectID, continuationID, key, internalPath, tempPath string) error {
 	root, err := os.OpenRoot(s.evidenceConfig.ArtifactRoot)
 	if err != nil {
 		return fmt.Errorf("open managed Artifact Root: %w", err)

@@ -13,14 +13,6 @@ import (
 	"pentest/internal/task"
 )
 
-// createWritableContinuationForLiveSession detects a terminal Runtime
-// Continuation (for example closed by Blackboard Finish) before new operator
-// work is sent and creates a fresh writable Continuation on the same
-// Task-scoped persistent Runtime. The immutable in-container MCP grant and the
-// Working Blackboard Snapshot are rebound to the replacement so later
-// Blackboard writes use the new authority; the prior terminal Continuation
-// keeps its closed state. Failure is explicit: the turn is never sent against
-// the closed authority.
 func (server *Server) createWritableContinuationForLiveSession(found task.Task, session runtime.ProviderSession) (*task.TaskContinuation, error) {
 	previous, err := server.tasks.LatestContinuation(found.ID)
 	if err != nil {
@@ -30,12 +22,7 @@ func (server *Server) createWritableContinuationForLiveSession(found task.Task, 
 		return nil, errNoContinuationToContinue
 	}
 	disabled := found.RunControls.BlackboardMode == task.BlackboardModeDisabled
-	var next task.TaskContinuation
-	if disabled {
-		next, err = server.tasks.CreateReplacementContinuationWithoutBlackboard(*previous)
-	} else {
-		next, err = server.tasks.CreateReplacementContinuation(*previous)
-	}
+	next, err := server.tasks.CreateReplacementContinuation(*previous)
 	if err != nil {
 		return nil, fmt.Errorf("create writable continuation: %w", err)
 	}
@@ -50,11 +37,6 @@ func (server *Server) createWritableContinuationForLiveSession(found task.Task, 
 	if err := binder.BindContinuation(next.ID); err != nil {
 		return fail(fmt.Errorf("bind provider continuation: %w", err))
 	}
-	// Carry the Blackboard grant and Working Snapshot ownership to the
-	// replacement before any new Turn writes. The in-container MCP token is
-	// immutable, so this rebind keeps Blackboard writes alive on the
-	// replacement instead of resolving to the terminal Continuation
-	// (closed_continuation).
 	if !disabled {
 		if server.blackboardV2Continuity == nil {
 			return fail(fmt.Errorf("Blackboard continuation rebind is unavailable"))

@@ -30,19 +30,20 @@ and [Task and Session boundaries](../adr/0020-keep-non-project-sessions-separate
 ## Blackboard
 
 Enabled Blackboard work uses Goal, Step, and Fact through the FGS Runtime Outbox.
-New Tasks default to FGS enabled; new Sessions default to Disabled. Launch controls
-expose only FGS and Disabled. New enabled owners use the wire value `working_graph`;
-new `interactive` input is a compatibility alias. Historical snapshots retain
-their original mode, and either enabled value uses FGS on Resume and Continuation.
-Skill compatibility treats both enabled values equally and keeps Disabled separate.
+New Tasks default to FGS; new Sessions default to Disabled. Enabled owners use
+`working_graph`; `interactive` is a compatibility alias. Historical snapshots keep
+their original mode, and either enabled value uses FGS after Resume. Skill compatibility treats both as enabled.
 
-The current Store creates only the baseline schema and refuses older databases;
-it does not run the former numbered migrations. Migration 77 updated the Runtime
-protocol without converting historical records
-or deleting Evidence files. Already running processes receive new instructions
-only when their Runtime restarts. Entity, Exploration Objective, Attempt, Project
-Fact, Finding, Solution, and Evidence Artifact are not additional FGS node types.
-Their retained records and reporting interfaces are distinct from the FGS graph.
+The Store creates only the exact baseline, refuses older databases, and runs no
+numbered migrations. Earlier, Migration 77 changed the
+protocol without converting records or deleting Evidence. Legacy v2 write
+retirement changes the exact baseline checksum while version stays 3. This build
+refuses nonmatching databases, including files initialized by the previous
+baseline; no migration covers those files. Keep the prior build for direct access,
+or move the old file aside and start a new database. Retained v2 reads are not a
+migration path. Entity, Exploration Objective, Attempt, Project Fact, Finding, Solution,
+and Evidence Artifact are not FGS node types; their retained records and reporting
+interfaces are distinct from the FGS graph.
 
 The Runtime publishes explicit updates. The Harness validates and stores accepted
 state and Receipts; it does not infer graph updates from Transcript or schedule
@@ -56,8 +57,11 @@ Disabled gives the Runtime no Blackboard context or authority. Optional local
 Agent-Managed Traces are not parsed into Blackboard knowledge. Reports do not
 infer conclusions from Transcript or arbitrary workdir files.
 
-Legacy Intent publication, compilation, and settlement are retired. Retained
-records, Receipts, Outbox files, and Evidence stay unchanged. FGS directory
+Legacy Intent publication/compilation/settlement and v2 semantic writes are
+retired: no Attempt checkpoints, Continuation finish, synchronization, trusted
+tools, Mode Skills, or `pentestctl blackboard`. Retained v2 reads, continuity
+rows, Receipts, Outbox files, and Evidence stay readable. Operator-owned Evidence
+retention for selected Disabled Task output is the only v2 write. FGS directory
 preparation and lifecycle draining remain active.
 
 See the [FGS specification](../specs/fgs-runtime-outbox-protocol.md), including its
@@ -66,7 +70,7 @@ Earlier Mode Skill and legacy Intent instructions do not override this boundary.
 
 ## Runtime lifecycle and advanced configuration
 
-Task Finish confirms completion after required checks and reconciliation; Stop
+Task Finish confirms completion after required checks and FGS Outbox settlement; Stop
 interrupts work and leaves it resumable. A later message may resume the same Task,
 including a completed Task. Runtime liveness is distinct from Task status and
 from reported FGS progress. Accepted Steering has durable, ordered delivery and

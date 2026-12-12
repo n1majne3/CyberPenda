@@ -24,40 +24,26 @@ func (server *Server) registerFGSRoutes() {
 	}
 }
 
-func (server *Server) allowLegacyGraphWrite(w http.ResponseWriter, principal blackboardV2Principal) bool {
-	protocol := ""
-	if principal.sessionID != "" {
-		found, err := server.sessions.Get(principal.sessionID)
-		if err != nil {
-			writeError(w, http.StatusNotFound, "Session not found")
-			return false
-		}
-		protocol = found.BlackboardProtocol
-	} else {
-		found, err := server.projects.Get(principal.projectID)
-		if err != nil {
-			writeError(w, http.StatusNotFound, "Project not found")
-			return false
-		}
-		protocol = found.BlackboardProtocol
-	}
-	if protocol == "fgs" {
-		writeError(w, http.StatusConflict, "This Blackboard uses FGS. Publish Goal, Step, and Fact updates through the Runtime Outbox.")
-		return false
-	}
-	return true
-}
-
 func (server *Server) handleFGSRead(w http.ResponseWriter, r *http.Request) {
 	var principal blackboardV2Principal
 	var authErr *blackboardv2.Error
 	if strings.HasPrefix(r.URL.Path, "/api/v2/sessions/") {
 		principal, authErr = server.authenticateSessionBlackboardV2(r)
 	} else {
-		principal, authErr = server.authenticateBlackboardV2(r, false)
+		principal, authErr = server.authenticateBlackboardV2(r)
 	}
 	if authErr != nil {
-		writeBlackboardV2Error(w, authErr, nil)
+		writeBlackboardV2Error(w, authErr)
+		return
+	}
+	var bindingErr *blackboardv2.Error
+	if principal.sessionID != "" {
+		bindingErr = server.authorizeSessionBlackboardV2Read(r, principal)
+	} else {
+		bindingErr = server.authorizeBlackboardV2Read(r, principal)
+	}
+	if bindingErr != nil {
+		writeBlackboardV2Error(w, bindingErr)
 		return
 	}
 	var contract owner.Contract

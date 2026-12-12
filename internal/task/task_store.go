@@ -21,17 +21,10 @@ type ContinuationTerminalMarker interface {
 	MarkContinuationTerminal(context.Context, string) error
 }
 
-// ContinuationReconciler closes open semantic work after the Task domain has
-// durably made a Continuation terminal.
-type ContinuationReconciler interface {
-	ReconcileTerminalContinuation(context.Context, string, string) error
-}
-
 type Service struct {
 	db             *store.DB
 	projects       *project.Service
 	terminalMarker ContinuationTerminalMarker
-	reconciler     ContinuationReconciler
 }
 
 // NewService returns a Service backed by the given database. It reads project
@@ -55,12 +48,6 @@ func (s *Service) SetProjectService(projects *project.Service) {
 // Continuation-scoped capabilities in the same production assembly.
 func (s *Service) SetContinuationTerminalMarker(marker ContinuationTerminalMarker) {
 	s.terminalMarker = marker
-}
-
-// SetContinuationReconciler wires post-terminal semantic reconciliation.
-// adapter. The Task domain still owns the Continuation status transition.
-func (s *Service) SetContinuationReconciler(reconciler ContinuationReconciler) {
-	s.reconciler = reconciler
 }
 
 // Create launches a new task: it validates the goal and runner, captures an
@@ -112,19 +99,18 @@ func (s *Service) Create(req CreateRequest) (Task, error) {
 
 	now := time.Now().UTC()
 	created := Task{
-		BlackboardProtocol:   blackboardProtocol,
-		ID:                   newID(),
-		ProjectID:            req.ProjectID,
-		Type:                 req.Type,
-		Goal:                 req.Goal,
-		Status:               StatusPending,
-		Runner:               req.Runner,
-		RuntimeProfileID:     req.RuntimeProfileID,
-		RunControls:          req.RunControls,
-		BlackboardConclusion: BlackboardConclusion{Mode: mode, State: BlackboardConclusionStateClean},
-		ScopeSnapshot:        snapshot,
-		CreatedAt:            now,
-		UpdatedAt:            now,
+		BlackboardProtocol: blackboardProtocol,
+		ID:                 newID(),
+		ProjectID:          req.ProjectID,
+		Type:               req.Type,
+		Goal:               req.Goal,
+		Status:             StatusPending,
+		Runner:             req.Runner,
+		RuntimeProfileID:   req.RuntimeProfileID,
+		RunControls:        req.RunControls,
+		ScopeSnapshot:      snapshot,
+		CreatedAt:          now,
+		UpdatedAt:          now,
 	}
 
 	runControlsJSON, err := json.Marshal(created.RunControls)
@@ -355,7 +341,6 @@ func scanTask(row scanner) (Task, error) {
 		return Task{}, err
 	}
 	found.RunControls.BlackboardMode = mode
-	found.BlackboardConclusion = BlackboardConclusion{Mode: mode, State: BlackboardConclusionStateClean}
 	if err := json.Unmarshal([]byte(scopeJSON), &found.ScopeSnapshot); err != nil {
 		return Task{}, fmt.Errorf("decode scope snapshot: %w", err)
 	}

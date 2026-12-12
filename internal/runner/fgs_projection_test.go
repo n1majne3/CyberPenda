@@ -3,7 +3,6 @@ package runner_test
 import (
 	"os"
 	"path/filepath"
-	"pentest/internal/blackboardv2"
 	"pentest/internal/modeskill"
 	"pentest/internal/owner"
 	"pentest/internal/runner"
@@ -17,10 +16,24 @@ func TestFGSProjectionReplacesGeneratedLegacyChecklist(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := modeskill.Project(layout.SkillsRoot, modeskill.ModeWorkingGraph); err != nil {
+	skillRoot := filepath.Join(layout.SkillsRoot, "cyberpenda-blackboard-working-graph")
+	if err := os.MkdirAll(skillRoot, 0o700); err != nil {
 		t.Fatal(err)
 	}
-	legacy := "# Blackboard workflow\n\n" + blackboardv2.CodexChecklist() + "\n"
+	legacySkill, err := os.ReadFile(filepath.Join("..", "modeskill", "testdata", "legacy-working-graph-skill.md"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(skillRoot, "SKILL.md"), legacySkill, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	legacy := "# Blackboard workflow\n\n" + strings.Join([]string{
+		"1. Reread Scope and the Blackboard snapshot before planning, after context compaction, and after resume.",
+		"2. Write semantic milestones only; commands, logs, and raw output stay outside the Blackboard.",
+		"3. Write with Blackboard Keys and current versions, and reuse the same idempotency key for an uncertain retry.",
+		"4. Exploration flows through an open Attempt, reusable outcome records, and a terminal Attempt.",
+		"5. Blackboard scope labels never grant authorization, and Finish occurs only after every Attempt is terminal.",
+	}, "\n") + "\n"
 	if err := os.WriteFile(filepath.Join(layout.Workdir, "AGENTS.md"), []byte(legacy+"Operator note: keep this.\n"), 0600); err != nil {
 		t.Fatal(err)
 	}
@@ -68,8 +81,7 @@ func TestFGSProjectionPreservesUserInstructionsAcrossResume(t *testing.T) {
 			t.Fatalf("instructions: %s", text)
 		}
 	}
-	spec, _ := modeskill.Resolve(modeskill.ModeWorkingGraph)
-	if _, err = os.Stat(filepath.Join(layout.SkillsRoot, spec.ID)); !os.IsNotExist(err) {
+	if _, err = os.Stat(filepath.Join(layout.SkillsRoot, "cyberpenda-blackboard-working-graph")); !os.IsNotExist(err) {
 		t.Fatal("FGS projected legacy Mode Skill")
 	}
 }

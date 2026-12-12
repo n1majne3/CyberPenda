@@ -34,11 +34,11 @@ func writeTaskAcceptedSteering(response http.ResponseWriter, record *owner.Steer
 // the session mode (in_turn_steer or interrupt_then_replace).
 type nativeSteerOperationFunc func(context.Context, runtime.ProviderSessionRequest, runtime.ProviderSessionEmit) (runtime.ProviderSessionResult, error)
 
-// taskConclusionSettlement waits for durable Working Graph intents to settle
+// taskWorkingGraphSettlement waits for durable Working Graph intents to settle
 // before an accepted native steer may take the provider control boundary. The
-// second (post-acquisition) pass is non-blocking so a conclusion that becomes
+// second (post-acquisition) pass is non-blocking so an update that becomes
 // pending can yield control to its own coordinator.
-func (server *Server) taskConclusionSettlement(found task.Task) providerControlSettlement {
+func (server *Server) taskWorkingGraphSettlement(found task.Task) providerControlSettlement {
 	return func(ctx context.Context, wait bool) (bool, error) {
 		if found.BlackboardProtocol == "fgs" && found.RunControls.BlackboardMode != task.BlackboardModeDisabled {
 			return server.settleTaskWorkingGraph(ctx, found, true)
@@ -255,12 +255,7 @@ func (server *Server) advanceNativeSteerContinuation(currentID string, session r
 		return fmt.Errorf("settle old Working Graph: %w", err)
 	}
 	disabled := found.RunControls.BlackboardMode == task.BlackboardModeDisabled
-	var next task.TaskContinuation
-	if disabled {
-		next, err = server.tasks.CreateReplacementContinuationWithoutBlackboard(old)
-	} else {
-		next, err = server.tasks.CreateReplacementContinuation(old)
-	}
+	next, err := server.tasks.CreateReplacementContinuation(old)
 	if err != nil {
 		return fmt.Errorf("create replacement continuation: %w", err)
 	}
@@ -280,11 +275,6 @@ func (server *Server) advanceNativeSteerContinuation(currentID string, session r
 			return fmt.Errorf("rebind runtime continuation: %w", err)
 		}
 	}
-	// Carry the Blackboard grant and Working Snapshot ownership to the
-	// replacement before the old Continuation is completed. The in-container MCP
-	// token is immutable, so this rebind keeps the still-running agent's
-	// Blackboard writes alive on the replacement instead of resolving to the
-	// completed old Continuation (closed_continuation).
 	if !disabled && server.blackboardV2Continuity != nil {
 		if err := server.blackboardV2Continuity.RebindContinuationForNativeSteer(context.Background(), old.ID, next.ID); err != nil {
 			_, _ = server.tasks.UpdateContinuationStatus(next.ID, task.StatusFailed)

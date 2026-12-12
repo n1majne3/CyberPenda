@@ -53,17 +53,6 @@ func TestFixtureCorpusCoversEveryFrozenV2WireShape(t *testing.T) {
 	harness := mustHarness(t)
 
 	want := []string{
-		"attempt.checkpoint",
-		"change.create",
-		"change.merge",
-		"change.relate",
-		"change.result",
-		"change.supersede",
-		"change.transition",
-		"change.unrelate",
-		"change.update",
-		"continuation.finish.request",
-		"continuation.finish.result",
 		"evidence.retain",
 		"migration.plan",
 		"migration.result",
@@ -90,7 +79,6 @@ func TestFixtureCorpusCoversEveryFrozenV2WireShape(t *testing.T) {
 		"relationship.supports",
 		"relationship.tests",
 		"response.error",
-		"response.sync",
 		"runtime_snapshot.ctf_complete",
 		"runtime_snapshot.empty",
 		"runtime_snapshot.pentest",

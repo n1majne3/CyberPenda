@@ -14,7 +14,7 @@ import (
 
 func TestContractInputSchemaCacheConcurrentFirstUse(t *testing.T) {
 	var cache contractInputSchemaCache
-	keys := []string{"changeBatch:project", "changeBatch:session"}
+	keys := []string{"first", "second"}
 	schemas := []*detailedjsonschema.Schema{{}, {}}
 	counts := make([]atomic.Int32, len(keys))
 	start := make(chan struct{})
@@ -105,7 +105,7 @@ func TestDecodeContractInputConcurrentFirstUse(t *testing.T) {
 	start := make(chan struct{})
 	results := make(chan error, 32)
 	var workers sync.WaitGroup
-	for worker := range 32 {
+	for range 32 {
 		workers.Add(1)
 		go func() {
 			defer workers.Done()
@@ -113,10 +113,11 @@ func TestDecodeContractInputConcurrentFirstUse(t *testing.T) {
 			var target struct {
 				Key string `json:"key"`
 			}
-			if err := DecodeContractInput("readRequest", worker%2 == 0, json.RawMessage(`{"key":"entity:host"}`), &target); err != nil {
+			input := json.RawMessage(`{"idempotency_key":"retain","key":"evidence:host","source_path":"out.txt","artifact_type":"text","summary":"Captured output."}`)
+			if err := DecodeContractInput("retainEvidenceRequest", input, &target); err != nil {
 				results <- err
-			} else if target.Key != "entity:host" {
-				results <- fmt.Errorf("decoded key = %q; want entity:host", target.Key)
+			} else if target.Key != "evidence:host" {
+				results <- fmt.Errorf("decoded key = %q; want evidence:host", target.Key)
 			}
 		}()
 	}

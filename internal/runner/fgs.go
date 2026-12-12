@@ -6,8 +6,6 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
-
-	"pentest/internal/blackboardv2"
 )
 
 //go:embed fgs-input.schema.json
@@ -78,6 +76,16 @@ const fgsProjectWaitInstructions = `
 For a Project Task, use ` + "`pentestctl orchestration wait --timeout 25s`" + ` when the next decision depends on another worker, an operator reply, a Gate decision, or a newly accepted graph update. The command returns when either the accepted graph revision or the Project orchestration revision changes, or when the timeout ends with ` + "`changed:false`" + `. Treat this as a wake-up signal only: after it returns, read the accepted graph, messages, Gates, or attention items and decide the next action yourself. For a precise wait loop, first take a snapshot with ` + "`pentestctl orchestration wait --timeout 0`" + `, read the current state, and then pass the observed cursors with ` + "`--fgs-revision N`" + ` and ` + "`--orchestration-revision N`" + `. Without cursors, the wait uses the revisions current when it starts and can only report a later change. Do not use repeated short sleeps in place of this bounded wait.
 `
 
+func legacySemanticChecklist() string {
+	return strings.Join([]string{
+		"1. Reread Scope and the Blackboard snapshot before planning, after context compaction, and after resume.",
+		"2. Write semantic milestones only; commands, logs, and raw output stay outside the Blackboard.",
+		"3. Write with Blackboard Keys and current versions, and reuse the same idempotency key for an uncertain retry.",
+		"4. Exploration flows through an open Attempt, reusable outcome records, and a terminal Attempt.",
+		"5. Blackboard scope labels never grant authorization, and Finish occurs only after every Attempt is terminal.",
+	}, "\n")
+}
+
 func writeFGSInstructions(workdir string, ctx RuntimeOwnerContext) error {
 	if ctx.Owner.ID == "" {
 		return nil
@@ -109,7 +117,7 @@ func writeFGSInstructions(workdir string, ctx RuntimeOwnerContext) error {
 		text := string(raw)
 		// Replace only the exact checklist produced by ProjectBlackboardV2Files.
 		// Operator additions and modified text remain intact.
-		legacy := "# Blackboard workflow\n\n" + blackboardv2.CodexChecklist() + "\n"
+		legacy := "# Blackboard workflow\n\n" + legacySemanticChecklist() + "\n"
 		text = strings.TrimPrefix(text, legacy)
 		a, b := strings.Index(text, start), strings.Index(text, end)
 		if a >= 0 || b >= 0 {

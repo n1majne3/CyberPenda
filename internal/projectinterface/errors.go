@@ -28,12 +28,6 @@ const (
 	// grant finished, was revoked, or became terminal. Exact replay and reads
 	// remain available.
 	ErrCodeContinuationClosed = "continuation_closed"
-	// ErrCodeContinuationOpenAttempts rejects Finish while canonical main
-	// Attempts created by the current Continuation remain open.
-	ErrCodeContinuationOpenAttempts = "continuation_open_attempts"
-	// ErrCodeContinuationFinishConflict rejects reuse of a Finish idempotency
-	// key with a changed summary or Objective Outcome.
-	ErrCodeContinuationFinishConflict = "continuation_finish_conflict"
 	// ErrCodeContinuationContextRequired is a task-only operation lacking a
 	// valid Continuation grant.
 	ErrCodeContinuationContextRequired = "continuation_context_required"

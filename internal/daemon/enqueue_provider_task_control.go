@@ -8,8 +8,6 @@ import (
 	"time"
 
 	"pentest/internal/adapters"
-	"pentest/internal/blackboardv2"
-
 	"pentest/internal/runner"
 	"pentest/internal/runtime"
 	"pentest/internal/task"
@@ -238,7 +236,7 @@ func (server *Server) prepareNativeResumeContinuation(found task.Task, resumedMe
 	if found.RunControls.BlackboardMode == task.BlackboardModeDisabled {
 		resumedMessage, steeringEventIDs, err = server.taskResumeContextWithoutBlackboard(found)
 	} else if server.isBlackboardV2Task(found) {
-		resumedMessage, steeringEventIDs, err = server.blackboardV2ResumeContext(found)
+		resumedMessage, steeringEventIDs, err = server.taskResumeContext(found)
 	}
 	if err != nil {
 		return task.Task{}, "", taskLaunchPlan{}, err
@@ -253,10 +251,6 @@ func (server *Server) prepareNativeResumeContinuation(found task.Task, resumedMe
 	return found, resumedMessage, plan, nil
 }
 
-// prepareResumeContinuation prefers a provider-native session when one is
-// available. Otherwise it creates a fresh continuation from Task-owned Goal,
-// interrupted Attempt checkpoints, unconsumed Harness Steering, and the new
-// Working Snapshot. No summary or synthetic handoff packet is consulted.
 func (server *Server) prepareResumeContinuation(found task.Task, resumedMessage string) (task.Task, string, taskLaunchPlan, error) {
 	prepared, goal, plan, err := server.prepareNativeResumeContinuation(found, resumedMessage)
 	if err == nil {
@@ -293,7 +287,7 @@ func (server *Server) prepareFreshResumeContinuation(found task.Task) (task.Task
 	if found.RunControls.BlackboardMode == task.BlackboardModeDisabled {
 		resumeGoal, steeringEventIDs, err = server.taskResumeContextWithoutBlackboard(found)
 	} else if runner.BlackboardV2SupportsProvider(effectiveProfile.Provider) {
-		resumeGoal, steeringEventIDs, err = server.blackboardV2ResumeContext(found)
+		resumeGoal, steeringEventIDs, err = server.taskResumeContext(found)
 	} else {
 		resumeGoal, err = server.buildResumeGoal(found)
 	}
@@ -329,10 +323,10 @@ func (server *Server) buildResumeGoal(found task.Task) (string, error) {
 		return "", err
 	}
 	if server.isBlackboardV2Task(found) {
-		goal, _, err := server.blackboardV2ResumeContext(found)
+		goal, _, err := server.taskResumeContext(found)
 		return goal, err
 	}
-	return adapters.BuildBlackboardV2ResumePrompt(adapters.BlackboardV2ResumeRequest{
+	return adapters.BuildTaskResumePrompt(adapters.TaskResumeRequest{
 		TaskGoal: found.Goal, Steering: unconsumedHarnessSteering(events),
 	}), nil
 }
@@ -348,7 +342,7 @@ func (server *Server) taskResumeContextWithoutBlackboard(found task.Task) (strin
 		directives[index] = directive.Directive
 		eventIDs[index] = directive.EventID
 	}
-	return adapters.BuildBlackboardV2ResumePrompt(adapters.BlackboardV2ResumeRequest{
+	return adapters.BuildTaskResumePrompt(adapters.TaskResumeRequest{
 		TaskGoal: found.Goal,
 		Steering: directives,
 	}), eventIDs, nil
@@ -359,21 +353,10 @@ func (server *Server) isBlackboardV2Task(found task.Task) bool {
 	return err == nil && runner.BlackboardV2SupportsProvider(profile.Provider)
 }
 
-func (server *Server) blackboardV2ResumeContext(found task.Task) (string, []string, error) {
+func (server *Server) taskResumeContext(found task.Task) (string, []string, error) {
 	steering, err := server.tasks.UnconsumedHarnessSteering(context.Background(), found.ID)
 	if err != nil {
 		return "", nil, err
-	}
-	var checkpoints []blackboardv2.InterruptedAttemptCheckpoint
-	latest, err := server.tasks.LatestContinuation(found.ID)
-	if err != nil {
-		return "", nil, err
-	}
-	if latest != nil {
-		checkpoints, err = server.blackboardV2.InterruptedAttemptCheckpoints(context.Background(), found.ProjectID, latest.ID)
-		if err != nil {
-			return "", nil, err
-		}
 	}
 	directives := make([]string, len(steering))
 	eventIDs := make([]string, len(steering))
@@ -381,7 +364,7 @@ func (server *Server) blackboardV2ResumeContext(found task.Task) (string, []stri
 		directives[index] = directive.Directive
 		eventIDs[index] = directive.EventID
 	}
-	return adapters.BuildBlackboardV2ResumePrompt(adapters.BlackboardV2ResumeRequest{
-		TaskGoal: found.Goal, Steering: directives, InterruptedAttempts: checkpoints,
+	return adapters.BuildTaskResumePrompt(adapters.TaskResumeRequest{
+		TaskGoal: found.Goal, Steering: directives,
 	}), eventIDs, nil
 }

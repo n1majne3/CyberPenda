@@ -17,6 +17,10 @@ import (
 	"pentest/internal/runtimeprofile"
 )
 
+const historicalBlackboardInstructions = "# Blackboard compatibility\n\n" +
+	"`.pentest/blackboard.json` is a historical read-only snapshot. Legacy semantic Blackboard writes are retired and unavailable. " +
+	"Do not use legacy Blackboard write commands or trusted tools. Keep Runtime output in the normal result files and treat `.pentest/scope.json` as the authorization boundary.\n"
+
 // ProjectCodexBlackboardV2Files installs Codex's one persistent checklist and
 // immutable Scope projection. The compact launch header travels in argv once.
 func ProjectCodexBlackboardV2Files(layout Layout, header blackboardv2.LaunchHeader, scope project.Scope) error {
@@ -58,7 +62,7 @@ func ProjectBlackboardV2Files(layout Layout, provider runtimeprofile.Provider, h
 	if err := writeRootFileAtomically(pentestRoot, "scope.json", scopeJSON); err != nil {
 		return fmt.Errorf("project Scope Snapshot: %w", err)
 	}
-	instructions := []byte("# Blackboard workflow\n\n" + blackboardv2.CodexChecklist() + "\n")
+	instructions := []byte(historicalBlackboardInstructions)
 	instructionName := blackboardV2InstructionFile(provider)
 	if err := writeRootFileAtomically(root, instructionName, instructions); err != nil {
 		return fmt.Errorf("project Runtime checklist: %w", err)

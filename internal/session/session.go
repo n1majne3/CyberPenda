@@ -144,9 +144,8 @@ func (s *Service) Create(req CreateRequest) (Session, error) {
 	created := Session{
 		BlackboardProtocol: "fgs",
 		ID:                 id, Title: title, Lifecycle: LifecycleOpen, Workdir: workdir,
-		RunControls:          RunControls{BlackboardMode: mode, NoProgressRecoverySeconds: controls.NoProgressRecoverySeconds, ContainerCLI: controls.ContainerCLI, SandboxNetwork: controls.SandboxNetwork, SandboxVPNTun: controls.SandboxVPNTun},
-		BlackboardConclusion: BlackboardConclusion{Mode: mode, State: BlackboardConclusionStateClean},
-		CreatedAt:            now, UpdatedAt: now, LastActivityAt: now,
+		RunControls: RunControls{BlackboardMode: mode, NoProgressRecoverySeconds: controls.NoProgressRecoverySeconds, ContainerCLI: controls.ContainerCLI, SandboxNetwork: controls.SandboxNetwork, SandboxVPNTun: controls.SandboxVPNTun},
+		CreatedAt:   now, UpdatedAt: now, LastActivityAt: now,
 	}
 	tx, err := s.db.Begin()
 	if err != nil {
@@ -342,8 +341,6 @@ func scanSession(row scanner) (Session, error) {
 	}
 	found.RunControls.BlackboardMode = normalizedMode
 	found.RunControls.SandboxVPNTun = sandboxVPNTun != 0
-	found.BlackboardConclusion.Mode = found.RunControls.BlackboardMode
-	found.BlackboardConclusion.State = BlackboardConclusionStateClean
 	if found.CreatedAt, err = time.Parse(time.RFC3339Nano, created); err != nil {
 		return Session{}, fmt.Errorf("parse Session created_at: %w", err)
 	}

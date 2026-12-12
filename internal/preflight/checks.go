@@ -157,7 +157,7 @@ func validateEnabledSkillBundles(bundles []skill.Bundle, mode modeskill.Mode) er
 			return err
 		}
 		if mode != "" {
-			if err := modeskill.ValidateFGSBundleCompatibility(mode, bundle); err != nil {
+			if err := modeskill.ValidateBundleCompatibility(mode, bundle); err != nil {
 				return err
 			}
 		}

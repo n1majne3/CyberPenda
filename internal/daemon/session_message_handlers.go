@@ -50,8 +50,8 @@ func (server *Server) handleSessionMessageInput(response http.ResponseWriter, re
 		}
 	}
 	if err := server.waitForSessionWorkingGraphSettlement(request.Context(), id, false); err != nil {
-		if errors.Is(err, errSemanticConclusionActionRequired) {
-			writeError(response, http.StatusConflict, "semantic_conclusion_action_required")
+		if errors.Is(err, errWorkingGraphActionRequired) {
+			writeError(response, http.StatusConflict, "fgs_action_required")
 			return
 		}
 		writeError(response, http.StatusConflict, err.Error())

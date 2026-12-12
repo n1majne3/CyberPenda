@@ -2,17 +2,17 @@ package daemon
 
 import (
 	"bytes"
-	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
 	"pentest/internal/runtime"
+	"pentest/internal/runtimeplugin"
 	"pentest/internal/task"
 )
 
@@ -87,14 +87,6 @@ func TestFinishTaskCompletesLiveIdleRuntimeAndClosesResources(t *testing.T) {
 		t.Fatal("harness still active after finish")
 	}
 
-	cont, err := server.tasks.Continuation(body.LatestContinuation.ID)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if cont.BlackboardReconciliationStatus != task.ReconciliationCompleted {
-		t.Fatalf("reconciliation = %q, want completed", cont.BlackboardReconciliationStatus)
-	}
-
 	events, err := server.tasks.Events(created.ID)
 	if err != nil {
 		t.Fatal(err)
@@ -122,115 +114,6 @@ func TestFinishTaskCompletesLiveIdleRuntimeAndClosesResources(t *testing.T) {
 	}
 	if completedPhases != 1 {
 		t.Fatalf("completed lifecycle events = %d, want exactly 1 operator_finish", completedPhases)
-	}
-}
-
-func TestFinishTaskRejectsWhenContinuationReconciliationFails(t *testing.T) {
-	session, adapter := newFinishSessionPair("finish-recon-fail")
-	factory := &finishSessionFactory{session: session, adapter: adapter}
-	server, created, mp := newFinishTaskFixture(t, factory)
-	// Inject failing reconciler after server assembly (replaces blackboardv2).
-	server.tasks.SetContinuationReconciler(failingFinishReconciler{err: errors.New("injected recon failure")})
-	launchFinishTask(t, server, created)
-
-	resp := postFinish(server, created.ProjectID, created.ID)
-	if resp.Code == http.StatusOK {
-		t.Fatalf("finish must not succeed when reconciliation fails, body %s", resp.Body.String())
-	}
-	if resp.Code != http.StatusConflict && resp.Code != http.StatusInternalServerError {
-		t.Fatalf("finish recon failure status = %d body %s, want 409 or 500", resp.Code, resp.Body.String())
-	}
-	// Stable public stage only — no raw injected error in body.
-	if !strings.Contains(resp.Body.String(), "finish failed at continuation_") {
-		t.Fatalf("expected stable stage error, got %s", resp.Body.String())
-	}
-	if strings.Contains(resp.Body.String(), "injected recon failure") {
-		t.Fatalf("raw error leaked in HTTP body: %s", resp.Body.String())
-	}
-
-	found, err := server.tasks.Get(created.ID)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if found.Status == task.StatusCompleted {
-		t.Fatal("Task must not be completed when Continuation reconciliation fails")
-	}
-	if found.Status == task.StatusRunning || found.Status == task.StatusPaused {
-		t.Fatalf("Task left durable active %q after post-runtime finish failure", found.Status)
-	}
-	if found.Status != task.StatusFailed {
-		t.Fatalf("Task status = %q, want failed after recon failure settle", found.Status)
-	}
-
-	events, err := server.tasks.Events(created.ID)
-	if err != nil {
-		t.Fatal(err)
-	}
-	var sawFinishFailed bool
-	for _, event := range events {
-		if event.Payload["kind"] == "runtime_activity" || event.Payload["phase"] == "runtime_activity" {
-			t.Fatalf("runtime_activity audit event leaked: %#v", event)
-		}
-		if event.Kind == task.EventKindLifecycle && event.Payload["phase"] == "completed" && event.Payload["reason"] == "operator_finish" {
-			t.Fatal("operator_finish must not be recorded when finish is rejected")
-		}
-		if event.Kind == task.EventKindLifecycle && event.Payload["phase"] == "finish_failed" {
-			sawFinishFailed = true
-		}
-	}
-	if !sawFinishFailed {
-		t.Fatal("expected finish_failed lifecycle diagnostic")
-	}
-
-	if server.blackboardV2 != nil {
-		server.tasks.SetContinuationReconciler(server.blackboardV2)
-	} else {
-		server.tasks.SetContinuationReconciler(nil)
-	}
-	// Ensure latest Continuation is reconcilable for replacement launch.
-	latest, err := server.tasks.LatestContinuation(created.ID)
-	if err != nil || latest == nil {
-		t.Fatalf("latest: %v %#v", err, latest)
-	}
-	if latest.BlackboardReconciliationStatus != task.ReconciliationCompleted {
-		if _, err := server.tasks.MarkContinuationReconciliation(context.Background(), latest.ID, task.ReconciliationCompleted, "post-finish-abort", time.Now().UTC()); err != nil {
-			t.Fatal(err)
-		}
-	}
-
-	queueBody := `{"directive":"recover after recon fail","model_provider_id":` + quoteJSON(mp.ID) + `,"model":"gpt-test","reasoning_effort":"high"}`
-	queueReq := httptest.NewRequest(http.MethodPost, "/api/projects/"+created.ProjectID+"/tasks/"+created.ID+"/steer/queue", bytes.NewReader([]byte(queueBody)))
-	queueReq.Header.Set("Content-Type", "application/json")
-	queueResp := httptest.NewRecorder()
-	server.ServeHTTP(queueResp, queueReq)
-	if queueResp.Code != http.StatusOK {
-		t.Fatalf("queue status = %d body %s", queueResp.Code, queueResp.Body.String())
-	}
-
-	resumeSession, resumeAdapter := newFinishSessionPair("finish-recon-resume")
-	factory.session, factory.adapter = resumeSession, resumeAdapter
-	factory.newSession = func(open int) (runtime.ProviderSession, runtime.Adapter) {
-		return newFinishSessionPair(fmt.Sprintf("finish-recon-resume-%d", open))
-	}
-	opensBefore := factory.openCount()
-
-	resumeReq := httptest.NewRequest(http.MethodPost, "/api/projects/"+created.ProjectID+"/tasks/"+created.ID+"/resume", bytes.NewReader([]byte(`{}`)))
-	resumeReq.Header.Set("Content-Type", "application/json")
-	resumeResp := httptest.NewRecorder()
-	server.ServeHTTP(resumeResp, resumeReq)
-	if resumeResp.Code != http.StatusAccepted {
-		t.Fatalf("resume status = %d body %s", resumeResp.Code, resumeResp.Body.String())
-	}
-	waitForTaskRunning(t, server, created.ID)
-	if factory.openCount() != opensBefore+1 {
-		t.Fatalf("opens before=%d after=%d", opensBefore, factory.openCount())
-	}
-	running, err := server.tasks.Get(created.ID)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if running.ID != created.ID || running.Status != task.StatusRunning {
-		t.Fatalf("resume task = %#v", running)
 	}
 }
 
@@ -348,5 +231,81 @@ func TestFinishTaskIdempotentSecondFinishConflicts(t *testing.T) {
 	}
 	if found.Status != task.StatusCompleted {
 		t.Fatalf("status after second finish = %q", found.Status)
+	}
+}
+
+func TestConcurrentResumeSecondConflictsWithoutStoppingFirst(t *testing.T) {
+	newSession := func(open int) (runtime.ProviderSession, runtime.Adapter) {
+		return newFinishSessionPairWithCaps(fmt.Sprintf("resume-race-%d", open), runtimeplugin.Capabilities{
+			PersistentSession: true, SendTurn: true, InterruptThenReplace: true, ResumeSession: true,
+		})
+	}
+	seedSession, seedAdapter := newSession(0)
+	factory := &finishSessionFactory{session: seedSession, adapter: seedAdapter, newSession: newSession}
+	server, created, _ := newFinishTaskFixture(t, factory)
+	launchFinishTask(t, server, created)
+
+	finishResp := postFinish(server, created.ProjectID, created.ID)
+	if finishResp.Code != http.StatusOK {
+		t.Fatalf("finish status = %d body %s", finishResp.Code, finishResp.Body.String())
+	}
+	beforeLatest, err := server.tasks.LatestContinuation(created.ID)
+	if err != nil || beforeLatest == nil {
+		t.Fatalf("latest continuation before resume: %v %#v", err, beforeLatest)
+	}
+	beforeNumber := beforeLatest.Number
+	opensBefore := factory.openCount()
+
+	const n = 8
+	type result struct {
+		code int
+		body string
+	}
+	results := make(chan result, n)
+	var wg sync.WaitGroup
+	for i := 0; i < n; i++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			req := httptest.NewRequest(http.MethodPost, "/api/projects/"+created.ProjectID+"/tasks/"+created.ID+"/resume", bytes.NewReader([]byte(`{}`)))
+			req.Header.Set("Content-Type", "application/json")
+			resp := httptest.NewRecorder()
+			server.ServeHTTP(resp, req)
+			results <- result{code: resp.Code, body: resp.Body.String()}
+		}()
+	}
+	wg.Wait()
+	close(results)
+
+	var accepted, conflicted int
+	for r := range results {
+		switch r.code {
+		case http.StatusAccepted:
+			accepted++
+		case http.StatusConflict:
+			conflicted++
+		default:
+			t.Fatalf("unexpected resume status %d body %s", r.code, r.body)
+		}
+	}
+	if accepted != 1 {
+		t.Fatalf("accepted resumes = %d, want 1 (rest conflict)", accepted)
+	}
+	if conflicted != n-1 {
+		t.Fatalf("conflicted resumes = %d, want %d", conflicted, n-1)
+	}
+	if factory.openCount() != opensBefore+1 {
+		t.Fatalf("opens before=%d after=%d, want exactly one new Runtime", opensBefore, factory.openCount())
+	}
+	waitForTaskRunning(t, server, created.ID)
+	if _, ok := server.providerSessions.get(created.ID); !ok {
+		t.Fatal("first resume Runtime ownership lost after concurrent resumes")
+	}
+	latest, err := server.tasks.LatestContinuation(created.ID)
+	if err != nil || latest == nil {
+		t.Fatalf("latest continuation: %v %#v", err, latest)
+	}
+	if latest.Number > beforeNumber+1 {
+		t.Fatalf("continuation number jumped from %d to %d after concurrent resumes", beforeNumber, latest.Number)
 	}
 }

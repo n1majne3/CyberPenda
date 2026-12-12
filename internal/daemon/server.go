@@ -422,7 +422,6 @@ func newServer(config Config, openStore func(string) (*store.DB, error)) (*Serve
 	}
 	server.finishReadiness = finishreadiness.NewService(db, server.tasks)
 	server.finishReadiness.SetExecutionCounter(server.executions)
-	server.tasks.SetContinuationReconciler(server.blackboardV2)
 	server.blackboardV2Continuity = blackboardv2.NewContinuityService(db, server.blackboardV2, server.tasks, runtimeRoot)
 	if err := server.recoverBlackboardV2ContinuationFiles(context.Background()); err != nil {
 		_ = server.Close()

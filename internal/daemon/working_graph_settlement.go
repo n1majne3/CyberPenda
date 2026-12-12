@@ -33,7 +33,7 @@ func (server *Server) settleTaskWorkingGraph(ctx context.Context, found task.Tas
 		return false, err
 	}
 	if result.Blocked && !allowActionRequired {
-		return false, errSemanticConclusionActionRequired
+		return false, errWorkingGraphActionRequired
 	}
 	return true, nil
 }
@@ -58,7 +58,7 @@ func (server *Server) settleSessionWorkingGraph(ctx context.Context, found sessi
 		return false, err
 	}
 	if result.Blocked && !allowActionRequired {
-		return false, errSemanticConclusionActionRequired
+		return false, errWorkingGraphActionRequired
 	}
 	return true, nil
 }

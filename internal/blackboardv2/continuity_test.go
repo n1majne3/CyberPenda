@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"context"
 	"errors"
-	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -148,7 +147,7 @@ func TestContinuationCreationRollsBackEveryBindingOnInjectedPrecommitCrash(t *te
 func TestResumePublicationFailureRollsBackPinAndRetriesWithoutDeletingPriorContinuation(t *testing.T) {
 	fixture := newContinuityFixture(t)
 	first := fixture.launch(t)
-	if _, err := fixture.board.FinishContinuation(context.Background(), fixture.project.ID, first.Continuation.ID, blackboardv2.FinishContinuationRequest{IdempotencyKey: "finish-before-publication-failure"}); err != nil {
+	if _, err := fixture.tasks.UpdateContinuationStatus(first.Continuation.ID, task.StatusInterrupted); err != nil {
 		_ = fixture.db.Close()
 		t.Fatalf("Finish prior Continuation: %v", err)
 	}
@@ -201,81 +200,6 @@ func TestResumePublicationFailureRollsBackPinAndRetriesWithoutDeletingPriorConti
 	pin, err := blackboardv2.NewContinuityService(reopened, blackboardv2.NewService(reopened), task.NewService(reopened, project.NewService(reopened)), fixture.runtimeRoot).ReadLaunchPin(context.Background(), resumed.Continuation.ID)
 	if err != nil || !bytes.Equal(pin.Bytes, resumed.Snapshot) {
 		t.Fatalf("retry pin after restart = %#v, %v", pin, err)
-	}
-}
-
-func TestRuntimeAcknowledgedWriteAtomicallyAdvancesOnlyOwningWorkingSnapshot(t *testing.T) {
-	fixture := newContinuityFixture(t)
-	t.Cleanup(func() { _ = fixture.db.Close() })
-	owner := fixture.launch(t)
-	if err := fixture.continuity.MaterializeWorkingSnapshot(context.Background(), owner.Continuation.ID); err != nil {
-		t.Fatalf("materialize owner Working Snapshot: %v", err)
-	}
-
-	peerTask, err := fixture.tasks.Create(task.CreateRequest{
-		ProjectID: fixture.project.ID, Type: task.TypePentest, Goal: "peer task", RuntimeProfileID: fixture.profile.ID, Runner: task.RunnerSandbox,
-	})
-	if err != nil {
-		t.Fatalf("create peer Task: %v", err)
-	}
-	peer, err := fixture.continuity.CreateContinuation(context.Background(), blackboardv2.ContinuationLaunchRequest{
-		ProjectID: fixture.project.ID, TaskID: peerTask.ID, RuntimeProfileID: fixture.profile.ID,
-		RuntimeProvider: string(runtimeprofile.ProviderCodex), Runner: task.RunnerSandbox,
-		RuntimeConfig: map[string]any{"provider": "codex"},
-	})
-	if err != nil {
-		t.Fatalf("create peer Continuation: %v", err)
-	}
-	peerBefore, err := fixture.continuity.ReadWorkingSnapshot(context.Background(), peer.Continuation.ID)
-	if err != nil {
-		t.Fatalf("read peer Working Snapshot: %v", err)
-	}
-
-	result, err := fixture.board.ApplyForContinuation(context.Background(), fixture.project.ID, owner.Continuation.ID, blackboardv2.ChangeBatch{
-		Schema: "semantic-change-batch/v2", IdempotencyKey: "owner-write",
-		Changes: []blackboardv2.Change{{
-			Op: "create", Key: "entity:owner-write", Type: "entity",
-			Record: blackboardv2.EntityRecord{Status: "active", Kind: "host", Name: "Owner write", ScopeStatus: "in_scope"},
-		}},
-	})
-	if err != nil {
-		t.Fatalf("apply owner write: %v", err)
-	}
-	ownerWorking, err := fixture.continuity.ReadWorkingSnapshot(context.Background(), owner.Continuation.ID)
-	if err != nil {
-		t.Fatalf("read owner Working Snapshot: %v", err)
-	}
-	current, err := fixture.board.ProjectRuntimeSnapshot(context.Background(), fixture.project.ID)
-	if err != nil {
-		t.Fatalf("project current Snapshot: %v", err)
-	}
-	if result.Revision != current.Snapshot.Revision || ownerWorking.LastAcknowledgedRevision != result.Revision || !bytes.Equal(ownerWorking.Bytes, current.Bytes) {
-		t.Fatalf("owner acknowledgement mismatch: result=%#v working=%#v", result, ownerWorking)
-	}
-	workingPath := filepath.Join(fixture.runtimeRoot, fixture.task.ID, "workdir", ".pentest", "blackboard.json")
-	onDisk, err := os.ReadFile(workingPath)
-	if err != nil {
-		t.Fatalf("read owner Working Snapshot file: %v", err)
-	}
-	if !bytes.Equal(onDisk, current.Bytes) {
-		t.Fatalf("owner Working Snapshot file is not exact acknowledged bytes\ngot=%s\nwant=%s", onDisk, current.Bytes)
-	}
-	peerAfter, err := fixture.continuity.ReadWorkingSnapshot(context.Background(), peer.Continuation.ID)
-	if err != nil {
-		t.Fatalf("read peer Working Snapshot after owner write: %v", err)
-	}
-	if peerAfter.LastAcknowledgedRevision != peerBefore.LastAcknowledgedRevision || !bytes.Equal(peerAfter.Bytes, peerBefore.Bytes) {
-		t.Fatalf("owner write advanced peer state: before=%#v after=%#v", peerBefore, peerAfter)
-	}
-
-	if _, err := fixture.board.ApplyForContinuation(context.Background(), fixture.project.ID, owner.Continuation.ID, blackboardv2.ChangeBatch{
-		Schema: "semantic-change-batch/v2", IdempotencyKey: "owner-write",
-		Changes: []blackboardv2.Change{{
-			Op: "create", Key: "entity:owner-write", Type: "entity",
-			Record: blackboardv2.EntityRecord{Status: "active", Kind: "host", Name: "Owner write", ScopeStatus: "in_scope"},
-		}},
-	}); err != nil {
-		t.Fatalf("replay owner write: %v", err)
 	}
 }
 

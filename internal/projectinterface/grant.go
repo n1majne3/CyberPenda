@@ -259,7 +259,6 @@ func (s *GrantStore) issueTx(ctx context.Context, tx *sql.Tx, req IssueGrantRequ
 }
 
 var (
-	ErrGrantNotFound        = ValidationError(ErrCodeGrantNotFound, "continuation grant is missing or invalid", "authorization")
-	ErrGrantAlreadyFinished = ValidationError(ErrCodeContinuationClosed, "continuation grant is already finished", "authorization")
-	ErrGrantAlreadyRevoked  = ValidationError(ErrCodeContinuationClosed, "continuation grant is already revoked", "authorization")
+	ErrGrantNotFound       = ValidationError(ErrCodeGrantNotFound, "continuation grant is missing or invalid", "authorization")
+	ErrGrantAlreadyRevoked = ValidationError(ErrCodeContinuationClosed, "continuation grant is already revoked", "authorization")
 )

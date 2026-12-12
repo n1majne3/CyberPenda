@@ -1,0 +1,98 @@
+{
+  "evidenceLink": {
+    "type": "array",
+    "minItems": 2,
+    "maxItems": 2,
+    "prefixItems": [
+      {
+        "enum": [
+          "evidences",
+          "about"
+        ]
+      },
+      {
+        "$ref": "#/$defs/blackboardKey"
+      }
+    ],
+    "items": false
+  },
+  "retainEvidenceRequest": {
+    "examples": [
+      {
+        "idempotency_key": "retain-sample",
+        "key": "evidence:sample",
+        "source_path": "captures/sample.txt",
+        "artifact_type": "text",
+        "summary": "Captured sample response."
+      }
+    ],
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+      "idempotency_key",
+      "key",
+      "source_path",
+      "artifact_type",
+      "summary"
+    ],
+    "properties": {
+      "idempotency_key": {
+        "type": "string",
+        "minLength": 1
+      },
+      "key": {
+        "$ref": "#/$defs/blackboardKey"
+      },
+      "version": {
+        "$ref": "#/$defs/version"
+      },
+      "source_path": {
+        "type": "string",
+        "minLength": 1
+      },
+      "artifact_type": {
+        "$ref": "#/$defs/conciseText"
+      },
+      "summary": {
+        "$ref": "#/$defs/semanticText"
+      },
+      "media_type": {
+        "$ref": "#/$defs/conciseText"
+      },
+      "captured_at": {
+        "type": "string",
+        "format": "date-time"
+      },
+      "links": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/evidenceLink"
+        }
+      }
+    }
+  },
+  "evidenceRetentionResult": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+      "schema",
+      "revision",
+      "key",
+      "version"
+    ],
+    "properties": {
+      "schema": {
+        "const": "evidence-retention-result/v2"
+      },
+      "revision": {
+        "$ref": "#/$defs/revision"
+      },
+      "key": {
+        "$ref": "#/$defs/blackboardKey"
+      },
+      "version": {
+        "$ref": "#/$defs/version"
+      }
+    }
+  }
+}

@@ -87,7 +87,7 @@ func (server *Server) prepareTaskConfigProjection(created task.Task, profile run
 		HostBrowserMCPURL: server.hostBrowserURL(created.ID, created.Runner == task.RunnerSandbox),
 		RuntimePlugins:    server.runtimePlugins, RuntimeExtensions: server.runtimeExtensions,
 		LaunchModelOverride: launchModelOverride, RequestedReasoningEffort: launchReasoningEffort,
-		BlackboardMode:       modeskill.Mode(created.RunControls.BlackboardMode),
+		BlackboardMode:       modeskill.Canonical(string(created.RunControls.BlackboardMode)),
 		BlackboardProjection: blackboardProjection, CapabilityCache: server.capabilityCache,
 	}
 	if server.modelProviders != nil {

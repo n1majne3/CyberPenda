@@ -1,13 +1,8 @@
-// Package modeskill owns the system-controlled Blackboard Mode Skills
-// projected into interactive and Working Graph Runtimes. These bundles are
-// not stored in the ordinary Skill catalog and cannot be edited or opted out
-// by a Runtime Profile. Disabled Blackboard Mode has no Mode Skill: its only
-// launch content is the owner launch boundary's state-file reminder.
 package modeskill
 
 import (
-	"bytes"
-	"embed"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"os"
@@ -21,35 +16,11 @@ import (
 type Mode string
 
 const (
-	ModeInteractive  Mode = "interactive"
 	ModeWorkingGraph Mode = "working_graph"
 	ModeDisabled     Mode = "disabled"
 )
 
-type Spec struct {
-	Mode Mode
-	ID   string
-	Name string
-}
-
-var errInvalidMode = errors.New("invalid Blackboard Mode Skill")
-
-// ErrDisabledHasNoSkill reports that Disabled Blackboard Mode has no Mode
-// Skill. It is an expected resolution result, not a malformed mode value.
-var ErrDisabledHasNoSkill = errors.New("disabled Blackboard Mode has no Mode Skill")
-
-//go:embed bundles/*/SKILL.md
-var embedded embed.FS
-
-var specs = map[Mode]Spec{
-	ModeInteractive:  {Mode: ModeInteractive, ID: "cyberpenda-blackboard-interactive", Name: "CyberPenda Blackboard Interactive"},
-	ModeWorkingGraph: {Mode: ModeWorkingGraph, ID: "cyberpenda-blackboard-working-graph", Name: "CyberPenda Blackboard Working Graph"},
-}
-
-// domainModes holds every valid Blackboard Mode value. Disabled stays valid
-// even though no Mode Skill exists for it.
 var domainModes = map[Mode]bool{
-	ModeInteractive:  true,
 	ModeWorkingGraph: true,
 	ModeDisabled:     true,
 }
@@ -58,91 +29,26 @@ func Valid(mode Mode) bool {
 	return domainModes[mode]
 }
 
-func Resolve(mode Mode) (Spec, error) {
-	spec, ok := specs[mode]
-	if !ok {
-		if mode == ModeDisabled {
-			return Spec{}, ErrDisabledHasNoSkill
-		}
-		return Spec{}, fmt.Errorf("%w: %q", errInvalidMode, mode)
+func Canonical(value string) Mode {
+	if value == "interactive" {
+		return ModeWorkingGraph
 	}
-	return spec, nil
+	return Mode(value)
 }
 
-// InjectInvocation prepends the provider-neutral startup directive for the
-// system-selected Mode Skill and any additional system-managed Skills. It
-// deliberately excludes ordinary catalog Skills, which remain available for
-// task-driven selection instead of being invoked as an indiscriminate batch.
-// Disabled Blackboard Mode has no Mode Skill: with no additional Skills the
-// goal is returned unchanged, because the owner launch boundary already adds
-// the state-file reminder.
-func InjectInvocation(goal string, mode Mode, additionalSkillIDs ...string) (string, error) {
-	ids := make([]string, 0, 1+len(additionalSkillIDs))
-	if spec, err := Resolve(mode); err == nil {
-		ids = append(ids, spec.ID)
-	} else if !errors.Is(err, ErrDisabledHasNoSkill) {
-		return "", err
-	}
-	seen := map[string]bool{}
-	for _, id := range ids {
-		seen[id] = true
-	}
-	for _, id := range additionalSkillIDs {
-		id = strings.TrimSpace(id)
-		if id == "" || seen[id] {
-			continue
-		}
-		seen[id] = true
-		ids = append(ids, id)
-	}
-	if len(ids) == 0 {
-		return goal, nil
-	}
-	var prompt strings.Builder
-	prompt.WriteString("REQUIRED SKILL INVOCATION\n\nBefore any task work, invoke and follow these projected Skills in order:\n")
-	for index, id := range ids {
-		fmt.Fprintf(&prompt, "%d. `%s`\n", index+1, id)
-	}
-	prompt.WriteString("\nUse the Runtime's native Skill invocation mechanism for each exact ID. If no invocation primitive exists, read that projected Skill's SKILL.md completely. Keep the loaded instructions active for this Runtime Turn.\n\nTASK GOAL:\n")
-	prompt.WriteString(goal)
-	return prompt.String(), nil
+var retiredModeSkillSHA256 = map[string][]string{
+	"cyberpenda-blackboard-working-graph": {
+		"212a6c146c156d9b9855be9c3885fcf8bc8499a65dccf97084fb35a1ba043d3a",
+		"c31e31e3441775e84a409538fce39f8d1e4698f4869e60e7479ad15b2bc70fe0",
+	},
+	"cyberpenda-blackboard-interactive": {
+		"640e22cc52dbbd5d10439b34f36012fc82048d3d2a51f96754fe15af9f736b10",
+	},
 }
 
-func Project(skillsRoot string, mode Mode) (skill.Bundle, error) {
-	spec, err := Resolve(mode)
-	if err != nil {
-		return skill.Bundle{}, err
-	}
-	root := filepath.Join(strings.TrimSpace(skillsRoot), spec.ID)
-	if err := os.MkdirAll(root, 0o700); err != nil {
-		return skill.Bundle{}, fmt.Errorf("prepare Mode Skill root: %w", err)
-	}
-	body, err := embedded.ReadFile(filepath.ToSlash(filepath.Join("bundles", spec.ID, "SKILL.md")))
-	if err != nil {
-		return skill.Bundle{}, fmt.Errorf("read embedded Mode Skill: %w", err)
-	}
-	target := filepath.Join(root, "SKILL.md")
-	temporary := target + ".tmp"
-	if err := os.WriteFile(temporary, body, 0o600); err != nil {
-		return skill.Bundle{}, fmt.Errorf("stage Mode Skill: %w", err)
-	}
-	if err := os.Rename(temporary, target); err != nil {
-		_ = os.Remove(temporary)
-		return skill.Bundle{}, fmt.Errorf("publish Mode Skill: %w", err)
-	}
-	bundle := skill.Bundle{ID: spec.ID, Name: spec.Name, Source: skill.SourceProvenance{Kind: "system"}, Path: root}
-	if err := skill.ValidateBundle(root, skill.Metadata{ID: spec.ID, Name: spec.Name}); err != nil {
-		return skill.Bundle{}, err
-	}
-	return bundle, nil
-}
-
-// RetireGenerated removes only byte-identical system projections from discovery.
-// Modified Skill files require operator repair instead of being overwritten.
 func RetireGenerated(skillsRoot string) error {
-	for _, mode := range []Mode{ModeInteractive, ModeWorkingGraph} {
-		spec := specs[mode]
-		dir := filepath.Join(skillsRoot, spec.ID)
+	for id, digests := range retiredModeSkillSHA256 {
+		dir := filepath.Join(skillsRoot, id)
 		info, err := os.Lstat(dir)
 		if os.IsNotExist(err) {
 			continue
@@ -168,11 +74,15 @@ func RetireGenerated(skillsRoot string) error {
 		if err != nil {
 			return err
 		}
-		expected, err := embedded.ReadFile("bundles/" + spec.ID + "/SKILL.md")
-		if err != nil {
-			return err
+		digest := sha256.Sum256(actual)
+		matched := false
+		for _, expected := range digests {
+			if hex.EncodeToString(digest[:]) == expected {
+				matched = true
+				break
+			}
 		}
-		if !bytes.Equal(actual, expected) {
+		if !matched {
 			return fmt.Errorf("modified Mode Skill blocks FGS upgrade: %s", path)
 		}
 		if err := os.Remove(path); err != nil {
@@ -183,21 +93,12 @@ func RetireGenerated(skillsRoot string) error {
 }
 
 func ValidateBundleCompatibility(mode Mode, bundle skill.Bundle) error {
-	return validateBundleCompatibility(mode, bundle, false)
-}
-
-// ValidateFGSBundleCompatibility treats both historical enabled values as FGS.
-func ValidateFGSBundleCompatibility(mode Mode, bundle skill.Bundle) error {
-	return validateBundleCompatibility(mode, bundle, true)
-}
-
-func validateBundleCompatibility(mode Mode, bundle skill.Bundle, fgs bool) error {
 	if !Valid(mode) {
-		return fmt.Errorf("%w: %q", errInvalidMode, mode)
+		return fmt.Errorf("invalid Blackboard Mode %q", mode)
 	}
-	for _, spec := range specs {
-		if skill.DisplayID(bundle.ID, bundle.Source) == spec.ID {
-			return fmt.Errorf("%w: user Skill %q conflicts with system Mode Skill", skill.ErrInvalidSkill, bundle.ID)
+	for id := range retiredModeSkillSHA256 {
+		if skill.DisplayID(bundle.ID, bundle.Source) == id {
+			return fmt.Errorf("%w: user Skill %q conflicts with a retired system Mode Skill", skill.ErrInvalidSkill, bundle.ID)
 		}
 	}
 	body, err := os.ReadFile(filepath.Join(bundle.Path, "SKILL.md"))
@@ -212,7 +113,7 @@ func validateBundleCompatibility(mode Mode, bundle skill.Bundle, fgs bool) error
 		return nil
 	}
 	for _, candidate := range allowed {
-		if candidate == mode || (fgs && candidate != ModeDisabled && mode != ModeDisabled) {
+		if candidate == mode {
 			return nil
 		}
 	}
@@ -267,7 +168,7 @@ func parseBlackboardModes(document string) ([]Mode, bool, error) {
 	allowed := make([]Mode, 0, len(values))
 	seen := map[Mode]bool{}
 	for _, raw := range values {
-		mode := Mode(strings.Trim(strings.TrimSpace(raw), "'\""))
+		mode := Canonical(strings.Trim(strings.TrimSpace(raw), "'\""))
 		if !Valid(mode) {
 			return nil, true, fmt.Errorf("unknown Blackboard Mode %q", mode)
 		}

@@ -2,7 +2,6 @@ package daemon
 
 import (
 	"bytes"
-	"context"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -127,9 +126,6 @@ func TestFailedTaskHTTPResumeQueuesOnceAndLaunchesFreshRuntime(t *testing.T) {
 	if _, err := server.tasks.UpdateContinuationStatus(continuation.ID, task.StatusFailed); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := server.tasks.MarkContinuationReconciliation(context.Background(), continuation.ID, task.ReconciliationCompleted, "test-reconcile", time.Now().UTC()); err != nil {
-		t.Fatal(err)
-	}
 
 	queueBody := `{
 		"directive":"recover after failure",
@@ -238,9 +234,6 @@ func TestInterruptedTaskHTTPResumeCarriesNativeSessionIntoReplacementContinuatio
 		t.Fatal(err)
 	}
 	if _, err := server.tasks.UpdateContinuationStatus(previous.ID, task.StatusInterrupted); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := server.tasks.MarkContinuationReconciliation(context.Background(), previous.ID, task.ReconciliationCompleted, "test-reconcile", time.Now().UTC()); err != nil {
 		t.Fatal(err)
 	}
 

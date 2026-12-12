@@ -3,8 +3,6 @@ package store
 var baselineConstraintStatements = []string{
 	`CREATE INDEX idx_blackboard_continuation_grants_continuation
 	ON blackboard_continuation_grants (continuation_id)`,
-	`CREATE INDEX idx_blackboard_v2_attempt_origins_continuation
-	ON blackboard_v2_attempt_origins (continuation_id)`,
 	`CREATE INDEX idx_blackboard_v2_evidence_requests_managed_path
 	ON blackboard_v2_evidence_requests (project_id, managed_internal_path)`,
 	`CREATE INDEX idx_blackboard_v2_key_redirects_canonical
@@ -12,11 +10,6 @@ var baselineConstraintStatements = []string{
 	`CREATE TRIGGER blackboard_v2_continuation_pins_no_update BEFORE UPDATE ON blackboard_v2_continuation_pins BEGIN SELECT RAISE(ABORT, 'Blackboard v2 Launch Pin is immutable'); END`,
 	`CREATE TRIGGER blackboard_v2_continuation_pins_no_delete BEFORE DELETE ON blackboard_v2_continuation_pins BEGIN SELECT RAISE(ABORT, 'Blackboard v2 Launch Pin is immutable'); END`,
 	`CREATE TRIGGER blackboard_v2_continuation_state_monotonic BEFORE UPDATE ON blackboard_v2_continuation_state WHEN NEW.continuation_id <> OLD.continuation_id OR NEW.last_acknowledged_revision < OLD.last_acknowledged_revision BEGIN SELECT RAISE(ABORT, 'Blackboard v2 acknowledged revision cannot move backwards'); END`,
-	`CREATE TRIGGER blackboard_v2_continuation_finishes_no_update BEFORE UPDATE ON blackboard_v2_continuation_finishes BEGIN SELECT RAISE(ABORT, 'Blackboard v2 Finish receipt is immutable'); END`,
-	`CREATE TRIGGER blackboard_v2_continuation_finishes_no_delete BEFORE DELETE ON blackboard_v2_continuation_finishes BEGIN SELECT RAISE(ABORT, 'Blackboard v2 Finish receipt is immutable'); END`,
-	`CREATE UNIQUE INDEX ux_blackboard_v2_sync_delivery_open_claim
-	ON blackboard_v2_sync_delivery_receipts (continuation_id)
-	WHERE status = 'claimed'`,
 	`CREATE INDEX idx_sessions_lifecycle_activity
 	ON sessions(lifecycle, last_activity_at DESC, created_at DESC)`,
 	`CREATE INDEX idx_session_events_session_seq

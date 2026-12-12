@@ -70,9 +70,9 @@ func operatorTrafficOrigin(request *http.Request) traffic.Origin {
 }
 
 func authenticateTrafficProjectV2(server *Server, response http.ResponseWriter, request *http.Request) (blackboardV2Principal, traffic.Origin, bool) {
-	principal, authErr := server.authenticateBlackboardV2(request, false)
+	principal, authErr := server.authenticateBlackboardV2(request)
 	if authErr != nil {
-		writeBlackboardV2Error(response, authErr, nil)
+		writeBlackboardV2Error(response, authErr)
 		return blackboardV2Principal{}, traffic.Origin{}, false
 	}
 	if principal.operator {
@@ -84,7 +84,7 @@ func authenticateTrafficProjectV2(server *Server, response http.ResponseWriter, 
 func authenticateTrafficSessionV2(server *Server, response http.ResponseWriter, request *http.Request) (blackboardV2Principal, traffic.Origin, bool) {
 	principal, authErr := server.authenticateSessionBlackboardV2(request)
 	if authErr != nil {
-		writeBlackboardV2Error(response, authErr, nil)
+		writeBlackboardV2Error(response, authErr)
 		return blackboardV2Principal{}, traffic.Origin{}, false
 	}
 	if principal.operator {
@@ -97,7 +97,7 @@ func requireTrafficWriteAccess(response http.ResponseWriter, principal blackboar
 	if principal.operator || principal.grant.AllowsWrite() {
 		return true
 	}
-	writeBlackboardV2Error(response, blackboardV2HTTPError("authority_denied", "Continuation Interface capability is closed for new HTTP traffic writes", "authority"), nil)
+	writeBlackboardV2Error(response, blackboardV2HTTPError("authority_denied", "Continuation Interface capability is closed for new HTTP traffic writes", "authority"))
 	return false
 }
 
@@ -105,7 +105,7 @@ func requireTrafficOperator(response http.ResponseWriter, principal blackboardV2
 	if principal.operator {
 		return true
 	}
-	writeBlackboardV2Error(response, blackboardV2HTTPError("authority_denied", "HTTP traffic policy and deletion require operator authority", "authority"), nil)
+	writeBlackboardV2Error(response, blackboardV2HTTPError("authority_denied", "HTTP traffic policy and deletion require operator authority", "authority"))
 	return false
 }
 

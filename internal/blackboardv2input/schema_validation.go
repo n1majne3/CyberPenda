@@ -26,15 +26,11 @@ const detailedToolSchemaURL = "https://cyberpenda.local/schemas/blackboard-v2.sc
 
 var blackboardV2ContractInputSchemas contractInputSchemaCache
 
-// DecodeContractInput gives every trusted v2 adapter the same exact Contract
-// validation, number normalization, and DTO decoding.
-func DecodeContractInput(schemaName string, sessionOwner bool, raw json.RawMessage, target any) *blackboardv2.Error {
-	cacheKey := schemaName + ":project"
-	if sessionOwner {
-		cacheKey = schemaName + ":session"
-	}
-	schema, err := blackboardV2ContractInputSchemas.load(cacheKey, func() (*detailedjsonschema.Schema, error) {
-		return loadContractInputSchema(schemaName, sessionOwner)
+// DecodeContractInput gives the surviving Evidence-retention adapter the same
+// exact Contract validation, number normalization, and DTO decoding.
+func DecodeContractInput(schemaName string, raw json.RawMessage, target any) *blackboardv2.Error {
+	schema, err := blackboardV2ContractInputSchemas.load(schemaName, func() (*detailedjsonschema.Schema, error) {
+		return loadContractInputSchema(schemaName)
 	})
 	if err != nil {
 		panic(err)
@@ -62,61 +58,6 @@ func decodeContractInput(schema *detailedjsonschema.Schema, raw json.RawMessage,
 		})
 	}
 	return nil
-}
-
-// SessionToolInputSchema derives the Session-owned view of the same trusted
-// protocol without adding a second hand-maintained schema. Project Scope is
-// removed recursively from records and patches; owner capability validation
-// still rejects Project-only record types, operations, and relationships.
-func SessionToolInputSchema(source *googlejsonschema.Schema) *googlejsonschema.Schema {
-	schema := source.CloneSchemas()
-	var strip func(*googlejsonschema.Schema)
-	strip = func(current *googlejsonschema.Schema) {
-		if current == nil {
-			return
-		}
-		delete(current.Properties, "scope_status")
-		required := current.Required[:0]
-		for _, name := range current.Required {
-			if name != "scope_status" {
-				required = append(required, name)
-			}
-		}
-		current.Required = required
-		for _, child := range current.Defs {
-			strip(child)
-		}
-		for _, child := range current.Definitions {
-			strip(child)
-		}
-		for _, child := range current.Properties {
-			strip(child)
-		}
-		for _, child := range current.PatternProperties {
-			strip(child)
-		}
-		for _, child := range current.AllOf {
-			strip(child)
-		}
-		for _, child := range current.AnyOf {
-			strip(child)
-		}
-		for _, child := range current.OneOf {
-			strip(child)
-		}
-		for _, child := range current.PrefixItems {
-			strip(child)
-		}
-		strip(current.Items)
-		strip(current.AdditionalItems)
-		strip(current.Contains)
-		strip(current.Not)
-		strip(current.If)
-		strip(current.Then)
-		strip(current.Else)
-	}
-	strip(schema)
-	return schema
 }
 
 func compileDetailedToolSchema(source *googlejsonschema.Schema) (*detailedjsonschema.Schema, error) {
@@ -172,9 +113,6 @@ func validateDetailedToolArgs(schema *detailedjsonschema.Schema, raw json.RawMes
 		}
 		leaf := selectDetailedValidationLeaf(validationErr, instance)
 		path, details := normalizeDetailedValidationError(leaf, instance)
-		if nextAction := detailedValidationNextAction(instance, leaf); nextAction != "" {
-			details["next_action"] = nextAction
-		}
 		return nil, invalidToolSchemaError(path, details)
 	}
 	if err := blackboardv2contract.ValidateInputExtensions(instance); err != nil {
@@ -465,28 +403,4 @@ func isPlainObjectPathSegment(segment string) bool {
 		}
 	}
 	return true
-}
-
-func detailedValidationNextAction(instance any, err *detailedjsonschema.ValidationError) string {
-	location := err.InstanceLocation
-	if len(location) != 3 || location[0] != "changes" || location[2] != "type" {
-		return ""
-	}
-	root, ok := instance.(map[string]any)
-	if !ok {
-		return ""
-	}
-	changes, ok := root["changes"].([]any)
-	if !ok {
-		return ""
-	}
-	changeIndex, errIndex := strconv.Atoi(location[1])
-	if errIndex != nil || changeIndex < 0 || changeIndex >= len(changes) {
-		return ""
-	}
-	change, ok := changes[changeIndex].(map[string]any)
-	if !ok || change["op"] != "create" || change["type"] != "evidence" {
-		return ""
-	}
-	return "use_blackboard_retain_evidence"
 }

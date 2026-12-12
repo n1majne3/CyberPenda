@@ -114,7 +114,6 @@ func (*piCloseFailureTransport) Close(context.Context) error { return errors.New
 
 func TestPiLoopCleanupFailureDoesNotRetainClosedState(t *testing.T) {
 	session := NewPiProviderSession(PiProviderSessionConfig{Transport: &piCloseFailureTransport{}, SessionID: "pi-session"})
-	session.SetAttemptResultSink(func(ProviderSessionAttemptResult) {})
 	if err := session.Close(t.Context()); err == nil || !session.SessionClosed() {
 		t.Fatalf("expected a closed session with a cleanup error, got %v", err)
 	}
@@ -131,28 +130,6 @@ func TestPiLoopLateMessageCannotRecreateClosedState(t *testing.T) {
 	r.push(t, "pi/message_end", map[string]any{"message": piLoopAssistant("stop")})
 	if _, retained := piAssistedStates.Load(r.session); retained {
 		t.Fatal("late Provider output retained a closed Pi session")
-	}
-}
-
-func TestPiLoopPublishesControlCandidateOnlyAfterSuccessfulSettlement(t *testing.T) {
-	for _, reason := range []string{"error", "stop"} {
-		t.Run(reason, func(t *testing.T) {
-			r := newPiLoopRecorderWithKind(t, RuntimeTurnKindControl)
-			published := false
-			r.session.SetAttemptResultSink(func(ProviderSessionAttemptResult) { published = true })
-			raw := `{"schema":"runtime-attempt-result/v1","base_revision":0,"attempt":{"key":"attempt:pi","create":true,"summary":"No reusable result","outcome":"failed"},"tested_targets":[{"key":"objective:auth","create_objective":{"objective":"Inspect authentication"}}],"produced_targets":[]}`
-			r.push(t, "pi/message_end", map[string]any{"message": map[string]any{
-				"role": "assistant", "content": []any{map[string]any{"type": "text", "text": raw}},
-			}})
-			r.push(t, "pi/agent_end", map[string]any{"willRetry": false, "messages": []any{piLoopAssistant(reason)}})
-			if published {
-				t.Fatal("Control Turn published a result before settlement")
-			}
-			r.push(t, "pi/agent_settled", map[string]any{"aborted": false})
-			if published != (reason == "stop") {
-				t.Fatalf("Control Turn result publication disagrees with %s outcome", reason)
-			}
-		})
 	}
 }
 
