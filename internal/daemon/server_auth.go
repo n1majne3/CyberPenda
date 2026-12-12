@@ -111,14 +111,11 @@ func isStaticAssetPath(clean string) bool {
 // is disabled and this allowlist admits it explicitly.
 const dockerInternalHost = "host.docker.internal"
 
-// allowedOrigin reports whether the request's Origin header is acceptable. The
-// daemon serves only the local operator's UI (same-origin, loopback) plus the
-// sandbox runtime and CLI clients, which send no Origin at all. A present Origin
-// that is not a loopback origin signals a DNS-rebinding or cross-site request: a
-// malicious page rebinds its domain to 127.0.0.1, but the browser still stamps
-// the request with the page's real foreign Origin. An absent Origin is allowed
-// because browsers always attach one to the cross-site/rebinding requests this
-// guard targets, while local non-browser clients and same-origin GETs omit it.
+// allowedOrigin rejects foreign browser origins. Loopback listeners accept
+// loopback and sandbox gateway origins; non-loopback listeners already require
+// authentication and may accept the UI's same-origin host when the wildcard
+// listen address cannot name it. Origin-less non-browser and same-origin GET
+// requests are unaffected.
 func (server *Server) allowedOrigin(request *http.Request) bool {
 	origin := strings.TrimSpace(request.Header.Get("Origin"))
 	if origin == "" {
@@ -134,7 +131,13 @@ func (server *Server) allowedOrigin(request *http.Request) bool {
 	if strings.EqualFold(hostOnly(host), dockerInternalHost) {
 		return true
 	}
-	return hostsSame(host, server.listenAddr)
+	if hostsSame(host, server.listenAddr) {
+		return true
+	}
+	if !isLoopback(server.listenAddr) && hostsSame(host, request.Host) {
+		return true
+	}
+	return false
 }
 
 // originHost extracts the host[:port] from an Origin header value such as

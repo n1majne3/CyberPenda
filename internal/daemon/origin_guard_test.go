@@ -30,6 +30,27 @@ func TestServeHTTPRejectsForeignOrigin(t *testing.T) {
 	}
 }
 
+func TestServeHTTPAcceptsExternalSameOriginOnNonLoopback(t *testing.T) {
+	server := newAuthTestServer(t, "0.0.0.0:8787", "secret")
+	t.Cleanup(func() { _ = server.Close() })
+
+	req := httptest.NewRequest(http.MethodGet, "http://192.0.2.10:8787/health", nil)
+	req.Header.Set("Origin", "http://192.0.2.10:8787")
+	resp := httptest.NewRecorder()
+	server.ServeHTTP(resp, req)
+	if resp.Code != http.StatusOK {
+		t.Fatalf("external same-origin status %d body %s, want 200", resp.Code, resp.Body.String())
+	}
+
+	foreign := httptest.NewRequest(http.MethodGet, "http://192.0.2.10:8787/health", nil)
+	foreign.Header.Set("Origin", "http://evil.example")
+	foreignResp := httptest.NewRecorder()
+	server.ServeHTTP(foreignResp, foreign)
+	if foreignResp.Code != http.StatusForbidden {
+		t.Fatalf("foreign origin status %d, want 403", foreignResp.Code)
+	}
+}
+
 // TestServeHTTPAcceptsLocalAndSandboxOrigins confirms the guard admits every
 // legitimate caller: loopback origins (the local UI), the Docker host gateway
 // the sandbox uses to reach the daemon, and requests that carry no Origin header

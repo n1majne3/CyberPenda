@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Link, MemoryRouter, Route, Routes } from "react-router-dom";
 import { describe, expect, it, vi } from "vitest";
@@ -118,7 +118,8 @@ describe("ProjectDashboardPage", () => {
       </MemoryRouter>,
     );
 
-    expect(await screen.findByRole("link", { name: "New task" })).toHaveFocus();
+    const action = await screen.findByRole("link", { name: "New task" });
+    await waitFor(() => expect(action).toHaveFocus());
   });
 
   it("focuses Add scope when a Scope save leaves setup incomplete", async () => {
@@ -135,7 +136,8 @@ describe("ProjectDashboardPage", () => {
       </MemoryRouter>,
     );
 
-    expect(await screen.findByRole("link", { name: "Add scope" })).toHaveFocus();
+    const action = await screen.findByRole("link", { name: "Add scope" });
+    await waitFor(() => expect(action).toHaveFocus());
   });
 
   it.each([
