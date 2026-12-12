@@ -318,29 +318,21 @@ func prepareSchemaMigrationBackup(conn *sql.Conn, path, migrationName string) (s
 	if err != nil {
 		return "", fmt.Errorf("hash Store migration backup: %w", err)
 	}
-	backupEntries, err := os.ReadDir(filepath.Dir(backupBase))
-	if err != nil {
-		return "", fmt.Errorf("inspect Store migration backups: %w", err)
-	}
-	backupPrefix := filepath.Base(backupBase) + "-"
-	for _, backupEntry := range backupEntries {
-		if !strings.HasPrefix(backupEntry.Name(), backupPrefix) {
-			continue
-		}
-		existingBackup := filepath.Join(filepath.Dir(backupBase), backupEntry.Name())
-		info, err := os.Stat(existingBackup)
-		if err != nil {
-			return "", fmt.Errorf("inspect Store migration backup: %w", err)
-		}
-		if !info.Mode().IsRegular() {
-			continue
-		}
-		existingHash, err := schemaMigrationFileHash(existingBackup)
-		if err != nil {
-			return "", fmt.Errorf("hash Store migration backup: %w", err)
-		}
-		if existingHash == backupHash {
-			return existingBackup, nil
+	if backupEntries, err := os.ReadDir(filepath.Dir(backupBase)); err == nil {
+		backupPrefix := filepath.Base(backupBase) + "-"
+		for _, backupEntry := range backupEntries {
+			if !strings.HasPrefix(backupEntry.Name(), backupPrefix) {
+				continue
+			}
+			existingBackup := filepath.Join(filepath.Dir(backupBase), backupEntry.Name())
+			info, err := os.Stat(existingBackup)
+			if err != nil || !info.Mode().IsRegular() {
+				continue
+			}
+			existingHash, err := schemaMigrationFileHash(existingBackup)
+			if err == nil && existingHash == backupHash {
+				return existingBackup, nil
+			}
 		}
 	}
 	backupPath := fmt.Sprintf("%s-%s", backupBase, time.Now().UTC().Format("20060102T150405.000000000Z"))

@@ -4,6 +4,7 @@ import (
 	"database/sql"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 )
@@ -54,6 +55,41 @@ func TestOpenMigratesPathWithGlobSyntax(t *testing.T) {
 	}
 	if backups != 1 {
 		t.Fatalf("glob syntax path migration backup count = %d, want 1", backups)
+	}
+}
+
+func TestOpenMigratesWhenBackupDirectoryIsNotListable(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("directory execute-only permissions are not portable")
+	}
+	dir := t.TempDir()
+	path := filepath.Join(dir, "canonical-v3.db")
+	writePreReportCanonicalStore(t, path)
+	if err := os.Chmod(dir, 0o300); err != nil {
+		t.Fatalf("make backup directory unlistable: %v", err)
+	}
+	defer func() {
+		if err := os.Chmod(dir, 0o700); err != nil {
+			t.Fatalf("restore backup directory permissions: %v", err)
+		}
+	}()
+
+	db, err := Open(path)
+	if err != nil {
+		t.Fatalf("open migration path in unlistable backup directory: %v", err)
+	}
+	if err := db.Close(); err != nil {
+		t.Fatalf("close migrated store in unlistable backup directory: %v", err)
+	}
+	if err := os.Chmod(dir, 0o700); err != nil {
+		t.Fatalf("restore backup directory permissions: %v", err)
+	}
+	backups, err := filepath.Glob(path + ".pre-canonical-v3-report-schema-*")
+	if err != nil {
+		t.Fatalf("inspect unlistable directory migration backups: %v", err)
+	}
+	if len(backups) != 1 {
+		t.Fatalf("unlistable directory migration backup count = %d, want 1", len(backups))
 	}
 }
 
