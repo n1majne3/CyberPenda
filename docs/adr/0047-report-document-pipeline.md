@@ -39,6 +39,6 @@ Realtime collaboration, comments, approval workflow, multilingual templates, use
 - Findings can be edited and rerendered without rewriting report prose.
 - A snapshot can be audited because its canonical input, HTML, PDF, renderer, and hash are retained.
 - PDF support depends on the host renderer installation, while HTML preview and export always work.
-- Existing databases created before this baseline fail explicitly because CyberPenda uses hard schema cuts.
+- Canonical v3 pre-report databases migrate to schema version 4. Pre-canonical databases fail explicitly.
 - Browser-delivered report HTML is generated from escaped data and raw Markdown HTML is omitted.
 - Later report designers must compile to the same document model instead of bypassing it.

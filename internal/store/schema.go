@@ -10,13 +10,13 @@ import (
 	"time"
 )
 
-const baselineSchemaVersion = 3
+const baselineSchemaVersion = 4
 
 const baselineSchemaName = "baseline_blackboard_v2"
 
-// ErrUnsupportedStoreSchema reports a database created by an older CyberPenda
-// version. This binary creates only the current baseline and never upgrades.
-var ErrUnsupportedStoreSchema = errors.New("unsupported database schema: this database was created by an older CyberPenda version and cannot be opened; move it aside or choose a new database path")
+// ErrUnsupportedStoreSchema reports a database outside the supported schema
+// lineage. This binary migrates known canonical schemas and refuses unknown schemas.
+var ErrUnsupportedStoreSchema = errors.New("unsupported database schema: this database does not match a supported CyberPenda schema and cannot be opened; move it aside or choose a new database path")
 
 // baselineStatements returns the complete baseline schema in creation order.
 func baselineStatements() []string {
@@ -50,9 +50,9 @@ func baselineSchemaChecksum() string {
 	return hex.EncodeToString(sum[:])
 }
 
-// initializeSchema creates the baseline schema on an empty database and
-// refuses any database that does not carry this binary's baseline marker.
-func initializeSchema(db *sql.DB) error {
+// initializeSchema creates the baseline schema on an empty database, migrates
+// known canonical schemas, and refuses unknown schemas.
+func initializeSchema(db *sql.DB, path string) error {
 	objects, err := countUserSchemaObjects(db)
 	if err != nil {
 		return fmt.Errorf("inspect Store schema: %w", err)
@@ -60,7 +60,7 @@ func initializeSchema(db *sql.DB) error {
 	if objects == 0 {
 		return createBaselineSchema(db, baselineStatements())
 	}
-	return validateBaselineSchema(db)
+	return migrateSchema(db, path)
 }
 
 func createBaselineSchema(db *sql.DB, statements []string) error {
@@ -89,25 +89,13 @@ func createBaselineSchema(db *sql.DB, statements []string) error {
 	return nil
 }
 
-func validateBaselineSchema(db *sql.DB) error {
-	rows, err := db.Query(`SELECT version, name, checksum FROM store_schema_state`)
+func validateBaselineSchema(db schemaQueryer) error {
+	identity, err := readSchemaIdentity(db)
 	if err != nil {
-		return fmt.Errorf("%w: no readable baseline marker", ErrUnsupportedStoreSchema)
+		return err
 	}
-	defer rows.Close()
-	var count, version int
-	var name, checksum string
-	for rows.Next() {
-		count++
-		if err := rows.Scan(&version, &name, &checksum); err != nil {
-			return fmt.Errorf("read Store baseline marker: %w", err)
-		}
-	}
-	if err := rows.Err(); err != nil {
-		return fmt.Errorf("read Store baseline marker: %w", err)
-	}
-	if count != 1 || version != baselineSchemaVersion || name != baselineSchemaName || checksum != baselineSchemaChecksum() {
-		return fmt.Errorf("%w: expected schema %q version %d", ErrUnsupportedStoreSchema, baselineSchemaName, baselineSchemaVersion)
+	if identity != currentSchemaIdentity() {
+		return unsupportedCurrentSchemaError()
 	}
 	if err := validateBaselineObjects(db); err != nil {
 		return err
@@ -115,12 +103,16 @@ func validateBaselineSchema(db *sql.DB) error {
 	return nil
 }
 
+type schemaQueryer interface {
+	Query(query string, args ...any) (*sql.Rows, error)
+}
+
 type baselineObjectKey struct {
 	kind string
 	name string
 }
 
-func validateBaselineObjects(db *sql.DB) error {
+func validateBaselineObjects(db schemaQueryer) error {
 	expected, err := baselineSchemaObjects()
 	if err != nil {
 		return err
