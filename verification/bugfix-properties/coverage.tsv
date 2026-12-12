@@ -1,0 +1,12 @@
+invariant_class	property_tests	representative_fix_commits	covered_behavior
+secret-redaction	internal/adapters/adapters_redaction_property_test.go	571275f958a3,e321f635371f,6cbce546d138	exact secret values and shaped tokens never survive payload or text redaction
+continuation-authority	internal/session/provider_event_property_test.go;internal/task/provider_event_property_test.go	462d8bf1052a,040812721f75,7750c7e0c706	provider events bind the current active continuation or fail closed; supplied continuation IDs cannot redirect them
+mailbox-scan	internal/fgs/scan_property_test.go	78bcbe56103b,cb83589c3754,509391b713e9	bounded scan pages converge on one applied receipt per concurrently published intent
+origin-trust	internal/daemon/origin_guard_property_test.go	18d8ef04c478,4e26062837b2,0bc6938e1d21	trusted host classes pass and foreign null or malformed origins are forbidden
+workspace-containment	internal/runner/sandbox_symlink_property_test.go;internal/controlplane/controlplane_property_test.go	fa467611940d,5e9c6fe582e6,640643c5eb6c	workspace symlinks at generated depths are rejected and owner socket paths stay short and separated
+runtime-discovery	internal/runtime/codex_discovery_property_test.go	9a6b30ca27b7	the newest valid Codex SQLite thread wins and corrupt state files return errors
+snapshot-transaction	internal/blackboardv2/continuity_snapshot_property_test.go	4c6d7f036548,ad9f2b0f00f1,3d48cb40f906	rollback restores exact prior bytes or removes an uncommitted file
+provider-process-lifecycle	cmd/pentest-provider-bridge/bridge_wait_property_test.go;internal/runtime/provider_bridge_command_property_test.go	141ff41025b9	finite input terminates a waiting bridge and rewritten create commands preserve flags while installing one interactive pipe
+launch-selection	internal/modelprovider/resolver_property_test.go;web/src/pages/taskLaunchForm.property.test.ts	b1800a1292a3	launch then profile then provider default precedence holds independent of catalog order and blank overrides stay unset
+transcript-projection	internal/runtimeoutput/ansi_property_test.go;web/src/lib/ownerEvents.property.test.ts	08d84591b06c,25e0f90aec5b	ANSI control sequences disappear without changing plain reasoning; transcript merges deduplicate stable IDs and preserve owner order
+ui-state	web/src/lib/runtimeOwner/ids.property.test.ts	0cce6707c620	steer and permission request IDs stay nonempty and unique in crypto and fallback modes
