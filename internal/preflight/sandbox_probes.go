@@ -41,6 +41,24 @@ func preflightVolumeSubpathOption(cli string) string {
 	return "volume-subpath"
 }
 
+func (s *Service) ensureSandboxProbeImage(ctx context.Context, result *Result, selected string, image string) bool {
+	run := s.containerCommandRunner()
+	inspectCtx, inspectCancel := context.WithTimeout(ctx, 5*time.Second)
+	_, inspectErr := run(inspectCtx, selected, "image", "inspect", image)
+	inspectCancel()
+	if inspectErr == nil {
+		return true
+	}
+	pullCtx, pullCancel := context.WithTimeout(ctx, 15*time.Minute)
+	out, err := run(pullCtx, selected, "pull", "--quiet", image)
+	pullCancel()
+	if err != nil {
+		result.add(Check{Name: "sandbox_image", Status: CheckFail, Detail: fmt.Sprintf("sandbox image %q cannot be pulled for probes: %v: %s", image, err, strings.TrimSpace(string(out)))})
+		return false
+	}
+	return true
+}
+
 func (s *Service) checkSandboxTaskVolume(ctx context.Context, result *Result, request Request) {
 	volume := strings.TrimSpace(request.TaskVolume)
 	if volume == "" {
@@ -72,8 +90,7 @@ func (s *Service) checkSandboxTaskVolume(ctx context.Context, result *Result, re
 	}
 	absRoot = resolvePreflightPath(absRoot)
 	absVolumeRoot = resolvePreflightPath(absVolumeRoot)
-	taskSubpath, inside := preflightVolumeSubpath(absVolumeRoot, absRoot)
-	if !inside {
+	if _, inside := preflightVolumeSubpath(absVolumeRoot, filepath.Join(absRoot, "probe")); !inside {
 		result.add(Check{Name: "sandbox_task_volume", Status: CheckFail, Detail: fmt.Sprintf("runtime root %q is outside task volume root %q", absRoot, absVolumeRoot)})
 		return
 	}
@@ -91,16 +108,24 @@ func (s *Service) checkSandboxTaskVolume(ctx context.Context, result *Result, re
 		result.add(Check{Name: "sandbox_task_volume", Status: CheckPass, Detail: fmt.Sprintf("task volume %q exists; no sandbox image was fixed for the mount probe", volume)})
 		return
 	}
+	if !s.ensureSandboxProbeImage(ctx, result, selected, image) {
+		return
+	}
 	if err := os.MkdirAll(absRoot, 0o700); err != nil {
 		result.add(Check{Name: "sandbox_task_volume", Status: CheckFail, Detail: fmt.Sprintf("prepare runtime root for volume probe: %v", err)})
 		return
 	}
-	runtimeMarker := filepath.Join(absRoot, ".pentest-preflight-volume-probe")
+	taskProbeDir, err := os.MkdirTemp(absRoot, ".pentest-preflight-task-")
+	if err != nil {
+		result.add(Check{Name: "sandbox_task_volume", Status: CheckFail, Detail: fmt.Sprintf("prepare task volume probe directory: %v", err)})
+		return
+	}
+	defer func() { _ = os.RemoveAll(taskProbeDir) }()
+	runtimeMarker := filepath.Join(taskProbeDir, "probe-marker")
 	if err := os.WriteFile(runtimeMarker, []byte("ok"), 0o600); err != nil {
 		result.add(Check{Name: "sandbox_task_volume", Status: CheckFail, Detail: fmt.Sprintf("write runtime-root probe marker: %v", err)})
 		return
 	}
-	defer func() { _ = os.Remove(runtimeMarker) }()
 	controlDir, err := os.MkdirTemp(absVolumeRoot, ".pentest-preflight-controlplane-")
 	if err != nil {
 		result.add(Check{Name: "sandbox_task_volume", Status: CheckFail, Detail: fmt.Sprintf("prepare control-plane volume probe directory: %v", err)})
@@ -110,6 +135,11 @@ func (s *Service) checkSandboxTaskVolume(ctx context.Context, result *Result, re
 	controlMarker := filepath.Join(controlDir, "probe-marker")
 	if err := os.WriteFile(controlMarker, []byte("ok"), 0o600); err != nil {
 		result.add(Check{Name: "sandbox_task_volume", Status: CheckFail, Detail: fmt.Sprintf("write control-plane probe marker: %v", err)})
+		return
+	}
+	taskSubpath, inside := preflightVolumeSubpath(absVolumeRoot, taskProbeDir)
+	if !inside {
+		result.add(Check{Name: "sandbox_task_volume", Status: CheckFail, Detail: fmt.Sprintf("task probe directory %q is outside task volume root %q", taskProbeDir, absVolumeRoot)})
 		return
 	}
 	controlSubpath, inside := preflightVolumeSubpath(absVolumeRoot, controlDir)
@@ -126,7 +156,7 @@ func (s *Service) checkSandboxTaskVolume(ctx context.Context, result *Result, re
 		"--mount", "type=volume,src="+volume+",dst=/task,"+subpathOption+"="+filepath.ToSlash(taskSubpath),
 		"--mount", "type=volume,src="+volume+",dst=/task/controlplane,"+subpathOption+"="+filepath.ToSlash(controlSubpath)+",readonly",
 		image,
-		"-c", "test -f /task/.pentest-preflight-volume-probe && test -f /task/controlplane/probe-marker",
+		"-c", "test -f /task/probe-marker && test -f /task/controlplane/probe-marker",
 	)
 	probeCancel()
 	if err != nil {
@@ -155,6 +185,9 @@ func (s *Service) checkSandboxNetworkProbe(ctx context.Context, result *Result, 
 		result.add(Check{Name: "sandbox_provider_network", Status: CheckPass, Detail: "endpoint probe skipped because VPN TUN changes sandbox egress at runtime"})
 		return
 	}
+	if !s.ensureSandboxProbeImage(ctx, result, selected, image) {
+		return
+	}
 	kind := runner.EngineDocker
 	if selected == "podman" {
 		kind = runner.EnginePodman
@@ -174,27 +207,51 @@ func (s *Service) checkSandboxNetworkProbe(ctx context.Context, result *Result, 
 			}
 		}
 	}
-	args := []string{"run", "--rm"}
+	probeArgs := []string{}
 	for _, host := range runner.HostGatewayAddHosts(kind) {
-		args = append(args, "--add-host="+host)
+		probeArgs = append(probeArgs, "--add-host="+host)
 	}
 	networkDetail := "default sandbox egress"
 	if networkMode == runner.SandboxNetworkHostProxyOnly {
-		args = append(args, "--network", runner.HostProxyOnlySandboxNetworkName)
+		probeArgs = append(probeArgs, "--network", runner.HostProxyOnlySandboxNetworkName)
 		networkDetail = runner.HostProxyOnlySandboxNetworkName
 	} else if networkMode != runner.SandboxNetworkDefault {
-		networkDetail = "default sandbox egress; custom target network is additive"
+		networkDetail = fmt.Sprintf("default sandbox egress plus custom target network %s", networkMode)
 	}
 	script := `(getent hosts host.docker.internal >/dev/null 2>&1 || nslookup host.docker.internal >/dev/null 2>&1) && curl -k -sS --connect-timeout 3 --max-time 5 -o /dev/null "$1"`
 	if networkMode == runner.SandboxNetworkHostProxyOnly {
-		args = append(args, "--cap-add", "NET_ADMIN", "--entrypoint", "/usr/local/bin/pentest-host-proxy-only")
-		args = append(args, image, "sh", "-c", script, "sh", endpoint)
+		probeArgs = append(probeArgs, "--cap-add", "NET_ADMIN", "--entrypoint", "/usr/local/bin/pentest-host-proxy-only")
+		probeArgs = append(probeArgs, image, "sh", "-c", script, "sh", endpoint)
 	} else {
-		args = append(args, "--entrypoint", "sh", image, "-c", script, "sh", endpoint)
+		probeArgs = append(probeArgs, "--entrypoint", "sh", image, "-c", script, "sh", endpoint)
 	}
-	probeCtx, cancel := context.WithTimeout(ctx, 15*time.Second)
-	out, err := run(probeCtx, selected, args...)
-	cancel()
+
+	var out []byte
+	if networkMode != runner.SandboxNetworkDefault && networkMode != runner.SandboxNetworkHostProxyOnly {
+		probeName := fmt.Sprintf("pentest-preflight-net-%d-%d", os.Getpid(), time.Now().UnixNano())
+		createArgs := append([]string{"create", "--name", probeName}, probeArgs...)
+		createCtx, createCancel := context.WithTimeout(ctx, 15*time.Second)
+		out, err = run(createCtx, selected, createArgs...)
+		createCancel()
+		if err == nil {
+			connectCtx, connectCancel := context.WithTimeout(ctx, 10*time.Second)
+			out, err = run(connectCtx, selected, "network", "connect", string(networkMode), probeName)
+			connectCancel()
+			if err == nil {
+				startCtx, startCancel := context.WithTimeout(ctx, 15*time.Second)
+				out, err = run(startCtx, selected, "start", "-a", probeName)
+				startCancel()
+			}
+			rmCtx, rmCancel := context.WithTimeout(context.Background(), 5*time.Second)
+			_, _ = run(rmCtx, selected, "rm", "-f", probeName)
+			rmCancel()
+		}
+	} else {
+		runArgs := append([]string{"run", "--rm"}, probeArgs...)
+		probeCtx, cancel := context.WithTimeout(ctx, 15*time.Second)
+		out, err = run(probeCtx, selected, runArgs...)
+		cancel()
+	}
 	if err != nil {
 		result.add(Check{Name: "sandbox_provider_network", Status: CheckFail, Detail: fmt.Sprintf("host.docker.internal or provider endpoint %s is unreachable through %s: %v: %s", parsed.Host, networkDetail, err, strings.TrimSpace(string(out)))})
 		return

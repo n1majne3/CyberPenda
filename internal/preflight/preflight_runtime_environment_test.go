@@ -217,11 +217,15 @@ func TestSandboxPreflightProbesTaskVolumeMountsAndProviderNetwork(t *testing.T) 
 				sawVolumeInspect = true
 				return []byte("[{}]"), nil
 			}
+		case "image":
+			if len(args) == 3 && args[1] == "inspect" && args[2] == "sandbox:test" {
+				return []byte("{}"), nil
+			}
 		case "run":
 			joined := strings.Join(args, "\x00")
 			if strings.Contains(joined, "dst=/task/controlplane") {
 				sawMountProbe = true
-				if !strings.Contains(joined, "volume-subpath=runs") || !strings.Contains(joined, "--network\x00none") {
+				if !strings.Contains(joined, "volume-subpath=runs/.pentest-preflight-task-") || !strings.Contains(joined, "--network\x00none") {
 					t.Fatalf("mount probe does not use the real volume subpaths: %#v", args)
 				}
 				return nil, nil
@@ -285,6 +289,10 @@ func TestSandboxPreflightHostProxyOnlyProbeUsesRuntimeFirewallEntrypoint(t *test
 		switch args[0] {
 		case "info":
 			return []byte("Server:\n Name: Docker\n"), nil
+		case "image":
+			if len(args) == 3 && args[1] == "inspect" && args[2] == "sandbox:test" {
+				return []byte("{}"), nil
+			}
 		case "network":
 			if len(args) == 3 && args[1] == "inspect" && args[2] == "pentest-host-proxy-only" {
 				return nil, errors.New("missing network")
