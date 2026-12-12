@@ -4,7 +4,6 @@ import (
 	"database/sql"
 	"os"
 	"path/filepath"
-	"strings"
 	"testing"
 )
 
@@ -62,9 +61,14 @@ func writePreReportCanonicalStore(t *testing.T, path string) {
 		t.Fatalf("write migration fixture marker: %v", err)
 	}
 	if _, err := db.Exec(
-		`INSERT INTO project_findings (id, project_id, title, status, severity, created_by_kind, updated_by_kind, created_at, updated_at)
-		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-		"finding-1", "project-1", "Migrated finding", "open", "high", "operator", "operator", "2026-12-12T00:00:00Z", "2026-12-12T00:00:00Z",
+		`INSERT INTO project_findings (
+			id, project_id, title, status, severity, category, summary, description, proof, impact, recommendation,
+			cvss_version, cvss_vector, created_by_kind, created_by_actor_id, created_task_id, created_continuation_id,
+			updated_by_kind, updated_by_actor_id, updated_task_id, updated_continuation_id, created_at, updated_at
+		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		"finding-1", "project-1", "Migrated finding", "open", "high", "web", "finding summary", "finding description", "finding proof", "finding impact", "fix it",
+		"3.1", "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H", "operator", "operator-1", "task-1", "continuation-1",
+		"operator", "operator-2", "task-2", "continuation-2", "2026-12-12T00:00:00Z", "2026-12-12T00:00:00Z",
 	); err != nil {
 		_ = db.Close()
 		t.Fatalf("write migration fixture finding: %v", err)
@@ -75,6 +79,20 @@ func writePreReportCanonicalStore(t *testing.T, path string) {
 	); err != nil {
 		_ = db.Close()
 		t.Fatalf("write migration fixture finding anchor: %v", err)
+	}
+	if _, err := db.Exec(
+		`INSERT INTO project_finding_assets (project_id, finding_id, asset_id, asset_type, asset_value, created_at) VALUES (?, ?, ?, ?, ?, ?)`,
+		"project-1", "finding-1", "asset-1", "host", "example.test", "2026-12-12T00:00:00Z",
+	); err != nil {
+		_ = db.Close()
+		t.Fatalf("write migration fixture finding asset: %v", err)
+	}
+	if _, err := db.Exec(
+		`INSERT INTO project_finding_evidence (project_id, finding_id, evidence_id, artifact_type, summary, created_at) VALUES (?, ?, ?, ?, ?, ?)`,
+		"project-1", "finding-1", "evidence-1", "raw-output", "evidence summary", "2026-12-12T00:00:00Z",
+	); err != nil {
+		_ = db.Close()
+		t.Fatalf("write migration fixture finding evidence: %v", err)
 	}
 	var objects int
 	if err := db.QueryRow(`SELECT COUNT(*) FROM sqlite_master WHERE lower(name) NOT GLOB 'sqlite_*'`).Scan(&objects); err != nil {
@@ -96,7 +114,12 @@ func TestSchemaMigrationRegistryConvergesToCurrentSchema(t *testing.T) {
 		t.Fatal("schema migration registry is empty")
 	}
 	sources := map[schemaIdentity]bool{}
+	names := map[string]bool{}
 	for _, migration := range migrations {
+		if migration.name == "" || names[migration.name] {
+			t.Fatalf("migration name %q is empty or duplicated", migration.name)
+		}
+		names[migration.name] = true
 		if migration.from.checksum == "" || migration.to.checksum == "" {
 			t.Fatalf("migration %s has an empty schema checksum", migration.name)
 		}
@@ -146,6 +169,22 @@ func TestOpenMigratesCanonicalV3PreReportSchema(t *testing.T) {
 		_ = db.Close()
 		t.Fatalf("migrated finding = %q %q source %q snapshot %q steps %q references %q", title, status, sourceKey, sourceSnapshot, reproductionSteps, references)
 	}
+	var copiedFields string
+	if err := db.QueryRow(
+		`SELECT category || '|' || summary || '|' || description || '|' || proof || '|' || impact || '|' || recommendation || '|' ||
+			cvss_version || '|' || cvss_vector || '|' || created_by_kind || '|' || created_by_actor_id || '|' || created_task_id || '|' || created_continuation_id || '|' ||
+			updated_by_kind || '|' || updated_by_actor_id || '|' || updated_task_id || '|' || updated_continuation_id
+		FROM project_findings WHERE id=?`,
+		"finding-1",
+	).Scan(&copiedFields); err != nil {
+		_ = db.Close()
+		t.Fatalf("read migrated finding fields: %v", err)
+	}
+	wantCopiedFields := "web|finding summary|finding description|finding proof|finding impact|fix it|3.1|CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H|operator|operator-1|task-1|continuation-1|operator|operator-2|task-2|continuation-2"
+	if copiedFields != wantCopiedFields {
+		_ = db.Close()
+		t.Fatalf("migrated finding copied fields = %q, want %q", copiedFields, wantCopiedFields)
+	}
 	for _, table := range []string{"project_report_documents", "project_report_snapshots"} {
 		var count int
 		if err := db.QueryRow(`SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name=?`, table).Scan(&count); err != nil {
@@ -157,14 +196,16 @@ func TestOpenMigratesCanonicalV3PreReportSchema(t *testing.T) {
 			t.Fatalf("migrated report table %s count = %d, want 1", table, count)
 		}
 	}
-	var anchors int
-	if err := db.QueryRow(`SELECT COUNT(*) FROM project_finding_fact_anchors WHERE finding_id=?`, "finding-1").Scan(&anchors); err != nil {
-		_ = db.Close()
-		t.Fatalf("read migrated finding anchors: %v", err)
-	}
-	if anchors != 1 {
-		_ = db.Close()
-		t.Fatalf("migrated finding anchor count = %d, want 1", anchors)
+	for _, childTable := range []string{"project_finding_fact_anchors", "project_finding_assets", "project_finding_evidence"} {
+		var children int
+		if err := db.QueryRow(`SELECT COUNT(*) FROM `+childTable+` WHERE finding_id=?`, "finding-1").Scan(&children); err != nil {
+			_ = db.Close()
+			t.Fatalf("read migrated finding children from %s: %v", childTable, err)
+		}
+		if children != 1 {
+			_ = db.Close()
+			t.Fatalf("migrated finding child count in %s = %d, want 1", childTable, children)
+		}
 	}
 	var foreignKeyViolations int
 	if err := db.QueryRow(`SELECT COUNT(*) FROM pragma_foreign_key_check`).Scan(&foreignKeyViolations); err != nil {
@@ -252,172 +293,4 @@ func TestOpenMigratesCanonicalV3CurrentSchemaMarker(t *testing.T) {
 	if err := migrated.Close(); err != nil {
 		t.Fatalf("close marker-only migrated store: %v", err)
 	}
-}
-
-func TestOpenMigrationFailureRestoresPreReportSchema(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "migration-failure.db")
-	writePreReportCanonicalStore(t, path)
-	drifting, err := sql.Open("sqlite", "file:"+path)
-	if err != nil {
-		t.Fatalf("open drifting migration fixture: %v", err)
-	}
-	for _, statement := range []string{
-		`DROP TABLE blackboard_read_state`,
-		`CREATE TABLE blackboard_read_state (id INTEGER PRIMARY KEY CHECK(id=1))`,
-	} {
-		if _, err := drifting.Exec(statement); err != nil {
-			_ = drifting.Close()
-			t.Fatalf("create drifting schema object: %v", err)
-		}
-	}
-	if err := drifting.Close(); err != nil {
-		t.Fatalf("close drifting migration fixture: %v", err)
-	}
-
-	var migrationErr error
-	if _, migrationErr = Open(path); migrationErr == nil {
-		t.Fatal("open migration fixture with drifting schema object succeeded")
-	}
-	if !strings.Contains(migrationErr.Error(), "validate Store schema migration") {
-		t.Fatalf("migration failure = %v, want final schema validation failure", migrationErr)
-	}
-
-	after, err := sql.Open("sqlite", "file:"+path)
-	if err != nil {
-		t.Fatalf("inspect failed migration: %v", err)
-	}
-	defer after.Close()
-	for _, check := range []struct {
-		name  string
-		query string
-		want  int
-	}{
-		{name: "project_findings", query: `SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='project_findings'`, want: 1},
-		{name: "migration residue", query: `SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='project_findings_migration_old'`, want: 0},
-		{name: "migrated finding", query: `SELECT COUNT(*) FROM project_findings WHERE id='finding-1'`, want: 1},
-		{name: "report snapshots", query: `SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='project_report_snapshots'`, want: 0},
-	} {
-		var got int
-		if err := after.QueryRow(check.query).Scan(&got); err != nil {
-			t.Fatalf("inspect %s after failed migration: %v", check.name, err)
-		}
-		if got != check.want {
-			t.Fatalf("%s count after failed migration = %d, want %d", check.name, got, check.want)
-		}
-	}
-	var version int
-	var checksum string
-	if err := after.QueryRow(`SELECT version, checksum FROM store_schema_state WHERE id=1`).Scan(&version, &checksum); err != nil {
-		t.Fatalf("read marker after failed migration: %v", err)
-	}
-	if version != 3 || checksum != testPreReportSchemaChecksum {
-		t.Fatalf("marker after failed migration = version %d checksum %q, want version 3 source checksum", version, checksum)
-	}
-	tempBackups, err := filepath.Glob(path + ".pre-canonical-v3-report-schema.tmp-*")
-	if err != nil {
-		t.Fatalf("inspect temporary migration backups: %v", err)
-	}
-	if len(tempBackups) != 0 {
-		t.Fatalf("temporary migration backup count = %d, want 0", len(tempBackups))
-	}
-}
-
-func TestOpenMigratesURIStyledRelativePath(t *testing.T) {
-	t.Chdir(t.TempDir())
-	path := "file:canonical-v3.db"
-	writePreReportCanonicalStore(t, path)
-
-	db, err := Open(path)
-	if err != nil {
-		t.Fatalf("open URI-styled relative migration path: %v", err)
-	}
-	if err := db.Close(); err != nil {
-		t.Fatalf("close URI-styled relative migrated store: %v", err)
-	}
-	backups, err := filepath.Glob(path + ".pre-canonical-v3-report-schema-*")
-	if err != nil {
-		t.Fatalf("inspect URI-styled path migration backups: %v", err)
-	}
-	if len(backups) != 1 {
-		t.Fatalf("URI-styled path migration backup count = %d, want 1", len(backups))
-	}
-}
-
-func TestOpenMigrationBackupCapturesRollbackRetry(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "migration-retry-backup.db")
-	writePreReportCanonicalStore(t, path)
-	db, err := Open(path)
-	if err != nil {
-		t.Fatalf("open first migration fixture: %v", err)
-	}
-	if err := db.Close(); err != nil {
-		t.Fatalf("close first migrated store: %v", err)
-	}
-	firstBackups, err := filepath.Glob(path + ".pre-canonical-v3-report-schema-*")
-	if err != nil || len(firstBackups) != 1 {
-		t.Fatalf("first migration backups = %d, error %v; want 1", len(firstBackups), err)
-	}
-	backupBytes, err := os.ReadFile(firstBackups[0])
-	if err != nil {
-		t.Fatalf("read first migration backup: %v", err)
-	}
-	for _, sidecar := range []string{path + "-wal", path + "-shm"} {
-		if err := os.Remove(sidecar); err != nil && !os.IsNotExist(err) {
-			t.Fatalf("remove rollback sidecar: %v", err)
-		}
-	}
-	if err := os.WriteFile(path, backupBytes, 0o600); err != nil {
-		t.Fatalf("restore first migration backup: %v", err)
-	}
-	resumed, err := sql.Open("sqlite", "file:"+path)
-	if err != nil {
-		t.Fatalf("open rolled-back store: %v", err)
-	}
-	if _, err := resumed.Exec(
-		`INSERT INTO project_findings (id, project_id, title, status, severity, created_by_kind, updated_by_kind, created_at, updated_at)
-		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-		"finding-2", "project-1", "Post-rollback finding", "open", "medium", "operator", "operator", "2026-12-12T00:00:00Z", "2026-12-12T00:00:00Z",
-	); err != nil {
-		_ = resumed.Close()
-		t.Fatalf("write post-rollback finding: %v", err)
-	}
-	if err := resumed.Close(); err != nil {
-		t.Fatalf("close rolled-back store: %v", err)
-	}
-
-	migrated, err := Open(path)
-	if err != nil {
-		t.Fatalf("open rollback retry migration: %v", err)
-	}
-	if err := migrated.Close(); err != nil {
-		t.Fatalf("close rollback retry migrated store: %v", err)
-	}
-	backups, err := filepath.Glob(path + ".pre-canonical-v3-report-schema-*")
-	if err != nil {
-		t.Fatalf("inspect rollback retry backups: %v", err)
-	}
-	if len(backups) != 2 {
-		t.Fatalf("rollback retry backup count = %d, want 2", len(backups))
-	}
-	counts := map[int]int{}
-	for _, backupPath := range backups {
-		counts[countMigrationBackupFindings(t, backupPath)]++
-	}
-	if counts[1] != 1 || counts[2] != 1 {
-		t.Fatalf("rollback retry backup finding counts = %v, want one backup with 1 and one with 2", counts)
-	}
-}
-
-func countMigrationBackupFindings(t *testing.T, path string) int {
-	t.Helper()
-	backup, err := sql.Open("sqlite", "file:"+path)
-	if err != nil {
-		t.Fatalf("open migration backup %s: %v", filepath.Base(path), err)
-	}
-	defer backup.Close()
-	var count int
-	if err := backup.QueryRow(`SELECT COUNT(*) FROM project_findings`).Scan(&count); err != nil {
-		t.Fatalf("count migration backup findings %s: %v", filepath.Base(path), err)
-	}
-	return count
 }

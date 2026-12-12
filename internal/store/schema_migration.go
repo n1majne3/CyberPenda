@@ -5,16 +5,46 @@ import (
 	"crypto/sha256"
 	"database/sql"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"io"
 	"os"
 	"path/filepath"
-	"slices"
 	"time"
 )
 
 const preReportCanonicalV3Checksum = "d8a4813ae64b3101695e180b97bf69ecbcae559d2148aaa094a6dfb0228e37fb"
 const canonicalV4Checksum = "2d1b9a5c2fec6f3e6d142463b8daf77e1ec6a70bfad9858e5ba62be57b5076f1"
+
+const preReportCanonicalFindingsTable = `CREATE TABLE project_findings (
+	id TEXT PRIMARY KEY,
+	project_id TEXT NOT NULL,
+	title TEXT NOT NULL,
+	status TEXT NOT NULL CHECK(status IN ('draft','open','confirmed','fixed','retested','dismissed')),
+	severity TEXT NOT NULL CHECK(severity IN ('critical','high','medium','low','info')),
+	category TEXT NOT NULL DEFAULT '',
+	summary TEXT NOT NULL DEFAULT '',
+	description TEXT NOT NULL DEFAULT '',
+	proof TEXT NOT NULL DEFAULT '',
+	impact TEXT NOT NULL DEFAULT '',
+	recommendation TEXT NOT NULL DEFAULT '',
+	cvss_version TEXT NOT NULL DEFAULT '',
+	cvss_vector TEXT NOT NULL DEFAULT '',
+	created_by_kind TEXT NOT NULL,
+	created_by_actor_id TEXT NOT NULL DEFAULT '',
+	created_task_id TEXT NOT NULL DEFAULT '',
+	created_continuation_id TEXT NOT NULL DEFAULT '',
+	updated_by_kind TEXT NOT NULL,
+	updated_by_actor_id TEXT NOT NULL DEFAULT '',
+	updated_task_id TEXT NOT NULL DEFAULT '',
+	updated_continuation_id TEXT NOT NULL DEFAULT '',
+	created_at TEXT NOT NULL,
+	updated_at TEXT NOT NULL
+)`
+
+const preReportCanonicalFindingsIndex = `CREATE INDEX project_findings_project_status ON project_findings(project_id,status,severity,title)`
+
+var errSchemaMigrationSourceChanged = errors.New("schema migration source changed")
 
 const canonicalV4FindingsTable = `CREATE TABLE project_findings (
 	id TEXT PRIMARY KEY,
@@ -118,14 +148,17 @@ func knownSchemaMigrations() []schemaMigration {
 }
 
 func migrateSchema(db *sql.DB, path string) error {
-	identity, err := readSchemaIdentity(db)
-	if err != nil {
-		return err
-	}
 	current := currentSchemaIdentity()
 	migrations := knownSchemaMigrations()
-	for step := 0; identity != current; step++ {
-		if step >= len(migrations) {
+	for applied := 0; ; {
+		identity, err := readSchemaIdentity(db)
+		if err != nil {
+			return err
+		}
+		if identity == current {
+			return validateBaselineSchema(db)
+		}
+		if applied >= len(migrations) {
 			return fmt.Errorf("%w: schema migration chain does not converge", ErrUnsupportedStoreSchema)
 		}
 		migration, ok := findSchemaMigration(migrations, identity)
@@ -133,11 +166,13 @@ func migrateSchema(db *sql.DB, path string) error {
 			return unsupportedCurrentSchemaError()
 		}
 		if err := applySchemaMigration(db, path, migration); err != nil {
+			if errors.Is(err, errSchemaMigrationSourceChanged) {
+				continue
+			}
 			return err
 		}
-		identity = migration.to
+		applied++
 	}
-	return validateBaselineSchema(db)
 }
 
 func findSchemaMigration(migrations []schemaMigration, identity schemaIdentity) (schemaMigration, bool) {
@@ -208,6 +243,13 @@ func applySchemaMigration(db *sql.DB, path string, migration schemaMigration) er
 		return fmt.Errorf("begin Store schema migration %s: %w", migration.name, err)
 	}
 	defer func() { _ = tx.Rollback() }()
+	txIdentity, err := readSchemaIdentity(tx)
+	if err != nil {
+		return fmt.Errorf("read Store schema migration %s source: %w", migration.name, err)
+	}
+	if txIdentity != migration.from {
+		return errSchemaMigrationSourceChanged
+	}
 	if migration.apply != nil {
 		if err := migration.apply(tx); err != nil {
 			if backupPath != "" {
@@ -233,6 +275,15 @@ func applySchemaMigration(db *sql.DB, path string, migration schemaMigration) er
 	if migration.to == currentSchemaIdentity() {
 		if err := validateBaselineSchema(tx); err != nil {
 			return fmt.Errorf("validate Store schema migration %s: %w", migration.name, err)
+		}
+	}
+	if migration.tableRebuild {
+		var violations int
+		if err := tx.QueryRow(`SELECT COUNT(*) FROM pragma_foreign_key_check`).Scan(&violations); err != nil {
+			return fmt.Errorf("check Store schema migration %s foreign keys: %w", migration.name, err)
+		}
+		if violations != 0 {
+			return fmt.Errorf("check Store schema migration %s foreign keys: %d violations", migration.name, violations)
 		}
 	}
 	if err := tx.Commit(); err != nil {
@@ -354,31 +405,22 @@ FROM project_findings_migration_old`); err != nil {
 }
 
 func validatePreReportFindingShape(tx *sql.Tx) error {
-	expected := []string{
-		"id", "project_id", "title", "status", "severity", "category", "summary", "description", "proof", "impact", "recommendation",
-		"cvss_version", "cvss_vector", "created_by_kind", "created_by_actor_id", "created_task_id", "created_continuation_id",
-		"updated_by_kind", "updated_by_actor_id", "updated_task_id", "updated_continuation_id", "created_at", "updated_at",
+	objects := []struct {
+		kind string
+		name string
+		sql  string
+	}{
+		{kind: "table", name: "project_findings", sql: preReportCanonicalFindingsTable},
+		{kind: "index", name: "project_findings_project_status", sql: preReportCanonicalFindingsIndex},
 	}
-	rows, err := tx.Query(`PRAGMA table_info(project_findings)`)
-	if err != nil {
-		return fmt.Errorf("inspect pre-report project_findings: %w", err)
-	}
-	defer rows.Close()
-	actual := []string{}
-	for rows.Next() {
-		var cid, notNull, primaryKey int
-		var name, columnType string
-		var defaultValue any
-		if err := rows.Scan(&cid, &name, &columnType, &notNull, &defaultValue, &primaryKey); err != nil {
-			return fmt.Errorf("read pre-report project_findings shape: %w", err)
+	for _, object := range objects {
+		var actual string
+		if err := tx.QueryRow(`SELECT sql FROM sqlite_master WHERE type=? AND name=?`, object.kind, object.name).Scan(&actual); err != nil {
+			return fmt.Errorf("inspect pre-report %s %s: %w", object.kind, object.name, err)
 		}
-		actual = append(actual, name)
-	}
-	if err := rows.Err(); err != nil {
-		return fmt.Errorf("read pre-report project_findings shape: %w", err)
-	}
-	if !slices.Equal(actual, expected) {
-		return fmt.Errorf("pre-report project_findings shape does not match schema %q version 3", baselineSchemaName)
+		if actual != object.sql {
+			return fmt.Errorf("pre-report %s %s does not match schema %q version 3", object.kind, object.name, baselineSchemaName)
+		}
 	}
 	return nil
 }
