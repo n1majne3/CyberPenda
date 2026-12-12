@@ -134,9 +134,7 @@ jobs:
             patch="${BASH_REMATCH[3]}"
             suffix="${BASH_REMATCH[4]}"
             tag_args+=("-t" "${IMAGE}:${major}.${minor}.${patch}${suffix}")
-            if [ -z "${suffix}" ]; then
-              tag_args+=("-t" "${IMAGE}:${major}.${minor}" "-t" "${IMAGE}:latest")
-            fi
+            tag_args+=("-t" "${IMAGE}:${major}.${minor}" "-t" "${IMAGE}:latest")
           fi
 
           digest_args=()

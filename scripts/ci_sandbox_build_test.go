@@ -352,6 +352,9 @@ func TestManualSandboxWorkflowBuildsAndPublishesImagePerPlatform(t *testing.T) {
 	assertContains(t, workflow, "IMAGE_TAG: ${{ inputs.image_tag }}")
 	assertContains(t, workflow, `"${IMAGE}:${major}.${minor}.${patch}${suffix}"`)
 	assertContains(t, workflow, `"${IMAGE}:${major}.${minor}" "-t" "${IMAGE}:latest"`)
+	if strings.Contains(workflow, `if [ -z "${suffix}" ]`) {
+		t.Fatal("sandbox release tags must stay aligned with app image tags for prereleases")
+	}
 	assertContains(t, workflow, "publish-sandbox-image:")
 	assertContains(t, workflow, "publish-sandbox-manifest:")
 	assertContains(t, workflow, "file: docker/pentest-sandbox/Dockerfile")
