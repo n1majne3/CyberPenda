@@ -88,7 +88,7 @@ export function RuntimeOwnerHeader({
     : "";
 
   return (
-    <header data-testid="task-session-header" className={focusMode ? "shrink-0 px-3 py-2" : "shrink-0 pb-2"}>
+    <header data-testid="task-session-header" className={focusMode ? "shrink-0 px-3 py-2" : "shrink-0 pb-1"}>
       <div className="flex min-w-0 items-center gap-2">
         <div className="min-w-0 flex-1">
           <div className="flex min-w-0 flex-wrap items-center gap-1.5">

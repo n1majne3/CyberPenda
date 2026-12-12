@@ -170,17 +170,20 @@ test("a long Task goal uses a compact header that preserves conversation space",
   const heading = page.getByRole("heading", { name: goal });
   await expect(heading).toBeVisible();
 
-  const [chromeBox, headerBox, headingBox] = await Promise.all([
+  const [chromeBox, headerBox, headingBox, workspaceBox] = await Promise.all([
     page.getByTestId("project-page-shell-chrome").boundingBox(),
     page.getByTestId("task-session-header").boundingBox(),
     heading.boundingBox(),
+    page.getByTestId("conversation-workspace").boundingBox(),
   ]);
   expect(chromeBox).not.toBeNull();
   expect(headerBox).not.toBeNull();
   expect(headingBox).not.toBeNull();
+  expect(workspaceBox).not.toBeNull();
   expect(headingBox!.height).toBeLessThanOrEqual(32);
   expect(headerBox!.height).toBeLessThanOrEqual(72);
   expect(headerBox!.y - (chromeBox!.y + chromeBox!.height)).toBeLessThanOrEqual(20);
+  expect(workspaceBox!.height).toBeGreaterThanOrEqual(300);
 });
 
 test("long Runtime Owner history keeps DOM rows bounded and older history reachable", async ({ page }) => {

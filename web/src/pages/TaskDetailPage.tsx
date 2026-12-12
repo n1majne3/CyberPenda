@@ -367,7 +367,7 @@ function RuntimeOwnerWorkspace({ ownerKind }: { ownerKind: RuntimeOwnerKind }) {
           <div
             ref={bindTranscriptViewport}
             data-testid="conversation-workspace"
-            className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain bg-transparent px-0 pt-6 pb-44 md:pb-5 [overflow-anchor:none]"
+            className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain bg-transparent px-0 pt-3 pb-44 md:pb-5 [overflow-anchor:none]"
           >
             <div className="mx-auto max-w-[980px]">
               {history.transcriptHasOlder && (
