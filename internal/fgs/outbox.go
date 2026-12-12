@@ -310,6 +310,10 @@ func publish(root *os.Root, path string, body []byte, replace bool) error {
 		return err
 	}
 	defer root.Remove(temp)
+	if err = f.Chmod(0644); err != nil {
+		f.Close()
+		return err
+	}
 	if _, err = f.Write(append(body, '\n')); err != nil {
 		f.Close()
 		return err
