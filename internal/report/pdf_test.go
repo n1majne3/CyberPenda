@@ -5,6 +5,7 @@ import (
 	"errors"
 	"os"
 	"reflect"
+	"strings"
 	"testing"
 	"time"
 )
@@ -81,6 +82,9 @@ func TestExternalPDFRendererIntegrationWhenAvailable(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 	defer cancel()
 	if err := renderer.Render(ctx, input, output); err != nil {
+		if external, ok := renderer.(*externalPDFRenderer); ok && external.kind != "weasyprint" && strings.Contains(err.Error(), "No usable sandbox") {
+			t.Skipf("browser sandbox unavailable in test environment: %v", err)
+		}
 		t.Fatalf("render PDF with %s: %v", renderer.Name(), err)
 	}
 	raw, err := os.ReadFile(output)
