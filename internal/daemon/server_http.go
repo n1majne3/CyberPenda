@@ -7,14 +7,9 @@ import (
 )
 
 func (server *Server) ServeHTTP(response http.ResponseWriter, request *http.Request) {
-	// Reject DNS-rebinding before anything else. A malicious web page can rebind
-	// its own domain to 127.0.0.1 and then send same-origin-looking requests to
-	// the unauthenticated loopback daemon, but the browser still stamps those
-	// requests with the page's real (foreign) Origin. Any request carrying a
-	// non-loopback Origin is therefore a cross-site/rebinding attempt and is
-	// refused before routing. Requests with no Origin (the local UI's same-origin
-	// GETs, the sandbox runtime, CLI clients, synthetic test requests) are
-	// unaffected, so this guard is invisible to legitimate local callers.
+	// Reject foreign browser origins before routing. Loopback binds use the
+	// strict rebinding guard; authenticated non-loopback binds may accept the
+	// operator UI's same-origin host. Origin-less clients are unaffected.
 	if !server.allowedOrigin(request) {
 		writeError(response, http.StatusForbidden, "forbidden origin")
 		return

@@ -121,8 +121,8 @@ internal/daemon/runtime_turn_selection_resume_test.go	6
 internal/daemon/runtime_turn_selection_test.go	3
 internal/daemon/runtime_wait_test.go	2
 internal/daemon/server.go	24
-internal/daemon/server_auth.go	40
-internal/daemon/server_http.go	14
+internal/daemon/server_auth.go	37
+internal/daemon/server_http.go	9
 internal/daemon/server_recovery.go	16
 internal/daemon/server_startup_test.go	3
 internal/daemon/server_test.go	1
