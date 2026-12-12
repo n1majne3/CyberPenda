@@ -86,7 +86,7 @@ def iter_fix_commits(revision: str) -> list[FixCommit]:
         commit, date, subject = line.split("\x01", 2)
         if not is_fix_subject(subject):
             continue
-        files = tuple(git_lines("show", "--format=", "--name-only", commit))
+        files = tuple(git_lines("show", "--format=", "--name-only", "--find-renames=50%", commit))
         commits.append(FixCommit(commit, date, subject, files))
     return commits
 

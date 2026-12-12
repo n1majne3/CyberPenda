@@ -2,6 +2,7 @@ import importlib.util
 import io
 import pathlib
 import unittest
+from unittest import mock
 
 SCRIPT = pathlib.Path(__file__).resolve().parent / "bugfix_property_inventory.py"
 SPEC = importlib.util.spec_from_file_location("bugfix_property_inventory", SCRIPT)
@@ -73,6 +74,16 @@ class BugfixPropertyInventoryTest(unittest.TestCase):
         self.assertIn("Code generated", lines[0])
         self.assertIn("Do not edit", lines[0])
         self.assertEqual(lines[1], "commit\tdate\tcoverage\tchange_kind\theuristic_class\tsubject\tfiles")
+
+    def test_file_listing_does_not_depend_on_git_rename_configuration(self):
+        with mock.patch.object(inventory, "git_lines") as git_lines:
+            git_lines.side_effect = [
+                ["abcdef\x012026-01-01\x01fix: rename a file"],
+                ["old.py", "new.py"],
+            ]
+            commits = inventory.iter_fix_commits("main")
+        self.assertEqual(commits[0].files, ("old.py", "new.py"))
+        self.assertIn("--find-renames=50%", git_lines.call_args_list[1].args)
 
 
 if __name__ == "__main__":
