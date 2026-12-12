@@ -34,16 +34,17 @@ New Tasks default to FGS; new Sessions default to Disabled. Enabled owners use
 `working_graph`; `interactive` is a compatibility alias. Historical snapshots keep
 their original mode, and either enabled value uses FGS after Resume. Skill compatibility treats both as enabled.
 
-The Store creates only the exact baseline, refuses older databases, and runs no
-numbered migrations. Earlier, Migration 77 changed the
-protocol without converting records or deleting Evidence. Legacy v2 write
-retirement changes the exact baseline checksum while version stays 3. This build
-refuses nonmatching databases, including files initialized by the previous
-baseline; no migration covers those files. Keep the prior build for direct access,
-or move the old file aside and start a new database. Retained v2 reads are not a
-migration path. Entity, Exploration Objective, Attempt, Project Fact, Finding, Solution,
-and Evidence Artifact are not FGS node types; their retained records and reporting
-interfaces are distinct from the FGS graph.
+The Store creates the exact baseline, migrates databases in the canonical
+lineage, and refuses others. PR #466 was a one-time hard cut, not a rule
+against later migrations. Schema version 4 is the current migration revision.
+Data-changing migrations write an owner-only `<database>.pre-<migration>-<timestamp>`
+backup. The baseline checksum validates schema objects after migration.
+
+Migration 77 changed the protocol without converting records or deleting
+Evidence. Retained v2 reads are not a migration path. Entity, Exploration
+Objective, Attempt, Project Fact, Finding, Solution, and Evidence Artifact are
+not FGS node types; their retained records and reporting interfaces are
+distinct from the FGS graph.
 
 The Runtime publishes explicit updates. The Harness validates and stores accepted
 state and Receipts; it does not infer graph updates from Transcript or schedule

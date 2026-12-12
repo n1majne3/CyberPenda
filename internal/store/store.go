@@ -24,9 +24,9 @@ type DB struct {
 }
 
 // Open connects to the SQLite database at path and creates the baseline schema
-// when the file is empty. A database created by an older CyberPenda version is
-// refused with ErrUnsupportedStoreSchema. An empty path uses an in-memory
-// database, which is handy for tests.
+// when the file is empty. Known canonical schemas migrate in place; unknown
+// schemas are refused with ErrUnsupportedStoreSchema. An empty path uses an
+// in-memory database, which is handy for tests.
 func Open(path string) (*DB, error) {
 	dsn, err := buildDSN(path)
 	if err != nil {
@@ -48,7 +48,7 @@ func Open(path string) (*DB, error) {
 		return nil, err
 	}
 
-	if err := initializeSchema(db); err != nil {
+	if err := initializeSchema(db, path); err != nil {
 		_ = db.Close()
 		return nil, err
 	}
