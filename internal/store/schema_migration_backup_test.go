@@ -4,6 +4,7 @@ import (
 	"database/sql"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -25,6 +26,34 @@ func TestOpenMigratesURIStyledRelativePath(t *testing.T) {
 	}
 	if len(backups) != 1 {
 		t.Fatalf("URI-styled path migration backup count = %d, want 1", len(backups))
+	}
+}
+
+func TestOpenMigratesPathWithGlobSyntax(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "canonical-[.db")
+	writePreReportCanonicalStore(t, path)
+
+	db, err := Open(path)
+	if err != nil {
+		t.Fatalf("open migration path containing glob syntax: %v", err)
+	}
+	if err := db.Close(); err != nil {
+		t.Fatalf("close migrated store with glob syntax path: %v", err)
+	}
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		t.Fatalf("inspect glob syntax migration backups: %v", err)
+	}
+	var backups int
+	prefix := "canonical-[.db.pre-canonical-v3-report-schema-"
+	for _, entry := range entries {
+		if strings.HasPrefix(entry.Name(), prefix) {
+			backups++
+		}
+	}
+	if backups != 1 {
+		t.Fatalf("glob syntax path migration backup count = %d, want 1", backups)
 	}
 }
 

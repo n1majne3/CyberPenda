@@ -10,6 +10,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"strings"
 	"time"
 )
 
@@ -317,11 +318,16 @@ func prepareSchemaMigrationBackup(conn *sql.Conn, path, migrationName string) (s
 	if err != nil {
 		return "", fmt.Errorf("hash Store migration backup: %w", err)
 	}
-	existingBackups, err := filepath.Glob(backupBase + "-*")
+	backupEntries, err := os.ReadDir(filepath.Dir(backupBase))
 	if err != nil {
 		return "", fmt.Errorf("inspect Store migration backups: %w", err)
 	}
-	for _, existingBackup := range existingBackups {
+	backupPrefix := filepath.Base(backupBase) + "-"
+	for _, backupEntry := range backupEntries {
+		if !strings.HasPrefix(backupEntry.Name(), backupPrefix) {
+			continue
+		}
+		existingBackup := filepath.Join(filepath.Dir(backupBase), backupEntry.Name())
 		info, err := os.Stat(existingBackup)
 		if err != nil {
 			return "", fmt.Errorf("inspect Store migration backup: %w", err)
