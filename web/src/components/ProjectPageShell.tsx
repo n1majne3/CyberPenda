@@ -11,6 +11,7 @@ export type ProjectPageShellProps = {
   className?: string;
   bodyClassName?: string;
   contentClassName?: string;
+  chromeClassName?: string;
   hideChrome?: boolean;
 } & Omit<HTMLAttributes<HTMLDivElement>, "title">;
 
@@ -24,6 +25,7 @@ export const ProjectPageShell = forwardRef<HTMLDivElement, ProjectPageShellProps
       className,
       bodyClassName,
       contentClassName,
+      chromeClassName,
       hideChrome = false,
       ...props
     },
@@ -40,7 +42,7 @@ export const ProjectPageShell = forwardRef<HTMLDivElement, ProjectPageShellProps
         {!hideChrome && (
           <div
             data-testid="project-page-shell-chrome"
-            className="mb-[30px] w-full border-b border-border"
+            className={cn("mb-[30px] w-full border-b border-border", chromeClassName)}
           >
             <ProjectNav />
           </div>

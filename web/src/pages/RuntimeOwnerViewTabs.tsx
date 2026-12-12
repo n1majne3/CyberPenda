@@ -23,7 +23,7 @@ export function RuntimeOwnerViewTabs({
   scrollTimelineToBottom: () => void;
 }) {
   return (
-    <div className="mb-2 flex shrink-0 items-center gap-1 border-b border-border pb-3">
+    <div className="mb-1 flex shrink-0 items-center gap-1 border-b border-border pb-1">
       <div className="flex items-center rounded-md bg-muted/60 p-0.5">
       <button
         type="button"

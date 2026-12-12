@@ -144,21 +144,21 @@ export function RuntimeOwnerComposer({
   const steeringPhase = conversationState.runtime.steering;
   const stopping = conversationState.request?.operation === "stop" && sending;
   return (
-    <div data-testid="task-composer" className="fixed inset-x-0 bottom-0 z-30 shrink-0 bg-background/95 px-3 py-2 shadow-[0_-8px_24px] shadow-black/15 backdrop-blur-sm sm:px-4 md:static md:z-10 md:shadow-none lg:px-0">
-      <div className="mx-auto max-w-3xl space-y-2">
+    <div data-testid="task-composer" className="fixed inset-x-0 bottom-0 z-30 shrink-0 bg-background/95 px-3 py-1.5 shadow-[0_-8px_24px] shadow-black/15 backdrop-blur-sm sm:px-4 md:static md:z-10 md:shadow-none lg:px-0">
+      <div className="mx-auto max-w-3xl space-y-1.5">
         <div role="status" aria-live="polite" aria-atomic="true" aria-label="Conversation status"
           data-testid="conversation-status" data-turn-phase={turnPhase} data-steering-phase={steeringPhase} data-phase={conversationState.phase}
-          className="flex min-h-5 items-center gap-2 text-xs text-muted-foreground">
-          <span aria-hidden="true" className={`h-1.5 w-1.5 rounded-full ${turnPhase === "busy" ? "bg-primary motion-safe:animate-pulse" : "bg-muted-foreground/50"}`} />
-          {conversationStatus(conversationState, turnPhase)}
+          className={`flex min-h-4 items-center gap-2 text-xs ${runtimeOffline ? "text-[hsl(28_90%_32%)]" : "text-muted-foreground"}`}>
+          {runtimeOffline ? (
+            <PlugZap className="h-3.5 w-3.5 flex-none" aria-hidden="true" />
+          ) : (
+            <span aria-hidden="true" className={`h-1.5 w-1.5 rounded-full ${turnPhase === "busy" ? "bg-primary motion-safe:animate-pulse" : "bg-muted-foreground/50"}`} />
+          )}
+          {runtimeOffline
+            ? `Offline — sending a message resumes this ${ownerLabel} with a new Runtime.`
+            : conversationStatus(conversationState, turnPhase)}
         </div>
         {actionError && <p role="alert" className="text-xs text-destructive">{actionError}</p>}
-        {runtimeOffline && (
-          <div className="flex items-center gap-2 rounded-md border border-warning/30 bg-warning/10 px-3 py-2 text-xs text-[hsl(28_90%_32%)]">
-            <PlugZap className="h-3.5 w-3.5 flex-none" />
-            <span>The Runtime is offline. Sending a message resumes this {ownerLabel} with a new Runtime.</span>
-          </div>
-        )}
         {steeringPhase === "action_required" && (
           <div role="alert" className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-warning/40 bg-warning/10 px-3 py-2 text-xs">
             <span>{steerError || "Steering needs operator action."}</span>
@@ -182,9 +182,9 @@ export function RuntimeOwnerComposer({
             title="Enter to send; Shift+Enter for a new line"
             rows={2}
             autoComplete="off"
-            className="max-h-40 min-h-[60px] resize-y rounded-none border-0 bg-transparent px-3 py-2.5 shadow-none focus-visible:border-transparent focus-visible:ring-0"
+            className="h-11 min-h-0 max-h-40 resize-y rounded-none border-0 bg-transparent px-3 py-2 shadow-none focus-visible:border-transparent focus-visible:ring-0"
           />
-          <div className="flex flex-wrap items-center gap-1.5 px-2 py-1.5 md:flex-nowrap">
+          <div className="flex flex-wrap items-center gap-1.5 px-2 py-1 md:flex-nowrap">
             <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2 md:flex-nowrap">
               {onAttachmentsChange && (
                 <label className="inline-flex h-7 cursor-pointer items-center gap-1 rounded-md border-0 bg-transparent px-1.5 text-xs text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">

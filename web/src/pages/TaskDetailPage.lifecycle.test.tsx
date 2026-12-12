@@ -206,6 +206,7 @@ describe("TaskDetailPage", () => {
       });
       const user = userEvent.setup();
       renderPage();
+      expect(await screen.findByTestId("conversation-status")).toHaveTextContent("resumes this Task with a new Runtime");
       await user.type(await screen.findByPlaceholderText("Focus on admin.example.com next…"), "continue work");
       await user.click(screen.getByRole("button", { name: /Resume and send/i }));
 

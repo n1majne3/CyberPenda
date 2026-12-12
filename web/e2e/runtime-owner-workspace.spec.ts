@@ -52,6 +52,7 @@ type TranscriptEntry = ReturnType<typeof transcriptEntries>[number];
 async function routeRuntimeOwnerWorkspace(page: Page, options: {
   taskStatus?: "completed" | "running";
   transcript?: TranscriptEntry[];
+  goal?: string;
 } = {}) {
   const projects = navigationProjects();
   const initialNavigation = JSON.stringify({ revision: "revision-1", changed: true, projects });
@@ -83,7 +84,7 @@ async function routeRuntimeOwnerWorkspace(page: Page, options: {
       body = JSON.stringify({
         ...task(0, 0),
         status: running ? "running" : "completed",
-        goal: "Bounded Runtime Owner history",
+        goal: options.goal ?? "Bounded Runtime Owner history",
         runtime_activity: running ? { liveness: "live", turn_activity: "busy" } : { liveness: "offline" },
         runtime_controls: {
           native_resume_available: true,
@@ -159,6 +160,30 @@ test("123 Projects use one bounded navigation projection and a small unchanged r
   await page.clock.fastForward(30_500);
   await expect.poll(() => evidence.navigationResponses.length).toBeGreaterThan(1);
   expect(evidence.navigationResponses.at(-1)).toBeLessThan(200);
+});
+
+test("a long Task goal uses a compact header that preserves conversation space", async ({ page }) => {
+  const goal = "Assess the documentation service with the supplied account credentials and validate every workflow";
+  await routeRuntimeOwnerWorkspace(page, { goal });
+
+  await page.goto("/projects/project-0/tasks/task-0");
+  const heading = page.getByRole("heading", { name: goal });
+  await expect(heading).toBeVisible();
+
+  const [chromeBox, headerBox, headingBox, workspaceBox] = await Promise.all([
+    page.getByTestId("project-page-shell-chrome").boundingBox(),
+    page.getByTestId("task-session-header").boundingBox(),
+    heading.boundingBox(),
+    page.getByTestId("conversation-workspace").boundingBox(),
+  ]);
+  expect(chromeBox).not.toBeNull();
+  expect(headerBox).not.toBeNull();
+  expect(headingBox).not.toBeNull();
+  expect(workspaceBox).not.toBeNull();
+  expect(headingBox!.height).toBeLessThanOrEqual(32);
+  expect(headerBox!.height).toBeLessThanOrEqual(72);
+  expect(headerBox!.y - (chromeBox!.y + chromeBox!.height)).toBeLessThanOrEqual(20);
+  expect(workspaceBox!.height).toBeGreaterThanOrEqual(300);
 });
 
 test("long Runtime Owner history keeps DOM rows bounded and older history reachable", async ({ page }) => {
