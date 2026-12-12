@@ -215,7 +215,7 @@ func TestNessusImportKeepsDistinctPluginsAndAnalystEdits(t *testing.T) {
 	}
 	firstID := fmt.Sprint(first["id"])
 	response, patched := assetRequest(t, server, http.MethodPatch, "/api/projects/"+projectID+"/findings/"+firstID, map[string]any{
-		"title": "Analyst confirmed TLS exposure", "status": "confirmed", "description": "Analyst description", "impact": "Session disclosure", "recommendation": "Disable TLSv1", "reproduction_steps": "1. Connect with openssl", "proof": "first output",
+		"title": "Analyst confirmed TLS exposure", "status": "confirmed", "severity": "critical", "description": "Analyst description", "impact": "Session disclosure", "recommendation": "Disable TLSv1", "reproduction_steps": "1. Connect with openssl", "proof": "Analyst verified proof",
 	})
 	if response.Code != http.StatusOK {
 		t.Fatalf("patch status %d body %#v", response.Code, patched)
@@ -237,7 +237,7 @@ func TestNessusImportKeepsDistinctPluginsAndAnalystEdits(t *testing.T) {
 			saved = item
 		}
 	}
-	if saved == nil || saved["title"] != "Analyst confirmed TLS exposure" || saved["status"] != "confirmed" || saved["impact"] != "Session disclosure" || saved["reproduction_steps"] != "1. Connect with openssl" {
+	if saved == nil || saved["title"] != "Analyst confirmed TLS exposure" || saved["status"] != "confirmed" || saved["impact"] != "Session disclosure" || saved["reproduction_steps"] != "1. Connect with openssl" || saved["proof"] != "Analyst verified proof" || saved["severity"] != "critical" {
 		t.Fatalf("analyst edits were not preserved: %#v", saved)
 	}
 	var missingOutput map[string]any
@@ -274,5 +274,27 @@ func TestNessusImportNormalizesIPv6AndRejectsInvalidScansBeforeWrites(t *testing
 	items := listFindingsHTTP(t, server, projectID)
 	if len(items) != 1 {
 		t.Fatalf("invalid import wrote partial findings: %#v", items)
+	}
+}
+
+func TestNessusRescanUpdatesUnreviewedDraftSeverity(t *testing.T) {
+	server := newReportHTTPServer(t)
+	projectID := createAssetHTTPProject(t, server, "Acme")
+	template := `<NessusClientData_v2><Report name="scan"><ReportHost name="web01"><ReportItem port="443" protocol="tcp" severity="SEVERITY" pluginID="1" pluginName="TLS finding" pluginFamily="General"><description>TLS</description><solution>Fix</solution><plugin_output>output</plugin_output></ReportItem></ReportHost></Report></NessusClientData_v2>`
+	code, imported := importNessusHTTP(t, server, projectID, strings.Replace(template, "SEVERITY", "3", 1))
+	if code != http.StatusCreated || imported["created"] != float64(1) {
+		t.Fatalf("initial import status %d body %#v", code, imported)
+	}
+	code, imported = importNessusHTTP(t, server, projectID, strings.Replace(template, "SEVERITY", "1", 1))
+	if code != http.StatusCreated || imported["updated"] != float64(1) {
+		t.Fatalf("rescan import status %d body %#v", code, imported)
+	}
+	items := listFindingsHTTP(t, server, projectID)
+	if len(items) != 1 {
+		t.Fatalf("findings: %#v", items)
+	}
+	item, _ := items[0].(map[string]any)
+	if item["severity"] != "low" || item["status"] != "draft" {
+		t.Fatalf("draft severity did not track rescan: %#v", item)
 	}
 }

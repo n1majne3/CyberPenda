@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 
 	"pentest/internal/asset"
 	"pentest/internal/finding"
@@ -57,16 +58,19 @@ func assetOrigin(origin finding.Origin) asset.Origin {
 }
 
 func mergeImportedInput(current finding.Finding, input finding.Input) finding.Input {
-	input.Title = current.Title
 	input.Status = current.Status
-	input.Severity = current.Severity
-	input.Summary = current.Summary
-	input.Description = current.Description
-	input.Impact = current.Impact
-	input.Recommendation = current.Recommendation
-	input.ReproductionSteps = current.ReproductionSteps
-	input.CVSSVersion = current.CVSSVersion
-	input.CVSSVector = current.CVSSVector
+	if current.Status != finding.StatusDraft {
+		input.Title = current.Title
+		input.Severity = current.Severity
+		input.Summary = current.Summary
+		input.Description = current.Description
+		input.Proof = current.Proof
+		input.Impact = current.Impact
+		input.Recommendation = current.Recommendation
+		input.ReproductionSteps = current.ReproductionSteps
+		input.CVSSVersion = current.CVSSVersion
+		input.CVSSVector = current.CVSSVector
+	}
 	seen := map[string]bool{}
 	merged := make([]string, 0, len(current.References)+len(input.References))
 	for _, reference := range append(current.References, input.References...) {
@@ -76,7 +80,27 @@ func mergeImportedInput(current finding.Finding, input finding.Input) finding.In
 		}
 	}
 	input.References = merged
+	input.Evidence = mergeImportedEvidence(current.Evidence, input.Evidence)
 	return input
+}
+
+func mergeImportedEvidence(existing []finding.Evidence, imported []finding.EvidenceInput) []finding.EvidenceInput {
+	merged := append([]finding.EvidenceInput(nil), imported...)
+	seen := map[string]bool{}
+	for _, item := range imported {
+		seen[item.ID] = true
+	}
+	for _, item := range existing {
+		if strings.HasPrefix(item.ID, "nessus-") || seen[item.ID] {
+			continue
+		}
+		seen[item.ID] = true
+		merged = append(merged, finding.EvidenceInput{
+			ID: item.ID, ArtifactType: item.ArtifactType, Summary: item.Summary, MediaType: item.MediaType,
+			ArtifactRef: item.ArtifactRef, SHA256: item.SHA256, Size: item.Size, CapturedAt: item.CapturedAt, Snapshot: item.Snapshot,
+		})
+	}
+	return merged
 }
 
 func patchFromInput(input finding.Input) finding.Patch {
