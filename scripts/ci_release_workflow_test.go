@@ -122,7 +122,7 @@ func TestReleaseBinaryBuildRejectsUnsafePathComponentsBeforeChangingOutput(t *te
 	}
 }
 
-func TestReleaseWorkflowPublishesBinariesAndAppImageWithoutSandboxBuild(t *testing.T) {
+func TestReleaseWorkflowPublishesBinariesAndSynchronizedImages(t *testing.T) {
 	repoRoot := repoRoot(t)
 	workflowPath := filepath.Join(repoRoot, ".github", "workflows", "release.yml")
 	workflowBytes, err := os.ReadFile(workflowPath)
@@ -142,6 +142,14 @@ func TestReleaseWorkflowPublishesBinariesAndAppImageWithoutSandboxBuild(t *testi
 	assertContains(t, workflow, `registry: ghcr.io`)
 
 	assertContains(t, workflow, `ghcr.io/${image_name}`)
+	assertContains(t, workflow, "publish-sandbox-release-image:")
+	assertContains(t, workflow, "uses: ./.github/workflows/publish-sandbox.yml")
+	assertContains(t, workflow, "image_tag: ${{ github.ref_name }}")
+	assertContains(t, workflow, "publish-release-image-pins:")
+	assertContains(t, workflow, "needs.publish-app-image.outputs.image_digest")
+	assertContains(t, workflow, "needs.publish-sandbox-release-image.outputs.manifest_digest")
+	assertContains(t, workflow, "PENTEST_SANDBOX_IMAGE: ${sandbox_image}@${sandbox_digest}")
+	assertContains(t, workflow, "docker-compose-${GITHUB_REF_NAME}-pinned.yaml")
 
 	for _, forbidden := range []string{
 		"publish-sandbox-image:",

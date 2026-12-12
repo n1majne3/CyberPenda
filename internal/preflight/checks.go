@@ -210,7 +210,7 @@ func (s *Service) checkSandboxRuntimeRoot(result *Result, request Request) {
 	result.add(Check{Name: "sandbox_runtime_root", Status: CheckPass, Detail: detail})
 }
 
-func (s *Service) checkContainerEngine(ctx context.Context, result *Result, request Request) {
+func (s *Service) checkContainerEngine(ctx context.Context, result *Result, request Request, modelEndpoint string) {
 	selected := runner.NormalizeContainerCLI(request.ContainerCLI)
 	networkMode, networkErr := runner.ParseSandboxNetworkMode(request.SandboxNetwork)
 	if networkErr != nil {
@@ -318,6 +318,9 @@ func (s *Service) checkContainerEngine(ctx context.Context, result *Result, requ
 		} else {
 			result.add(Check{Name: "sandbox_network", Status: CheckPass, Detail: fmt.Sprintf("custom network %q exists", networkMode)})
 		}
+	}
+	if networkErr == nil {
+		s.checkSandboxNetworkProbe(ctx, result, request, selected, networkMode, modelEndpoint)
 	}
 	if !request.SandboxVPNTun {
 		return

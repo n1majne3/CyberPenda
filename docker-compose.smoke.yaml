@@ -1,0 +1,4 @@
+services:
+  cyberpenda:
+    image: ${CYBERPENDA_COMPOSE_APP_IMAGE:-cyberpenda-compose-smoke:local}
+    container_name: ${CYBERPENDA_COMPOSE_CONTAINER_NAME:-cyberpenda-compose-smoke}

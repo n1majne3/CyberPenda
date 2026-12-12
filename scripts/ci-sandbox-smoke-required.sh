@@ -24,13 +24,19 @@ while IFS= read -r path; do
   case "$path" in
     .github/workflows/ci.yml|\
     Makefile|\
+    docker-compose.yaml|\
+    docker-compose.smoke.yaml|\
     cmd/pentest-provider-bridge/*|\
     cmd/pentest-claude-sdk-bridge/*|\
     docker/pentest-sandbox/*|\
     scripts/ci-sandbox-smoke-required.sh|\
+    scripts/smoke-compose-controlplane.py|\
     scripts/smoke-sandbox-fgs-live.sh|\
     scripts/with-pentestd-live.sh|\
+    internal/daemon/build_task_launch_plan_with_binding.go|\
     internal/daemon/fgs*|\
+    internal/daemon/sandbox_control_plane*|\
+    internal/preflight/*|\
     internal/fgs/*|\
     internal/pentestctl/*|\
     cmd/pentestctl/*|\

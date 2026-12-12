@@ -20,7 +20,7 @@ func TestRuntimeSandboxImageDefaultsUsePublishedImage(t *testing.T) {
 	}{
 		{"cmd/pentestd/main.go", `const defaultSandboxImage = "` + canonicalSandboxImage + `"`},
 		{"Makefile", "SANDBOX_IMAGE ?= " + canonicalSandboxImage},
-		{"docker-compose.yaml", "PENTEST_SANDBOX_IMAGE: ${PENTEST_SANDBOX_IMAGE:-" + canonicalSandboxImage + "}"},
+		{"docker-compose.yaml", "PENTEST_SANDBOX_IMAGE: ${PENTEST_SANDBOX_IMAGE:-ghcr.io/n1majne3/cyberpenda-sandbox:${CYBERPENDA_IMAGE_TAG:-latest}}"},
 		{"scripts/with-pentestd-live.sh", "SANDBOX_IMAGE=\"${PENTEST_SANDBOX_IMAGE:-" + canonicalSandboxImage + "}\""},
 		{"scripts/smoke-sandbox-fgs-live.sh", "IMAGE=\"${PENTEST_SANDBOX_IMAGE:-" + canonicalSandboxImage + "}\""},
 		{"README.md", "| `-sandbox-image` | `PENTEST_SANDBOX_IMAGE` | `" + canonicalSandboxImage + "` |"},

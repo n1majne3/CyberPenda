@@ -63,6 +63,26 @@ func TestCISandboxSmokeRequired(t *testing.T) {
 			wantOut: "required=true",
 		},
 		{
+			name:    "requires smoke for Compose control-plane harness changes",
+			files:   "scripts/smoke-compose-controlplane.py\n",
+			wantOut: "required=true",
+		},
+		{
+			name:    "requires smoke for Compose configuration changes",
+			files:   "docker-compose.smoke.yaml\n",
+			wantOut: "required=true",
+		},
+		{
+			name:    "requires smoke for preflight changes",
+			files:   "internal/preflight/checks.go\n",
+			wantOut: "required=true",
+		},
+		{
+			name:    "requires smoke for task launch plan changes",
+			files:   "internal/daemon/build_task_launch_plan_with_binding.go\n",
+			wantOut: "required=true",
+		},
+		{
 			name:    "requires smoke for CI workflow changes",
 			files:   ".github/workflows/ci.yml\n",
 			wantOut: "required=true",

@@ -278,6 +278,12 @@ jobs:
           SANDBOX_IMAGE: cyberpenda-sandbox-smoke:ci
         run: make smoke-sandbox-fgs
 
+      - name: Smoke Compose control-plane
+        env:
+          CYBERPENDA_COMPOSE_SANDBOX_IMAGE: cyberpenda-sandbox-smoke:ci
+          CYBERPENDA_COMPOSE_USE_EXISTING_IMAGES: "1"
+        run: make smoke-compose-controlplane
+
   # Always runs so docs-only PRs do not leave required checks pending if protection is added later.
   ci-result:
     needs:

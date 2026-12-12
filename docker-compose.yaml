@@ -1,6 +1,7 @@
 # Usage:
 #   PENTEST_AUTH_TOKEN="$(openssl rand -hex 24)" docker compose up -d
 # Then open http://127.0.0.1:8787/?token=<that-token>.
+# CYBERPENDA_IMAGE_TAG selects the matching app and sandbox image tags.
 #
 # This compose file targets a Linux Docker host (or Linux VM) with a Unix
 # docker.sock. On Windows, prefer a native Windows pentestd + Docker/Podman
@@ -20,7 +21,7 @@ services:
       PENTEST_LISTEN_ADDR: 0.0.0.0:8787
       PENTEST_DB: /data/pentest.db
       PENTEST_RUNTIME_ROOT: /data/runs
-      PENTEST_SANDBOX_IMAGE: ${PENTEST_SANDBOX_IMAGE:-ghcr.io/n1majne3/cyberpenda-sandbox:latest}
+      PENTEST_SANDBOX_IMAGE: ${PENTEST_SANDBOX_IMAGE:-ghcr.io/n1majne3/cyberpenda-sandbox:${CYBERPENDA_IMAGE_TAG:-latest}}
       PENTEST_CONTAINER_CLI: docker
       PENTEST_TASK_VOLUME: ${CYBERPENDA_DATA_VOLUME:-cyberpenda_cyberpenda-data}
       PENTEST_TASK_VOLUME_ROOT: /data

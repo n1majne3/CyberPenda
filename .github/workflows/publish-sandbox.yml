@@ -8,6 +8,16 @@ on:
         required: true
         default: latest
         type: string
+  workflow_call:
+    inputs:
+      image_tag:
+        description: Sandbox image tag to publish
+        required: true
+        type: string
+    outputs:
+      manifest_digest:
+        description: Multi-arch sandbox manifest digest
+        value: ${{ jobs.publish-sandbox-manifest.outputs.manifest_digest }}
 
 permissions:
   contents: read
@@ -94,6 +104,8 @@ jobs:
   publish-sandbox-manifest:
     needs: publish-sandbox-image
     runs-on: ubuntu-latest
+    outputs:
+      manifest_digest: ${{ steps.manifest-digest.outputs.value }}
     steps:
       - id: image
         name: Resolve GHCR image name
@@ -106,12 +118,6 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ github.token }}
       - uses: docker/setup-buildx-action@v4
-      - id: meta
-        uses: docker/metadata-action@v6
-        with:
-          images: ${{ steps.image.outputs.name }}
-          tags: |
-            type=raw,value=${{ inputs.image_tag }}
       - uses: actions/download-artifact@v8
         with:
           path: ${{ runner.temp }}/digests
@@ -121,14 +127,17 @@ jobs:
         run: |
           set -euo pipefail
 
-          tag_args=()
-          while IFS= read -r tag; do
-            if [ -n "${tag}" ]; then
-              tag_args+=("-t" "${tag}")
+          tag_args=("-t" "${IMAGE}:${IMAGE_TAG}")
+          if [[ "${IMAGE_TAG}" =~ ^v([0-9]+)\.([0-9]+)\.([0-9]+)(-.*)?$ ]]; then
+            major="${BASH_REMATCH[1]}"
+            minor="${BASH_REMATCH[2]}"
+            patch="${BASH_REMATCH[3]}"
+            suffix="${BASH_REMATCH[4]}"
+            tag_args+=("-t" "${IMAGE}:${major}.${minor}.${patch}${suffix}")
+            if [ -z "${suffix}" ]; then
+              tag_args+=("-t" "${IMAGE}:${major}.${minor}" "-t" "${IMAGE}:latest")
             fi
-          done <<'TAGS'
-          ${{ steps.meta.outputs.tags }}
-          TAGS
+          fi
 
           digest_args=()
           for digest_file in "${RUNNER_TEMP}"/digests/*; do
@@ -145,3 +154,17 @@ jobs:
           docker buildx imagetools create "${tag_args[@]}" "${digest_args[@]}"
         env:
           IMAGE: ${{ steps.image.outputs.name }}
+          IMAGE_TAG: ${{ inputs.image_tag }}
+      - id: manifest-digest
+        name: Resolve multi-arch sandbox manifest digest
+        run: |
+          set -euo pipefail
+          digest="$(docker buildx imagetools inspect "${IMAGE}:${IMAGE_TAG}" --raw | sha256sum | awk '{print $1}')"
+          if [ -z "${digest}" ]; then
+            echo "Could not resolve the sandbox manifest digest" >&2
+            exit 1
+          fi
+          echo "value=sha256:${digest}" >> "${GITHUB_OUTPUT}"
+        env:
+          IMAGE: ${{ steps.image.outputs.name }}
+          IMAGE_TAG: ${{ inputs.image_tag }}

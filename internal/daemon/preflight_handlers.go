@@ -13,6 +13,13 @@ import (
 	"pentest/internal/task"
 )
 
+func preflightSandboxImage(server *Server, profile runtimeprofile.Profile) string {
+	if image := strings.TrimSpace(profile.Fields.SandboxImage); image != "" {
+		return image
+	}
+	return server.sandboxImage
+}
+
 func (server *Server) handlePreflight(response http.ResponseWriter, request *http.Request) {
 	projectID := request.PathValue("id")
 	if projectID == "" {
@@ -74,6 +81,10 @@ func (server *Server) handlePreflight(response http.ResponseWriter, request *htt
 		writeError(response, http.StatusBadRequest, err.Error())
 		return
 	}
+	profileForPreflight := runtimeprofile.Profile{}
+	if resolvedProfile != nil {
+		profileForPreflight = *resolvedProfile
+	}
 	result := server.preflight.Run(request.Context(), preflight.Request{
 		RuntimeProfileID:        defaulted.runtimeProfileID,
 		Profile:                 resolvedProfile,
@@ -88,6 +99,9 @@ func (server *Server) handlePreflight(response http.ResponseWriter, request *htt
 		SandboxVPNTun:           input.RunControls.SandboxVPNTun,
 		SandboxNetwork:          input.RunControls.SandboxNetwork,
 		RuntimeRoot:             server.runtimeRoot,
+		TaskVolume:              server.taskVolume,
+		TaskVolumeRoot:          server.taskVolumeRoot,
+		SandboxImage:            preflightSandboxImage(server, profileForPreflight),
 	})
 	server.logPreflightCustomArgConflict(defaulted.runtimeProfileID, result)
 	server.checkHostBrowser(&result, input.HostBrowserEnabled, resolvedConfiguration.Profile.Provider)

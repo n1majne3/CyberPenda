@@ -123,7 +123,10 @@ type Request struct {
 	SandboxNetwork string
 	// RuntimeRoot is the host directory for task workdirs and bind mounts.
 	// Empty skips the path readiness check (daemon default is applied later).
-	RuntimeRoot string
+	RuntimeRoot    string
+	TaskVolume     string
+	TaskVolumeRoot string
+	SandboxImage   string
 }
 
 type ProfileGetter interface {
@@ -306,6 +309,7 @@ func (s *Service) Run(ctx context.Context, request Request) Result {
 		}
 	}
 
+	modelEndpoint := ""
 	if profileLoaded && shouldCheckModelProvider(profile, s.runtimePlugins) {
 		var snapshot modelprovider.Snapshot
 		var err error
@@ -335,6 +339,7 @@ func (s *Service) Run(ctx context.Context, request Request) Result {
 		if err != nil {
 			result.add(Check{Name: "model_provider", Status: CheckFail, Detail: err.Error()})
 		} else if snapshot.ModelProviderID != "" {
+			modelEndpoint = snapshot.EndpointBaseURL
 			result.ModelProvider = &ModelProviderPreview{
 				ModelProviderID:       snapshot.ModelProviderID,
 				ModelProviderName:     snapshot.ModelProviderName,
@@ -406,8 +411,9 @@ func (s *Service) Run(ctx context.Context, request Request) Result {
 	}
 
 	if runner == "sandbox" {
-		s.checkContainerEngine(ctx, &result, request)
+		s.checkContainerEngine(ctx, &result, request, modelEndpoint)
 		s.checkSandboxRuntimeRoot(&result, request)
+		s.checkSandboxTaskVolume(ctx, &result, request)
 	}
 
 	// Check 3: inline profile API keys, every credential reference, and every
