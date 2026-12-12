@@ -51,37 +51,41 @@ type Origin struct {
 }
 
 type Input struct {
-	Title          string          `json:"title"`
-	Status         Status          `json:"status,omitempty"`
-	Severity       Severity        `json:"severity"`
-	Category       string          `json:"category,omitempty"`
-	Summary        string          `json:"summary,omitempty"`
-	Description    string          `json:"description,omitempty"`
-	Proof          string          `json:"proof,omitempty"`
-	Impact         string          `json:"impact,omitempty"`
-	Recommendation string          `json:"recommendation,omitempty"`
-	CVSSVersion    string          `json:"cvss_version,omitempty"`
-	CVSSVector     string          `json:"cvss_vector,omitempty"`
-	FactKeys       []string        `json:"fact_keys,omitempty"`
-	AssetIDs       []string        `json:"asset_ids,omitempty"`
-	Evidence       []EvidenceInput `json:"evidence,omitempty"`
+	Title             string          `json:"title"`
+	Status            Status          `json:"status,omitempty"`
+	Severity          Severity        `json:"severity"`
+	Category          string          `json:"category,omitempty"`
+	Summary           string          `json:"summary,omitempty"`
+	Description       string          `json:"description,omitempty"`
+	Proof             string          `json:"proof,omitempty"`
+	Impact            string          `json:"impact,omitempty"`
+	Recommendation    string          `json:"recommendation,omitempty"`
+	ReproductionSteps string          `json:"reproduction_steps,omitempty"`
+	References        []string        `json:"references,omitempty"`
+	CVSSVersion       string          `json:"cvss_version,omitempty"`
+	CVSSVector        string          `json:"cvss_vector,omitempty"`
+	FactKeys          []string        `json:"fact_keys,omitempty"`
+	AssetIDs          []string        `json:"asset_ids,omitempty"`
+	Evidence          []EvidenceInput `json:"evidence,omitempty"`
 }
 
 type Patch struct {
-	Title          *string          `json:"title,omitempty"`
-	Status         *Status          `json:"status,omitempty"`
-	Severity       *Severity        `json:"severity,omitempty"`
-	Category       *string          `json:"category,omitempty"`
-	Summary        *string          `json:"summary,omitempty"`
-	Description    *string          `json:"description,omitempty"`
-	Proof          *string          `json:"proof,omitempty"`
-	Impact         *string          `json:"impact,omitempty"`
-	Recommendation *string          `json:"recommendation,omitempty"`
-	CVSSVersion    *string          `json:"cvss_version,omitempty"`
-	CVSSVector     *string          `json:"cvss_vector,omitempty"`
-	FactKeys       *[]string        `json:"fact_keys,omitempty"`
-	AssetIDs       *[]string        `json:"asset_ids,omitempty"`
-	Evidence       *[]EvidenceInput `json:"evidence,omitempty"`
+	Title             *string          `json:"title,omitempty"`
+	Status            *Status          `json:"status,omitempty"`
+	Severity          *Severity        `json:"severity,omitempty"`
+	Category          *string          `json:"category,omitempty"`
+	Summary           *string          `json:"summary,omitempty"`
+	Description       *string          `json:"description,omitempty"`
+	Proof             *string          `json:"proof,omitempty"`
+	Impact            *string          `json:"impact,omitempty"`
+	Recommendation    *string          `json:"recommendation,omitempty"`
+	ReproductionSteps *string          `json:"reproduction_steps,omitempty"`
+	References        *[]string        `json:"references,omitempty"`
+	CVSSVersion       *string          `json:"cvss_version,omitempty"`
+	CVSSVector        *string          `json:"cvss_vector,omitempty"`
+	FactKeys          *[]string        `json:"fact_keys,omitempty"`
+	AssetIDs          *[]string        `json:"asset_ids,omitempty"`
+	Evidence          *[]EvidenceInput `json:"evidence,omitempty"`
 }
 
 type FactAnchor struct {
@@ -142,6 +146,8 @@ type Finding struct {
 	Proof                 string       `json:"proof,omitempty"`
 	Impact                string       `json:"impact,omitempty"`
 	Recommendation        string       `json:"recommendation,omitempty"`
+	ReproductionSteps     string       `json:"reproduction_steps,omitempty"`
+	References            []string     `json:"references,omitempty"`
 	CVSSVersion           string       `json:"cvss_version,omitempty"`
 	CVSSVector            string       `json:"cvss_vector,omitempty"`
 	FactAnchors           []FactAnchor `json:"fact_anchors"`

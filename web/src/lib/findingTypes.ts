@@ -47,6 +47,8 @@ export interface Finding {
   proof?: string;
   impact?: string;
   recommendation?: string;
+  reproduction_steps?: string;
+  references?: string[];
   cvss_version?: string;
   cvss_vector?: string;
   fact_anchors: FindingFactAnchor[];
@@ -66,6 +68,8 @@ export interface FindingInput {
   proof?: string;
   impact?: string;
   recommendation?: string;
+  reproduction_steps?: string;
+  references?: string[];
   cvss_version?: string;
   cvss_vector?: string;
   fact_keys?: string[];

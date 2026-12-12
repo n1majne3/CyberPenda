@@ -11,7 +11,7 @@ it("uses accepted FGS results for a new Project report", async () => {
     let body: unknown;
     if (input.endsWith("/fgs/report")) body = { revision: 3, markdown: "# Access review\n\nSuccess criteria: result known\n\nFact: access denied" };
     else if (input.endsWith("/dashboard")) body = { counts: { tasks: 1 } };
-    else body = { id: "project-1", name: "Access review", blackboard_protocol: "fgs", kind: "pentest" };
+    else body = { id: "project-1", name: "Access review", blackboard_protocol: "fgs", kind: "ctf_challenge" };
     return new Response(JSON.stringify(body), { status: 200 });
   }));
   render(<MemoryRouter initialEntries={["/projects/project-1/report"]}><Routes><Route path="/projects/:projectId/report" element={<ReportPage />} /></Routes></MemoryRouter>);
@@ -26,7 +26,7 @@ it("clears a Project load error after navigation to another Project", async () =
     let body: unknown;
     if (input.endsWith("/fgs/report")) body = { revision: 1, markdown: "# Second report" };
     else if (input.endsWith("/dashboard")) body = { counts: {} };
-    else body = { id: "project-2", name: "Second", blackboard_protocol: "fgs", kind: "pentest" };
+    else body = { id: "project-2", name: "Second", blackboard_protocol: "fgs", kind: "ctf_challenge" };
     return new Response(JSON.stringify(body), { status: 200 });
   }));
   render(<MemoryRouter initialEntries={["/projects/broken/report"]}><Link to="/projects/project-2/report">Open second Project</Link><Routes><Route path="/projects/:projectId/report" element={<ReportPage />} /></Routes></MemoryRouter>);

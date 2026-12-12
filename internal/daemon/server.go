@@ -25,6 +25,8 @@ import (
 	"pentest/internal/preflight"
 	"pentest/internal/project"
 	"pentest/internal/projectinterface"
+	"pentest/internal/report"
+	"pentest/internal/reportimport"
 	"pentest/internal/runner"
 	"pentest/internal/runtime"
 	"pentest/internal/runtimeextension"
@@ -59,6 +61,7 @@ type Config struct {
 	HostBrowserMCPBinary  string
 	HostBrowserBrowser    string
 	HostBrowserExecutable string
+	ReportPDFRenderer     string
 	ListenAddr            string
 	// AuthToken gates every mutating route when non-empty. A non-loopback bind
 	// refuses to start unless this is set, so a daemon exposed to the network
@@ -95,6 +98,8 @@ type Server struct {
 	scopeExpansions               *scopeexpansion.Service
 	assets                        *asset.Service
 	findings                      *finding.Service
+	reports                       *report.Service
+	reportImports                 *reportimport.Service
 	traffic                       *traffic.Service
 	orchestration                 *orchestration.Service
 	runtimePlugins                *runtimeplugin.Registry
@@ -398,6 +403,12 @@ func newServer(config Config, openStore func(string) (*store.DB, error)) (*Serve
 	server.blackboardV2 = blackboardv2.NewServiceWithEvidence(db, blackboardv2.EvidenceConfig{ArtifactRoot: artifactRoot, RuntimeRoot: runtimeRoot})
 	server.assets = asset.NewService(db, server.projects)
 	server.findings = finding.NewService(db, server.projects)
+	reportRenderer, reportRendererErr := report.DetectPDFRendererWithBinary(config.ReportPDFRenderer)
+	if reportRendererErr != nil {
+		server.logger.Printf("Report PDF renderer unavailable: %v", reportRendererErr)
+	}
+	server.reports = report.NewService(db, server.projects, server.findings, artifactRoot, reportRenderer)
+	server.reportImports = reportimport.NewService(server.assets, server.findings, artifactRoot)
 	server.traffic = traffic.NewService(db, server.projects)
 	server.orchestration = orchestration.NewService(db, server.projects, server.assets)
 	providers, err := server.modelProviders.List()

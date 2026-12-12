@@ -1,4 +1,6 @@
 import { ProjectReportProtocol } from "./FGSReport";
+import { apiGet } from "@/lib/api";
+import { ReportStudioPage } from "./ReportStudioPage";
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { Download } from "lucide-react";
@@ -28,7 +30,24 @@ function severityVariant(severity: string): "destructive" | "warning" | "info" |
   return SEVERITY_VARIANT[severity?.toLowerCase()] ?? "outline";
 }
 
-export function ReportPage() { return <ProjectReportProtocol legacy={<LegacyReportPage />} />; }
+export function ReportPage() {
+  const { projectId = "" } = useParams<{ projectId: string }>();
+  const [state, setState] = useState<{ projectId: string; kind?: string; error?: string }>({ projectId });
+  useEffect(() => {
+    let cancelled = false;
+    apiGet<{ kind?: string }>(`/api/projects/${encodeURIComponent(projectId)}`).then((project) => {
+      if (!cancelled) setState({ projectId, kind: project.kind || "pentest" });
+    }).catch((cause) => {
+      if (!cancelled) setState({ projectId, error: cause instanceof Error ? cause.message : "Cannot load Project" });
+    });
+    return () => { cancelled = true; };
+  }, [projectId]);
+  const current = state.projectId === projectId ? state : undefined;
+  if (current?.error) return <p role="alert" className="p-6">{current.error}</p>;
+  if (!current?.kind) return <p className="p-6">Loading report…</p>;
+  const kind = current.kind;
+  return kind === "ctf_challenge" ? <ProjectReportProtocol legacy={<LegacyReportPage />} /> : <ReportStudioPage />;
+}
 
 function LegacyReportPage() {
   const { projectId = "" } = useParams<{ projectId: string }>();

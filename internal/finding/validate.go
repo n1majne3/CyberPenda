@@ -26,7 +26,22 @@ func normalizeInput(input Input) Input {
 	if input.Status == "" {
 		input.Status = StatusDraft
 	}
+	input.References = normalizeReferences(input.References)
 	return input
+}
+
+func normalizeReferences(values []string) []string {
+	if values == nil {
+		return []string{}
+	}
+	normalized := make([]string, 0, len(values))
+	for _, value := range values {
+		value = strings.TrimSpace(value)
+		if value != "" {
+			normalized = append(normalized, value)
+		}
+	}
+	return normalized
 }
 
 func validateFindingFields(item Finding) error {
@@ -36,10 +51,20 @@ func validateFindingFields(item Finding) error {
 	if item.Title == "" || len(item.Title) > 240 || strings.ContainsAny(item.Title, "\r\n") {
 		return ErrInvalidInput
 	}
-	for _, value := range []string{item.Category, item.Summary, item.Description, item.Proof, item.Impact, item.Recommendation} {
+	for _, value := range []string{item.Category, item.Summary, item.Description, item.Proof, item.Impact, item.Recommendation, item.ReproductionSteps} {
 		if len(value) > maxFindingTextBytes || !utf8.ValidString(value) {
 			return ErrInvalidInput
 		}
+	}
+	if len(item.References) > 100 {
+		return ErrInvalidInput
+	}
+	seenReferences := map[string]bool{}
+	for _, value := range item.References {
+		if value == "" || len(value) > 2048 || !utf8.ValidString(value) || strings.ContainsAny(value, "\r\n") || seenReferences[value] {
+			return ErrInvalidInput
+		}
+		seenReferences[value] = true
 	}
 	if item.CVSSVersion == "" && item.CVSSVector == "" {
 		return validateConfirmedContent(item)
@@ -180,6 +205,12 @@ func applyPatch(item Finding, patch Patch) Finding {
 	}
 	if patch.Recommendation != nil {
 		item.Recommendation = *patch.Recommendation
+	}
+	if patch.ReproductionSteps != nil {
+		item.ReproductionSteps = *patch.ReproductionSteps
+	}
+	if patch.References != nil {
+		item.References = normalizeReferences(*patch.References)
 	}
 	if patch.CVSSVersion != nil {
 		item.CVSSVersion = *patch.CVSSVersion

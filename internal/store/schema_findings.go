@@ -13,6 +13,8 @@ var baselineFindingStatements = []string{
 	proof TEXT NOT NULL DEFAULT '',
 	impact TEXT NOT NULL DEFAULT '',
 	recommendation TEXT NOT NULL DEFAULT '',
+	reproduction_steps TEXT NOT NULL DEFAULT '',
+	references_json TEXT NOT NULL DEFAULT '[]',
 	cvss_version TEXT NOT NULL DEFAULT '',
 	cvss_vector TEXT NOT NULL DEFAULT '',
 	created_by_kind TEXT NOT NULL,

@@ -279,69 +279,21 @@ describe("knowledge and reporting views", () => {
     expect(link.getAttribute("href")).not.toContain("uuid");
   });
 
-  it("renders Report from v2 JSON with Blackboard Key links and markdown preview", async () => {
+  it("renders the structured Report studio with editable sections and snapshots", async () => {
     mockApi({
-      "/api/v2/projects/project-1/reports/pentest?format=json": {
-        schema: "pentest-report/v2",
-        project: { name: "Acme External", description: "External assessment" },
-        confirmed_findings: [
-          {
-            key: "finding:admin-exposed",
-            title: "Admin panel exposed",
-            status: "confirmed",
-            severity: "high",
-            cvss_pending: false,
-            supporting_facts: [
-              {
-                key: "fact:admin-facing",
-                category: "exposure",
-                summary: "Admin is internet-facing",
-                confidence: "confirmed",
-                scope_status: "in_scope",
-              },
-            ],
-            contradictions: [
-              {
-                key: "fact:maybe-internal",
-                category: "recon",
-                summary: "May only be internal",
-                confidence: "tentative",
-                scope_status: "unknown",
-              },
-            ],
-            evidence: [
-              {
-                key: "evidence:http-admin",
-                status: "available",
-                artifact_type: "http-response",
-                summary: "Admin response capture",
-              },
-            ],
-          },
-        ],
-        unconfirmed_findings: [],
-        confirmed_facts: [
-          {
-            key: "fact:admin-facing",
-            category: "exposure",
-            summary: "Admin is internet-facing",
-            confidence: "confirmed",
-            scope_status: "in_scope",
-          },
-        ],
-        tentative_facts: [
-          {
-            key: "fact:maybe-internal",
-            category: "recon",
-            summary: "May only be internal",
-            confidence: "tentative",
-            scope_status: "unknown",
-          },
+      "/api/projects/project-1/report/document": {
+        title: "Acme External Pentest Report",
+        sections: [
+          { id: "executive_summary", title: "Executive Summary", markdown: "Initial risk summary" },
+          { id: "methodology", title: "Methodology", markdown: "Enumerate, exploit, verify" },
+          { id: "appendix", title: "Appendix", markdown: "Evidence index" },
         ],
       },
-      "/api/v2/projects/project-1/reports/pentest?format=markdown": {
-        schema: "report-markdown/v2",
-        markdown: "# Acme External Pentest Report\n\n## Confirmed Findings\n\n_No records._\n",
+      "/api/projects/project-1/report/snapshots": {
+        snapshots: [{
+          id: "snapshot-1", project_id: "project-1", revision: 2, document_sha256: "abcdef1234567890",
+          status: "pdf_rendered", renderer: "weasyprint", created_at: "2026-01-03T00:00:00Z",
+        }],
       },
       "/api/projects/project-1": project,
     });
@@ -349,36 +301,14 @@ describe("knowledge and reporting views", () => {
     renderRoute("/projects/project-1/report", <ReportPage />, "/projects/:projectId/report");
 
     expect(await screen.findByRole("heading", { name: "Report", level: 1 })).toBeInTheDocument();
-    await userEvent.click(await screen.findByText("Supporting records"));
-    const findingLink = await screen.findByRole("link", { name: /Admin panel exposed/i });
-    expect(findingLink).toHaveAttribute(
-      "href",
-      "/projects/project-1/blackboard/records/finding%3Aadmin-exposed",
-    );
-    expect(screen.getByRole("link", { name: /evidence:http-admin/i })).toHaveAttribute(
-      "href",
-      "/projects/project-1/blackboard/records/evidence%3Ahttp-admin",
-    );
-    const confirmedFactLinks = await screen.findAllByRole("link", {
-      name: /Admin is internet-facing/i,
-    });
-    expect(confirmedFactLinks.length).toBeGreaterThanOrEqual(1);
-    for (const link of confirmedFactLinks) {
-      expect(link).toHaveAttribute(
-        "href",
-        "/projects/project-1/blackboard/records/fact%3Aadmin-facing",
-      );
-    }
-    const tentativeFactLinks = screen.getAllByRole("link", { name: /May only be internal/i });
-    expect(tentativeFactLinks.length).toBeGreaterThanOrEqual(1);
-    for (const link of tentativeFactLinks) {
-      expect(link).toHaveAttribute(
-        "href",
-        "/projects/project-1/blackboard/records/fact%3Amaybe-internal",
-      );
-    }
-    expect(screen.getByRole("heading", { name: /Report preview/i })).toBeInTheDocument();
-    expect(screen.getByText(/Acme External Pentest Report/i)).toBeInTheDocument();
+    expect(await screen.findByDisplayValue("Acme External Pentest Report")).toBeInTheDocument();
+    expect(await screen.findByDisplayValue("Initial risk summary")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Render snapshot/i })).toBeInTheDocument();
+    expect(screen.getByText(/Import Nessus XML/i)).toBeInTheDocument();
+    expect(screen.getByTitle("Report print preview")).toHaveAttribute("src", expect.stringContaining("/api/projects/project-1/report/preview"));
+    expect(screen.getByText("Revision 2")).toBeInTheDocument();
+    expect(screen.getByText("pdf_rendered")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /PDF/i })).toBeEnabled();
   });
 
   it("renders CTF Solution Facts with Blackboard Key links", async () => {

@@ -5,6 +5,7 @@ import (
 	"crypto/rand"
 	"database/sql"
 	"encoding/hex"
+	"encoding/json"
 	"time"
 )
 
@@ -29,7 +30,7 @@ type rowScanner interface {
 	Scan(...any) error
 }
 
-const findingColumns = `id,project_id,title,status,severity,category,summary,description,proof,impact,recommendation,cvss_version,cvss_vector,created_by_kind,created_by_actor_id,created_task_id,created_continuation_id,updated_by_kind,updated_by_actor_id,updated_task_id,updated_continuation_id,created_at,updated_at`
+const findingColumns = `id,project_id,title,status,severity,category,summary,description,proof,impact,recommendation,reproduction_steps,references_json,cvss_version,cvss_vector,created_by_kind,created_by_actor_id,created_task_id,created_continuation_id,updated_by_kind,updated_by_actor_id,updated_task_id,updated_continuation_id,created_at,updated_at`
 
 func parseFindingTime(value string) (time.Time, error) {
 	return time.Parse(time.RFC3339Nano, value)
@@ -37,9 +38,9 @@ func parseFindingTime(value string) (time.Time, error) {
 
 func scanFinding(row rowScanner) (Finding, error) {
 	var item Finding
-	var status, severity, createdKind, updatedKind, created, updated string
+	var status, severity, createdKind, updatedKind, created, updated, referencesJSON string
 	err := row.Scan(&item.ID, &item.ProjectID, &item.Title, &status, &severity, &item.Category, &item.Summary, &item.Description,
-		&item.Proof, &item.Impact, &item.Recommendation, &item.CVSSVersion, &item.CVSSVector,
+		&item.Proof, &item.Impact, &item.Recommendation, &item.ReproductionSteps, &referencesJSON, &item.CVSSVersion, &item.CVSSVector,
 		&createdKind, &item.CreatedByActorID, &item.CreatedTaskID, &item.CreatedContinuationID,
 		&updatedKind, &item.UpdatedByActorID, &item.UpdatedTaskID, &item.UpdatedContinuationID,
 		&created, &updated)
@@ -50,6 +51,15 @@ func scanFinding(row rowScanner) (Finding, error) {
 	item.Severity = Severity(severity)
 	item.CreatedByKind = OriginKind(createdKind)
 	item.UpdatedByKind = OriginKind(updatedKind)
+	if referencesJSON == "" {
+		referencesJSON = "[]"
+	}
+	if err := json.Unmarshal([]byte(referencesJSON), &item.References); err != nil {
+		return Finding{}, err
+	}
+	if item.References == nil {
+		item.References = []string{}
+	}
 	if item.CreatedAt, err = parseFindingTime(created); err != nil {
 		return Finding{}, err
 	}
@@ -208,13 +218,17 @@ func readFinding(ctx context.Context, q queryer, projectID, findingID string) (F
 
 func insertFindingTx(ctx context.Context, tx executor, item Finding) error {
 	stamp := func(t time.Time) string { return t.UTC().Format(time.RFC3339Nano) }
-	_, err := tx.ExecContext(ctx, `INSERT INTO project_findings
-		(id,project_id,title,status,severity,category,summary,description,proof,impact,recommendation,cvss_version,cvss_vector,
+	referencesJSON, err := json.Marshal(item.References)
+	if err != nil {
+		return err
+	}
+	_, err = tx.ExecContext(ctx, `INSERT INTO project_findings
+		(id,project_id,title,status,severity,category,summary,description,proof,impact,recommendation,reproduction_steps,references_json,cvss_version,cvss_vector,
 		 created_by_kind,created_by_actor_id,created_task_id,created_continuation_id,
 		 updated_by_kind,updated_by_actor_id,updated_task_id,updated_continuation_id,created_at,updated_at)
-		VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+		VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
 		item.ID, item.ProjectID, item.Title, string(item.Status), string(item.Severity), item.Category, item.Summary, item.Description,
-		item.Proof, item.Impact, item.Recommendation, item.CVSSVersion, item.CVSSVector,
+		item.Proof, item.Impact, item.Recommendation, item.ReproductionSteps, string(referencesJSON), item.CVSSVersion, item.CVSSVector,
 		string(item.CreatedByKind), item.CreatedByActorID, item.CreatedTaskID, item.CreatedContinuationID,
 		string(item.UpdatedByKind), item.UpdatedByActorID, item.UpdatedTaskID, item.UpdatedContinuationID,
 		stamp(item.CreatedAt), stamp(item.UpdatedAt))
@@ -223,10 +237,14 @@ func insertFindingTx(ctx context.Context, tx executor, item Finding) error {
 
 func updateFindingTx(ctx context.Context, tx executor, item Finding) error {
 	stamp := func(t time.Time) string { return t.UTC().Format(time.RFC3339Nano) }
-	_, err := tx.ExecContext(ctx, `UPDATE project_findings SET title=?,status=?,severity=?,category=?,summary=?,description=?,proof=?,impact=?,recommendation=?,cvss_version=?,cvss_vector=?,
+	referencesJSON, err := json.Marshal(item.References)
+	if err != nil {
+		return err
+	}
+	_, err = tx.ExecContext(ctx, `UPDATE project_findings SET title=?,status=?,severity=?,category=?,summary=?,description=?,proof=?,impact=?,recommendation=?,reproduction_steps=?,references_json=?,cvss_version=?,cvss_vector=?,
 		updated_by_kind=?,updated_by_actor_id=?,updated_task_id=?,updated_continuation_id=?,updated_at=? WHERE project_id=? AND id=?`,
 		item.Title, string(item.Status), string(item.Severity), item.Category, item.Summary, item.Description,
-		item.Proof, item.Impact, item.Recommendation, item.CVSSVersion, item.CVSSVector,
+		item.Proof, item.Impact, item.Recommendation, item.ReproductionSteps, string(referencesJSON), item.CVSSVersion, item.CVSSVector,
 		string(item.UpdatedByKind), item.UpdatedByActorID, item.UpdatedTaskID, item.UpdatedContinuationID,
 		stamp(item.UpdatedAt), item.ProjectID, item.ID)
 	return err

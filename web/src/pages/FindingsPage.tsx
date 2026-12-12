@@ -43,7 +43,7 @@ interface FindingsPageData {
 
 const emptyFindingForm = {
   title: "", severity: "medium" as FindingSeverity, status: "draft" as FindingStatus,
-  category: "", summary: "", proof: "", impact: "", recommendation: "", factKeys: "", assetIDs: "",
+  category: "", summary: "", proof: "", impact: "", recommendation: "", reproductionSteps: "", references: "", factKeys: "", assetIDs: "",
 };
 
 function truncateUTF8Bytes(value: string, maxBytes: number): string {
@@ -142,7 +142,7 @@ export function FindingsPage() {
     return findings.filter((item) => {
       if (statusFilter !== "all" && item.status !== statusFilter) return false;
       if (!needle) return true;
-      return [item.title, item.summary, item.category, item.proof, item.impact, item.recommendation].filter(Boolean).join(" ").toLowerCase().includes(needle);
+      return [item.title, item.summary, item.category, item.proof, item.impact, item.recommendation, item.reproduction_steps, ...(item.references ?? [])].filter(Boolean).join(" ").toLowerCase().includes(needle);
     });
   }, [findings, query, statusFilter]);
   const selected = findings.find((item) => item.id === selectedID);
@@ -181,6 +181,7 @@ export function FindingsPage() {
     const input: FindingInput = {
       title: form.title, severity: form.severity, status: form.status, category: form.category,
       summary: form.summary, proof: form.proof, impact: form.impact, recommendation: form.recommendation,
+      reproduction_steps: form.reproductionSteps, references: form.references.split("\n").map((item) => item.trim()).filter(Boolean),
       fact_keys: csv(form.factKeys), asset_ids: csv(form.assetIDs),
     };
     try {
@@ -229,6 +230,8 @@ export function FindingsPage() {
             <label className="text-xs font-medium text-muted-foreground">Proof<Textarea className="mt-1" {...field("proof")} /></label>
             <label className="text-xs font-medium text-muted-foreground">Impact<Textarea className="mt-1" {...field("impact")} /></label>
             <label className="text-xs font-medium text-muted-foreground md:col-span-2">Recommendation<Textarea className="mt-1" {...field("recommendation")} /></label>
+            <label className="text-xs font-medium text-muted-foreground">Reproduction steps<Textarea className="mt-1" {...field("reproductionSteps")} /></label>
+            <label className="text-xs font-medium text-muted-foreground">References, one per line<Textarea className="mt-1" {...field("references")} /></label>
           </div>
           <div className="mt-4 flex justify-end"><Button type="button" disabled={busy || !form.title.trim()} onClick={createFinding}>{busy ? "Creating…" : "Create Finding"}</Button></div>
         </Card>
