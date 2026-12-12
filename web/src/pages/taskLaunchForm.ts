@@ -88,21 +88,13 @@ export function presetMatchesRuntime(
 
 export function formFromPreset(
   profile: RuntimeProfile,
-  modelProviders: ModelProvider[],
   projectRunner?: string,
 ): LaunchForm {
   const selection = launchSelectionFromProfile(profile);
-  const provider = modelProviders.find((candidate) => candidate.id === selection.modelProviderId);
-  const models = modelsForProvider(provider);
-  const modelOverride =
-    selection.modelOverride ||
-    models[0] ||
-    provider?.catalog?.default_model?.trim() ||
-    "";
   return {
     runtime: selection.runtime ?? "",
     modelProviderId: selection.modelProviderId ?? "",
-    modelOverride,
+    modelOverride: "",
     reasoningEffort: displayReasoningEffortForProvider(selection.runtime ?? profile.provider, selection.reasoningEffort),
     runner: projectRunner?.trim() || selection.runner || "sandbox",
   };
@@ -111,7 +103,7 @@ export function formFromPreset(
 export function launchSelectionPayload(
   presetId: string,
   form: Pick<LaunchForm, "runtime" | "modelProviderId" | "modelOverride" | "reasoningEffort">,
-): { runtime_profile_id: string; model?: string; reasoning_effort?: string } | { runtime_plugin_id: string; model_provider_id: string; model: string; reasoning_effort?: string } {
+): { runtime_profile_id: string; model?: string; reasoning_effort?: string } | { runtime_plugin_id: string; model_provider_id: string; model?: string; reasoning_effort?: string } {
   const profileId = presetId.trim();
   const reasoningEffort = displayReasoningEffortForProvider(form.runtime, form.reasoningEffort);
   if (profileId) {
@@ -122,10 +114,11 @@ export function launchSelectionPayload(
       ...(reasoningEffort ? { reasoning_effort: reasoningEffort } : {}),
     };
   }
+  const model = form.modelOverride.trim();
   return {
     runtime_plugin_id: form.runtime.trim(),
     model_provider_id: form.modelProviderId.trim(),
-    model: form.modelOverride.trim(),
+    ...(model ? { model } : {}),
     ...(reasoningEffort ? { reasoning_effort: reasoningEffort } : {}),
   };
 }
@@ -146,11 +139,10 @@ export function simpleLaunchFormForRuntime(
   const plugin = plugins.find((candidate) => candidate.id === runtime);
   const compatible = selectableModelProviders(modelProviders, plugin);
   const provider = preferredLaunchProvider(compatible);
-  const models = modelsForProvider(provider);
   return {
     runtime,
     modelProviderId: provider?.id ?? "",
-    modelOverride: models[0] ?? "",
+    modelOverride: "",
     reasoningEffort: displayReasoningEffortForProvider(runtime, ""),
     runner: projectRunner?.trim() || "sandbox",
   };
@@ -179,11 +171,10 @@ export function defaultLaunchForm(input: DefaultLaunchFormInput): LaunchForm {
   const plugin = input.plugins.find((candidate) => candidate.id === runtime);
   const compatible = selectableModelProviders(input.modelProviders, plugin);
   const provider = preferredLaunchProvider(compatible);
-  const models = modelsForProvider(provider);
   return {
     runtime,
     modelProviderId: provider?.id ?? "",
-    modelOverride: models[0] ?? "",
+    modelOverride: "",
     reasoningEffort: displayReasoningEffortForProvider(runtime, ""),
     runner: input.projectRunner?.trim() || "sandbox",
   };

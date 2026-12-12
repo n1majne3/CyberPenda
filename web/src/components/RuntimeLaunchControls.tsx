@@ -83,6 +83,11 @@ export function RuntimeLaunchControls({
   const runnerSummary = form.runner === "host"
     ? t("launch.host")
     : `${engineLabel === "podman" ? "Podman" : "Docker"} · ${sandboxNetwork === "host_proxy_only" ? t("launch.hostProxyOnly") : sandboxNetwork || t("launch.defaultBridge")} · VPN TUN ${sandboxVPNTun ? t("launch.on") : t("launch.off")}`;
+  const selectedProvider = compatibleProviders.find((provider) => provider.id === form.modelProviderId);
+  const selectedPreset = controller.profiles.find((profile) => profile.id === presetId);
+  const presetModel = presetMode ? selectedPreset?.fields.model_override?.trim() ?? "" : "";
+  const automaticModel = presetModel || selectedProvider?.catalog?.default_model?.trim() || "";
+  const automaticModelLabel = `${presetModel ? t("launch.useProfileModel") : t("launch.useProviderDefault")}${automaticModel ? ` (${automaticModel})` : ""}`;
   const skillsSummary = skillsPreviewLoading
     ? t("launch.loading")
     : skillsPreviewError
@@ -126,9 +131,10 @@ export function RuntimeLaunchControls({
               disabled={!presetMode && modelOptions.length === 0}
             >
               {modelOptions.length === 0 ? (
-                <option value="">{form.modelOverride || t("launch.defaultModel")}</option>
+                <option value="">{form.modelOverride || automaticModelLabel}</option>
               ) : (
                 <>
+                  <option value="">{automaticModelLabel}</option>
                   {form.modelOverride && !modelOptions.includes(form.modelOverride) && <option value={form.modelOverride}>{form.modelOverride}</option>}
                   {modelOptions.map((model) => <option key={model} value={model}>{model}</option>)}
                 </>

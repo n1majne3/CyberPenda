@@ -106,7 +106,7 @@ export function useRuntimeLaunchControls({ projectId, defaultBlackboardMode = "d
           return {
             ...current,
             modelProviderId: provider.id,
-            modelOverride: modelsForProvider(provider)[0] ?? current.modelOverride,
+            modelOverride: current.modelOverride,
           };
         });
       } catch {
@@ -187,7 +187,7 @@ export function useRuntimeLaunchControls({ projectId, defaultBlackboardMode = "d
     const nextPresetId = presetMatchesRuntime(presetId, profiles, runtime) ? presetId : "";
     if (nextPresetId) {
       const preset = profiles.find((profile) => profile.id === nextPresetId);
-      if (preset) setForm(formFromPreset(preset, modelProviders, defaultRunner));
+      if (preset) setForm(formFromPreset(preset, defaultRunner));
     } else {
       setPresetId("");
       setForm(simpleLaunchFormForRuntime(runtime, plugins, modelProviders, defaultRunner));
@@ -196,9 +196,7 @@ export function useRuntimeLaunchControls({ projectId, defaultBlackboardMode = "d
   }
 
   function updateModelProvider(modelProviderId: string) {
-    const provider = compatibleProviders.find((candidate) => candidate.id === modelProviderId);
-    const nextModels = modelsForProvider(provider);
-    setForm((current) => ({ ...current, modelProviderId, modelOverride: nextModels[0] ?? "" }));
+    setForm((current) => ({ ...current, modelProviderId, modelOverride: "" }));
     clearPreflight();
   }
 
@@ -212,7 +210,7 @@ export function useRuntimeLaunchControls({ projectId, defaultBlackboardMode = "d
     const preset = profiles.find((profile) => profile.id === nextPresetId);
     if (!preset) return;
     setPresetId(nextPresetId);
-    setForm(formFromPreset(preset, modelProviders, defaultRunner));
+    setForm(formFromPreset(preset, defaultRunner));
     clearPreflight();
   }
 

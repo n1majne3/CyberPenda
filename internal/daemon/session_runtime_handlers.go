@@ -6,7 +6,6 @@ import (
 	"path/filepath"
 	"strings"
 
-	"pentest/internal/modelprovider"
 	"pentest/internal/runner"
 	"pentest/internal/runtime"
 	"pentest/internal/runtimeprofile"
@@ -145,9 +144,6 @@ func (server *Server) resolveSessionRuntimeProfile(input sessionRuntimeInput, pr
 	}
 	if provider == "" || strings.TrimSpace(input.ModelProviderID) == "" {
 		return runtimeprofile.Profile{}, session.ErrMissingRuntimeProfile
-	}
-	if input.selectedModel() == "" {
-		return runtimeprofile.Profile{}, modelprovider.ErrMissingModel
 	}
 	return runtimeprofile.Profile{Provider: provider, Fields: runtimeprofile.Fields{
 		ModelProviderID: input.ModelProviderID,
