@@ -39,7 +39,7 @@ func (renderer *externalPDFRenderer) Render(ctx context.Context, inputHTML, outp
 	}
 	target := url.URL{Scheme: "file", Path: filepath.ToSlash(absolute)}
 	args := []string{
-		"--headless", "--disable-gpu", "--no-sandbox", "--disable-dev-shm-usage",
+		"--headless", "--disable-gpu", "--disable-dev-shm-usage",
 		"--no-pdf-header-footer", "--print-to-pdf=" + outputPDF, target.String(),
 	}
 	return renderer.run(ctx, renderer.binary, args...)

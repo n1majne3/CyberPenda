@@ -60,6 +60,11 @@ func TestExternalPDFRendererUsesDirectArgv(t *testing.T) {
 	if !reflect.DeepEqual(gotArgs[:2], []string{"--headless", "--disable-gpu"}) {
 		t.Fatalf("args = %#v", gotArgs)
 	}
+	for _, arg := range gotArgs {
+		if arg == "--no-sandbox" || arg == "--disable-setuid-sandbox" {
+			t.Fatalf("browser sandbox disabled: %#v", gotArgs)
+		}
+	}
 }
 
 func TestExternalPDFRendererIntegrationWhenAvailable(t *testing.T) {
