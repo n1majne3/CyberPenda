@@ -13,23 +13,36 @@ import (
 )
 
 func TestFGSTaskBoundLaunchKeepsInstructionsAndSchema(t *testing.T) {
-	for _, provider := range []runtimeprofile.Provider{runtimeprofile.ProviderPi, runtimeprofile.ProviderCodex, runtimeprofile.ProviderClaudeCode} {
-		t.Run(string(provider), func(t *testing.T) {
+	tests := []struct {
+		provider    runtimeprofile.Provider
+		projectKind string
+		taskType    task.Type
+		wantType    string
+	}{
+		{provider: runtimeprofile.ProviderPi, projectKind: project.KindPentest, taskType: task.TypePentest, wantType: "Task Type: Pentest"},
+		{provider: runtimeprofile.ProviderPi, projectKind: project.KindCTFChallenge, taskType: task.TypeCTFChallenge, wantType: "Task Type: CTF Challenge"},
+		{provider: runtimeprofile.ProviderCodex, projectKind: project.KindPentest, taskType: task.TypePentest, wantType: "Task Type: Pentest"},
+		{provider: runtimeprofile.ProviderCodex, projectKind: project.KindCTFChallenge, taskType: task.TypeCTFChallenge, wantType: "Task Type: CTF Challenge"},
+		{provider: runtimeprofile.ProviderClaudeCode, projectKind: project.KindPentest, taskType: task.TypePentest, wantType: "Task Type: Pentest"},
+		{provider: runtimeprofile.ProviderClaudeCode, projectKind: project.KindCTFChallenge, taskType: task.TypeCTFChallenge, wantType: "Task Type: CTF Challenge"},
+	}
+	for _, test := range tests {
+		t.Run(string(test.provider)+"/"+string(test.taskType), func(t *testing.T) {
 			root := t.TempDir()
 			server, err := NewServer(Config{Version: "test", DBPath: filepath.Join(root, "test.db"), RuntimeRoot: filepath.Join(root, "runs"), SandboxImage: "sandbox:test", DisableBuiltinSkills: true})
 			if err != nil {
 				t.Fatal(err)
 			}
 			t.Cleanup(func() { _ = server.Close() })
-			p, err := server.projects.Create("FGS launch", "", project.Scope{Domains: []string{"example.test"}}, project.Defaults{})
+			p, err := server.projects.CreateWithKind("FGS launch", "", test.projectKind, project.Scope{Domains: []string{"example.test"}}, project.Defaults{})
 			if err != nil {
 				t.Fatal(err)
 			}
-			profile, err := server.profiles.Create("Runtime", provider, runtimeprofile.Fields{Model: "test-model"})
+			profile, err := server.profiles.Create("Runtime", test.provider, runtimeprofile.Fields{Model: "test-model"})
 			if err != nil {
 				t.Fatal(err)
 			}
-			found, err := server.tasks.Create(task.CreateRequest{ProjectID: p.ID, Type: task.TypePentest, Goal: "Check access", RuntimeProfileID: profile.ID, Runner: task.RunnerSandbox, RunControls: task.RunControls{BlackboardMode: task.BlackboardModeWorkingGraph}, RuntimeConfig: testTaskRuntimeSnapshot(t, server, profile, task.RunnerSandbox)})
+			found, err := server.tasks.Create(task.CreateRequest{ProjectID: p.ID, Type: test.taskType, Goal: "Check access", RuntimeProfileID: profile.ID, Runner: task.RunnerSandbox, RunControls: task.RunControls{BlackboardMode: task.BlackboardModeWorkingGraph}, RuntimeConfig: testTaskRuntimeSnapshot(t, server, profile, task.RunnerSandbox)})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -41,6 +54,11 @@ func TestFGSTaskBoundLaunchKeepsInstructionsAndSchema(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
+			typeIndex := strings.Index(bound.LaunchGoal, test.wantType)
+			goalIndex := strings.Index(bound.LaunchGoal, "Task Goal:")
+			if typeIndex < 0 || goalIndex < 0 || typeIndex > goalIndex {
+				t.Fatalf("bound launch goal lost or misordered %s: %q", test.wantType, bound.LaunchGoal)
+			}
 			if err := server.recoverBlackboardV2ContinuationFiles(t.Context()); err != nil {
 				t.Fatalf("recover bound FGS files: %v", err)
 			}
@@ -51,8 +69,8 @@ func TestFGSTaskBoundLaunchKeepsInstructionsAndSchema(t *testing.T) {
 					t.Errorf("final %s: %v", name, err)
 					continue
 				}
-				if !strings.Contains(string(raw), "## FGS work protocol") || strings.Contains(string(raw), "Exploration flows through an open Attempt") {
-					t.Errorf("final %s lost FGS instructions: %s", name, raw)
+				if !strings.Contains(string(raw), "## FGS work protocol") || !strings.Contains(string(raw), test.wantType) || strings.Contains(string(raw), "Exploration flows through an open Attempt") {
+					t.Errorf("final %s lost FGS or Task Type instructions: %s", name, raw)
 				}
 			}
 			if _, err := os.Stat(filepath.Join(workdir, ".pentest", "fgs-input.schema.json")); err != nil {

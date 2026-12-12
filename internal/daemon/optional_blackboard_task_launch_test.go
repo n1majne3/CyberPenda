@@ -86,6 +86,8 @@ func TestTaskLaunchPlanCanOmitBlackboardProjection(t *testing.T) {
 		t.Fatalf("Task plan did not represent omitted Blackboard projection: %#v", plan)
 	}
 	if !strings.Contains(plan.LaunchGoal, fixture.created.Goal) ||
+		!strings.Contains(plan.LaunchGoal, "Task Type: Pentest") ||
+		strings.Contains(plan.LaunchGoal, "Task Type: CTF Challenge") ||
 		strings.Contains(plan.LaunchGoal, "cyberpenda-blackboard-working-graph") ||
 		strings.Contains(plan.LaunchGoal, "REQUIRED SKILL INVOCATION") ||
 		plan.Facts.Workdir != filepath.Join(fixture.runtimeRoot, fixture.created.ID, "workdir") {
@@ -232,7 +234,7 @@ func TestTaskLaunchWithoutBlackboardCanReplaceOrdinaryContinuation(t *testing.T)
 	if _, err := fixture.server.tasks.UpdateContinuationStatus(continuation.ID, task.StatusStopped); err != nil {
 		t.Fatalf("stop ordinary Task Continuation: %v", err)
 	}
-	replacement, _, err := fixture.server.prepareTaskContinuationLaunch(
+	replacement, replacementPlan, err := fixture.server.prepareTaskContinuationLaunch(
 		fixture.created, fixture.omittedPlan(t, "continue ordinary Task"), "continue ordinary Task",
 	)
 	if err != nil {
@@ -240,5 +242,8 @@ func TestTaskLaunchWithoutBlackboardCanReplaceOrdinaryContinuation(t *testing.T)
 	}
 	if replacement.Number != continuation.Number+1 || replacement.RuntimeConfigVersionID == continuation.RuntimeConfigVersionID {
 		t.Fatalf("replacement ordinary Task Continuation = %#v, first=%#v", replacement, continuation)
+	}
+	if !strings.Contains(replacementPlan.LaunchGoal, "Task Type: Pentest") || strings.Contains(replacementPlan.LaunchGoal, "Task Type: CTF Challenge") {
+		t.Fatalf("replacement ordinary Task launch goal lost Task Type semantics: %q", replacementPlan.LaunchGoal)
 	}
 }

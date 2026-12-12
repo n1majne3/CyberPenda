@@ -81,7 +81,7 @@ func (server *Server) prepareTaskConfigProjection(created task.Task, profile run
 		return nil, err
 	}
 	req := runner.ProjectionRequest{
-		BlackboardProtocol: created.BlackboardProtocol, Owner: created.OwnerContract(layout.Workdir),
+		BlackboardProtocol: created.BlackboardProtocol, Owner: created.OwnerContract(layout.Workdir), TaskType: created.Type,
 		ScopeSnapshot: created.ScopeSnapshot, Credentials: server.creds,
 		DaemonAddr: server.listenAddr, Sandbox: created.Runner == task.RunnerSandbox,
 		HostBrowserMCPURL: server.hostBrowserURL(created.ID, created.Runner == task.RunnerSandbox),

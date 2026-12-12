@@ -93,6 +93,8 @@ func containsGeneratedBlackboardInstructions(raw []byte) bool {
 		return true
 	}
 	return (bytes.Contains(raw, []byte("# Pentest task context")) ||
+		bytes.Contains(raw, []byte("# CTF Challenge task context")) ||
+		bytes.Contains(raw, []byte("# Project task context")) ||
 		bytes.Contains(raw, []byte("# Non-Project Session context"))) &&
 		(bytes.Contains(raw, []byte("pentestctl blackboard")) ||
 			bytes.Contains(raw, []byte("No write-capable Blackboard interface")))

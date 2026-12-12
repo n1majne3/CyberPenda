@@ -13,6 +13,7 @@ import (
 	"pentest/internal/project"
 	"pentest/internal/runner"
 	"pentest/internal/runtimeprofile"
+	"pentest/internal/task"
 )
 
 func TestRuntimeProvidersRejectRequiredArtifactsWithoutChangingLayout(t *testing.T) {
@@ -46,7 +47,7 @@ func TestRuntimeProvidersRejectRequiredArtifactsWithoutChangingLayout(t *testing
 			if err := runner.ProjectBlackboardV2Files(layout, profile.Provider, blackboardv2.LaunchHeader{
 				Runner: "sandbox", ScopePath: ".pentest/scope.json", BlackboardPath: ".pentest/blackboard.json",
 				Schema: "runtime-blackboard/v2", Revision: 9,
-			}, required.ScopeSnapshot); err != nil {
+			}, required.ScopeSnapshot, task.TypePentest); err != nil {
 				t.Fatalf("project required Blackboard files: %v", err)
 			}
 			legacyProjection, err := runner.ProjectRuntimeConfig(layout, profile, required)
@@ -100,7 +101,7 @@ func TestRuntimeProvidersRejectModifiedGeneratedInstructionsWithoutChangingLayou
 			if err := runner.ProjectBlackboardV2Files(layout, provider, blackboardv2.LaunchHeader{
 				Runner: "sandbox", ScopePath: ".pentest/scope.json", BlackboardPath: ".pentest/blackboard.json",
 				Schema: "runtime-blackboard/v2", Revision: 9,
-			}, scope); err != nil {
+			}, scope, task.TypePentest); err != nil {
 				t.Fatalf("project required Blackboard files: %v", err)
 			}
 			instructionPath := filepath.Join(layout.Workdir, "AGENTS.md")

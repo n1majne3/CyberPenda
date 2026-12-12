@@ -131,6 +131,8 @@ func assertDisabledTaskLaunch(t *testing.T, server *Server, factory *recordingPr
 	}
 	launch := requests[0]
 	if !strings.Contains(launch.LaunchGoal, created.Goal) ||
+		!strings.Contains(launch.LaunchGoal, "Task Type: Pentest") ||
+		strings.Contains(launch.LaunchGoal, "Task Type: CTF Challenge") ||
 		strings.Count(launch.LaunchGoal, disabledBlackboardStateFileReminder) != 1 {
 		t.Fatalf("Task initial launch goal = %q", launch.LaunchGoal)
 	}
@@ -176,6 +178,7 @@ func assertDisabledSessionLaunch(t *testing.T, server *Server, factory *recordin
 	}
 	launch := requests[0]
 	if !strings.Contains(launch.LaunchGoal, "inspect the standalone target") ||
+		strings.Contains(launch.LaunchGoal, "Task Type:") ||
 		strings.Count(launch.LaunchGoal, disabledBlackboardStateFileReminder) != 1 {
 		t.Fatalf("Session initial launch goal = %q", launch.LaunchGoal)
 	}

@@ -55,14 +55,11 @@ func (server *Server) buildTaskLaunchPlanWithBinding(created task.Task, goal str
 	}
 	sandbox := created.Runner == task.RunnerSandbox
 	goal = runner.RewriteLoopbackTargets(goal, sandbox)
-	injectedGoal, injectErr := goal, error(nil)
 	if created.BlackboardProtocol == "fgs" && created.RunControls.BlackboardMode != task.BlackboardModeDisabled {
-		injectedGoal = runner.FGSLaunchInstruction + "\n\n" + goal
+		goal = runner.FGSLaunchInstructionForTaskType(created.Type) + "\n\n" + goal
+	} else if instructions := created.Type.RuntimeInstructions(); instructions != "" {
+		goal = instructions + "\n\n" + goal
 	}
-	if injectErr != nil {
-		return taskLaunchPlan{}, injectErr
-	}
-	goal = injectedGoal
 	launchGoal := goal
 	if profile.Provider == runtimeprofile.ProviderFake {
 		runtimeConfig["provider"] = string(runtimeprofile.ProviderFake)
@@ -121,7 +118,7 @@ func (server *Server) buildTaskLaunchPlanWithBinding(created task.Task, goal str
 			return taskLaunchPlan{}, fmt.Errorf("Blackboard v2 launch projection is unsupported for provider %q", profile.Provider)
 		}
 		if created.BlackboardProtocol != "fgs" {
-			if err := runner.ProjectBlackboardV2Files(layout, profile.Provider, *binding.V2Header, created.ScopeSnapshot); err != nil {
+			if err := runner.ProjectBlackboardV2Files(layout, profile.Provider, *binding.V2Header, created.ScopeSnapshot, created.Type); err != nil {
 				return taskLaunchPlan{}, err
 			}
 		}

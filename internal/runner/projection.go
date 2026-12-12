@@ -19,6 +19,7 @@ import (
 	"pentest/internal/runtimeplugin"
 	"pentest/internal/runtimeprofile"
 	"pentest/internal/skill"
+	"pentest/internal/task"
 )
 
 var secretEnvKeyPattern = regexp.MustCompile(`(?i)(token|api[_-]?key|secret|password|auth)`)
@@ -58,6 +59,7 @@ const (
 type ProjectionRequest struct {
 	BlackboardProtocol string
 	Owner              owner.Contract
+	TaskType           task.Type
 	ScopeSnapshot      project.Scope
 	Credentials        *credential.Service
 	// MaterializedCredentials is an in-memory launch snapshot. A non-nil map
