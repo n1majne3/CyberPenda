@@ -15,6 +15,7 @@ import (
 	"pentest/internal/blackboardv2"
 	"pentest/internal/project"
 	"pentest/internal/runtimeprofile"
+	"pentest/internal/task"
 )
 
 const historicalBlackboardInstructions = "# Blackboard compatibility\n\n" +
@@ -23,14 +24,14 @@ const historicalBlackboardInstructions = "# Blackboard compatibility\n\n" +
 
 // ProjectCodexBlackboardV2Files installs Codex's one persistent checklist and
 // immutable Scope projection. The compact launch header travels in argv once.
-func ProjectCodexBlackboardV2Files(layout Layout, header blackboardv2.LaunchHeader, scope project.Scope) error {
-	return ProjectBlackboardV2Files(layout, runtimeprofile.ProviderCodex, header, scope)
+func ProjectCodexBlackboardV2Files(layout Layout, header blackboardv2.LaunchHeader, scope project.Scope, taskType task.Type) error {
+	return ProjectBlackboardV2Files(layout, runtimeprofile.ProviderCodex, header, scope, taskType)
 }
 
 // ProjectBlackboardV2Files installs the shared one-time checklist and immutable
 // Scope Snapshot for any supported Blackboard v2 Runtime. Instruction channel
 // is provider-native; content is identical across adapters.
-func ProjectBlackboardV2Files(layout Layout, provider runtimeprofile.Provider, header blackboardv2.LaunchHeader, scope project.Scope) error {
+func ProjectBlackboardV2Files(layout Layout, provider runtimeprofile.Provider, header blackboardv2.LaunchHeader, scope project.Scope, taskType task.Type) error {
 	if err := validateBlackboardV2Header(header); err != nil {
 		return err
 	}
@@ -62,7 +63,11 @@ func ProjectBlackboardV2Files(layout Layout, provider runtimeprofile.Provider, h
 	if err := writeRootFileAtomically(pentestRoot, "scope.json", scopeJSON); err != nil {
 		return fmt.Errorf("project Scope Snapshot: %w", err)
 	}
-	instructions := []byte(historicalBlackboardInstructions)
+	instructionsText := historicalBlackboardInstructions
+	if taskTypeInstructions := taskType.RuntimeInstructions(); taskTypeInstructions != "" {
+		instructionsText = "# Task type\n\n" + taskTypeInstructions + "\n\n" + instructionsText
+	}
+	instructions := []byte(instructionsText)
 	instructionName := blackboardV2InstructionFile(provider)
 	if err := writeRootFileAtomically(root, instructionName, instructions); err != nil {
 		return fmt.Errorf("project Runtime checklist: %w", err)

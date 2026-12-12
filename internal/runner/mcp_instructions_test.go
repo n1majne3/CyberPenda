@@ -9,6 +9,7 @@ import (
 	"pentest/internal/owner"
 	"pentest/internal/project"
 	"pentest/internal/runtimeprofile"
+	"pentest/internal/task"
 )
 
 // The daemon does not inject a built-in Blackboard MCP server: Blackboard
@@ -28,14 +29,16 @@ var forbiddenBlackboardMCPText = []string{
 
 func TestRuntimeSmokeInstructionsDescribeReadOnlyHistoricalBlackboard(t *testing.T) {
 	tests := []struct {
-		name    string
-		ctx     RuntimeOwnerContext
-		wantIDs []string
+		name           string
+		ctx            RuntimeOwnerContext
+		wantIDs        []string
+		wantNoTaskType bool
 	}{
 		{
 			name: "task",
 			ctx: RuntimeOwnerContext{
 				Owner:    owner.NewTaskContract("task-1", "project-1", "/task/workdir"),
+				TaskType: task.TypePentest,
 				Provider: runtimeprofile.ProviderClaudeCode,
 				Sandbox:  true,
 				ScopeSnapshot: project.Scope{
@@ -50,7 +53,8 @@ func TestRuntimeSmokeInstructionsDescribeReadOnlyHistoricalBlackboard(t *testing
 				Owner:    owner.NewSessionContract("session-1", "/session/workdir"),
 				Provider: runtimeprofile.ProviderClaudeCode,
 			},
-			wantIDs: []string{"session_id: `session-1`"},
+			wantIDs:        []string{"session_id: `session-1`"},
+			wantNoTaskType: true,
 		},
 	}
 	for _, test := range tests {
@@ -68,6 +72,9 @@ func TestRuntimeSmokeInstructionsDescribeReadOnlyHistoricalBlackboard(t *testing
 				if strings.Contains(generated, forbidden) {
 					t.Fatalf("generated AGENTS.md still describes retired Blackboard writes %q:\n%s", forbidden, generated)
 				}
+			}
+			if test.wantNoTaskType && strings.Contains(generated, "Task Type:") {
+				t.Fatalf("generated Session AGENTS.md invents a Project Task Type:\n%s", generated)
 			}
 			for _, want := range append([]string{
 				"No write-capable Blackboard interface",
@@ -129,5 +136,37 @@ func TestContainsGeneratedBlackboardInstructionsDetectsCLIFormat(t *testing.T) {
 	operator := []byte("# Operator notes\n\nWe prefer pentestctl blackboard today; the Mode Skill may change. This is operator content, not generated instructions.\n")
 	if containsGeneratedBlackboardInstructions(operator) {
 		t.Fatal("stale-projection preflight misclassifies operator notes as generated instructions")
+	}
+}
+
+func TestRuntimeSmokeInstructionsRenderTaskTypeSemantics(t *testing.T) {
+	tests := []struct {
+		name      string
+		taskType  task.Type
+		wantTitle string
+		wantType  string
+		forbidden string
+	}{
+		{name: "pentest", taskType: task.TypePentest, wantTitle: "# Pentest task context", wantType: "Task Type: Pentest", forbidden: "Task Type: CTF Challenge"},
+		{name: "ctf challenge", taskType: task.TypeCTFChallenge, wantTitle: "# CTF Challenge task context", wantType: "Task Type: CTF Challenge", forbidden: "# Pentest task context"},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			workdir := t.TempDir()
+			err := writeRuntimeSmokeInstructions(workdir, RuntimeOwnerContext{
+				Owner: owner.NewTaskContract("task-1", "project-1", workdir), TaskType: test.taskType,
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			raw, err := os.ReadFile(filepath.Join(workdir, "AGENTS.md"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			text := string(raw)
+			if !strings.Contains(text, test.wantTitle) || !strings.Contains(text, test.wantType) || strings.Contains(text, test.forbidden) {
+				t.Fatalf("generated AGENTS.md does not render %s:\n%s", test.wantType, text)
+			}
+		})
 	}
 }

@@ -6,6 +6,8 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+
+	"pentest/internal/task"
 )
 
 //go:embed fgs-input.schema.json
@@ -31,6 +33,14 @@ Then execute the Step. Before each change of plan, publish the observed result, 
 These reports are part of the Task, even for a small task. Do not substitute chat text, private notes, or a Skill's local files for accepted Blackboard updates. If reporting fails, report the exact blocker and follow the recovery rules in the instruction file.
 
 Task Goal:`
+
+func FGSLaunchInstructionForTaskType(taskType task.Type) string {
+	instructions := taskType.RuntimeInstructions()
+	if instructions == "" {
+		return FGSLaunchInstruction
+	}
+	return instructions + "\n\n" + FGSLaunchInstruction
+}
 
 const fgsInstructions = `## FGS work protocol
 
@@ -101,6 +111,9 @@ func writeFGSInstructions(workdir string, ctx RuntimeOwnerContext) error {
 	const end = "<!-- cyberpenda:fgs:end -->"
 	instructions := fgsInstructions
 	if ctx.Owner.IsTask() {
+		if typeInstructions := ctx.TaskType.RuntimeInstructions(); typeInstructions != "" {
+			instructions = "## Task type\n\n" + typeInstructions + "\n\n" + instructions
+		}
 		instructions += fgsProjectWaitInstructions
 	}
 	section := start + "\n" + instructions + "\n" + end

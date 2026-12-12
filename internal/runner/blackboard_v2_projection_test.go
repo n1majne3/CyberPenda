@@ -12,6 +12,7 @@ import (
 	"pentest/internal/project"
 	"pentest/internal/runner"
 	"pentest/internal/runtimeprofile"
+	"pentest/internal/task"
 )
 
 func TestCodexBlackboardV2ProjectsOnePersistentChecklistWithoutLeakedMetadata(t *testing.T) {
@@ -23,7 +24,7 @@ func TestCodexBlackboardV2ProjectsOnePersistentChecklistWithoutLeakedMetadata(t 
 		Runner: "sandbox", ScopePath: ".pentest/scope.json", BlackboardPath: ".pentest/blackboard.json",
 		Schema: "runtime-blackboard/v2", Revision: 17,
 	}
-	if err := runner.ProjectCodexBlackboardV2Files(layout, header, project.Scope{Domains: []string{"example.test"}}); err != nil {
+	if err := runner.ProjectCodexBlackboardV2Files(layout, header, project.Scope{Domains: []string{"example.test"}}, task.TypePentest); err != nil {
 		t.Fatalf("project Codex Blackboard v2 files: %v", err)
 	}
 
@@ -32,6 +33,9 @@ func TestCodexBlackboardV2ProjectsOnePersistentChecklistWithoutLeakedMetadata(t 
 		t.Fatalf("read AGENTS.md: %v", err)
 	}
 	checklist := "`.pentest/blackboard.json` is a historical read-only snapshot"
+	if !strings.Contains(string(agents), "Task Type: Pentest") || strings.Contains(string(agents), "Task Type: CTF Challenge") {
+		t.Fatalf("Codex instructions lost Pentest Task Type semantics:\n%s", agents)
+	}
 	if strings.Count(string(agents), checklist) != 1 {
 		t.Fatalf("Codex checklist count = %d, want exactly one:\n%s", strings.Count(string(agents), checklist), agents)
 	}
@@ -72,12 +76,15 @@ func TestClaudeAndPiBlackboardV2ProjectsSharedChecklistOnNativeInstructionChanne
 			if err != nil {
 				t.Fatalf("prepare layout: %v", err)
 			}
-			if err := runner.ProjectBlackboardV2Files(layout, test.provider, header, project.Scope{Domains: []string{"example.test"}}); err != nil {
+			if err := runner.ProjectBlackboardV2Files(layout, test.provider, header, project.Scope{Domains: []string{"example.test"}}, task.TypeCTFChallenge); err != nil {
 				t.Fatalf("project Blackboard v2 files: %v", err)
 			}
 			instructions, err := os.ReadFile(filepath.Join(layout.Workdir, test.instructionFile))
 			if err != nil {
 				t.Fatalf("read %s: %v", test.instructionFile, err)
+			}
+			if !strings.Contains(string(instructions), "Task Type: CTF Challenge") || strings.Contains(string(instructions), "Task Type: Pentest") {
+				t.Fatalf("%s lost CTF Task Type semantics:\n%s", test.instructionFile, instructions)
 			}
 			if strings.Count(string(instructions), checklist) != 1 {
 				t.Fatalf("checklist count = %d, want 1 in %s", strings.Count(string(instructions), checklist), test.instructionFile)

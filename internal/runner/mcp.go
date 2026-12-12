@@ -14,6 +14,7 @@ import (
 	"pentest/internal/owner"
 	"pentest/internal/project"
 	"pentest/internal/runtimeprofile"
+	"pentest/internal/task"
 )
 
 // RuntimeOwnerContext carries one validated owner binding into launch
@@ -21,6 +22,7 @@ import (
 type RuntimeOwnerContext struct {
 	BlackboardProtocol   string
 	Owner                owner.Contract
+	TaskType             task.Type
 	MCPURL               string
 	APIURL               string
 	InterfaceToken       string
@@ -38,6 +40,7 @@ func taskContextFromProjection(req ProjectionRequest, provider runtimeprofile.Pr
 	ctx := RuntimeOwnerContext{
 		BlackboardProtocol: req.BlackboardProtocol,
 		Owner:              req.Owner,
+		TaskType:           req.TaskType,
 		MCPURL:             mcpURL,
 		Provider:           provider,
 		Sandbox:            req.Sandbox,
@@ -201,7 +204,18 @@ func writeRuntimeSmokeInstructions(workdir string, ctx RuntimeOwnerContext) erro
 		b.WriteString("Session authority is supplied by the runtime capability; do not invent a Project identity. No write-capable Blackboard interface is projected. Identifiers are projected as `PENTEST_*` environment variables:\n\n")
 		fmt.Fprintf(&b, "- session_id: `%s`\n", ctx.Owner.SessionID)
 	} else {
-		b.WriteString("# Pentest task context\n\n")
+		switch ctx.TaskType {
+		case task.TypePentest:
+			b.WriteString("# Pentest task context\n\n")
+		case task.TypeCTFChallenge:
+			b.WriteString("# CTF Challenge task context\n\n")
+		default:
+			b.WriteString("# Project task context\n\n")
+		}
+		if instructions := ctx.TaskType.RuntimeInstructions(); instructions != "" {
+			b.WriteString(instructions)
+			b.WriteString("\n\n")
+		}
 		b.WriteString("No write-capable Blackboard interface is projected. Owner identifiers are projected as `PENTEST_*` environment variables:\n\n")
 		fmt.Fprintf(&b, "- project_id: `%s`\n", ctx.Owner.ProjectID)
 	}
