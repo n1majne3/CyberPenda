@@ -93,8 +93,9 @@ func sameStrings(left, right []string) bool {
 }
 
 func mergeImportedInput(current finding.Finding, input finding.Input) finding.Input {
-	incomingSnapshot := sourceSnapshotFromInput(input)
 	previous := current.SourceSnapshot
+	mergedSnapshot := previous
+	mergedSnapshot.References = append([]string(nil), previous.References...)
 	input.Status = current.Status
 	if current.Status != finding.StatusDraft {
 		input.Title = current.Title
@@ -118,29 +119,53 @@ func mergeImportedInput(current finding.Finding, input finding.Input) finding.In
 		input.Impact = mergeScannerString(current.Impact, previous.Impact, input.Impact)
 		input.Recommendation = mergeScannerString(current.Recommendation, previous.Recommendation, input.Recommendation)
 		input.ReproductionSteps = mergeScannerString(current.ReproductionSteps, previous.ReproductionSteps, input.ReproductionSteps)
-		input.CVSSVersion = mergeScannerString(current.CVSSVersion, previous.CVSSVersion, input.CVSSVersion)
-		input.CVSSVector = mergeScannerString(current.CVSSVector, previous.CVSSVector, input.CVSSVector)
+		if current.Title == previous.Title {
+			mergedSnapshot.Title = input.Title
+		}
+		if current.Severity == previous.Severity {
+			mergedSnapshot.Severity = input.Severity
+		}
+		if current.Category == previous.Category {
+			mergedSnapshot.Category = input.Category
+		}
+		if current.Summary == previous.Summary {
+			mergedSnapshot.Summary = input.Summary
+		}
+		if current.Description == previous.Description {
+			mergedSnapshot.Description = input.Description
+		}
+		if current.Proof == previous.Proof {
+			mergedSnapshot.Proof = input.Proof
+		}
+		if current.Impact == previous.Impact {
+			mergedSnapshot.Impact = input.Impact
+		}
+		if current.Recommendation == previous.Recommendation {
+			mergedSnapshot.Recommendation = input.Recommendation
+		}
+		if current.ReproductionSteps == previous.ReproductionSteps {
+			mergedSnapshot.ReproductionSteps = input.ReproductionSteps
+		}
+		cvssEdited := current.CVSSVersion != previous.CVSSVersion || current.CVSSVector != previous.CVSSVector
+		if cvssEdited {
+			input.CVSSVersion = current.CVSSVersion
+			input.CVSSVector = current.CVSSVector
+		} else {
+			mergedSnapshot.CVSSVersion = input.CVSSVersion
+			mergedSnapshot.CVSSVector = input.CVSSVector
+		}
 	}
 	seen := map[string]bool{}
 	merged := make([]string, 0, len(current.References)+len(input.References))
-	if sameStrings(current.References, previous.References) {
-		for _, reference := range input.References {
-			if !seen[reference] {
-				seen[reference] = true
-				merged = append(merged, reference)
-			}
-		}
-	} else {
-		for _, reference := range append(current.References, input.References...) {
-			if !seen[reference] {
-				seen[reference] = true
-				merged = append(merged, reference)
-			}
+	for _, reference := range append(current.References, input.References...) {
+		if !seen[reference] {
+			seen[reference] = true
+			merged = append(merged, reference)
 		}
 	}
 	input.References = merged
 	input.Evidence = mergeImportedEvidence(current.Evidence, input.Evidence)
-	input.SourceSnapshot = incomingSnapshot
+	input.SourceSnapshot = mergedSnapshot
 	return input
 }
 
