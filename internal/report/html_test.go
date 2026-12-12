@@ -88,7 +88,7 @@ func TestCanonicalDocumentAndHTMLGoldenHashes(t *testing.T) {
 	if err != nil {
 		t.Fatalf("RenderDocumentHTML: %v", err)
 	}
-	if fmt.Sprintf("%x", sha256.Sum256(canonical)) != "23803bae5d5769a10824caf30526ac919e5c5bc166fb91ebc4f64270a0d4c2a1" || fmt.Sprintf("%x", sha256.Sum256([]byte(html))) != "4185f73df10133965a66230449ecb0c0420e222b2899218d0fb4dd06fc49343d" {
-		t.Fatal("golden output changed")
+	if fmt.Sprintf("%x", sha256.Sum256(canonical)) != "23803bae5d5769a10824caf30526ac919e5c5bc166fb91ebc4f64270a0d4c2a1" || fmt.Sprintf("%x", sha256.Sum256([]byte(html))) != "1c6473fb7a532a08c95070eeb4cde85bf37ad93e985d16d2cd2b60c530ea7d48" {
+		t.Fatalf("golden output changed: canonical=%x html=%x", sha256.Sum256(canonical), sha256.Sum256([]byte(html)))
 	}
 }
