@@ -301,6 +301,7 @@ func TestSandboxSteerConfirmsContainerExitBeforeNativeResume(t *testing.T) {
 		ContainerCLI:         containerCLI,
 		DisableBuiltinSkills: true,
 	})
+	daemon.SetPreflightContainerRunnerForTest(server, daemon.ReadySandboxPreflightProbeForTest)
 	projectID := createProject(t, server, `{"name":"Acme","scope":{"domains":["example.com"]}}`)
 	profileID := createLocalRuntimeProfile(t, server, "Codex Sandbox", runtimeprofile.ProviderCodex, runtimeprofile.Fields{
 		Model: "gpt-test",
