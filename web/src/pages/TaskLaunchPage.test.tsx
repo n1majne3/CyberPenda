@@ -275,6 +275,26 @@ describe("TaskLaunchPage browser access and blackboard mode", () => {
     expect(screen.getByRole("option", { name: "catalog-first" })).toBeInTheDocument();
   });
 
+  it("asks for an explicit model when the provider has no default", async () => {
+    const noDefaultProvider = {
+      ...mimoProvider,
+      catalog: { manual: ["catalog-first"] },
+    };
+    mockApi({
+      "/api/runtime-plugins": { plugins: [codexPlugin] },
+      "/api/model-providers": { providers: [noDefaultProvider] },
+      "/api/runtime-profiles": { profiles: [] },
+      "/api/projects/project-1": { id: "project-1", name: "Acme", scope: {}, defaults: { runner: "sandbox" }, created_at: "", updated_at: "" },
+      "/health": { runner: { container_cli: "docker" } },
+    });
+
+    renderPage();
+
+    expect(await screen.findByRole("option", { name: "MiMo" })).toBeInTheDocument();
+    expect(screen.getByLabelText("Model")).toHaveValue("");
+    expect(screen.getByRole("option", { name: "Select model" })).toBeInTheDocument();
+  });
+
   it("offers FGS and Disabled without provider capability gating", async () => {
     vi.stubGlobal(
       "fetch",

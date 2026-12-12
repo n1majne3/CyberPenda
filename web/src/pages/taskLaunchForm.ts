@@ -46,6 +46,15 @@ export function modelsForProvider(provider: ModelProvider | undefined): string[]
   return models;
 }
 
+export function automaticLaunchModel(
+  provider: ModelProvider | undefined,
+  profile: RuntimeProfile | undefined,
+  presetMode: boolean,
+): string {
+  const profileModel = presetMode ? profile?.fields.model_override?.trim() ?? "" : "";
+  return profileModel || provider?.catalog?.default_model?.trim() || "";
+}
+
 export function launchReadyModelProviders(providers: ModelProvider[]): ModelProvider[] {
   return providers.filter((provider) => modelsForProvider(provider).length > 0);
 }

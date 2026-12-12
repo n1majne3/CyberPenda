@@ -6,6 +6,7 @@ import { SectionLabel } from "@/components/shared";
 import { cn } from "@/lib/utils";
 import { displayReasoningEffortForProvider, REASONING_EFFORT_VALUES } from "@/pages/runtimeProfileForm";
 import { canPreviewLaunchSkills } from "@/pages/taskLaunchSkills";
+import { automaticLaunchModel } from "@/pages/taskLaunchForm";
 import { type RuntimeLaunchController, launchUnavailableReason } from "./useRuntimeLaunchControls";
 import { PreflightCard } from "./LaunchPreflightCard";
 import { useTranslation } from "react-i18next";
@@ -86,8 +87,10 @@ export function RuntimeLaunchControls({
   const selectedProvider = compatibleProviders.find((provider) => provider.id === form.modelProviderId);
   const selectedPreset = controller.profiles.find((profile) => profile.id === presetId);
   const presetModel = presetMode ? selectedPreset?.fields.model_override?.trim() ?? "" : "";
-  const automaticModel = presetModel || selectedProvider?.catalog?.default_model?.trim() || "";
-  const automaticModelLabel = `${presetModel ? t("launch.useProfileModel") : t("launch.useProviderDefault")}${automaticModel ? ` (${automaticModel})` : ""}`;
+  const automaticModel = automaticLaunchModel(selectedProvider, selectedPreset, presetMode);
+  const automaticModelLabel = automaticModel
+    ? `${presetModel ? t("launch.useProfileModel") : t("launch.useProviderDefault")} (${automaticModel})`
+    : t("launch.selectModel");
   const skillsSummary = skillsPreviewLoading
     ? t("launch.loading")
     : skillsPreviewError
