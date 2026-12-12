@@ -57,11 +57,49 @@ func assetOrigin(origin finding.Origin) asset.Origin {
 	return asset.Origin{Kind: kind, ActorID: origin.ActorID, TaskID: origin.TaskID, ContinuationID: origin.ContinuationID}
 }
 
+func sourceSnapshotFromInput(input finding.Input) finding.SourceSnapshot {
+	return finding.SourceSnapshot{
+		Title: input.Title, Severity: input.Severity, Category: input.Category, Summary: input.Summary,
+		Description: input.Description, Proof: input.Proof, Impact: input.Impact, Recommendation: input.Recommendation,
+		ReproductionSteps: input.ReproductionSteps, References: append([]string(nil), input.References...),
+		CVSSVersion: input.CVSSVersion, CVSSVector: input.CVSSVector,
+	}
+}
+
+func mergeScannerString(current, previous, incoming string) string {
+	if current == previous {
+		return incoming
+	}
+	return current
+}
+
+func mergeScannerSeverity(current, previous, incoming finding.Severity) finding.Severity {
+	if current == previous {
+		return incoming
+	}
+	return current
+}
+
+func sameStrings(left, right []string) bool {
+	if len(left) != len(right) {
+		return false
+	}
+	for index := range left {
+		if left[index] != right[index] {
+			return false
+		}
+	}
+	return true
+}
+
 func mergeImportedInput(current finding.Finding, input finding.Input) finding.Input {
+	incomingSnapshot := sourceSnapshotFromInput(input)
+	previous := current.SourceSnapshot
 	input.Status = current.Status
 	if current.Status != finding.StatusDraft {
 		input.Title = current.Title
 		input.Severity = current.Severity
+		input.Category = current.Category
 		input.Summary = current.Summary
 		input.Description = current.Description
 		input.Proof = current.Proof
@@ -70,18 +108,47 @@ func mergeImportedInput(current finding.Finding, input finding.Input) finding.In
 		input.ReproductionSteps = current.ReproductionSteps
 		input.CVSSVersion = current.CVSSVersion
 		input.CVSSVector = current.CVSSVector
+	} else {
+		input.Title = mergeScannerString(current.Title, previous.Title, input.Title)
+		input.Severity = mergeScannerSeverity(current.Severity, previous.Severity, input.Severity)
+		input.Category = mergeScannerString(current.Category, previous.Category, input.Category)
+		input.Summary = mergeScannerString(current.Summary, previous.Summary, input.Summary)
+		input.Description = mergeScannerString(current.Description, previous.Description, input.Description)
+		input.Proof = mergeScannerString(current.Proof, previous.Proof, input.Proof)
+		input.Impact = mergeScannerString(current.Impact, previous.Impact, input.Impact)
+		input.Recommendation = mergeScannerString(current.Recommendation, previous.Recommendation, input.Recommendation)
+		input.ReproductionSteps = mergeScannerString(current.ReproductionSteps, previous.ReproductionSteps, input.ReproductionSteps)
+		input.CVSSVersion = mergeScannerString(current.CVSSVersion, previous.CVSSVersion, input.CVSSVersion)
+		input.CVSSVector = mergeScannerString(current.CVSSVector, previous.CVSSVector, input.CVSSVector)
 	}
 	seen := map[string]bool{}
 	merged := make([]string, 0, len(current.References)+len(input.References))
-	for _, reference := range append(current.References, input.References...) {
-		if !seen[reference] {
-			seen[reference] = true
-			merged = append(merged, reference)
+	if sameStrings(current.References, previous.References) {
+		for _, reference := range input.References {
+			if !seen[reference] {
+				seen[reference] = true
+				merged = append(merged, reference)
+			}
+		}
+	} else {
+		for _, reference := range append(current.References, input.References...) {
+			if !seen[reference] {
+				seen[reference] = true
+				merged = append(merged, reference)
+			}
 		}
 	}
 	input.References = merged
 	input.Evidence = mergeImportedEvidence(current.Evidence, input.Evidence)
+	input.SourceSnapshot = incomingSnapshot
 	return input
+}
+
+func evidenceInputFromExisting(item finding.Evidence) finding.EvidenceInput {
+	return finding.EvidenceInput{
+		ID: item.ID, ArtifactType: item.ArtifactType, Summary: item.Summary, MediaType: item.MediaType,
+		ArtifactRef: item.ArtifactRef, SHA256: item.SHA256, Size: item.Size, CapturedAt: item.CapturedAt, Snapshot: item.Snapshot,
+	}
 }
 
 func mergeImportedEvidence(existing []finding.Evidence, imported []finding.EvidenceInput) []finding.EvidenceInput {
@@ -90,15 +157,23 @@ func mergeImportedEvidence(existing []finding.Evidence, imported []finding.Evide
 	for _, item := range imported {
 		seen[item.ID] = true
 	}
+	var original *finding.Evidence
+	for index := range existing {
+		item := &existing[index]
+		if strings.HasPrefix(item.ID, "nessus-") && (original == nil || item.CreatedAt.Before(original.CreatedAt)) {
+			original = item
+		}
+	}
+	if original != nil && !seen[original.ID] {
+		seen[original.ID] = true
+		merged = append(merged, evidenceInputFromExisting(*original))
+	}
 	for _, item := range existing {
 		if strings.HasPrefix(item.ID, "nessus-") || seen[item.ID] {
 			continue
 		}
 		seen[item.ID] = true
-		merged = append(merged, finding.EvidenceInput{
-			ID: item.ID, ArtifactType: item.ArtifactType, Summary: item.Summary, MediaType: item.MediaType,
-			ArtifactRef: item.ArtifactRef, SHA256: item.SHA256, Size: item.Size, CapturedAt: item.CapturedAt, Snapshot: item.Snapshot,
-		})
+		merged = append(merged, evidenceInputFromExisting(item))
 	}
 	return merged
 }
@@ -108,7 +183,7 @@ func patchFromInput(input finding.Input) finding.Patch {
 		Title: &input.Title, Status: &input.Status, Severity: &input.Severity, Category: &input.Category,
 		Summary: &input.Summary, Description: &input.Description, Proof: &input.Proof, Impact: &input.Impact,
 		Recommendation: &input.Recommendation, ReproductionSteps: &input.ReproductionSteps, References: &input.References,
-		CVSSVersion: &input.CVSSVersion, CVSSVector: &input.CVSSVector, AssetIDs: &input.AssetIDs, Evidence: &input.Evidence,
+		CVSSVersion: &input.CVSSVersion, CVSSVector: &input.CVSSVector, AssetIDs: &input.AssetIDs, Evidence: &input.Evidence, SourceSnapshot: &input.SourceSnapshot,
 	}
 }
 

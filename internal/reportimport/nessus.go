@@ -233,7 +233,7 @@ func findingInputForNessus(item nessusItem, assetID, artifactRef string, artifac
 	if err != nil {
 		return finding.Input{}, err
 	}
-	return finding.Input{
+	input := finding.Input{
 		Title: nessusTitle(item), SourceKey: nessusSourceKey(item), Status: finding.StatusDraft, Severity: severity, Category: item.pluginFamily,
 		Summary: item.synopsis, Description: nessusDescription(item), Proof: item.output, Recommendation: item.solution,
 		References: item.references, CVSSVersion: item.cvssVersion, CVSSVector: item.cvssVector,
@@ -243,5 +243,7 @@ func findingInputForNessus(item nessusItem, assetID, artifactRef string, artifac
 			MediaType: "text/plain", ArtifactRef: artifactRef, SHA256: artifactHash, Size: artifactSize,
 			Snapshot: item.output,
 		}},
-	}, nil
+	}
+	input.SourceSnapshot = sourceSnapshotFromInput(input)
+	return input, nil
 }

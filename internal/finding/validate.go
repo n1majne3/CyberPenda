@@ -205,6 +205,9 @@ func applyPatch(item Finding, patch Patch) Finding {
 	if patch.Title != nil {
 		item.Title = strings.TrimSpace(*patch.Title)
 	}
+	if patch.SourceSnapshot != nil {
+		item.SourceSnapshot = *patch.SourceSnapshot
+	}
 	if patch.Status != nil {
 		item.Status = *patch.Status
 	}

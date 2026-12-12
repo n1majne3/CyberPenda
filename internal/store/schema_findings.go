@@ -6,6 +6,7 @@ var baselineFindingStatements = []string{
 	project_id TEXT NOT NULL,
 	title TEXT NOT NULL,
 	source_key TEXT NOT NULL DEFAULT '',
+	source_snapshot_json TEXT NOT NULL DEFAULT '{}',
 	status TEXT NOT NULL CHECK(status IN ('draft','open','confirmed','fixed','retested','dismissed')),
 	severity TEXT NOT NULL CHECK(severity IN ('critical','high','medium','low','info')),
 	category TEXT NOT NULL DEFAULT '',

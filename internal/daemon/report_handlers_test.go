@@ -214,6 +214,9 @@ func TestNessusImportKeepsDistinctPluginsAndAnalystEdits(t *testing.T) {
 		t.Fatalf("first plugin finding missing: %#v", items)
 	}
 	firstID := fmt.Sprint(first["id"])
+	firstEvidence, _ := first["evidence"].([]any)
+	originalEvidence, _ := firstEvidence[0].(map[string]any)
+	originalArtifactRef := fmt.Sprint(originalEvidence["artifact_ref"])
 	response, patched := assetRequest(t, server, http.MethodPatch, "/api/projects/"+projectID+"/findings/"+firstID, map[string]any{
 		"title": "Analyst confirmed TLS exposure", "status": "confirmed", "severity": "critical", "description": "Analyst description", "impact": "Session disclosure", "recommendation": "Disable TLSv1", "reproduction_steps": "1. Connect with openssl", "proof": "Analyst verified proof",
 	})
@@ -239,6 +242,15 @@ func TestNessusImportKeepsDistinctPluginsAndAnalystEdits(t *testing.T) {
 	}
 	if saved == nil || saved["title"] != "Analyst confirmed TLS exposure" || saved["status"] != "confirmed" || saved["impact"] != "Session disclosure" || saved["reproduction_steps"] != "1. Connect with openssl" || saved["proof"] != "Analyst verified proof" || saved["severity"] != "critical" {
 		t.Fatalf("analyst edits were not preserved: %#v", saved)
+	}
+	savedEvidence, _ := saved["evidence"].([]any)
+	artifactRefs := map[string]bool{}
+	for _, rawEvidence := range savedEvidence {
+		evidenceItem, _ := rawEvidence.(map[string]any)
+		artifactRefs[fmt.Sprint(evidenceItem["artifact_ref"])] = true
+	}
+	if len(savedEvidence) != 2 || !artifactRefs[originalArtifactRef] {
+		t.Fatalf("original and latest scan evidence not preserved: %#v", savedEvidence)
 	}
 	var missingOutput map[string]any
 	for _, raw := range items {
@@ -285,16 +297,22 @@ func TestNessusRescanUpdatesUnreviewedDraftSeverity(t *testing.T) {
 	if code != http.StatusCreated || imported["created"] != float64(1) {
 		t.Fatalf("initial import status %d body %#v", code, imported)
 	}
+	items := listFindingsHTTP(t, server, projectID)
+	initial, _ := items[0].(map[string]any)
+	response, patched := assetRequest(t, server, http.MethodPatch, "/api/projects/"+projectID+"/findings/"+fmt.Sprint(initial["id"]), map[string]any{"impact": "Analyst draft impact", "reproduction_steps": "Analyst draft steps"})
+	if response.Code != http.StatusOK {
+		t.Fatalf("draft patch status %d body %#v", response.Code, patched)
+	}
 	code, imported = importNessusHTTP(t, server, projectID, strings.Replace(template, "SEVERITY", "1", 1))
 	if code != http.StatusCreated || imported["updated"] != float64(1) {
 		t.Fatalf("rescan import status %d body %#v", code, imported)
 	}
-	items := listFindingsHTTP(t, server, projectID)
+	items = listFindingsHTTP(t, server, projectID)
 	if len(items) != 1 {
 		t.Fatalf("findings: %#v", items)
 	}
 	item, _ := items[0].(map[string]any)
-	if item["severity"] != "low" || item["status"] != "draft" {
-		t.Fatalf("draft severity did not track rescan: %#v", item)
+	if item["severity"] != "low" || item["status"] != "draft" || item["impact"] != "Analyst draft impact" || item["reproduction_steps"] != "Analyst draft steps" {
+		t.Fatalf("draft rescan merge wrong: %#v", item)
 	}
 }
