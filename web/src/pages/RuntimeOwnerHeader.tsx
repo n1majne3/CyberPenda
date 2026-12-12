@@ -5,7 +5,6 @@ import type { FinishReadiness } from "@/lib/api";
 import { Button, Input } from "@/components/ui";
 import { ActionMenu } from "@/components/ActionMenu";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
-import { formatRelativeTime } from "@/lib/format";
 import type { RuntimeOwnerView } from "@/lib/runtimeOwner/types";
 import { SessionLifecycleActionControl } from "./SessionLifecycleList";
 import type { SessionLifecycleTransition } from "./useUndoableSessionLifecycle";
@@ -89,10 +88,10 @@ export function RuntimeOwnerHeader({
     : "";
 
   return (
-    <header data-testid="task-session-header" className={focusMode ? "shrink-0 px-3 py-2" : "shrink-0 pb-5"}>
-      <div className="flex min-w-0 items-start gap-2">
+    <header data-testid="task-session-header" className={focusMode ? "shrink-0 px-3 py-2" : "shrink-0 pb-2"}>
+      <div className="flex min-w-0 items-center gap-2">
         <div className="min-w-0 flex-1">
-          <div className="flex min-w-0 flex-wrap items-center gap-2">
+          <div className="flex min-w-0 flex-wrap items-center gap-1.5">
             {owner.capabilities.rename && editingTitle ? (
               <div className="flex min-w-0 flex-1 items-center gap-1.5">
                 <Input
@@ -106,27 +105,27 @@ export function RuntimeOwnerHeader({
                 <Button size="sm" variant="ghost" onClick={() => setEditingTitle(false)}>Cancel</Button>
               </div>
             ) : (
-              <h1 className={focusMode ? "min-w-0 truncate text-base font-semibold tracking-tight" : "line-clamp-3 min-w-0 basis-full break-words text-[29px] font-semibold leading-[1.3] tracking-[-1px] [overflow-wrap:anywhere]"} title={owner.title}>{owner.title}</h1>
+              <h1 className={focusMode ? "min-w-0 truncate text-base font-semibold tracking-tight" : "min-w-24 max-w-full flex-1 truncate text-lg font-semibold leading-7 tracking-tight"} title={owner.title}>{owner.title}</h1>
             )}
+          </div>
+          <div className="mt-0.5 flex min-w-0 flex-wrap items-center gap-1.5">
             <StatusBadge status={owner.status} />
             <RuntimeActivityBadge activity={owner.runtimeActivity} />
+            {currentContinuation && (
+              <div
+                data-testid="continuation-summary"
+                title={continuationTitle}
+                className="hidden min-w-0 items-center gap-1 overflow-hidden whitespace-nowrap font-mono text-[11px] text-muted-foreground sm:flex"
+              >
+                <span>continuation #{currentContinuation.number}</span>
+                <span aria-hidden="true">·</span>
+                <span>runtime {currentContinuation.runtimeProvider}</span>
+                <span aria-hidden="true">·</span>
+                <span>runner {owner.runner}</span>
+              </div>
+            )}
             <BlackboardModeBadge owner={owner} />
           </div>
-          {currentContinuation && (
-            <div
-              data-testid="continuation-summary"
-              title={continuationTitle}
-              className="mt-1 hidden min-w-0 items-center gap-1 overflow-hidden whitespace-nowrap font-mono text-[11px] text-muted-foreground sm:flex"
-            >
-              <span>continuation #{currentContinuation.number}</span>
-              <span aria-hidden="true">·</span>
-              <span>runtime {currentContinuation.runtimeProvider}</span>
-              <span aria-hidden="true">·</span>
-              <span>runner {owner.runner}</span>
-              <span aria-hidden="true">·</span>
-              <span>Updated {formatRelativeTime(owner.updatedAt)}</span>
-            </div>
-          )}
         </div>
         <div ref={actionsRef} className="flex shrink-0 flex-wrap items-center justify-end gap-1">
           {owner.kind === "session" && lifecycleTransition && (

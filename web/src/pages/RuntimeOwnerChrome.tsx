@@ -20,14 +20,15 @@ export type RuntimeOwnerShellProps = {
   "data-testid"?: string;
 };
 
-export function RuntimeOwnerShell({ projectChrome, children, bodyClassName, contentClassName, ...props }: RuntimeOwnerShellProps) {
+export function RuntimeOwnerShell({ projectChrome, children, hideChrome, className, bodyClassName, contentClassName, ...props }: RuntimeOwnerShellProps) {
+  const workspaceClassName = cn(!hideChrome && "pt-4 sm:pt-4", className);
   if (projectChrome) {
-    return <ProjectPageShell bodyClassName={bodyClassName} contentClassName={contentClassName} {...props}>{children}</ProjectPageShell>;
+    return <ProjectPageShell hideChrome={hideChrome} className={workspaceClassName} chromeClassName="mb-3" bodyClassName={bodyClassName} contentClassName={contentClassName} {...props}>{children}</ProjectPageShell>;
   }
   return (
     <PageContainer
       data-testid={props["data-testid"]}
-      className={cn("mx-auto flex w-full max-w-[1280px] min-w-0 flex-col", props.className)}
+      className={cn("mx-auto flex w-full max-w-[1280px] min-w-0 flex-col", workspaceClassName)}
     >
       <div className={cn("flex min-h-0 min-w-0 w-full flex-1 flex-col", contentClassName, bodyClassName)}>{children}</div>
     </PageContainer>

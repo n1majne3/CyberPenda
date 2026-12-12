@@ -43,7 +43,7 @@ describe("TaskDetailPage", () => {
   it("uses a document heading and open conversation layout", async () => {
     stubTaskDetailApi();
     renderPage();
-    expect(await screen.findByRole("heading", { name: "Inspect task view" })).toHaveClass("text-[29px]");
+    expect(await screen.findByRole("heading", { name: "Inspect task view" })).toHaveClass("text-lg", "truncate");
     expect(screen.getByTestId("task-session-header")).not.toHaveClass("border");
     expect(screen.getByRole("button", { name: "Conversation" }).parentElement).toHaveClass("bg-muted/60");
     expect(screen.getByTestId("task-workspace")).not.toHaveClass("border", "rounded-b-xl");
@@ -190,6 +190,7 @@ describe("TaskDetailPage", () => {
     expect(summary).toHaveTextContent("continuation #1");
     expect(summary).toHaveTextContent("runtime codex");
     expect(summary).toHaveTextContent("runner docker");
+    expect(summary).not.toHaveTextContent("Updated");
     expect(summary).not.toHaveTextContent("continuation status");
     expect(summary).not.toHaveTextContent("native session");
     expect(summary).toHaveAttribute("title", expect.stringContaining("status: completed"));
