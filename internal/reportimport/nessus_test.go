@@ -1,6 +1,10 @@
 package reportimport
 
-import "testing"
+import (
+	"strconv"
+	"strings"
+	"testing"
+)
 
 func TestParseNessusExtractsFieldsAndDeduplicatesItems(t *testing.T) {
 	data := []byte(`<NessusClientData_v2><Report name="scan"><ReportHost name="203.0.113.10">
@@ -28,5 +32,23 @@ func TestParseNessusRejectsInvalidInput(t *testing.T) {
 		if _, err := parseNessus(data); err == nil {
 			t.Fatalf("invalid input accepted: %q", data)
 		}
+	}
+}
+
+func TestParseNessusMergesDuplicateEvidenceAndIgnoresMetadataForLimit(t *testing.T) {
+	var scan strings.Builder
+	scan.WriteString(`<NessusClientData_v2><Report name="scan"><ReportHost name="web01">`)
+	scan.WriteString(`<ReportItem port="443" protocol="tcp" severity="2" pluginID="1" pluginName="TLS finding" pluginFamily="General"><description>Duplicate without output</description><solution>Fix</solution></ReportItem>`)
+	scan.WriteString(`<ReportItem port="443" protocol="tcp" severity="2" pluginID="1" pluginName="TLS finding" pluginFamily="General"><plugin_output>proof from duplicate</plugin_output></ReportItem>`)
+	for index := 0; index < maxNessusItems+20; index++ {
+		scan.WriteString(`<ReportItem port="0" protocol="tcp" severity="0" pluginID="meta` + strconv.Itoa(index) + `" pluginName="scan metadata" pluginFamily="General"></ReportItem>`)
+	}
+	scan.WriteString(`</ReportHost></Report></NessusClientData_v2>`)
+	items, err := parseNessus([]byte(scan.String()))
+	if err != nil {
+		t.Fatalf("parseNessus: %v", err)
+	}
+	if len(items) != 1 || items[0].output != "proof from duplicate" || items[0].description != "Duplicate without output" {
+		t.Fatalf("items=%#v", items)
 	}
 }

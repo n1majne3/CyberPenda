@@ -62,7 +62,7 @@ func parseNessus(data []byte) ([]nessusItem, error) {
 		return nil, ErrInvalidNessus
 	}
 	items := []nessusItem{}
-	seen := map[string]bool{}
+	seen := map[string]int{}
 	for _, host := range parsed.Hosts {
 		hostName := strings.TrimSpace(host.Name)
 		if hostName == "" {
@@ -75,16 +75,17 @@ func parseNessus(data []byte) ([]nessusItem, error) {
 				pluginFamily: strings.TrimSpace(raw.PluginFamily), description: strings.TrimSpace(raw.Description), solution: strings.TrimSpace(raw.Solution),
 				synopsis: strings.TrimSpace(raw.Synopsis), output: strings.TrimSpace(raw.Output),
 			}
-			if item.pluginID == "" || item.pluginName == "" {
+			item.references = nessusReferences(raw.SeeAlso, raw.XRefs)
+			item.cvssVersion, item.cvssVector = nessusCVSS(raw.CVSS3Vector, raw.CVSSVector)
+			if item.pluginID == "" || item.pluginName == "" || !nessusItemHasContent(item) {
 				continue
 			}
 			key := strings.Join([]string{normalizedNessusHost(item.host), item.port, item.protocol, item.pluginID}, "\x00")
-			if seen[key] {
+			if index, duplicate := seen[key]; duplicate {
+				items[index] = mergeNessusDuplicate(items[index], item)
 				continue
 			}
-			seen[key] = true
-			item.references = nessusReferences(raw.SeeAlso, raw.XRefs)
-			item.cvssVersion, item.cvssVector = nessusCVSS(raw.CVSS3Vector, raw.CVSSVector)
+			seen[key] = len(items)
 			items = append(items, item)
 			if len(items) > maxNessusItems {
 				return nil, ErrInvalidNessus
@@ -95,6 +96,33 @@ func parseNessus(data []byte) ([]nessusItem, error) {
 		return nil, ErrInvalidNessus
 	}
 	return items, nil
+}
+
+func nessusItemHasContent(item nessusItem) bool {
+	return item.output != "" || item.description != "" || item.synopsis != "" || item.solution != "" || len(item.references) != 0 || item.cvssVector != ""
+}
+
+func mergeNessusDuplicate(primary, extra nessusItem) nessusItem {
+	for _, pair := range []struct{ current, incoming *string }{
+		{&primary.description, &extra.description}, {&primary.solution, &extra.solution}, {&primary.synopsis, &extra.synopsis}, {&primary.output, &extra.output},
+	} {
+		if *pair.current == "" {
+			*pair.current = *pair.incoming
+		}
+	}
+	if primary.cvssVector == "" {
+		primary.cvssVersion, primary.cvssVector = extra.cvssVersion, extra.cvssVector
+	}
+	seenReferences := map[string]bool{}
+	references := []string{}
+	for _, reference := range append(primary.references, extra.references...) {
+		if !seenReferences[reference] {
+			seenReferences[reference] = true
+			references = append(references, reference)
+		}
+	}
+	primary.references = references
+	return primary
 }
 
 func nessusReferences(seeAlso string, xrefs []string) []string {
