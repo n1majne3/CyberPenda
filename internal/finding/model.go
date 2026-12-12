@@ -50,38 +50,60 @@ type Origin struct {
 	ContinuationID string
 }
 
+type SourceSnapshot struct {
+	Title             string
+	Severity          Severity
+	Category          string
+	Summary           string
+	Description       string
+	Proof             string
+	Impact            string
+	Recommendation    string
+	ReproductionSteps string
+	References        []string
+	CVSSVersion       string
+	CVSSVector        string
+}
+
 type Input struct {
-	Title          string          `json:"title"`
-	Status         Status          `json:"status,omitempty"`
-	Severity       Severity        `json:"severity"`
-	Category       string          `json:"category,omitempty"`
-	Summary        string          `json:"summary,omitempty"`
-	Description    string          `json:"description,omitempty"`
-	Proof          string          `json:"proof,omitempty"`
-	Impact         string          `json:"impact,omitempty"`
-	Recommendation string          `json:"recommendation,omitempty"`
-	CVSSVersion    string          `json:"cvss_version,omitempty"`
-	CVSSVector     string          `json:"cvss_vector,omitempty"`
-	FactKeys       []string        `json:"fact_keys,omitempty"`
-	AssetIDs       []string        `json:"asset_ids,omitempty"`
-	Evidence       []EvidenceInput `json:"evidence,omitempty"`
+	Title             string          `json:"title"`
+	SourceKey         string          `json:"source_key,omitempty"`
+	Status            Status          `json:"status,omitempty"`
+	Severity          Severity        `json:"severity"`
+	Category          string          `json:"category,omitempty"`
+	Summary           string          `json:"summary,omitempty"`
+	Description       string          `json:"description,omitempty"`
+	Proof             string          `json:"proof,omitempty"`
+	Impact            string          `json:"impact,omitempty"`
+	Recommendation    string          `json:"recommendation,omitempty"`
+	ReproductionSteps string          `json:"reproduction_steps,omitempty"`
+	References        []string        `json:"references,omitempty"`
+	CVSSVersion       string          `json:"cvss_version,omitempty"`
+	CVSSVector        string          `json:"cvss_vector,omitempty"`
+	FactKeys          []string        `json:"fact_keys,omitempty"`
+	AssetIDs          []string        `json:"asset_ids,omitempty"`
+	Evidence          []EvidenceInput `json:"evidence,omitempty"`
+	SourceSnapshot    SourceSnapshot  `json:"-"`
 }
 
 type Patch struct {
-	Title          *string          `json:"title,omitempty"`
-	Status         *Status          `json:"status,omitempty"`
-	Severity       *Severity        `json:"severity,omitempty"`
-	Category       *string          `json:"category,omitempty"`
-	Summary        *string          `json:"summary,omitempty"`
-	Description    *string          `json:"description,omitempty"`
-	Proof          *string          `json:"proof,omitempty"`
-	Impact         *string          `json:"impact,omitempty"`
-	Recommendation *string          `json:"recommendation,omitempty"`
-	CVSSVersion    *string          `json:"cvss_version,omitempty"`
-	CVSSVector     *string          `json:"cvss_vector,omitempty"`
-	FactKeys       *[]string        `json:"fact_keys,omitempty"`
-	AssetIDs       *[]string        `json:"asset_ids,omitempty"`
-	Evidence       *[]EvidenceInput `json:"evidence,omitempty"`
+	Title             *string          `json:"title,omitempty"`
+	Status            *Status          `json:"status,omitempty"`
+	Severity          *Severity        `json:"severity,omitempty"`
+	Category          *string          `json:"category,omitempty"`
+	Summary           *string          `json:"summary,omitempty"`
+	Description       *string          `json:"description,omitempty"`
+	Proof             *string          `json:"proof,omitempty"`
+	Impact            *string          `json:"impact,omitempty"`
+	Recommendation    *string          `json:"recommendation,omitempty"`
+	ReproductionSteps *string          `json:"reproduction_steps,omitempty"`
+	References        *[]string        `json:"references,omitempty"`
+	CVSSVersion       *string          `json:"cvss_version,omitempty"`
+	CVSSVector        *string          `json:"cvss_vector,omitempty"`
+	FactKeys          *[]string        `json:"fact_keys,omitempty"`
+	AssetIDs          *[]string        `json:"asset_ids,omitempty"`
+	Evidence          *[]EvidenceInput `json:"evidence,omitempty"`
+	SourceSnapshot    *SourceSnapshot  `json:"-"`
 }
 
 type FactAnchor struct {
@@ -131,32 +153,36 @@ type Evidence struct {
 }
 
 type Finding struct {
-	ID                    string       `json:"id"`
-	ProjectID             string       `json:"project_id"`
-	Title                 string       `json:"title"`
-	Status                Status       `json:"status"`
-	Severity              Severity     `json:"severity"`
-	Category              string       `json:"category,omitempty"`
-	Summary               string       `json:"summary,omitempty"`
-	Description           string       `json:"description,omitempty"`
-	Proof                 string       `json:"proof,omitempty"`
-	Impact                string       `json:"impact,omitempty"`
-	Recommendation        string       `json:"recommendation,omitempty"`
-	CVSSVersion           string       `json:"cvss_version,omitempty"`
-	CVSSVector            string       `json:"cvss_vector,omitempty"`
-	FactAnchors           []FactAnchor `json:"fact_anchors"`
-	Assets                []AssetLink  `json:"assets"`
-	Evidence              []Evidence   `json:"evidence"`
-	CreatedByKind         OriginKind   `json:"created_by_kind"`
-	CreatedByActorID      string       `json:"created_by_actor_id,omitempty"`
-	CreatedTaskID         string       `json:"created_task_id,omitempty"`
-	CreatedContinuationID string       `json:"created_continuation_id,omitempty"`
-	UpdatedByKind         OriginKind   `json:"updated_by_kind"`
-	UpdatedByActorID      string       `json:"updated_by_actor_id,omitempty"`
-	UpdatedTaskID         string       `json:"updated_task_id,omitempty"`
-	UpdatedContinuationID string       `json:"updated_continuation_id,omitempty"`
-	CreatedAt             time.Time    `json:"created_at"`
-	UpdatedAt             time.Time    `json:"updated_at"`
+	ID                    string         `json:"id"`
+	ProjectID             string         `json:"project_id"`
+	Title                 string         `json:"title"`
+	SourceKey             string         `json:"source_key,omitempty"`
+	Status                Status         `json:"status"`
+	Severity              Severity       `json:"severity"`
+	Category              string         `json:"category,omitempty"`
+	Summary               string         `json:"summary,omitempty"`
+	Description           string         `json:"description,omitempty"`
+	Proof                 string         `json:"proof,omitempty"`
+	Impact                string         `json:"impact,omitempty"`
+	Recommendation        string         `json:"recommendation,omitempty"`
+	ReproductionSteps     string         `json:"reproduction_steps,omitempty"`
+	References            []string       `json:"references,omitempty"`
+	CVSSVersion           string         `json:"cvss_version,omitempty"`
+	CVSSVector            string         `json:"cvss_vector,omitempty"`
+	FactAnchors           []FactAnchor   `json:"fact_anchors"`
+	Assets                []AssetLink    `json:"assets"`
+	Evidence              []Evidence     `json:"evidence"`
+	SourceSnapshot        SourceSnapshot `json:"-"`
+	CreatedByKind         OriginKind     `json:"created_by_kind"`
+	CreatedByActorID      string         `json:"created_by_actor_id,omitempty"`
+	CreatedTaskID         string         `json:"created_task_id,omitempty"`
+	CreatedContinuationID string         `json:"created_continuation_id,omitempty"`
+	UpdatedByKind         OriginKind     `json:"updated_by_kind"`
+	UpdatedByActorID      string         `json:"updated_by_actor_id,omitempty"`
+	UpdatedTaskID         string         `json:"updated_task_id,omitempty"`
+	UpdatedContinuationID string         `json:"updated_continuation_id,omitempty"`
+	CreatedAt             time.Time      `json:"created_at"`
+	UpdatedAt             time.Time      `json:"updated_at"`
 }
 
 func validStatus(status Status) bool {

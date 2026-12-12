@@ -159,3 +159,33 @@ func TestFindingRejectsCTFProject(t *testing.T) {
 		t.Fatalf("CTF create error: %v", err)
 	}
 }
+
+func TestFindingStoresReproductionStepsAndReferences(t *testing.T) {
+	service, _, _, found, _ := newFindingService(t)
+	created, err := service.Create(context.Background(), found.ID, finding.Input{
+		Title: "SQL injection", Severity: finding.SeverityHigh, ReproductionSteps: "1. Open login\n2. Submit marker",
+		References: []string{"https://owasp.org/www-community/attacks/SQL_Injection"},
+	}, finding.Origin{Kind: finding.OriginOperator})
+	if err != nil {
+		t.Fatalf("create Finding: %v", err)
+	}
+	if created.ReproductionSteps == "" || len(created.References) != 1 {
+		t.Fatalf("created Finding = %#v", created)
+	}
+	loaded, err := service.Get(context.Background(), found.ID, created.ID)
+	if err != nil {
+		t.Fatalf("get Finding: %v", err)
+	}
+	if loaded.ReproductionSteps != created.ReproductionSteps || loaded.References[0] != created.References[0] {
+		t.Fatalf("loaded Finding = %#v", loaded)
+	}
+	steps := "1. Updated step"
+	references := []string{"https://example.com/remediation"}
+	updated, err := service.Update(context.Background(), found.ID, created.ID, finding.Patch{ReproductionSteps: &steps, References: &references}, finding.Origin{Kind: finding.OriginOperator})
+	if err != nil {
+		t.Fatalf("update Finding: %v", err)
+	}
+	if updated.ReproductionSteps != steps || len(updated.References) != 1 || updated.References[0] != references[0] {
+		t.Fatalf("updated Finding = %#v", updated)
+	}
+}

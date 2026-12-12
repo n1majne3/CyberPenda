@@ -72,9 +72,23 @@ func writeFindingSection(output *strings.Builder, heading string, items []findin
 		writeV2OptionalLabel(output, "Proof", item.Proof)
 		writeV2OptionalLabel(output, "Impact", item.Impact)
 		writeV2OptionalLabel(output, "Recommendation", item.Recommendation)
+		writeV2OptionalLabel(output, "Reproduction Steps", item.ReproductionSteps)
+		writeFindingReferences(output, item.References)
 		writeFindingAssets(output, item.Assets)
 		writeFindingFacts(output, item.FactAnchors)
 		writeFindingEvidence(output, item.Evidence)
+		output.WriteString("\n")
+	}
+}
+
+func writeFindingReferences(output *strings.Builder, references []string) {
+	if len(references) == 0 {
+		return
+	}
+	output.WriteString("\n**References**\n\n")
+	for _, reference := range references {
+		output.WriteString("- ")
+		output.WriteString(escapeV2Markdown(reference))
 		output.WriteString("\n")
 	}
 }

@@ -126,6 +126,7 @@ func (server *Server) routes() {
 	server.registerExecutionRoutes()
 	server.registerAssetV2Routes()
 	server.registerFindingV2Routes()
+	server.registerReportRoutes()
 	server.registerTrafficV2Routes()
 	server.registerOrchestrationV2Routes()
 	server.registerFGSRoutes()

@@ -40,6 +40,8 @@ export function FindingDetailPanel({
   const [proof, setProof] = useState(finding.proof ?? "");
   const [impact, setImpact] = useState(finding.impact ?? "");
   const [recommendation, setRecommendation] = useState(finding.recommendation ?? "");
+  const [reproductionSteps, setReproductionSteps] = useState(finding.reproduction_steps ?? "");
+  const [references, setReferences] = useState((finding.references ?? []).join("\n"));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const base = `/api/projects/${encodeURIComponent(projectId)}/findings/${encodeURIComponent(finding.id)}`;
@@ -48,7 +50,7 @@ export function FindingDetailPanel({
     setBusy(true);
     setError("");
     try {
-      onChanged(await apiPatch<Finding>(base, { status, proof, impact, recommendation }));
+      onChanged(await apiPatch<Finding>(base, { status, proof, impact, recommendation, reproduction_steps: reproductionSteps, references: references.split("\n").map((item) => item.trim()).filter(Boolean) }));
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not update the Finding");
     } finally {
@@ -98,7 +100,7 @@ export function FindingDetailPanel({
             {statuses.map((value) => <option key={value} value={value}>{value}</option>)}
           </Select>
         </label>
-        <Button type="button" disabled={busy || (status === finding.status && proof === (finding.proof ?? "") && impact === (finding.impact ?? "") && recommendation === (finding.recommendation ?? ""))} onClick={saveStatus}>{busy ? "Saving…" : "Save Finding"}</Button>
+        <Button type="button" disabled={busy || (status === finding.status && proof === (finding.proof ?? "") && impact === (finding.impact ?? "") && recommendation === (finding.recommendation ?? "") && reproductionSteps === (finding.reproduction_steps ?? "") && references === (finding.references ?? []).join("\n"))} onClick={saveStatus}>{busy ? "Saving…" : "Save Finding"}</Button>
         <Badge variant={severityVariant(finding.severity)}>{finding.severity}</Badge>
         {finding.category && <Badge variant="outline">{finding.category}</Badge>}
         {finding.cvss_version && <Badge variant="outline">CVSS {finding.cvss_version}</Badge>}
@@ -110,6 +112,8 @@ export function FindingDetailPanel({
           <EditBlock label="Proof" value={proof} onChange={setProof} />
           <EditBlock label="Impact" value={impact} onChange={setImpact} />
           <EditBlock label="Recommendation" value={recommendation} onChange={setRecommendation} />
+          <EditBlock label="Reproduction steps" value={reproductionSteps} onChange={setReproductionSteps} />
+          <EditBlock label="References, one per line" value={references} onChange={setReferences} />
           {finding.cvss_vector && <TextBlock label="CVSS vector" value={finding.cvss_vector} />}
         </div>
         <div className="space-y-5">

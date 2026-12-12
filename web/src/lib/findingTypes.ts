@@ -39,6 +39,7 @@ export interface Finding {
   id: string;
   project_id: string;
   title: string;
+  source_key?: string;
   status: FindingStatus;
   severity: FindingSeverity;
   category?: string;
@@ -47,6 +48,8 @@ export interface Finding {
   proof?: string;
   impact?: string;
   recommendation?: string;
+  reproduction_steps?: string;
+  references?: string[];
   cvss_version?: string;
   cvss_vector?: string;
   fact_anchors: FindingFactAnchor[];
@@ -58,6 +61,7 @@ export interface Finding {
 
 export interface FindingInput {
   title: string;
+  source_key?: string;
   status?: FindingStatus;
   severity: FindingSeverity;
   category?: string;
@@ -66,6 +70,8 @@ export interface FindingInput {
   proof?: string;
   impact?: string;
   recommendation?: string;
+  reproduction_steps?: string;
+  references?: string[];
   cvss_version?: string;
   cvss_vector?: string;
   fact_keys?: string[];

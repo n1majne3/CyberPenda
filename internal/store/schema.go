@@ -31,6 +31,7 @@ func baselineStatements() []string {
 		baselineFGSStatements,
 		baselineAssetStatements,
 		baselineFindingStatements,
+		baselineReportStatements,
 		baselineConstraintStatements,
 	}
 	total := 0

@@ -154,9 +154,10 @@ func (s *Service) Create(ctx context.Context, projectID string, input Input, ori
 	now := time.Now().UTC()
 	kind, actor, taskID, continuationID := originFields(origin)
 	item := Finding{
-		ID: newID(), ProjectID: projectID, Title: input.Title, Status: input.Status, Severity: input.Severity,
+		ID: newID(), ProjectID: projectID, Title: input.Title, SourceKey: input.SourceKey, SourceSnapshot: input.SourceSnapshot, Status: input.Status, Severity: input.Severity,
 		Category: input.Category, Summary: input.Summary, Description: input.Description, Proof: input.Proof,
-		Impact: input.Impact, Recommendation: input.Recommendation, CVSSVersion: input.CVSSVersion, CVSSVector: input.CVSSVector,
+		Impact: input.Impact, Recommendation: input.Recommendation, ReproductionSteps: input.ReproductionSteps, References: input.References,
+		CVSSVersion: input.CVSSVersion, CVSSVector: input.CVSSVector,
 		CreatedByKind: kind, CreatedByActorID: actor, CreatedTaskID: taskID, CreatedContinuationID: continuationID,
 		UpdatedByKind: kind, UpdatedByActorID: actor, UpdatedTaskID: taskID, UpdatedContinuationID: continuationID,
 		CreatedAt: stamp(now), UpdatedAt: stamp(now),
