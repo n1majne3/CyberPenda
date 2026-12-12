@@ -280,6 +280,12 @@ publication, compilation, and settlement are retired. Disabled Runtime
 Owners receive no Blackboard context or authority. Historical Blackboard records
 and Evidence files are preserved without conversion to FGS.
 
+Upgrade note: legacy v2 write retirement changes the exact Store baseline
+checksum while baseline version stays 3. This build refuses nonmatching databases,
+including files initialized by the previous baseline; there is no migration for
+those files. Keep the prior build for direct access, or move the old file aside
+and start a new database. Retained v2 reads are not a migration path.
+
 The FGS export describes accepted Goals, Steps, and Facts. It does not assert
 CVSS scoring, a verified Finding, or Challenge Platform acceptance.
 

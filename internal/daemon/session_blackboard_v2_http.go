@@ -132,5 +132,5 @@ func (server *Server) handleSessionBlackboardV2History(response http.ResponseWri
 		writeBlackboardV2Error(response, asBlackboardV2Error(err))
 		return
 	}
-	writeBlackboardV2ConditionalSuccess(response, request, history.Revision, history)
+	writeBlackboardV2Success(response, history)
 }

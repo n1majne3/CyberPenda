@@ -279,6 +279,11 @@ FGS 同时处理历史上两种启用模式值。遗留的 Working Graph Intent
 Owner 不会获得黑板 Blackboard 上下文或权限。历史黑板 Blackboard 记录
 与 Evidence 文件会保留，不会转换为 FGS。
 
+升级说明：legacy v2 写路径退役会改变精确的 Store baseline checksum，
+而版本仍为 3。本版本拒绝不匹配数据库，包括前一 baseline 初始化的文件；
+这些文件没有迁移路径。需要直接打开旧库时继续使用旧版本，
+否则移开旧文件并使用新数据库。保留的 v2 读取不是迁移路径。
+
 FGS 导出描述已接受的 Goal、Step 与 Fact。它不断言
 CVSS 评分、已验证 Finding，或 Challenge Platform 验收。
 
@@ -368,8 +373,7 @@ pentestctl working-graph history --key goal:inspect
 read 与 history 命令使用受信任 HTTP 接口。Disabled Runtime
 Owner 无法使用这些命令。
 
-较旧的 `blackboard` 命令仍保留，用于遗留接口与
-历史。它们不是 FGS 写入路径。`/mcp` 已退役并返回 404。
+较旧的 `blackboard` 命令已退役。`/mcp` 已退役并返回 404。
 
 ## 项目布局
 

@@ -89,9 +89,17 @@ func TestOpenAPIAndTrustedToolsFreezeTheAcceptedV2Adapters(t *testing.T) {
 			}
 		}
 	}
-	history := openAPI.Paths["/api/v2/projects/{project_id}/blackboard/records/{key}/history"]["get"]
-	if !hasHistoryPagination(history.Parameters) {
-		t.Error("OpenAPI history operation does not freeze opaque cursor pagination with default 20 and maximum 100")
+	for _, path := range []string{
+		"/api/v2/projects/{project_id}/blackboard/records/{key}/history",
+		"/api/v2/sessions/{session_id}/blackboard/records/{key}/history",
+	} {
+		history := openAPI.Paths[path]["get"]
+		if !hasHistoryPagination(history.Parameters) {
+			t.Errorf("OpenAPI %s does not freeze opaque cursor pagination with default 20 and maximum 100", path)
+		}
+		if hasNamedParameter(history.Parameters, "If-None-Match", "header") || history.Responses["304"] != nil {
+			t.Errorf("OpenAPI %s must keep paginated history non-conditional", path)
+		}
 	}
 
 	tools, err := harness.TrustedTools()
@@ -165,6 +173,23 @@ func TestToolInputSchemaIncludesOnlyTransitiveRootDefs(t *testing.T) {
 	if !bytes.Contains(raw, []byte(`"additionalProperties":false`)) && !bytes.Contains(raw, []byte(`"additionalProperties": false`)) {
 		t.Errorf("retainEvidenceRequest schema is not closed: %s", raw)
 	}
+}
+
+func hasNamedParameter(parameters []struct {
+	Name     string `json:"name"`
+	In       string `json:"in"`
+	Required bool   `json:"required"`
+	Schema   struct {
+		Default any      `json:"default"`
+		Maximum *float64 `json:"maximum"`
+	} `json:"schema"`
+}, name, in string) bool {
+	for _, parameter := range parameters {
+		if parameter.Name == name && parameter.In == in {
+			return true
+		}
+	}
+	return false
 }
 
 func hasRequiredParameter(parameters []struct {

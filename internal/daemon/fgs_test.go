@@ -19,9 +19,10 @@ import (
 type sessionBlackboardResult struct {
 	status int
 	body   []byte
+	header http.Header
 }
 
-func sessionBlackboardRequest(t *testing.T, server *Server, method, path, token, idempotencyKey, body string) sessionBlackboardResult {
+func sessionBlackboardRequest(t *testing.T, server *Server, method, path, token, idempotencyKey, body string, headers ...map[string]string) sessionBlackboardResult {
 	t.Helper()
 	request := httptest.NewRequest(method, path, strings.NewReader(body))
 	if token != "" {
@@ -30,9 +31,14 @@ func sessionBlackboardRequest(t *testing.T, server *Server, method, path, token,
 	if idempotencyKey != "" {
 		request.Header.Set("Idempotency-Key", idempotencyKey)
 	}
+	for _, values := range headers {
+		for key, value := range values {
+			request.Header.Set(key, value)
+		}
+	}
 	response := httptest.NewRecorder()
 	server.ServeHTTP(response, request)
-	return sessionBlackboardResult{status: response.Code, body: response.Body.Bytes()}
+	return sessionBlackboardResult{status: response.Code, body: response.Body.Bytes(), header: response.Header()}
 }
 
 func TestFGSTaskReceiverResolvesRelativeRuntimeRoot(t *testing.T) {

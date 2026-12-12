@@ -40,6 +40,8 @@ The result is `evidence-retention-result/v2` with Project revision, Evidence key
 
 Historical records keep their types: Entity, Exploration Objective, Attempt, Project Fact, Finding, Solution, and Evidence Artifact. Typed relationships, superseded data, merged data, and Key Redirects remain readable.
 
+Snapshot, Health, detail, and Report reads use revision ETags. History is always non-conditional `200` with `Cache-Control: no-store`; no page-specific validator, `If-None-Match`, or `304` is defined.
+
 Readers interpret those rows. Tests seed historical rows directly without restoring production writes.
 
 ## 4. Continuity and recovery

@@ -25,8 +25,8 @@
 .claude/skills/verify-cyberpenda/features/task-launch.md	5297
 AGENTS.md	192
 GLOSSARY.md	59725
-README.md	21227
-README.zh-CN.md	20459
+README.md	21615
+README.zh-CN.md	20754
 docs/README.md	2677
 docs/adr/0001-global-default-on-skills.md	1238
 docs/adr/0002-separate-model-providers-from-runtime-profiles.md	13382
@@ -80,7 +80,7 @@ docs/adr/0046-continuation-interface-grant-authority.md	2663
 docs/agents/async-tests.md	2755
 docs/agents/issue-tracker.md	3863
 docs/platform-engines.md	3827
-docs/product/current-boundary.md	8639
+docs/product/current-boundary.md	8986
 docs/product/implementation-plan.md	14788
 docs/product/mvp.md	9806
 docs/product/prd.md	12056
@@ -94,7 +94,7 @@ docs/research/paseo-runtime-interactive-sandbox-comparison.md	16907
 docs/research/pi-subagents-event-shapes.md	22309
 docs/research/tsecbench-agent-12662.md	40077
 docs/reviews/2026-09-08-subtraction-audit.md	13591
-docs/specs/blackboard-v2-spec.md	3594
+docs/specs/blackboard-v2-spec.md	3796
 docs/specs/challenge-project-workflow/design.md	5817
 docs/specs/challenge-project-workflow/requirements.md	6816
 docs/specs/challenge-project-workflow/tasks.md	2280

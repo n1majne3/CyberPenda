@@ -8,6 +8,7 @@ import (
 	"net/http/httptest"
 	"path/filepath"
 	"strconv"
+	"strings"
 	"testing"
 
 	"pentest/internal/blackboardv2"
@@ -121,9 +122,13 @@ func seedV2HTTPHistoricalEntity(t *testing.T, fixture v2HTTPFixture) {
 	if _, err := fixture.server.db.Exec(`INSERT OR IGNORE INTO blackboard_v2_project_state(project_id,revision) VALUES (?,0)`, fixture.project.ID); err != nil {
 		t.Fatal(err)
 	}
+	recordJSON := `{"status":"active","kind":"host","name":"HTTP host","scope_status":"in_scope"}`
 	if _, err := fixture.server.db.Exec(`INSERT INTO blackboard_v2_records(project_id,key,type,version,record_json,created_at,updated_at)
-		VALUES (?,?,?,?,?,?,?)`, fixture.project.ID, "entity:http", "entity", 1,
-		`{"status":"active","kind":"host","name":"HTTP host","scope_status":"in_scope"}`, stamp, stamp); err != nil {
+		VALUES (?,?,?,?,?,?,?)`, fixture.project.ID, "entity:http", "entity", 1, recordJSON, stamp, stamp); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := fixture.server.db.Exec(`INSERT INTO blackboard_v2_record_history(project_id,key,version,type,record_json,recorded_at)
+		VALUES (?,?,?,?,?,?)`, fixture.project.ID, "entity:http", 1, "entity", recordJSON, stamp); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := fixture.server.db.Exec(`UPDATE blackboard_v2_project_state SET revision=1 WHERE project_id=?`, fixture.project.ID); err != nil {
@@ -139,9 +144,19 @@ func TestBlackboardV2HTTPSnapshotDetailHistoryAndHealthRemainReadOnly(t *testing
 	if snapshot.status != http.StatusOK {
 		t.Fatalf("snapshot status = %d %s", snapshot.status, snapshot.body)
 	}
+	var snapshotBody blackboardv2.RuntimeSnapshot
+	if err := json.Unmarshal(snapshot.body, &snapshotBody); err != nil {
+		t.Fatalf("decode snapshot: %v", err)
+	}
+	if snapshotBody.Schema != "runtime-blackboard/v2" || snapshotBody.Revision != 1 || snapshotBody.Knowledge.Entities["entity:http"].Name != "HTTP host" {
+		t.Fatalf("snapshot body = %#v", snapshotBody)
+	}
 	etag := snapshot.header.Get("ETag")
 	if etag != `"1"` {
 		t.Fatalf("snapshot ETag = %q, want revision 1", etag)
+	}
+	if cache := snapshot.header.Get("Cache-Control"); cache != "private, no-cache" {
+		t.Fatalf("snapshot Cache-Control = %q", cache)
 	}
 	notModified := doV2HTTP(t, http.MethodGet, fixture.base+"/blackboard/snapshot", fixture.operator, "operator", "", "", v2HTTPOptions{ifNoneMatch: etag})
 	if notModified.status != http.StatusNotModified || len(bytes.TrimSpace(notModified.body)) != 0 {
@@ -149,16 +164,61 @@ func TestBlackboardV2HTTPSnapshotDetailHistoryAndHealthRemainReadOnly(t *testing
 	}
 
 	detail := doV2HTTP(t, http.MethodGet, fixture.base+"/blackboard/records/entity:http", fixture.operator, "operator", "", "")
-	if detail.status != http.StatusOK || !bytes.Contains(detail.body, []byte(`"key":"entity:http"`)) {
-		t.Fatalf("detail = %d %s", detail.status, detail.body)
+	if detail.status != http.StatusOK {
+		t.Fatalf("detail status = %d %s", detail.status, detail.body)
 	}
+	var detailBody blackboardv2.CurrentDetail
+	if err := json.Unmarshal(detail.body, &detailBody); err != nil {
+		t.Fatalf("decode detail: %v", err)
+	}
+	if detailBody.Schema != "blackboard-record/v2" || detailBody.Revision != 1 || detailBody.Key != "entity:http" || detailBody.Type != "entity" || detailBody.Version != 1 || detailBody.Record.Name != "HTTP host" {
+		t.Fatalf("detail body = %#v", detailBody)
+	}
+	detailETag := detail.header.Get("ETag")
+	if detailETag != `"1"` || detail.header.Get("Cache-Control") != "private, no-cache" {
+		t.Fatalf("detail validators = ETag %q Cache-Control %q", detailETag, detail.header.Get("Cache-Control"))
+	}
+	detailNotModified := doV2HTTP(t, http.MethodGet, fixture.base+"/blackboard/records/entity:http", fixture.operator, "operator", "", "", v2HTTPOptions{ifNoneMatch: detailETag})
+	if detailNotModified.status != http.StatusNotModified || len(bytes.TrimSpace(detailNotModified.body)) != 0 {
+		t.Fatalf("detail conditional = %d %q", detailNotModified.status, detailNotModified.body)
+	}
+
 	history := doV2HTTP(t, http.MethodGet, fixture.base+"/blackboard/records/entity:http/history", fixture.operator, "operator", "", "")
-	if history.status != http.StatusOK || !bytes.Contains(history.body, []byte(`"schema":"semantic-history/v2"`)) {
-		t.Fatalf("history = %d %s", history.status, history.body)
+	if history.status != http.StatusOK {
+		t.Fatalf("history status = %d %s", history.status, history.body)
 	}
+	if history.header.Get("ETag") != "" || history.header.Get("Cache-Control") != "no-store" {
+		t.Fatalf("history must stay non-conditional and uncached, got ETag %q Cache-Control %q", history.header.Get("ETag"), history.header.Get("Cache-Control"))
+	}
+	var historyBody blackboardv2.SemanticHistory
+	if err := json.Unmarshal(history.body, &historyBody); err != nil {
+		t.Fatalf("decode history: %v", err)
+	}
+	if historyBody.Schema != "semantic-history/v2" || historyBody.Revision != 1 || historyBody.Key != "entity:http" || len(historyBody.Items) != 1 {
+		t.Fatalf("history body = %#v", historyBody)
+	}
+	item := historyBody.Items[0]
+	if item.Kind != "record" || item.Key != "entity:http" || item.Type != "entity" || item.Version != 1 || item.Record == nil || item.Record.Name != "HTTP host" {
+		t.Fatalf("history item = %#v", item)
+	}
+	conditionalHistory := doV2HTTP(t, http.MethodGet, fixture.base+"/blackboard/records/entity:http/history", fixture.operator, "operator", "", "", v2HTTPOptions{ifNoneMatch: `"1"`})
+	if conditionalHistory.status != http.StatusOK || !bytes.Contains(conditionalHistory.body, []byte(`"schema":"semantic-history/v2"`)) {
+		t.Fatalf("history If-None-Match must not produce 304, got %d %s", conditionalHistory.status, conditionalHistory.body)
+	}
+
 	health := doV2HTTP(t, http.MethodGet, fixture.base+"/blackboard/health", fixture.operator, "operator", "", "")
-	if health.status != http.StatusOK || !bytes.Contains(health.body, []byte(`"schema":"blackboard-health/v2"`)) {
-		t.Fatalf("health = %d %s", health.status, health.body)
+	if health.status != http.StatusOK {
+		t.Fatalf("health status = %d %s", health.status, health.body)
+	}
+	var healthBody blackboardv2.SemanticHealth
+	if err := json.Unmarshal(health.body, &healthBody); err != nil {
+		t.Fatalf("decode health: %v", err)
+	}
+	if healthBody.Schema != "blackboard-health/v2" || healthBody.Revision != 1 || healthBody.Status == "" || !healthBody.Attention.Complete {
+		t.Fatalf("health body = %#v", healthBody)
+	}
+	if health.header.Get("ETag") != `"1"` || health.header.Get("Cache-Control") != "private, no-cache" {
+		t.Fatalf("health validators = ETag %q Cache-Control %q", health.header.Get("ETag"), health.header.Get("Cache-Control"))
 	}
 	for _, response := range []v2HTTPResult{detail, history, health} {
 		if bytes.Contains(response.body, []byte(`"sync"`)) {
@@ -185,13 +245,49 @@ func TestBlackboardV2HTTPRetiredWriteRoutesAreNotRegistered(t *testing.T) {
 func TestBlackboardV2HTTPReportsRemainReadable(t *testing.T) {
 	fixture := newV2HTTPFixture(t)
 	seedV2HTTPHistoricalEntity(t, fixture)
+
+	markdown := doV2HTTP(t, http.MethodGet, fixture.base+"/reports/pentest", fixture.operator, "operator", "", "")
+	if markdown.status != http.StatusOK {
+		t.Fatalf("GET pentest markdown report = %d %s", markdown.status, markdown.body)
+	}
+	var markdownBody blackboardv2.ReportMarkdown
+	if err := json.Unmarshal(markdown.body, &markdownBody); err != nil {
+		t.Fatalf("decode pentest markdown report: %v", err)
+	}
+	if markdownBody.Schema != "report-markdown/v2" || !strings.Contains(markdownBody.Markdown, "# V2 HTTP reads Pentest Report") || !strings.Contains(markdownBody.Markdown, "## Confirmed Findings") {
+		t.Fatalf("markdown report = %#v", markdownBody)
+	}
+	reportETag := markdown.header.Get("ETag")
+	if reportETag != `"1"` || markdown.header.Get("Cache-Control") != "private, no-cache" {
+		t.Fatalf("report validators = ETag %q Cache-Control %q", reportETag, markdown.header.Get("Cache-Control"))
+	}
+	markdownNotModified := doV2HTTP(t, http.MethodGet, fixture.base+"/reports/pentest", fixture.operator, "operator", "", "", v2HTTPOptions{ifNoneMatch: reportETag})
+	if markdownNotModified.status != http.StatusNotModified || len(bytes.TrimSpace(markdownNotModified.body)) != 0 {
+		t.Fatalf("markdown report conditional = %d %q", markdownNotModified.status, markdownNotModified.body)
+	}
+
 	pentest := doV2HTTP(t, http.MethodGet, fixture.base+"/reports/pentest?format=json", fixture.operator, "operator", "", "")
 	if pentest.status != http.StatusOK {
 		t.Fatalf("GET pentest report = %d %s", pentest.status, pentest.body)
 	}
-	var pentestReport map[string]any
+	var pentestReport blackboardv2.PentestReportProjection
 	if err := json.Unmarshal(pentest.body, &pentestReport); err != nil {
 		t.Fatalf("decode pentest report: %v", err)
+	}
+	if pentestReport.Schema != "pentest-report/v2" || pentestReport.Project.Name != "V2 HTTP reads" || pentestReport.ConfirmedFindings == nil || pentestReport.UnconfirmedFindings == nil || pentestReport.ConfirmedFacts == nil || pentestReport.TentativeFacts == nil {
+		t.Fatalf("pentest report = %#v", pentestReport)
+	}
+	jsonETag := pentest.header.Get("ETag")
+	if jsonETag == "" || pentest.header.Get("Cache-Control") != "private, no-cache" {
+		t.Fatalf("pentest JSON validators = ETag %q Cache-Control %q", jsonETag, pentest.header.Get("Cache-Control"))
+	}
+	pentestNotModified := doV2HTTP(t, http.MethodGet, fixture.base+"/reports/pentest?format=json", fixture.operator, "operator", "", "", v2HTTPOptions{ifNoneMatch: jsonETag})
+	if pentestNotModified.status != http.StatusNotModified || len(bytes.TrimSpace(pentestNotModified.body)) != 0 {
+		t.Fatalf("pentest report conditional = %d %q", pentestNotModified.status, pentestNotModified.body)
+	}
+	wrongCTF := doV2HTTP(t, http.MethodGet, fixture.base+"/reports/ctf-solution?format=json", fixture.operator, "operator", "", "")
+	if wrongCTF.status != http.StatusUnprocessableEntity || !bytes.Contains(wrongCTF.body, []byte(`"code":"project_kind_mismatch"`)) {
+		t.Fatalf("CTF report on Pentest Project = %d %s", wrongCTF.status, wrongCTF.body)
 	}
 
 	ctfFixture := newV2HTTPFixture(t)
@@ -203,8 +299,22 @@ func TestBlackboardV2HTTPReportsRemainReadable(t *testing.T) {
 	if ctf.status != http.StatusOK {
 		t.Fatalf("GET CTF solution report = %d %s", ctf.status, ctf.body)
 	}
-	var ctfReport map[string]any
+	var ctfReport blackboardv2.CTFSolutionProjection
 	if err := json.Unmarshal(ctf.body, &ctfReport); err != nil {
 		t.Fatalf("decode CTF solution report: %v", err)
+	}
+	if ctfReport.Schema != "ctf-solution/v2" || ctfReport.Project.Name != "V2 HTTP reads" || ctfReport.VerifiedFlags == nil || ctfReport.CandidateFlags == nil || ctfReport.Answers == nil || ctfReport.Procedures == nil || ctfReport.ConfirmedFacts == nil || ctfReport.TentativeFacts == nil || ctfReport.Evidence == nil {
+		t.Fatalf("CTF report = %#v", ctfReport)
+	}
+	if ctf.header.Get("ETag") != `"1"` || ctf.header.Get("Cache-Control") != "private, no-cache" {
+		t.Fatalf("CTF validators = ETag %q Cache-Control %q", ctf.header.Get("ETag"), ctf.header.Get("Cache-Control"))
+	}
+	ctfNotModified := doV2HTTP(t, http.MethodGet, ctfFixture.base+"/reports/ctf-solution?format=json", ctfFixture.operator, "operator", "", "", v2HTTPOptions{ifNoneMatch: `"1"`})
+	if ctfNotModified.status != http.StatusNotModified || len(bytes.TrimSpace(ctfNotModified.body)) != 0 {
+		t.Fatalf("CTF report conditional = %d %q", ctfNotModified.status, ctfNotModified.body)
+	}
+	wrongPentest := doV2HTTP(t, http.MethodGet, ctfFixture.base+"/reports/pentest?format=json", ctfFixture.operator, "operator", "", "")
+	if wrongPentest.status != http.StatusUnprocessableEntity || !bytes.Contains(wrongPentest.body, []byte(`"code":"project_kind_mismatch"`)) {
+		t.Fatalf("Pentest report on CTF Project = %d %s", wrongPentest.status, wrongPentest.body)
 	}
 }
