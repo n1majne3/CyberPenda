@@ -157,7 +157,12 @@ func mergeImportedInput(current finding.Finding, input finding.Input) finding.In
 	}
 	seen := map[string]bool{}
 	merged := make([]string, 0, len(current.References)+len(input.References))
-	for _, reference := range append(current.References, input.References...) {
+	referenceSource := append(current.References, input.References...)
+	if sameStrings(current.References, previous.References) {
+		referenceSource = input.References
+		mergedSnapshot.References = append([]string(nil), input.References...)
+	}
+	for _, reference := range referenceSource {
 		if !seen[reference] {
 			seen[reference] = true
 			merged = append(merged, reference)

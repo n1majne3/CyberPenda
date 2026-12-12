@@ -59,3 +59,12 @@ func TestMergeImportedInputKeepsAnalystReferences(t *testing.T) {
 		t.Fatalf("references=%v", merged.References)
 	}
 }
+
+func TestMergeImportedInputReplacesUneditedScannerReferences(t *testing.T) {
+	current, incoming := mergeFixture()
+	incoming.References = []string{"new-scanner-ref"}
+	merged := mergeImportedInput(current, incoming)
+	if len(merged.References) != 1 || merged.References[0] != "new-scanner-ref" {
+		t.Fatalf("references=%v", merged.References)
+	}
+}
