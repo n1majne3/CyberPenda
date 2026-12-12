@@ -4,6 +4,7 @@ import (
 	"database/sql"
 	"os"
 	"path/filepath"
+	"runtime"
 	"testing"
 )
 
@@ -258,7 +259,7 @@ func TestOpenMigratesCanonicalV3PreReportSchema(t *testing.T) {
 	if err != nil {
 		t.Fatalf("stat migration backup: %v", err)
 	}
-	if backupInfo.Mode().Perm() != 0o600 {
+	if runtime.GOOS != "windows" && backupInfo.Mode().Perm() != 0o600 {
 		t.Fatalf("migration backup permissions = %o, want 600", backupInfo.Mode().Perm())
 	}
 }

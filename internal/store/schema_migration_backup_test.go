@@ -10,6 +10,9 @@ import (
 )
 
 func TestOpenMigratesURIStyledRelativePath(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("colons in relative filenames are not portable")
+	}
 	t.Chdir(t.TempDir())
 	path := "file:canonical-v3.db"
 	writePreReportCanonicalStore(t, path)
