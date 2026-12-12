@@ -225,7 +225,7 @@ func (server *Server) recoverBlackboardV2ContinuationFiles(ctx context.Context) 
 		}
 		if created.BlackboardProtocol == "fgs" {
 			if err := runner.ProjectFGSFiles(layout, runner.RuntimeOwnerContext{
-				Owner: created.OwnerContract(layout.Workdir), BlackboardProtocol: created.BlackboardProtocol,
+				Owner: created.OwnerContract(layout.Workdir), TaskType: created.Type, BlackboardProtocol: created.BlackboardProtocol,
 				ScopeSnapshot: created.ScopeSnapshot, Provider: provider, Sandbox: snapshot.Runner == task.RunnerSandbox,
 			}); err != nil {
 				return fmt.Errorf("recover FGS context: %w", err)
@@ -236,7 +236,7 @@ func (server *Server) recoverBlackboardV2ContinuationFiles(ctx context.Context) 
 			Runner: string(snapshot.Runner), ScopePath: ".pentest/scope.json", BlackboardPath: ".pentest/blackboard.json",
 			Schema: snapshot.Schema, Revision: snapshot.Revision,
 		}
-		if err := runner.ProjectBlackboardV2Files(layout, provider, header, created.ScopeSnapshot); err != nil {
+		if err := runner.ProjectBlackboardV2Files(layout, provider, header, created.ScopeSnapshot, created.Type); err != nil {
 			return fmt.Errorf("recover Blackboard v2 context: %w", err)
 		}
 	}

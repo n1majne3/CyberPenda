@@ -174,6 +174,25 @@ const (
 	TypeCTFChallenge Type = "ctf_challenge"
 )
 
+func (t Type) RuntimeInstructions() string {
+	switch t {
+	case TypePentest:
+		return "Task Type: Pentest" +
+			"\nUse Pentest conclusion and reporting semantics: Findings, evidence, and report-ready results." +
+			" Do not use CTF Solution or flag-solving semantics." +
+			" This type never expands the authorized Scope."
+	case TypeCTFChallenge:
+		return "Task Type: CTF Challenge" +
+			"\nUse CTF Challenge conclusion and reporting semantics: Solutions represent candidate, verified, rejected, or superseded answers, flags, or procedures." +
+			" Do not use Pentest Findings or engagement-report conclusions." +
+			" This type does not enable a Challenge Platform or the ctf-orchestrator Skill." +
+			" Use platform lifecycle or submission actions only when the Task Goal, projected tools, or enabled Skills explicitly provide them." +
+			" This type never expands the authorized Scope."
+	default:
+		return ""
+	}
+}
+
 var ErrInvalidTaskType = errors.New("Task Type must be pentest or ctf_challenge")
 
 var ErrTaskTypeProjectKindMismatch = errors.New("Task Type must match the current Project Kind")

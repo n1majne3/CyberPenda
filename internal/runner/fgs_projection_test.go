@@ -7,6 +7,7 @@ import (
 	"pentest/internal/owner"
 	"pentest/internal/runner"
 	"pentest/internal/runtimeprofile"
+	"pentest/internal/task"
 	"strings"
 	"testing"
 )
@@ -83,6 +84,75 @@ func TestFGSProjectionPreservesUserInstructionsAcrossResume(t *testing.T) {
 	}
 	if _, err = os.Stat(filepath.Join(layout.SkillsRoot, "cyberpenda-blackboard-working-graph")); !os.IsNotExist(err) {
 		t.Fatal("FGS projected legacy Mode Skill")
+	}
+}
+
+func TestFGSProjectionRendersTaskTypeSemantics(t *testing.T) {
+	tests := []struct {
+		name         string
+		taskType     task.Type
+		wantType     string
+		wantSemantic string
+		wantBoundary string
+		forbidden    string
+	}{
+		{
+			name:         "pentest",
+			taskType:     task.TypePentest,
+			wantType:     "Task Type: Pentest",
+			wantSemantic: "Findings, evidence, and report-ready results",
+			wantBoundary: "This type never expands the authorized Scope.",
+			forbidden:    "CTF Challenge conclusion and reporting semantics",
+		},
+		{
+			name:         "ctf challenge",
+			taskType:     task.TypeCTFChallenge,
+			wantType:     "Task Type: CTF Challenge",
+			wantSemantic: "Solutions represent candidate, verified, rejected, or superseded answers, flags, or procedures",
+			wantBoundary: "This type does not enable a Challenge Platform or the ctf-orchestrator Skill.",
+			forbidden:    "Pentest conclusion and reporting semantics",
+		},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			layout, err := runner.PrepareTaskLayout(t.TempDir(), "task-type", runtimeprofile.ProviderCodex)
+			if err != nil {
+				t.Fatal(err)
+			}
+			err = runner.ProjectFGSFiles(layout, runner.RuntimeOwnerContext{
+				Owner: owner.NewTaskContract("task-type", "project", layout.Workdir), BlackboardMode: string(modeskill.ModeWorkingGraph), BlackboardProtocol: "fgs", TaskType: test.taskType,
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, name := range []string{"AGENTS.md", "CLAUDE.md"} {
+				raw, err := os.ReadFile(filepath.Join(layout.Workdir, name))
+				if err != nil {
+					t.Fatal(err)
+				}
+				text := string(raw)
+				if !strings.Contains(text, test.wantType) || !strings.Contains(text, test.wantSemantic) || !strings.Contains(text, test.wantBoundary) || strings.Contains(text, test.forbidden) {
+					t.Fatalf("%s does not render %s semantics:\n%s", name, test.wantType, text)
+				}
+			}
+		})
+	}
+}
+
+func TestFGSProjectionLeavesSessionsWithoutTaskTypeSemantics(t *testing.T) {
+	layout := runner.Layout{Workdir: filepath.Join(t.TempDir(), "session")}
+	err := runner.ProjectFGSFiles(layout, runner.RuntimeOwnerContext{
+		Owner: owner.NewSessionContract("session", layout.Workdir), BlackboardMode: string(modeskill.ModeWorkingGraph), BlackboardProtocol: "fgs",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw, err := os.ReadFile(filepath.Join(layout.Workdir, "AGENTS.md"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(raw), "Task Type:") {
+		t.Fatalf("Session instructions invent a Project Task Type:\n%s", raw)
 	}
 }
 
