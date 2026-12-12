@@ -53,7 +53,7 @@ https://github.com/user-attachments/assets/8e59c49e-2afe-42b3-8a6c-8461785dc072
 | Sandbox runner | 默认 runner，隔离 runtime home、workdir 与进程环境（Docker/Podman） |
 | Host runner | 显式选择启用；绝不会从沙箱自动降级为后备 |
 | Runtime Outbox | 按 Continuation 作用域的 FGS 更新，并带持久 Receipt |
-| `pentestctl` | 投影 Runtime 内的 FGS 发布与读取；保留遗留命令 |
+| `pentestctl` | 投影 Runtime 内的 FGS 发布与读取 |
 | Runtime 插件 | 声明式适配器（Codex、Claude Code、Pi、fake） |
 | Skills / 扩展 | 运行时无关的 skill 包 + 运行时专用扩展包 |
 

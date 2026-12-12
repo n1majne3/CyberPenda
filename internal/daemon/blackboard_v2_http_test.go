@@ -295,6 +295,31 @@ func TestBlackboardV2HTTPReportsRemainReadable(t *testing.T) {
 		t.Fatal(err)
 	}
 	seedV2HTTPHistoricalEntity(t, ctfFixture)
+	solutionJSON := `{"status":"verified","kind":"flag","summary":"Recovered flag","value":"FLAG{accepted}","verification_summary":"Accepted by the challenge"}`
+	if _, err := ctfFixture.server.db.Exec(`INSERT INTO blackboard_v2_records(project_id,key,type,version,record_json,created_at,updated_at)
+		VALUES (?,?,?,?,?,?,?)`, ctfFixture.project.ID, "solution:flag", "solution", 1, solutionJSON, "2026-01-01T00:00:00Z", "2026-01-01T00:00:00Z"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := ctfFixture.server.db.Exec(`INSERT INTO blackboard_v2_record_history(project_id,key,version,type,record_json,recorded_at)
+		VALUES (?,?,?,?,?,?)`, ctfFixture.project.ID, "solution:flag", 1, "solution", solutionJSON, "2026-01-01T00:00:00Z"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := ctfFixture.server.db.Exec(`UPDATE blackboard_v2_project_state SET revision=2 WHERE project_id=?`, ctfFixture.project.ID); err != nil {
+		t.Fatal(err)
+	}
+
+	ctfMarkdown := doV2HTTP(t, http.MethodGet, ctfFixture.base+"/reports/ctf-solution?format=markdown", ctfFixture.operator, "operator", "", "")
+	if ctfMarkdown.status != http.StatusOK {
+		t.Fatalf("GET CTF markdown report = %d %s", ctfMarkdown.status, ctfMarkdown.body)
+	}
+	var ctfMarkdownBody blackboardv2.ReportMarkdown
+	if err := json.Unmarshal(ctfMarkdown.body, &ctfMarkdownBody); err != nil {
+		t.Fatalf("decode CTF markdown report: %v", err)
+	}
+	if ctfMarkdownBody.Schema != "report-markdown/v2" || !strings.Contains(ctfMarkdownBody.Markdown, "# V2 HTTP reads CTF Solution") || !strings.Contains(ctfMarkdownBody.Markdown, "Solved: yes") || !strings.Contains(ctfMarkdownBody.Markdown, "## Verified Flags") || !strings.Contains(ctfMarkdownBody.Markdown, "solution:flag") || !strings.Contains(ctfMarkdownBody.Markdown, "FLAG{accepted}") {
+		t.Fatalf("CTF markdown report = %#v", ctfMarkdownBody)
+	}
+
 	ctf := doV2HTTP(t, http.MethodGet, ctfFixture.base+"/reports/ctf-solution?format=json", ctfFixture.operator, "operator", "", "")
 	if ctf.status != http.StatusOK {
 		t.Fatalf("GET CTF solution report = %d %s", ctf.status, ctf.body)
@@ -303,13 +328,13 @@ func TestBlackboardV2HTTPReportsRemainReadable(t *testing.T) {
 	if err := json.Unmarshal(ctf.body, &ctfReport); err != nil {
 		t.Fatalf("decode CTF solution report: %v", err)
 	}
-	if ctfReport.Schema != "ctf-solution/v2" || ctfReport.Project.Name != "V2 HTTP reads" || ctfReport.VerifiedFlags == nil || ctfReport.CandidateFlags == nil || ctfReport.Answers == nil || ctfReport.Procedures == nil || ctfReport.ConfirmedFacts == nil || ctfReport.TentativeFacts == nil || ctfReport.Evidence == nil {
+	if ctfReport.Schema != "ctf-solution/v2" || ctfReport.Project.Name != "V2 HTTP reads" || !ctfReport.Solved || len(ctfReport.VerifiedFlags) != 1 || ctfReport.VerifiedFlags[0].Value != "FLAG{accepted}" || ctfReport.CandidateFlags == nil || ctfReport.Answers == nil || ctfReport.Procedures == nil || ctfReport.ConfirmedFacts == nil || ctfReport.TentativeFacts == nil || ctfReport.Evidence == nil {
 		t.Fatalf("CTF report = %#v", ctfReport)
 	}
-	if ctf.header.Get("ETag") != `"1"` || ctf.header.Get("Cache-Control") != "private, no-cache" {
+	if ctf.header.Get("ETag") != `"2"` || ctf.header.Get("Cache-Control") != "private, no-cache" {
 		t.Fatalf("CTF validators = ETag %q Cache-Control %q", ctf.header.Get("ETag"), ctf.header.Get("Cache-Control"))
 	}
-	ctfNotModified := doV2HTTP(t, http.MethodGet, ctfFixture.base+"/reports/ctf-solution?format=json", ctfFixture.operator, "operator", "", "", v2HTTPOptions{ifNoneMatch: `"1"`})
+	ctfNotModified := doV2HTTP(t, http.MethodGet, ctfFixture.base+"/reports/ctf-solution?format=json", ctfFixture.operator, "operator", "", "", v2HTTPOptions{ifNoneMatch: `"2"`})
 	if ctfNotModified.status != http.StatusNotModified || len(bytes.TrimSpace(ctfNotModified.body)) != 0 {
 		t.Fatalf("CTF report conditional = %d %q", ctfNotModified.status, ctfNotModified.body)
 	}

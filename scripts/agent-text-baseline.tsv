@@ -26,7 +26,7 @@
 AGENTS.md	192
 GLOSSARY.md	59725
 README.md	21615
-README.zh-CN.md	20754
+README.zh-CN.md	20733
 docs/README.md	2677
 docs/adr/0001-global-default-on-skills.md	1238
 docs/adr/0002-separate-model-providers-from-runtime-profiles.md	13382
