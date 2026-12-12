@@ -1,0 +1,88 @@
+package store_test
+
+import (
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"pentest/internal/store"
+)
+
+func TestInvariantAuditTaskLaunchPinImmutability(t *testing.T) {
+	db, err := store.Open(filepath.Join(t.TempDir(), "test.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	stamp := "2026-01-01T00:00:00Z"
+	if _, err := db.Exec(`INSERT INTO projects (id,name,description,scope_json,defaults_json,created_at,updated_at) VALUES ('p','p','','{}','{}',?,?)`, stamp, stamp); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Exec(`INSERT INTO tasks (id,project_id,goal,status,runner,runtime_profile_id,run_controls_json,scope_snapshot_json,created_at,updated_at) VALUES ('task','p','goal','running','sandbox','profile','{}','{}',?,?)`, stamp, stamp); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Exec(`INSERT INTO task_continuations (id,task_id,number,runtime_profile_id,runtime_provider,runner,status,started_at,updated_at) VALUES ('cont','task',1,'profile','provider','sandbox','running',?,?)`, stamp, stamp); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Exec(`INSERT INTO blackboard_v2_continuation_pins (continuation_id,snapshot_schema,snapshot_revision,snapshot_bytes,integrity_sha256,created_at) VALUES ('cont','runtime-blackboard/v2',0,?,?,?)`, []byte{1}, strings.Repeat("0", 64), stamp); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Exec(`UPDATE blackboard_v2_continuation_pins SET snapshot_revision=1 WHERE continuation_id='cont'`); err == nil {
+		t.Fatal("Task launch pin UPDATE was not rejected")
+	}
+	if _, err := db.Exec(`DELETE FROM blackboard_v2_continuation_pins WHERE continuation_id='cont'`); err == nil {
+		t.Fatal("Task launch pin DELETE was not rejected")
+	}
+}
+
+func TestInvariantAuditAcknowledgedRevisionMonotonicity(t *testing.T) {
+	db, err := store.Open(filepath.Join(t.TempDir(), "test.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	stamp := "2026-01-01T00:00:00Z"
+	if _, err := db.Exec(`INSERT INTO projects (id,name,description,scope_json,defaults_json,created_at,updated_at) VALUES ('p','p','','{}','{}',?,?)`, stamp, stamp); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Exec(`INSERT INTO tasks (id,project_id,goal,status,runner,runtime_profile_id,run_controls_json,scope_snapshot_json,created_at,updated_at) VALUES ('task','p','goal','running','sandbox','profile','{}','{}',?,?)`, stamp, stamp); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Exec(`INSERT INTO task_continuations (id,task_id,number,runtime_profile_id,runtime_provider,runner,status,started_at,updated_at) VALUES ('cont','task',1,'profile','provider','sandbox','running',?,?)`, stamp, stamp); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Exec(`INSERT INTO blackboard_v2_continuation_pins (continuation_id,snapshot_schema,snapshot_revision,snapshot_bytes,integrity_sha256,created_at) VALUES ('cont','runtime-blackboard/v2',0,?,?,?)`, []byte{1}, strings.Repeat("0", 64), stamp); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Exec(`INSERT INTO blackboard_v2_continuation_state (continuation_id,last_acknowledged_revision,working_snapshot_bytes,updated_at) VALUES ('cont',5,?,?)`, []byte{1}, stamp); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Exec(`UPDATE blackboard_v2_continuation_state SET last_acknowledged_revision=4 WHERE continuation_id='cont'`); err == nil {
+		t.Fatal("acknowledged revision moved backwards")
+	}
+	if _, err := db.Exec(`UPDATE blackboard_v2_continuation_state SET last_acknowledged_revision=6 WHERE continuation_id='cont'`); err != nil {
+		t.Fatalf("forward acknowledged revision was rejected: %v", err)
+	}
+}
+
+func TestInvariantAuditSessionLaunchPinDeleteCounterexample(t *testing.T) {
+	db, err := store.Open(filepath.Join(t.TempDir(), "test.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	stamp := "2026-01-01T00:00:00Z"
+	if _, err := db.Exec(`INSERT INTO sessions (id,title,lifecycle,workdir,blackboard_mode,blackboard_protocol,no_progress_recovery_seconds,container_cli,sandbox_network,sandbox_vpn_tun,created_at,updated_at,last_activity_at) VALUES ('session','title','open','/tmp/session','disabled','fgs',0,'','',0,?,?,?)`, stamp, stamp, stamp); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Exec(`INSERT INTO blackboard_v2_session_continuation_pins (continuation_id,session_id,launch_revision,launch_snapshot_json,launch_snapshot_sha256,working_revision,working_snapshot_json,working_snapshot_sha256,created_at,updated_at) VALUES ('cont','session',0,'{}',?,0,'{}',?,?,?)`, strings.Repeat("0", 64), strings.Repeat("0", 64), stamp, stamp); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Exec(`UPDATE blackboard_v2_session_continuation_pins SET launch_revision=1 WHERE continuation_id='cont'`); err == nil {
+		t.Fatal("Session launch pin launch revision UPDATE was not rejected")
+	}
+	if _, err := db.Exec(`DELETE FROM blackboard_v2_session_continuation_pins WHERE continuation_id='cont'`); err != nil {
+		t.Fatalf("Session launch pin DELETE is now rejected; update the audit inventory: %v", err)
+	}
+	t.Log("COUNTEREXAMPLE: direct SQL DELETE removed a Session launch pin; the launch-field immutability trigger does not forbid deletion")
+}

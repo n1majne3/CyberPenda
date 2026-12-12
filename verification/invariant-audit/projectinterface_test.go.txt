@@ -1,0 +1,154 @@
+package projectinterface_test
+
+import (
+	"context"
+	"errors"
+	"path/filepath"
+	"testing"
+	"time"
+
+	"pentest/internal/project"
+	"pentest/internal/projectinterface"
+	"pentest/internal/store"
+	"pentest/internal/task"
+)
+
+type auditClock struct{}
+
+func (auditClock) Now() time.Time { return time.Unix(1, 0).UTC() }
+
+type auditIDs struct{ value string }
+
+func (ids auditIDs) NextID() string { return ids.value }
+
+type auditTokens struct{ value string }
+
+func (tokens auditTokens) NewToken() (string, error) { return tokens.value, nil }
+
+type auditFailingTerminalMarker struct{}
+
+func (auditFailingTerminalMarker) MarkContinuationTerminal(context.Context, string) error {
+	return errors.New("simulated crash before grant close")
+}
+
+func TestInvariantAuditGrantAuthorityLatticeExhaustive(t *testing.T) {
+	stamp := "2026-01-01T00:00:00Z"
+	for _, access := range []projectinterface.GrantAccess{projectinterface.GrantAccessFull, projectinterface.GrantAccessReadOnly} {
+		for _, finished := range []bool{false, true} {
+			for _, revoked := range []bool{false, true} {
+				for _, terminal := range []bool{false, true} {
+					grant := projectinterface.Grant{Access: access}
+					if finished {
+						grant.FinishedAt = stamp
+					}
+					if revoked {
+						grant.RevokedAt = stamp
+					}
+					if terminal {
+						grant.TerminalAt = stamp
+					}
+					status := grant.Status()
+					wantStatus := projectinterface.GrantStatusOpen
+					if finished {
+						wantStatus = projectinterface.GrantStatusFinished
+					}
+					if terminal {
+						wantStatus = projectinterface.GrantStatusTerminal
+					}
+					if revoked {
+						wantStatus = projectinterface.GrantStatusRevoked
+					}
+					if status != wantStatus {
+						t.Fatalf("status precedence access=%s finished=%v terminal=%v revoked=%v got=%s want=%s", access, finished, terminal, revoked, status, wantStatus)
+					}
+					wantWrite := access == projectinterface.GrantAccessFull && status == projectinterface.GrantStatusOpen
+					if grant.AllowsWrite() != wantWrite {
+						t.Fatalf("write authority access=%s status=%s got=%v want=%v", access, status, grant.AllowsWrite(), wantWrite)
+					}
+					wantRead := status != projectinterface.GrantStatusRevoked
+					if status.IsReadable() != wantRead {
+						t.Fatalf("read authority status=%s got=%v want=%v", status, status.IsReadable(), wantRead)
+					}
+					if access == projectinterface.GrantAccessReadOnly && grant.AllowsWrite() {
+						t.Fatalf("read-only access allowed a write in state %s", status)
+					}
+				}
+			}
+		}
+	}
+}
+
+func auditTaskService(t *testing.T) (*store.DB, *task.Service, project.Project, task.Task) {
+	t.Helper()
+	db, err := store.Open(filepath.Join(t.TempDir(), "test.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { db.Close() })
+	projects := project.NewService(db)
+	proj, err := projects.Create("project", "", project.Scope{}, project.Defaults{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	tasks := task.NewService(db, projects)
+	created, err := tasks.Create(task.CreateRequest{ProjectID: proj.ID, Type: task.TypePentest, Goal: "goal", Runner: task.RunnerSandbox})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return db, tasks, proj, created
+}
+
+func TestInvariantAuditTaskGrantProviderSpoofCounterexample(t *testing.T) {
+	db, tasks, _, created := auditTaskService(t)
+	config, continuation, err := tasks.CreateContinuationLaunchWithoutBlackboard(context.Background(), task.ContinuationLaunchRequest{ProjectID: created.ProjectID, TaskID: created.ID, RuntimeProfileID: "profile-1", RuntimeProvider: "codex", Runner: task.RunnerSandbox, RuntimeConfig: map[string]any{}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	grants := projectinterface.NewGrantStore(db, auditClock{}, auditIDs{value: "grant-spoof"}, auditTokens{value: "secret"})
+	_, issued, err := grants.Issue(context.Background(), projectinterface.IssueGrantRequest{
+		ProjectID: created.ProjectID, TaskID: created.ID, ContinuationID: continuation.ID,
+		RuntimeConfigVersionID: config.ID, RuntimeProfileID: continuation.RuntimeProfileID,
+		RuntimePluginID: "pi", Runner: string(continuation.Runner),
+	})
+	if err != nil {
+		t.Fatalf("provider spoof is now rejected; update the audit inventory: %v", err)
+	}
+	if issued.RuntimePluginID != "pi" || continuation.RuntimeProvider != "codex" {
+		t.Fatalf("unexpected grant/continuation providers: grant=%q continuation=%q", issued.RuntimePluginID, continuation.RuntimeProvider)
+	}
+	t.Logf("COUNTEREXAMPLE: Task grant accepted RuntimePluginID=%q for continuation provider=%q", issued.RuntimePluginID, continuation.RuntimeProvider)
+}
+
+func TestInvariantAuditTerminalGrantCloseCrashCounterexample(t *testing.T) {
+	db, tasks, _, created := auditTaskService(t)
+	config, continuation, err := tasks.CreateContinuationLaunchWithoutBlackboard(context.Background(), task.ContinuationLaunchRequest{ProjectID: created.ProjectID, TaskID: created.ID, RuntimeProfileID: "profile-1", RuntimeProvider: "codex", Runner: task.RunnerSandbox, RuntimeConfig: map[string]any{}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	grants := projectinterface.NewGrantStore(db, auditClock{}, auditIDs{value: "grant-terminal"}, auditTokens{value: "secret-terminal"})
+	token, _, err := grants.Issue(context.Background(), projectinterface.IssueGrantRequest{
+		ProjectID: created.ProjectID, TaskID: created.ID, ContinuationID: continuation.ID,
+		RuntimeConfigVersionID: config.ID, RuntimeProfileID: continuation.RuntimeProfileID,
+		RuntimePluginID: continuation.RuntimeProvider, Runner: string(continuation.Runner),
+		Access: projectinterface.GrantAccessFull,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	tasks.SetContinuationTerminalMarker(auditFailingTerminalMarker{})
+	if _, err := tasks.UpdateContinuationStatus(continuation.ID, task.StatusCompleted); err == nil {
+		t.Fatal("expected the simulated terminal-marker crash to fail")
+	}
+	updated, err := tasks.Continuation(continuation.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	grant, err := grants.Resolve(context.Background(), token)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if updated.Status != task.StatusCompleted || !grant.AllowsWrite() {
+		t.Fatalf("crash window is repaired or the probe changed; continuation=%q grant=%q", updated.Status, grant.Status())
+	}
+	t.Logf("COUNTEREXAMPLE: continuation is %q while grant %q still allows writes", updated.Status, grant.ID)
+}

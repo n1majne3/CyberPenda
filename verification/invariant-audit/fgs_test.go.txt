@@ -1,0 +1,29 @@
+package fgs
+
+import "testing"
+
+func TestInvariantAuditFGSStepTransitionExhaustive(t *testing.T) {
+	states := []string{"open", "running", "blocked", "done", "cancelled"}
+	allowed := map[string]map[string]bool{
+		"open":      {"running": true, "blocked": true, "done": true, "cancelled": true},
+		"running":   {"blocked": true, "done": true, "cancelled": true},
+		"blocked":   {"open": true, "done": true, "cancelled": true},
+		"done":      {},
+		"cancelled": {},
+	}
+	for _, from := range states {
+		for _, to := range states {
+			want := allowed[from][to]
+			if got := stepTransition(from, to); got != want {
+				t.Fatalf("stepTransition(%q,%q)=%v, want %v", from, to, got, want)
+			}
+		}
+	}
+	for _, terminal := range []string{"done", "cancelled"} {
+		for _, to := range states {
+			if stepTransition(terminal, to) {
+				t.Fatalf("terminal Step state %q transitioned to %q", terminal, to)
+			}
+		}
+	}
+}
