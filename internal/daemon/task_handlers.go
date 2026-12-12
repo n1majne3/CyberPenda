@@ -122,6 +122,9 @@ func (server *Server) handleCreateTask(response http.ResponseWriter, request *ht
 		SandboxVPNTun:       input.RunControls.SandboxVPNTun,
 		SandboxNetwork:      input.RunControls.SandboxNetwork,
 		RuntimeRoot:         server.runtimeRoot,
+		TaskVolume:          server.taskVolume,
+		TaskVolumeRoot:      server.taskVolumeRoot,
+		SandboxImage:        preflightSandboxImage(server, resolvedConfiguration.Profile),
 		BlackboardMode:      modeskill.Canonical(string(input.RunControls.BlackboardMode)),
 	})
 	server.logPreflightCustomArgConflict(input.RuntimeProfileID, preflightResult)

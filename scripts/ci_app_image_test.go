@@ -62,7 +62,7 @@ func TestDockerComposeRunsPublishedAppImage(t *testing.T) {
 	assertContains(t, compose, "PENTEST_LISTEN_ADDR: 0.0.0.0:8787")
 	assertContains(t, compose, "PENTEST_DB: /data/pentest.db")
 	assertContains(t, compose, "PENTEST_RUNTIME_ROOT: /data/runs")
-	assertContains(t, compose, "PENTEST_SANDBOX_IMAGE: ${PENTEST_SANDBOX_IMAGE:-ghcr.io/n1majne3/cyberpenda-sandbox:latest}")
+	assertContains(t, compose, "PENTEST_SANDBOX_IMAGE: ${PENTEST_SANDBOX_IMAGE:-ghcr.io/n1majne3/cyberpenda-sandbox:${CYBERPENDA_IMAGE_TAG:-latest}}")
 	assertContains(t, compose, "PENTEST_CONTAINER_CLI: docker")
 	assertContains(t, compose, "PENTEST_TASK_VOLUME: ${CYBERPENDA_DATA_VOLUME:-cyberpenda_cyberpenda-data}")
 	assertContains(t, compose, "PENTEST_TASK_VOLUME_ROOT: /data")

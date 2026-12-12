@@ -58,6 +58,18 @@ func TestSandboxDockerfilePinsAndChecksPi(t *testing.T) {
 		"ARG DSH_VERSION=0.2.3-alpha.4",
 		"@deepseek-ai/dsh@${DSH_VERSION}",
 		"command -v dsh",
+		"ARG CLAUDE_CODE_VERSION=2.1.346",
+		"@anthropic-ai/claude-code@${CLAUDE_CODE_VERSION}",
+		"ARG CODEX_VERSION=0.177.3",
+		"@openai/codex@${CODEX_VERSION}",
+		"ARG PI_SUBAGENTS_VERSION=0.26.3",
+		"@tintinweb/pi-subagents@${PI_SUBAGENTS_VERSION}",
+		"ARG PI_WEB_ACCESS_VERSION=0.48.0",
+		"pi-web-access@${PI_WEB_ACCESS_VERSION}",
+		"ARG HTTPX_VERSION=v1.9.0",
+		"github.com/projectdiscovery/httpx/cmd/httpx@${HTTPX_VERSION}",
+		"ARG AGENT_BROWSER_VERSION=0.45.0",
+		"agent-browser@${AGENT_BROWSER_VERSION}",
 		"ARG NODE_VERSION=24.22.3",
 		"ENV PATH=/opt/node-v${NODE_VERSION}/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
 	} {
@@ -70,6 +82,18 @@ func TestSandboxDockerfilePinsAndChecksPi(t *testing.T) {
 	}
 	if strings.Contains(dockerfile, "@deepseek-ai/dsh@latest") {
 		t.Fatal("sandbox Dockerfile must not resolve DSH from a mutable latest tag")
+	}
+	for _, mutable := range []string{
+		"@anthropic-ai/claude-code@latest",
+		"@openai/codex@latest",
+		"@tintinweb/pi-subagents@latest",
+		"pi-web-access@latest",
+		"httpx@latest",
+		"agent-browser@latest",
+	} {
+		if strings.Contains(dockerfile, mutable) {
+			t.Fatalf("sandbox Dockerfile must not resolve %s from a mutable latest tag", mutable)
+		}
 	}
 }
 
@@ -304,6 +328,9 @@ func TestPullRequestSandboxSmokeSkipsFullKaliImageBuild(t *testing.T) {
 	assertContains(t, smokeJob, "make build-sandbox-smoke-image")
 	assertContains(t, smokeJob, "PENTEST_SANDBOX_IMAGE: cyberpenda-sandbox-smoke:ci")
 	assertContains(t, smokeJob, "\n          SANDBOX_IMAGE: cyberpenda-sandbox-smoke:ci")
+	assertContains(t, smokeJob, "make smoke-compose-controlplane")
+	assertContains(t, smokeJob, "CYBERPENDA_COMPOSE_SANDBOX_IMAGE: cyberpenda-sandbox-smoke:ci")
+	assertContains(t, smokeJob, "CYBERPENDA_COMPOSE_USE_EXISTING_IMAGES: \"1\"")
 }
 
 func TestManualSandboxWorkflowBuildsAndPublishesImagePerPlatform(t *testing.T) {
@@ -320,7 +347,14 @@ func TestManualSandboxWorkflowBuildsAndPublishesImagePerPlatform(t *testing.T) {
 	assertContains(t, workflow, "default: latest")
 	assertContains(t, workflow, "ghcr.io/${image_name}")
 
-	assertContains(t, workflow, "type=raw,value=${{ inputs.image_tag }}")
+	assertContains(t, workflow, "workflow_call:")
+	assertContains(t, workflow, "manifest_digest:")
+	assertContains(t, workflow, "IMAGE_TAG: ${{ inputs.image_tag }}")
+	assertContains(t, workflow, `"${IMAGE}:${major}.${minor}.${patch}${suffix}"`)
+	assertContains(t, workflow, `"${IMAGE}:${major}.${minor}" "-t" "${IMAGE}:latest"`)
+	if strings.Contains(workflow, `if [ -z "${suffix}" ]`) {
+		t.Fatal("sandbox release tags must stay aligned with app image tags for prereleases")
+	}
 	assertContains(t, workflow, "publish-sandbox-image:")
 	assertContains(t, workflow, "publish-sandbox-manifest:")
 	assertContains(t, workflow, "file: docker/pentest-sandbox/Dockerfile")

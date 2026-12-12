@@ -66,6 +66,9 @@ func preflightRequestForSession(server *Server, profile runtimeprofile.Profile, 
 		SandboxVPNTun:       input.SandboxVPNTun,
 		SandboxNetwork:      input.SandboxNetwork,
 		RuntimeRoot:         server.runtimeRoot,
+		TaskVolume:          server.taskVolume,
+		TaskVolumeRoot:      server.taskVolumeRoot,
+		SandboxImage:        preflightSandboxImage(server, profile),
 	}
 }
 

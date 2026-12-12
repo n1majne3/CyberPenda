@@ -263,6 +263,7 @@ func TestTaskCreateHTTPAcceptsLaunchReasoningEffortOverrideWithoutMutatingProfil
 		t.Fatal(err)
 	}
 	defer server.Close()
+	SetPreflightContainerRunnerForTest(server, ReadySandboxPreflightProbeForTest)
 
 	projectRecord, err := server.projects.Create("Project", "", project.Scope{Domains: []string{"example.com"}}, project.Defaults{})
 	if err != nil {

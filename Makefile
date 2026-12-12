@@ -1,4 +1,4 @@
-.PHONY: dev ensure-web-deps build build-ui ensure-embed-stub install-git-hooks build-sandbox-image build-sandbox-smoke-image build-tsecbench-hosted-image smoke-tsecbench-hosted-image tsecbench-hosted-runtime-inventory build-tsecbench-hosted-bundle check-static test test-ci test-ci-rest test-ci-windows test-backend test-concurrency smoke-sandbox-fgs smoke-sandbox-executions smoke-runtime-tasks clean
+.PHONY: dev ensure-web-deps build build-ui ensure-embed-stub install-git-hooks build-sandbox-image build-sandbox-smoke-image build-tsecbench-hosted-image smoke-tsecbench-hosted-image tsecbench-hosted-runtime-inventory build-tsecbench-hosted-bundle check-static test test-ci test-ci-rest test-ci-windows test-backend test-concurrency smoke-sandbox-fgs smoke-sandbox-executions smoke-compose-controlplane smoke-runtime-tasks clean
 
 # Run the daemon and the Vite dev server together for local development.
 # The Vite proxy forwards /api and /health to the daemon on :8787.
@@ -79,6 +79,10 @@ build-tsecbench-hosted-bundle:
 # Prove sandbox Runtime Outbox delivery and accepted FGS reads.
 smoke-sandbox-fgs:
 	@PENTEST_SANDBOX_IMAGE=$(SANDBOX_IMAGE) bash scripts/smoke-sandbox-fgs-live.sh
+
+# Prove a containerized daemon creates a sibling sandbox and serves its control plane.
+smoke-compose-controlplane:
+	python3 scripts/smoke-compose-controlplane.py
 
 smoke-runtime-tasks:
 	@PENTEST_SANDBOX_IMAGE=$(SANDBOX_IMAGE) python3 scripts/smoke-runtime-tasks-live.py

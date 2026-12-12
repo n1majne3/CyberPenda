@@ -54,8 +54,18 @@ jobs:
             gh release create "${GITHUB_REF_NAME}" dist/release/* --verify-tag --generate-notes
           fi
 
+  publish-sandbox-release-image:
+    uses: ./.github/workflows/publish-sandbox.yml
+    with:
+      image_tag: ${{ github.ref_name }}
+    permissions:
+      contents: read
+      packages: write
+
   publish-app-image:
     runs-on: ubuntu-latest
+    outputs:
+      image_digest: ${{ steps.build.outputs.digest }}
     steps:
       - uses: actions/checkout@v7
       - id: image
@@ -82,7 +92,8 @@ jobs:
           labels: |
             org.opencontainers.image.title=CyberPenda
             org.opencontainers.image.description=Self-hosted pentest agent daemon with embedded web UI
-      - uses: docker/build-push-action@v7
+      - id: build
+        uses: docker/build-push-action@v7
         with:
           context: .
           file: docker/pentestd/Dockerfile
@@ -93,3 +104,35 @@ jobs:
           annotations: ${{ steps.meta.outputs.annotations }}
           build-args: |
             VERSION=${{ github.ref_name }}
+
+  publish-release-image-pins:
+    needs:
+      - publish-release
+      - publish-app-image
+      - publish-sandbox-release-image
+    runs-on: ubuntu-latest
+    env:
+      GH_REPO: ${{ github.repository }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Publish digest-pinned Compose override
+        run: |
+          set -euo pipefail
+          repository="$(echo "${GITHUB_REPOSITORY}" | tr '[:upper:]' '[:lower:]')"
+          app_image="ghcr.io/${repository}"
+          sandbox_image="ghcr.io/${repository}-sandbox"
+          app_digest="${{ needs.publish-app-image.outputs.image_digest }}"
+          sandbox_digest="${{ needs.publish-sandbox-release-image.outputs.manifest_digest }}"
+          case "${app_digest}" in sha256:*) ;; *) echo "invalid app image digest: ${app_digest}" >&2; exit 1 ;; esac
+          case "${sandbox_digest}" in sha256:*) ;; *) echo "invalid sandbox image digest: ${sandbox_digest}" >&2; exit 1 ;; esac
+          output="docker-compose-${GITHUB_REF_NAME}-pinned.yaml"
+          cat > "${output}" <<EOF
+          # Digest-pinned override for CyberPenda ${GITHUB_REF_NAME}.
+          # Usage: docker compose -f docker-compose.yaml -f ${output} up -d
+          services:
+            cyberpenda:
+              image: ${app_image}@${app_digest}
+              environment:
+                PENTEST_SANDBOX_IMAGE: ${sandbox_image}@${sandbox_digest}
+          EOF
+          gh release upload "${GITHUB_REF_NAME}" "${output}" --clobber

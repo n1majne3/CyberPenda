@@ -37,6 +37,7 @@ func TestCreateSandboxSessionMountsExternalManagedWorkdirThroughPublicHTTP(t *te
 		t.Fatalf("NewServer: %v", err)
 	}
 	t.Cleanup(func() { _ = server.Close() })
+	SetPreflightContainerRunnerForTest(server, ReadySandboxPreflightProbeForTest)
 	profile, err := server.profiles.Create("Session Codex", runtimeprofile.ProviderCodex, runtimeprofile.Fields{
 		DefaultRunner: "sandbox", BinaryPath: "codex", ModelProviderID: createSnapshotTestModelProvider(t, server, "gpt-session").ID, ModelOverride: "gpt-session", SandboxImage: "sandbox:test",
 	})

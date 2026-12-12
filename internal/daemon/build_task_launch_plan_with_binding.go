@@ -192,19 +192,20 @@ func (server *Server) buildTaskLaunchPlanWithBinding(created task.Task, goal str
 			controlPlaneLease = lease
 		}
 		command, err := runner.BuildSandboxCommand(runner.SandboxCommandRequest{
-			Layout:           layout,
-			Provider:         profile.Provider,
-			Image:            sandboxImage,
-			ContainerCLI:     containerCLI,
-			ContainerIDFile:  containerIDFile,
-			RuntimeCommand:   []string{providerBinary},
-			ProcessEnv:       processEnv,
-			NonSecretEnv:     providerSessionNonSecretEnv(launchProfile.Provider, sortedMapKeys(prepared.Credentials())),
-			NetworkMode:      sandboxNetwork,
-			VPNTun:           created.RunControls.SandboxVPNTun,
-			TaskVolume:       server.taskVolume,
-			TaskVolumeRoot:   server.taskVolumeRoot,
-			ReadOnlyTaskDirs: readOnlyTaskDirs,
+			Layout:                     layout,
+			Provider:                   profile.Provider,
+			Image:                      sandboxImage,
+			ContainerCLI:               containerCLI,
+			ContainerIDFile:            containerIDFile,
+			RuntimeCommand:             []string{providerBinary},
+			ProcessEnv:                 processEnv,
+			NonSecretEnv:               providerSessionNonSecretEnv(launchProfile.Provider, sortedMapKeys(prepared.Credentials())),
+			NetworkMode:                sandboxNetwork,
+			VPNTun:                     created.RunControls.SandboxVPNTun,
+			ControlPlaneSocketHostPath: controlPlaneSocketHostPath,
+			TaskVolume:                 server.taskVolume,
+			TaskVolumeRoot:             server.taskVolumeRoot,
+			ReadOnlyTaskDirs:           readOnlyTaskDirs,
 		})
 		if err != nil {
 			return taskLaunchPlan{}, err

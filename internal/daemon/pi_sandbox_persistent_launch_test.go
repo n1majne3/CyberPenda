@@ -62,6 +62,9 @@ func TestBuildTaskLaunchPlanPiSandboxKeepsBarePiWhenFactoryPresent(t *testing.T)
 	if len(createArgs) == 0 {
 		t.Fatal("expected sandbox create args")
 	}
+	if !strings.Contains(strings.Join(createArgs, "\x00"), "dst=/task/controlplane") {
+		t.Fatalf("sandbox create args do not mount the control plane: %#v", createArgs)
+	}
 	imageIdx := -1
 	for i, arg := range createArgs {
 		if arg == "sandbox:test" {
@@ -134,6 +137,9 @@ func TestBuildTaskLaunchPlanPiSandboxAlwaysKeepsBarePi(t *testing.T) {
 	createArgs := bound.Facts.SandboxCreateArgs
 	if len(createArgs) == 0 {
 		t.Fatal("expected sandbox create args")
+	}
+	if !strings.Contains(strings.Join(createArgs, "\x00"), "dst=/task/controlplane") {
+		t.Fatalf("sandbox create args do not mount the control plane: %#v", createArgs)
 	}
 	imageIdx := -1
 	for i, arg := range createArgs {
