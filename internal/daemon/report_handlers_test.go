@@ -166,3 +166,113 @@ func TestNessusImportCreatesTraceableFindingsAndRenders(t *testing.T) {
 		t.Fatalf("rendered HTML status %d body %.300s", response.Code, response.Body.String())
 	}
 }
+
+func importNessusHTTP(t *testing.T, server *daemon.Server, projectID, nessus string) (int, map[string]any) {
+	t.Helper()
+	request := httptest.NewRequest(http.MethodPost, "/api/projects/"+projectID+"/report/import/nessus", strings.NewReader(nessus))
+	response := httptest.NewRecorder()
+	server.ServeHTTP(response, request)
+	decoded := map[string]any{}
+	_ = json.Unmarshal(response.Body.Bytes(), &decoded)
+	return response.Code, decoded
+}
+
+func listFindingsHTTP(t *testing.T, server *daemon.Server, projectID string) []any {
+	t.Helper()
+	response, decoded := assetRequest(t, server, http.MethodGet, "/api/projects/"+projectID+"/findings", nil)
+	if response.Code != http.StatusOK {
+		t.Fatalf("findings status %d body %#v", response.Code, decoded)
+	}
+	items, _ := decoded["findings"].([]any)
+	return items
+}
+
+func TestNessusImportKeepsDistinctPluginsAndAnalystEdits(t *testing.T) {
+	server := newReportHTTPServer(t)
+	projectID := createAssetHTTPProject(t, server, "Acme")
+	nessus := `<NessusClientData_v2><Report name="scan"><ReportHost name="WEB01.">
+<ReportItem port="443" protocol="tcp" severity="2" pluginID="1" pluginName="TLS finding" pluginFamily="General"><description>First plugin</description><solution>Fix one</solution><plugin_output>first output</plugin_output></ReportItem>
+<ReportItem port="443" protocol="tcp" severity="3" pluginID="2" pluginName="TLS finding" pluginFamily="General"><description>Second plugin</description><solution>Fix two</solution><plugin_output>second output</plugin_output></ReportItem>
+<ReportItem port="80" protocol="tcp" severity="1" pluginID="3" pluginName="Missing output finding" pluginFamily="General"><description>Scanner metadata without plugin output.</description><solution>Review service</solution></ReportItem>
+</ReportHost></Report></NessusClientData_v2>`
+	code, imported := importNessusHTTP(t, server, projectID, nessus)
+	if code != http.StatusCreated || imported["created"] != float64(3) {
+		t.Fatalf("import status %d body %#v", code, imported)
+	}
+	items := listFindingsHTTP(t, server, projectID)
+	if len(items) != 3 {
+		t.Fatalf("findings after collision import: %#v", items)
+	}
+	var first map[string]any
+	for _, raw := range items {
+		item, _ := raw.(map[string]any)
+		if item["proof"] == "first output" {
+			first = item
+		}
+	}
+	if first == nil {
+		t.Fatalf("first plugin finding missing: %#v", items)
+	}
+	firstID := fmt.Sprint(first["id"])
+	response, patched := assetRequest(t, server, http.MethodPatch, "/api/projects/"+projectID+"/findings/"+firstID, map[string]any{
+		"title": "Analyst confirmed TLS exposure", "status": "confirmed", "description": "Analyst description", "impact": "Session disclosure", "recommendation": "Disable TLSv1", "reproduction_steps": "1. Connect with openssl", "proof": "first output",
+	})
+	if response.Code != http.StatusOK {
+		t.Fatalf("patch status %d body %#v", response.Code, patched)
+	}
+
+	changed := strings.Replace(nessus, "first output", "first output\nrepeat scan", 1)
+	code, imported = importNessusHTTP(t, server, projectID, changed)
+	if code != http.StatusCreated || imported["created"] != float64(0) || imported["updated"] != float64(3) {
+		t.Fatalf("reimport status %d body %#v", code, imported)
+	}
+	items = listFindingsHTTP(t, server, projectID)
+	if len(items) != 3 {
+		t.Fatalf("findings after reimport: %#v", items)
+	}
+	var saved map[string]any
+	for _, raw := range items {
+		item, _ := raw.(map[string]any)
+		if fmt.Sprint(item["id"]) == firstID {
+			saved = item
+		}
+	}
+	if saved == nil || saved["title"] != "Analyst confirmed TLS exposure" || saved["status"] != "confirmed" || saved["impact"] != "Session disclosure" || saved["reproduction_steps"] != "1. Connect with openssl" {
+		t.Fatalf("analyst edits were not preserved: %#v", saved)
+	}
+	var missingOutput map[string]any
+	for _, raw := range items {
+		item, _ := raw.(map[string]any)
+		if strings.Contains(fmt.Sprint(item["title"]), "Missing output finding") {
+			missingOutput = item
+		}
+	}
+	if missingOutput == nil {
+		t.Fatalf("finding without plugin output missing: %#v", items)
+	}
+}
+
+func TestNessusImportNormalizesIPv6AndRejectsInvalidScansBeforeWrites(t *testing.T) {
+	server := newReportHTTPServer(t)
+	projectID := createAssetHTTPProject(t, server, "Acme")
+	nessus := `<NessusClientData_v2><Report name="scan"><ReportHost name="2001:0db8:0000:0000:0000:0000:0000:0001">
+<ReportItem port="443" protocol="tcp" severity="2" pluginID="1" pluginName="IPv6 service" pluginFamily="General"><description>IPv6 finding</description><solution>Fix</solution><plugin_output>output</plugin_output></ReportItem>
+</ReportHost></Report></NessusClientData_v2>`
+	code, imported := importNessusHTTP(t, server, projectID, nessus)
+	if code != http.StatusCreated || imported["created"] != float64(1) {
+		t.Fatalf("IPv6 import status %d body %#v", code, imported)
+	}
+
+	invalid := `<NessusClientData_v2><Report name="scan"><ReportHost name="web02">
+<ReportItem port="443" protocol="tcp" severity="2" pluginID="1" pluginName="Valid first" pluginFamily="General"><description>Valid</description><solution>Fix</solution><plugin_output>output</plugin_output></ReportItem>
+<ReportItem port="443" protocol="tcp" severity="9" pluginID="2" pluginName="Invalid severity" pluginFamily="General"><description>Invalid</description><solution>Fix</solution><plugin_output>output</plugin_output></ReportItem>
+</ReportHost></Report></NessusClientData_v2>`
+	code, _ = importNessusHTTP(t, server, projectID, invalid)
+	if code == http.StatusCreated {
+		t.Fatalf("invalid scan imported")
+	}
+	items := listFindingsHTTP(t, server, projectID)
+	if len(items) != 1 {
+		t.Fatalf("invalid import wrote partial findings: %#v", items)
+	}
+}

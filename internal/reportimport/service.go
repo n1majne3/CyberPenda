@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"strings"
 
 	"pentest/internal/asset"
 	"pentest/internal/finding"
@@ -57,6 +56,29 @@ func assetOrigin(origin finding.Origin) asset.Origin {
 	return asset.Origin{Kind: kind, ActorID: origin.ActorID, TaskID: origin.TaskID, ContinuationID: origin.ContinuationID}
 }
 
+func mergeImportedInput(current finding.Finding, input finding.Input) finding.Input {
+	input.Title = current.Title
+	input.Status = current.Status
+	input.Severity = current.Severity
+	input.Summary = current.Summary
+	input.Description = current.Description
+	input.Impact = current.Impact
+	input.Recommendation = current.Recommendation
+	input.ReproductionSteps = current.ReproductionSteps
+	input.CVSSVersion = current.CVSSVersion
+	input.CVSSVector = current.CVSSVector
+	seen := map[string]bool{}
+	merged := make([]string, 0, len(current.References)+len(input.References))
+	for _, reference := range append(current.References, input.References...) {
+		if !seen[reference] {
+			seen[reference] = true
+			merged = append(merged, reference)
+		}
+	}
+	input.References = merged
+	return input
+}
+
 func patchFromInput(input finding.Input) finding.Patch {
 	return finding.Patch{
 		Title: &input.Title, Status: &input.Status, Severity: &input.Severity, Category: &input.Category,
@@ -75,6 +97,16 @@ func (s *Service) ImportNessus(ctx context.Context, projectID string, data []byt
 	if err != nil {
 		return ImportResult{}, err
 	}
+	const validationAssetID = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+	for _, item := range items {
+		input, inputErr := findingInputForNessus(item, validationAssetID, artifactRef, artifactHash, artifactSize)
+		if inputErr != nil {
+			return ImportResult{}, inputErr
+		}
+		if inputErr = finding.ValidateInput(input); inputErr != nil {
+			return ImportResult{}, inputErr
+		}
+	}
 	hosts := map[string]bool{}
 	inputs := []asset.Input{}
 	for _, item := range items {
@@ -89,19 +121,21 @@ func (s *Service) ImportNessus(ctx context.Context, projectID string, data []byt
 	}
 	assetIDs := map[string]string{}
 	for _, view := range assetsResult.Assets {
-		assetIDs[strings.ToLower(view.Value)] = view.ID
+		assetIDs[normalizedNessusHost(view.Value)] = view.ID
 	}
 	existing, err := s.findings.List(ctx, projectID)
 	if err != nil {
 		return ImportResult{}, err
 	}
-	byTitle := map[string]finding.Finding{}
+	bySourceKey := map[string]finding.Finding{}
 	for _, item := range existing {
-		byTitle[item.Title] = item
+		if item.SourceKey != "" {
+			bySourceKey[item.SourceKey] = item
+		}
 	}
 	result := ImportResult{Findings: []finding.Finding{}}
 	for _, imported := range items {
-		assetID := assetIDs[strings.ToLower(imported.host)]
+		assetID := assetIDs[normalizedNessusHost(imported.host)]
 		if assetID == "" {
 			return ImportResult{}, fmt.Errorf("imported asset missing for %s", imported.host)
 		}
@@ -110,7 +144,8 @@ func (s *Service) ImportNessus(ctx context.Context, projectID string, data []byt
 			return ImportResult{}, err
 		}
 		var saved finding.Finding
-		if current, ok := byTitle[input.Title]; ok {
+		if current, ok := bySourceKey[input.SourceKey]; ok {
+			input = mergeImportedInput(current, input)
 			saved, err = s.findings.Update(ctx, projectID, current.ID, patchFromInput(input), origin)
 			result.Updated++
 		} else {

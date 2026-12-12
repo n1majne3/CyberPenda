@@ -7,6 +7,7 @@ import (
 	"encoding/xml"
 	"errors"
 	"net"
+	"net/netip"
 	"strconv"
 	"strings"
 	"time"
@@ -74,10 +75,10 @@ func parseNessus(data []byte) ([]nessusItem, error) {
 				pluginFamily: strings.TrimSpace(raw.PluginFamily), description: strings.TrimSpace(raw.Description), solution: strings.TrimSpace(raw.Solution),
 				synopsis: strings.TrimSpace(raw.Synopsis), output: strings.TrimSpace(raw.Output),
 			}
-			if item.pluginID == "" || item.pluginName == "" || item.output == "" {
+			if item.pluginID == "" || item.pluginName == "" {
 				continue
 			}
-			key := strings.Join([]string{item.host, item.port, item.protocol, item.pluginID}, "\x00")
+			key := strings.Join([]string{normalizedNessusHost(item.host), item.port, item.protocol, item.pluginID}, "\x00")
 			if seen[key] {
 				continue
 			}
@@ -155,7 +156,7 @@ func truncateBytes(value string, limit int) string {
 }
 
 func nessusTitle(item nessusItem) string {
-	endpoint := item.host
+	endpoint := normalizedNessusHost(item.host)
 	if item.port != "" {
 		endpoint += ":" + item.port
 	}
@@ -179,15 +180,24 @@ func nessusAssetInput(host string) asset.Input {
 	kind := asset.TypeSubdomain
 	if net.ParseIP(host) != nil {
 		kind = asset.TypeIP
-	} else if !strings.Contains(host, ".") {
-		kind = asset.TypeRootDomain
 	}
 	return asset.Input{Type: kind, Value: host, ObservedAt: time.Now().UTC().Format(time.RFC3339Nano)}
 }
 
-func nessusEvidenceID(item nessusItem) string {
-	sum := sha256.Sum256([]byte(strings.Join([]string{item.host, item.port, item.protocol, item.pluginID}, "\x00")))
+func nessusSourceKey(item nessusItem) string {
+	sum := sha256.Sum256([]byte(strings.Join([]string{normalizedNessusHost(item.host), item.port, item.protocol, item.pluginID}, "\x00")))
 	return "nessus-" + hex.EncodeToString(sum[:])[:24]
+}
+
+func nessusEvidenceID(item nessusItem, artifactHash string) string {
+	return nessusSourceKey(item) + "-" + artifactHash[:16]
+}
+
+func normalizedNessusHost(host string) string {
+	if ip, err := netip.ParseAddr(strings.TrimSpace(host)); err == nil {
+		return ip.String()
+	}
+	return strings.TrimSuffix(strings.ToLower(strings.TrimSpace(host)), ".")
 }
 
 func findingInputForNessus(item nessusItem, assetID, artifactRef string, artifactHash string, artifactSize int64) (finding.Input, error) {
@@ -196,12 +206,12 @@ func findingInputForNessus(item nessusItem, assetID, artifactRef string, artifac
 		return finding.Input{}, err
 	}
 	return finding.Input{
-		Title: nessusTitle(item), Status: finding.StatusDraft, Severity: severity, Category: item.pluginFamily,
+		Title: nessusTitle(item), SourceKey: nessusSourceKey(item), Status: finding.StatusDraft, Severity: severity, Category: item.pluginFamily,
 		Summary: item.synopsis, Description: nessusDescription(item), Proof: item.output, Recommendation: item.solution,
 		References: item.references, CVSSVersion: item.cvssVersion, CVSSVector: item.cvssVector,
 		AssetIDs: []string{assetID},
 		Evidence: []finding.EvidenceInput{{
-			ID: nessusEvidenceID(item), ArtifactType: "nessus_plugin_output", Summary: item.pluginName,
+			ID: nessusEvidenceID(item, artifactHash), ArtifactType: "nessus_plugin_output", Summary: item.pluginName,
 			MediaType: "text/plain", ArtifactRef: artifactRef, SHA256: artifactHash, Size: artifactSize,
 			Snapshot: item.output,
 		}},

@@ -22,6 +22,7 @@ var findingKeyPattern = regexp.MustCompile(`^[a-z0-9][a-z0-9._:/-]{0,159}$`)
 
 func normalizeInput(input Input) Input {
 	input.Title = strings.TrimSpace(input.Title)
+	input.SourceKey = strings.TrimSpace(input.SourceKey)
 	input.Category = strings.TrimSpace(input.Category)
 	if input.Status == "" {
 		input.Status = StatusDraft
@@ -44,11 +45,33 @@ func normalizeReferences(values []string) []string {
 	return normalized
 }
 
+func ValidateInput(input Input) error {
+	input = normalizeInput(input)
+	if err := validateKeys("fact", input.FactKeys); err != nil {
+		return err
+	}
+	if err := validateKeys("asset", input.AssetIDs); err != nil {
+		return err
+	}
+	if err := validateEvidenceInputs(input.Evidence); err != nil {
+		return err
+	}
+	return validateFindingFields(Finding{
+		Title: input.Title, Status: input.Status, Severity: input.Severity, SourceKey: input.SourceKey,
+		Category: input.Category, Summary: input.Summary, Description: input.Description, Proof: input.Proof,
+		Impact: input.Impact, Recommendation: input.Recommendation, ReproductionSteps: input.ReproductionSteps,
+		References: input.References, CVSSVersion: input.CVSSVersion, CVSSVector: input.CVSSVector,
+	})
+}
+
 func validateFindingFields(item Finding) error {
 	if !validStatus(item.Status) || !validSeverity(item.Severity) {
 		return ErrInvalidInput
 	}
 	if item.Title == "" || len(item.Title) > 240 || strings.ContainsAny(item.Title, "\r\n") {
+		return ErrInvalidInput
+	}
+	if item.SourceKey != "" && !findingKeyPattern.MatchString(item.SourceKey) {
 		return ErrInvalidInput
 	}
 	for _, value := range []string{item.Category, item.Summary, item.Description, item.Proof, item.Impact, item.Recommendation, item.ReproductionSteps} {

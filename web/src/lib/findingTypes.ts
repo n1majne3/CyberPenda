@@ -39,6 +39,7 @@ export interface Finding {
   id: string;
   project_id: string;
   title: string;
+  source_key?: string;
   status: FindingStatus;
   severity: FindingSeverity;
   category?: string;
@@ -60,6 +61,7 @@ export interface Finding {
 
 export interface FindingInput {
   title: string;
+  source_key?: string;
   status?: FindingStatus;
   severity: FindingSeverity;
   category?: string;

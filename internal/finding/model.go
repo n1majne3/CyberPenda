@@ -52,6 +52,7 @@ type Origin struct {
 
 type Input struct {
 	Title             string          `json:"title"`
+	SourceKey         string          `json:"source_key,omitempty"`
 	Status            Status          `json:"status,omitempty"`
 	Severity          Severity        `json:"severity"`
 	Category          string          `json:"category,omitempty"`
@@ -138,6 +139,7 @@ type Finding struct {
 	ID                    string       `json:"id"`
 	ProjectID             string       `json:"project_id"`
 	Title                 string       `json:"title"`
+	SourceKey             string       `json:"source_key,omitempty"`
 	Status                Status       `json:"status"`
 	Severity              Severity     `json:"severity"`
 	Category              string       `json:"category,omitempty"`

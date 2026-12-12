@@ -5,6 +5,7 @@ var baselineFindingStatements = []string{
 	id TEXT PRIMARY KEY,
 	project_id TEXT NOT NULL,
 	title TEXT NOT NULL,
+	source_key TEXT NOT NULL DEFAULT '',
 	status TEXT NOT NULL CHECK(status IN ('draft','open','confirmed','fixed','retested','dismissed')),
 	severity TEXT NOT NULL CHECK(severity IN ('critical','high','medium','low','info')),
 	category TEXT NOT NULL DEFAULT '',
@@ -29,6 +30,7 @@ var baselineFindingStatements = []string{
 	updated_at TEXT NOT NULL
 )`,
 	`CREATE INDEX project_findings_project_status ON project_findings(project_id,status,severity,title)`,
+	`CREATE UNIQUE INDEX project_findings_source_key ON project_findings(project_id,source_key) WHERE source_key != ''`,
 	`CREATE TABLE project_finding_fact_anchors (
 	project_id TEXT NOT NULL,
 	finding_id TEXT NOT NULL,
