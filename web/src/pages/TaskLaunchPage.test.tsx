@@ -254,6 +254,47 @@ describe("TaskLaunchPage browser access and blackboard mode", () => {
     expect(await screen.findByRole("option", { name: "MiMo" })).toBeInTheDocument();
   });
 
+  it("shows the provider default as an automatic choice instead of selecting the first catalog model", async () => {
+    const orderedProvider = {
+      ...mimoProvider,
+      catalog: { manual: ["catalog-first", "provider-default"], default_model: "provider-default" },
+    };
+    mockApi({
+      "/api/runtime-plugins": { plugins: [codexPlugin] },
+      "/api/model-providers": { providers: [orderedProvider] },
+      "/api/runtime-profiles": { profiles: [] },
+      "/api/projects/project-1": { id: "project-1", name: "Acme", scope: {}, defaults: { runner: "sandbox" }, created_at: "", updated_at: "" },
+      "/health": { runner: { container_cli: "docker" } },
+    });
+
+    renderPage();
+
+    expect(await screen.findByRole("option", { name: "MiMo" })).toBeInTheDocument();
+    expect(screen.getByLabelText("Model")).toHaveValue("");
+    expect(screen.getByRole("option", { name: "Use provider default (provider-default)" })).toBeInTheDocument();
+    expect(screen.getByRole("option", { name: "catalog-first" })).toBeInTheDocument();
+  });
+
+  it("asks for an explicit model when the provider has no default", async () => {
+    const noDefaultProvider = {
+      ...mimoProvider,
+      catalog: { manual: ["catalog-first"] },
+    };
+    mockApi({
+      "/api/runtime-plugins": { plugins: [codexPlugin] },
+      "/api/model-providers": { providers: [noDefaultProvider] },
+      "/api/runtime-profiles": { profiles: [] },
+      "/api/projects/project-1": { id: "project-1", name: "Acme", scope: {}, defaults: { runner: "sandbox" }, created_at: "", updated_at: "" },
+      "/health": { runner: { container_cli: "docker" } },
+    });
+
+    renderPage();
+
+    expect(await screen.findByRole("option", { name: "MiMo" })).toBeInTheDocument();
+    expect(screen.getByLabelText("Model")).toHaveValue("");
+    expect(screen.getByRole("option", { name: "Select model" })).toBeInTheDocument();
+  });
+
   it("offers FGS and Disabled without provider capability gating", async () => {
     vi.stubGlobal(
       "fetch",

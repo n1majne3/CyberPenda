@@ -138,7 +138,7 @@ func Resolve(req ResolveRequest) (RuntimeConfigurationSnapshot, error) {
 			ReasoningEffort: firstNonEmpty(selection.ReasoningEffort, req.Profile.ReasoningEffort),
 		}
 	} else {
-		if selection.RuntimePluginID == "" || selection.ModelProviderID == "" || selection.Model == "" {
+		if selection.RuntimePluginID == "" || selection.ModelProviderID == "" {
 			return RuntimeConfigurationSnapshot{}, ErrInvalidLaunchSelection
 		}
 		snapshot.RuntimePluginID = selection.RuntimePluginID
@@ -148,7 +148,7 @@ func Resolve(req ResolveRequest) (RuntimeConfigurationSnapshot, error) {
 		snapshot.ConfigProjection = cloneMap(req.ConfigProjection)
 		snapshot.TurnSelection = RuntimeTurnSelection{
 			ModelProviderID: selection.ModelProviderID,
-			Model:           selection.Model,
+			Model:           firstNonEmpty(selection.Model, req.ModelProvider.Model),
 			ReasoningEffort: selection.ReasoningEffort,
 		}
 	}

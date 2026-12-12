@@ -50,7 +50,12 @@ export function LaunchSummaryRail({
 
   const runtimeDisplay = plugins.find((plugin) => plugin.id === form.runtime)?.name ?? (form.runtime || "—");
   const summaryProvider = compatibleProviders.find((provider) => provider.id === form.modelProviderId);
-  const modelDisplay = [summaryProvider?.name, form.modelOverride || t("launch.defaultModel")].filter(Boolean).join(" · ") || "—";
+  const summaryPreset = profiles.find((profile) => profile.id === presetId);
+  const resolvedModel = form.modelOverride
+    || (presetMode ? summaryPreset?.fields.model_override?.trim() ?? "" : "")
+    || summaryProvider?.catalog?.default_model?.trim()
+    || t("launch.defaultModel");
+  const modelDisplay = [summaryProvider?.name, resolvedModel].filter(Boolean).join(" · ") || "—";
   const runnerDisplay = form.runner === "host" ? t("launch.host") : containerCLI === "podman" ? "Podman" : "Docker";
   const blackboardDisplay = blackboardMode === "disabled" ? t("launch.disabled") : "FGS";
   const profileDisplay = presetMode ? t("launch.runtimeProfilePrefix", { name: profiles.find((profile) => profile.id === presetId)?.name ?? presetId }) : t("launch.directConfiguration");

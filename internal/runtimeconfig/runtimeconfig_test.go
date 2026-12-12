@@ -54,6 +54,26 @@ func TestResolveDirectLaunchCapturesOnlyDirectConfiguration(t *testing.T) {
 	}
 }
 
+func TestResolveDirectLaunchUsesProviderDefaultWhenModelIsAbsent(t *testing.T) {
+	snapshot, err := runtimeconfig.Resolve(runtimeconfig.ResolveRequest{
+		Selection: runtimeconfig.LaunchSelection{
+			RuntimePluginID: "codex",
+			ModelProviderID: "provider-1",
+			Runner:          "host",
+		},
+		ModelProvider: modelprovider.Snapshot{
+			ModelProviderID: "provider-1",
+			Model:           "provider-default",
+		},
+	})
+	if err != nil {
+		t.Fatalf("Resolve() error = %v", err)
+	}
+	if snapshot.TurnSelection.ModelProviderID != "provider-1" || snapshot.TurnSelection.Model != "provider-default" {
+		t.Fatalf("direct default turn selection = %#v", snapshot.TurnSelection)
+	}
+}
+
 func TestResolveExplicitProfileCopiesImmutableConfiguration(t *testing.T) {
 	settings := map[string]any{
 		"custom_args": []any{"--verbose"},

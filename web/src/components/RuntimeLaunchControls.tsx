@@ -6,6 +6,7 @@ import { SectionLabel } from "@/components/shared";
 import { cn } from "@/lib/utils";
 import { displayReasoningEffortForProvider, REASONING_EFFORT_VALUES } from "@/pages/runtimeProfileForm";
 import { canPreviewLaunchSkills } from "@/pages/taskLaunchSkills";
+import { automaticLaunchModel } from "@/pages/taskLaunchForm";
 import { type RuntimeLaunchController, launchUnavailableReason } from "./useRuntimeLaunchControls";
 import { PreflightCard } from "./LaunchPreflightCard";
 import { useTranslation } from "react-i18next";
@@ -83,6 +84,13 @@ export function RuntimeLaunchControls({
   const runnerSummary = form.runner === "host"
     ? t("launch.host")
     : `${engineLabel === "podman" ? "Podman" : "Docker"} · ${sandboxNetwork === "host_proxy_only" ? t("launch.hostProxyOnly") : sandboxNetwork || t("launch.defaultBridge")} · VPN TUN ${sandboxVPNTun ? t("launch.on") : t("launch.off")}`;
+  const selectedProvider = compatibleProviders.find((provider) => provider.id === form.modelProviderId);
+  const selectedPreset = controller.profiles.find((profile) => profile.id === presetId);
+  const presetModel = presetMode ? selectedPreset?.fields.model_override?.trim() ?? "" : "";
+  const automaticModel = automaticLaunchModel(selectedProvider, selectedPreset, presetMode);
+  const automaticModelLabel = automaticModel
+    ? `${presetModel ? t("launch.useProfileModel") : t("launch.useProviderDefault")} (${automaticModel})`
+    : t("launch.selectModel");
   const skillsSummary = skillsPreviewLoading
     ? t("launch.loading")
     : skillsPreviewError
@@ -126,9 +134,10 @@ export function RuntimeLaunchControls({
               disabled={!presetMode && modelOptions.length === 0}
             >
               {modelOptions.length === 0 ? (
-                <option value="">{form.modelOverride || t("launch.defaultModel")}</option>
+                <option value="">{form.modelOverride || automaticModelLabel}</option>
               ) : (
                 <>
+                  <option value="">{automaticModelLabel}</option>
                   {form.modelOverride && !modelOptions.includes(form.modelOverride) && <option value={form.modelOverride}>{form.modelOverride}</option>}
                   {modelOptions.map((model) => <option key={model} value={model}>{model}</option>)}
                 </>

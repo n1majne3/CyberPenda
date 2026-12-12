@@ -133,6 +133,53 @@ func TestResolveModelProviderRequiresCatalogAndEnv(t *testing.T) {
 	}
 }
 
+func TestResolveModelProviderPrecedenceUsesLaunchThenProfileThenProviderDefault(t *testing.T) {
+	svc := modelprovider.NewService(newStore(t))
+	provider, err := svc.Create(modelprovider.CreateRequest{
+		Name:      "Ordered",
+		BaseURL:   "https://api.example.test/v1",
+		Protocols: []modelprovider.Protocol{modelprovider.ProtocolOpenAIResponses},
+		Catalog: modelprovider.Catalog{
+			Manual:       []string{"catalog-first", "profile-model", "provider-default", "launch-model"},
+			DefaultModel: "provider-default",
+		},
+	})
+	if err != nil {
+		t.Fatalf("create provider: %v", err)
+	}
+	t.Setenv(provider.APIKeyEnv, "sk-test")
+	base := runtimeprofile.Profile{
+		Provider: runtimeprofile.ProviderCodex,
+		Fields:   runtimeprofile.Fields{ModelProviderID: provider.ID},
+	}
+	tests := []struct {
+		name         string
+		profileModel string
+		launchModel  string
+		want         string
+	}{
+		{name: "provider default is not first", want: "provider-default"},
+		{name: "profile override beats provider default", profileModel: "profile-model", want: "profile-model"},
+		{name: "launch override beats profile override", profileModel: "profile-model", launchModel: "launch-model", want: "launch-model"},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			profile := base
+			profile.Fields.ModelOverride = test.profileModel
+			snapshot, err := modelprovider.Resolve(modelprovider.ResolveRequest{
+				Profile: profile, Providers: svc, Plugins: runtimeplugin.MustBuiltinRegistry(),
+				CheckEnv: true, LaunchModelOverride: test.launchModel,
+			})
+			if err != nil {
+				t.Fatalf("resolve: %v", err)
+			}
+			if snapshot.Model != test.want {
+				t.Fatalf("model = %q, want %q", snapshot.Model, test.want)
+			}
+		})
+	}
+}
+
 func TestResolveModelProviderUsesLaunchModelOverrideOverProfileField(t *testing.T) {
 	svc := modelprovider.NewService(newStore(t))
 	provider, err := svc.Create(modelprovider.CreateRequest{

@@ -106,7 +106,7 @@ describe("taskLaunchForm", () => {
       updated_at: "",
     };
 
-    const form = formFromPreset(preset, [], "sandbox");
+    const form = formFromPreset(preset, "sandbox");
 
     expect(form.modelProviderId).toBe("");
     expect(canLaunch("scan target", form, { presetId: "legacy-preset" })).toBe(true);
@@ -115,6 +115,41 @@ describe("taskLaunchForm", () => {
   it("lists provider models with default first", () => {
     expect(modelsForProvider(mimoProvider)).toEqual(["mimo-v2-flash", "mimo-v2-pro"]);
     expect(modelsForProvider(anthropicProvider)).toEqual(["claude-sonnet-4"]);
+  });
+
+  it("leaves the direct model absent until the user explicitly overrides the provider default", () => {
+    const orderedProvider: ModelProvider = {
+      ...mimoProvider,
+      catalog: { manual: ["catalog-first", "provider-default"], default_model: "provider-default" },
+    };
+    const state = initialLaunchState({ plugins: [codexPlugin], modelProviders: [orderedProvider], profiles: [] });
+    expect(state.form.modelOverride).toBe("");
+    const payload = launchSelectionPayload("", state.form);
+    expect(payload).not.toHaveProperty("model");
+    expect(payload).toMatchObject({
+      runtime_plugin_id: "codex",
+      model_provider_id: "mimo",
+    });
+  });
+
+  it("does not convert preset model resolution into a launch override", () => {
+    const withoutOverride: RuntimeProfile = {
+      id: "profile-default",
+      name: "Provider default",
+      provider: "codex",
+      fields: { model_provider_id: "mimo" },
+      created_at: "",
+      updated_at: "",
+    };
+    const withOverride: RuntimeProfile = {
+      ...withoutOverride,
+      id: "profile-model",
+      fields: { model_provider_id: "mimo", model_override: "mimo-v2-pro" },
+    };
+    for (const preset of [withoutOverride, withOverride]) {
+      expect(formFromPreset(preset, "sandbox").modelOverride).toBe("");
+      expect(launchSelectionPayload(preset.id, formFromPreset(preset, "sandbox"))).not.toHaveProperty("model");
+    }
   });
 
   it("builds direct configuration payload with canonical model", () => {
@@ -159,7 +194,7 @@ describe("taskLaunchForm", () => {
       updated_at: "",
     };
     expect(launchSelectionFromProfile(dshProfile).reasoningEffort).toBe("");
-    expect(formFromPreset(dshProfile, [mimoProvider], "sandbox").reasoningEffort).toBe("");
+    expect(formFromPreset(dshProfile, "sandbox").reasoningEffort).toBe("");
     expect(
       launchSelectionPayload("", {
         runtime: "dsh",
@@ -207,7 +242,7 @@ describe("taskLaunchForm", () => {
       updated_at: "",
     };
     expect(launchSelectionFromProfile(missingEffort).reasoningEffort).toBe("high");
-    expect(formFromPreset(missingEffort, [mimoProvider], "sandbox").reasoningEffort).toBe("high");
+    expect(formFromPreset(missingEffort, "sandbox").reasoningEffort).toBe("high");
   });
 
   it("lists launch profiles for every launch runtime without filtering by the selected runtime", () => {
@@ -278,10 +313,10 @@ describe("taskLaunchForm", () => {
       created_at: "",
       updated_at: "",
     };
-    expect(formFromPreset(preset, [mimoProvider], "sandbox")).toEqual({
+    expect(formFromPreset(preset, "sandbox")).toEqual({
       runtime: "codex",
       modelProviderId: "mimo",
-      modelOverride: "mimo-v2-pro",
+      modelOverride: "",
       reasoningEffort: "high",
       runner: "sandbox",
     });
@@ -317,7 +352,7 @@ describe("taskLaunchForm", () => {
     });
     expect(form.runtime).toBe("pi");
     expect(form.modelProviderId).toBe("anthropic");
-    expect(form.modelOverride).toBe("claude-sonnet-4");
+    expect(form.modelOverride).toBe("");
   });
 
   it("skips a compatible provider that has no selectable model", () => {
@@ -326,7 +361,7 @@ describe("taskLaunchForm", () => {
       modelProviders: [{ ...anthropicProvider, id: "incomplete", catalog: {} }, anthropicProvider],
     });
     expect(form.modelProviderId).toBe("anthropic");
-    expect(form.modelOverride).toBe("claude-sonnet-4");
+    expect(form.modelOverride).toBe("");
   });
 
   it("falls back to the first launch runtime when Pi is unavailable", () => {
