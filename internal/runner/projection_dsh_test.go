@@ -385,3 +385,39 @@ func TestProjectDSHConfigRejectsMaterializedCredentialCopiedIntoCustomPatch(t *t
 		t.Fatalf("err = %v", err)
 	}
 }
+
+func TestLaunchProcessEnvDSHProjectsInterfaceAuthAndOmittedStripsIt(t *testing.T) {
+	layout, err := runner.PrepareTaskLayout(t.TempDir(), "task-dsh-auth", runtimeprofile.ProviderDSH)
+	if err != nil {
+		t.Fatal(err)
+	}
+	dshProfile := runtimeprofile.Profile{Provider: runtimeprofile.ProviderDSH}
+	ctx := runner.RuntimeOwnerContext{InterfaceToken: "continuation-cap-secret"}
+	dshEnv := runner.LaunchProcessEnv(layout, dshProfile, true, ctx)
+	if dshEnv["PENTEST_INTERFACE_TOKEN"] != "continuation-cap-secret" {
+		t.Fatalf("PENTEST_INTERFACE_TOKEN = %q", dshEnv["PENTEST_INTERFACE_TOKEN"])
+	}
+	if dshEnv["PENTEST_INTERFACE_AUTH"] != "continuation-cap-secret" {
+		t.Fatalf("PENTEST_INTERFACE_AUTH = %q, want continuation-cap-secret", dshEnv["PENTEST_INTERFACE_AUTH"])
+	}
+
+	piEnv := runner.LaunchProcessEnv(layout, runtimeprofile.Profile{Provider: runtimeprofile.ProviderPi}, true, ctx)
+	if _, ok := piEnv["PENTEST_INTERFACE_AUTH"]; ok {
+		t.Fatalf("non-DSH provider unexpectedly projected PENTEST_INTERFACE_AUTH")
+	}
+
+	omittedProfile := runtimeprofile.Profile{
+		Provider: runtimeprofile.ProviderDSH,
+		Fields:   runtimeprofile.Fields{Env: map[string]string{"PENTEST_INTERFACE_AUTH": "stale-auth"}},
+	}
+	omittedEnv, err := runner.LaunchProcessEnvWithCredentials(layout, omittedProfile, true, ctx, runner.ProjectionRequest{
+		BlackboardProjection:    runner.BlackboardProjectionOmitted,
+		MaterializedCredentials: map[string]string{"PENTEST_INTERFACE_AUTH": "stale-cred"},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := omittedEnv["PENTEST_INTERFACE_AUTH"]; ok {
+		t.Fatalf("Omitted Blackboard projection leaked PENTEST_INTERFACE_AUTH")
+	}
+}
