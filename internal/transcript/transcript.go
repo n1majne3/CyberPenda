@@ -195,6 +195,9 @@ func appendOrCoalesceTranscript(entries, next []Entry) []Entry {
 
 func lifecycleEntry(event Event, continuation int) (Entry, bool) {
 	phase := stringValue(event.Payload, "phase")
+	if phase == "" && stringValue(event.Payload, "outcome") == "failed" && stringValue(event.Payload, "provider_event") != "" {
+		phase = "provider_turn_failed"
+	}
 	if phase == "" {
 		return Entry{}, false
 	}

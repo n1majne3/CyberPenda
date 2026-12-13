@@ -75,6 +75,12 @@ reasoning summaries plus started and completed tool work.
     the matching result without duplicating the tool call.
 16. Scope, Project Interface authority, Runner choice, credentials, Workdir,
     and Runtime Non-Interactive Defaults do not change during steering.
+17. An applied Steering request does not mean that the model request succeeded.
+    A later terminal provider Turn failure appears as an error in the
+    Conversation, with its redacted reason and Turn identity. Non-terminal
+    provider retry notifications do not clear the active Turn or project an
+    error. Retained provider failure Events without a phase or reason still
+    show a generic error.
 
 ## Implementation Decisions
 

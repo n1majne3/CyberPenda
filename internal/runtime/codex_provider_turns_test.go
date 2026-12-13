@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"pentest/internal/task"
+	"pentest/internal/transcript"
 )
 
 func TestCodexProviderSessionMapsTurnStartAndInterrupt(t *testing.T) {
@@ -319,5 +320,107 @@ func TestProviderSessionInterruptThenReplaceWaitsForMatchingTerminalNotification
 	}
 	if requests := transport.snapshot(); len(requests) != 2 || requests[1].Method != "turn/start" {
 		t.Fatalf("replacement requests = %#v", requests)
+	}
+}
+
+func TestCodexProviderSessionRetryableErrorFollowedByCompletionEmitsNoFailure(t *testing.T) {
+	session := NewCodexProviderSession(CodexProviderSessionConfig{
+		Transport: &fakeProviderTransport{}, SessionID: "thread-1", ThreadID: "thread-1", ActiveTurnID: "turn-1",
+	})
+	var events []transcript.Event
+	var payloads []task.EventPayload
+	session.SetEventSink(func(kind task.EventKind, payload task.EventPayload) {
+		payloads = append(payloads, payload)
+		events = append(events, transcript.Event{ID: "ev-" + string(rune('1'+len(events))), Seq: len(events) + 1, Kind: string(kind), Payload: payload})
+	})
+
+	session.HandleEvent(SandboxBridgeEvent{
+		Method: "error",
+		Params: json.RawMessage(`{"threadId":"thread-1","turnId":"turn-1","willRetry":true,"error":{"message":"Reconnecting... 1/5"}}`),
+	}, nil)
+
+	if !session.TurnBusy() || session.TurnState().ActiveTurnID != "turn-1" {
+		t.Fatalf("retryable error cleared active Turn: %#v", session.TurnState())
+	}
+	for _, payload := range payloads {
+		if payload["outcome"] == "failed" || payload["phase"] == "provider_turn_failed" {
+			t.Fatalf("retryable error emitted failure lifecycle: %#v", payload)
+		}
+	}
+
+	session.HandleEvent(SandboxBridgeEvent{
+		Method: "turn/completed",
+		Params: json.RawMessage(`{"threadId":"thread-1","turn":{"id":"turn-1","status":"completed"}}`),
+	}, nil)
+
+	if session.TurnBusy() {
+		t.Fatalf("completed Turn remained busy: %#v", session.TurnState())
+	}
+	entries := transcript.Build(transcript.Subject{}, events)
+	for _, entry := range entries {
+		if entry.Kind == transcript.KindError {
+			t.Fatalf("successful turn after retryable error must not show failure row: %#v", entries)
+		}
+	}
+}
+
+func TestCodexProviderSessionSurfacesStructuredTerminalErrorReasonsInTranscript(t *testing.T) {
+	secret := "opaque-codex-credential-value"
+	tests := []struct {
+		name     string
+		turnID   string
+		event    SandboxBridgeEvent
+		wantText string
+	}{
+		{
+			name:   "terminal error notification",
+			turnID: "turn-err",
+			event: SandboxBridgeEvent{
+				Method: "error",
+				Params: json.RawMessage(`{"threadId":"thread-1","turnId":"turn-err","willRetry":false,"error":{"message":"context window exceeded for ` + secret + ` and sk-live1234567890abcdef"}}`),
+			},
+			wantText: "context window exceeded for [REDACTED] and sk-[REDACTED]",
+		},
+		{
+			name:   "failed turn completed notification",
+			turnID: "turn-fail",
+			event: SandboxBridgeEvent{
+				Method: "turn/completed",
+				Params: json.RawMessage(`{"threadId":"thread-1","turn":{"id":"turn-fail","status":"failed","error":{"message":"model context limit exceeded (` + secret + `)"}}}`),
+			},
+			wantText: "model context limit exceeded ([REDACTED])",
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			session := NewCodexProviderSession(CodexProviderSessionConfig{
+				Transport:    &fakeProviderTransport{},
+				SessionID:    "thread-1",
+				ThreadID:     "thread-1",
+				ActiveTurnID: tt.turnID,
+				SecretValues: []string{secret},
+			})
+			var events []transcript.Event
+			session.SetEventSink(func(kind task.EventKind, payload task.EventPayload) {
+				events = append(events, transcript.Event{ID: "ev-1", Seq: 1, Kind: string(kind), Payload: payload})
+			})
+
+			session.HandleEvent(tt.event, nil)
+
+			if session.TurnBusy() {
+				t.Fatalf("terminal error left Turn busy: %#v", session.TurnState())
+			}
+			entries := transcript.Build(transcript.Subject{}, events)
+			if len(entries) != 1 || entries[0].Kind != transcript.KindError {
+				t.Fatalf("terminal Codex failure must appear as one error entry, got %#v", entries)
+			}
+			if entries[0].Text != tt.wantText {
+				t.Fatalf("error text = %q, want %q", entries[0].Text, tt.wantText)
+			}
+			if strings.Contains(entries[0].Text, secret) || strings.Contains(entries[0].Text, "sk-live1234567890abcdef") {
+				t.Fatalf("error text leaked secret: %q", entries[0].Text)
+			}
+		})
 	}
 }

@@ -42,3 +42,25 @@ func TestBuildSurfacesPiMessageErrorAndProviderTurnFailed(t *testing.T) {
 		t.Fatalf("unexpected second error entry: %#v", entries[1])
 	}
 }
+
+func TestBuildSurfacesRetainedProviderFailureWithoutPhase(t *testing.T) {
+	entries := Build(Subject{}, []Event{
+		{
+			ID: "ev-applied", Seq: 1, Kind: "steering",
+			Payload: map[string]any{"phase": "steering_applied", "outcome": "applied", "mode": "send_turn", "request_id": "steer-1"},
+		},
+		{
+			ID: "ev-failed", Seq: 2, Kind: "lifecycle",
+			Payload: map[string]any{
+				"provider": "dsh", "provider_event": "dsh/turn_failed",
+				"outcome": "failed", "mode": "send_turn", "provider_turn_id": "steer-1",
+			},
+		},
+	})
+	if len(entries) != 2 || entries[1].Kind != KindError || entries[1].Text != "Provider turn failed" {
+		t.Fatalf("retained failure must remain visible after applied steering, got %#v", entries)
+	}
+	if entries[1].Details["provider_turn_id"] != "steer-1" {
+		t.Fatalf("failure lost turn correlation: %#v", entries[1])
+	}
+}

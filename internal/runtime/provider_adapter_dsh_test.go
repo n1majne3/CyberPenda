@@ -9,6 +9,7 @@ import (
 
 	"pentest/internal/runtimeplugin"
 	"pentest/internal/task"
+	"pentest/internal/transcript"
 )
 
 func dshTestCapabilities() runtimeplugin.Capabilities {
@@ -152,6 +153,30 @@ func TestDSHProviderSessionForwardsRuntimeOutputWithoutMutation(t *testing.T) {
 	payload := got[0]
 	if payload["provider"] != "dsh" || payload["provider_event"] != "dsh/runtime_output" || payload["stream"] != "dsh_acp" || payload["text"] != text {
 		t.Fatalf("payload = %#v", payload)
+	}
+}
+
+func TestDSHProviderSessionSurfacesFailedFollowUpInTranscript(t *testing.T) {
+	secret := "opaque-materialized-credential-value"
+	session := NewDSHProviderSession(DSHProviderSessionConfig{
+		Transport: &fakeProviderTransport{}, SessionID: "session-1", ActiveTurnID: "steer-1",
+		Capabilities: dshTestCapabilities(), SecretValues: []string{secret},
+	})
+	var events []transcript.Event
+	session.SetEventSink(func(kind task.EventKind, payload task.EventPayload) {
+		events = append(events, transcript.Event{ID: "failed-1", Seq: 1, Kind: string(kind), Payload: payload})
+	})
+	session.HandleEvent(SandboxBridgeEvent{
+		Method: "dsh/turn_failed",
+		Params: json.RawMessage(`{"session_id":"session-1","turn_id":"steer-1","request_id":"steer-1","stop_reason":"error","error":"provider rejected credential ` + secret + `"}`),
+	}, nil)
+
+	entries := transcript.Build(transcript.Subject{}, events)
+	if len(entries) != 1 || entries[0].Kind != transcript.KindError {
+		t.Fatalf("failed follow-up must be visible as an error, got %#v", entries)
+	}
+	if entries[0].Text != "provider rejected credential [REDACTED]" {
+		t.Fatalf("failure reason must survive with secrets redacted, got %q", entries[0].Text)
 	}
 }
 

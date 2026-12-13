@@ -14,6 +14,7 @@ type CodexProviderSessionConfig struct {
 	ThreadID     string
 	ActiveTurnID string
 	Capabilities runtimeplugin.Capabilities
+	SecretValues []string
 }
 
 type CodexProviderSession struct {
@@ -79,8 +80,10 @@ func NewCodexProviderSession(config CodexProviderSessionConfig) *CodexProviderSe
 		},
 	}
 	capabilities := providerCapabilities(config.Capabilities)
+	adapter := newProviderSessionAdapter("codex", config.Transport, threadID, config.ActiveTurnID, capabilities, methods)
+	adapter.setRedactorSecrets(config.SecretValues)
 	return &CodexProviderSession{
-		providerSessionAdapter: newProviderSessionAdapter("codex", config.Transport, threadID, config.ActiveTurnID, capabilities, methods),
+		providerSessionAdapter: adapter,
 		assisted:               newCodexAssistedSession(),
 		reasoning:              newReasoningDeltaBatcher(reasoningBatchWindow),
 	}

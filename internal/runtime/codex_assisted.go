@@ -94,6 +94,10 @@ func (s *CodexProviderSession) HandleEvent(event SandboxBridgeEvent, emit Provid
 	} else {
 		s.reasoning.Barrier()
 	}
+	if method == "error" && codexWillRetry(event.Params) {
+		s.emitCodexRetryingLifecycle(event, emit)
+		return
+	}
 	if strings.HasPrefix(method, "item/") {
 		s.emitCodexRuntimeOutput(event, emit)
 	} else {
@@ -109,13 +113,21 @@ func (s *CodexProviderSession) HandleEvent(event SandboxBridgeEvent, emit Provid
 					payload["outcome"] = status
 				}
 			}
+			if payload["outcome"] == "failed" {
+				payload["phase"] = "provider_turn_failed"
+				if existing, _ := payload["error"].(string); strings.TrimSpace(existing) == "" {
+					if message := codexErrorMessage(event.Params); message != "" {
+						payload["error"] = s.redactErrorMessage(message)
+					}
+				}
+			}
 			if turnID := codexEventTurnID(event.Params); turnID != "" {
 				if lineage, ok := s.ResolveProviderSessionTurnLineage("", turnID); ok && lineage.ProviderTurnID == turnID {
 					payload["request_id"] = lineage.RequestID
 				}
 			}
 			if actualEmit != nil {
-				actualEmit(kind, payload)
+				actualEmit(kind, s.redactEventPayload(payload))
 			}
 		})
 	}
@@ -500,6 +512,75 @@ func codexToolStatus(status string) string {
 	default:
 		return ""
 	}
+}
+
+func (s *CodexProviderSession) emitCodexRetryingLifecycle(event SandboxBridgeEvent, emit ProviderSessionEmit) {
+	actualEmit := emit
+	if actualEmit == nil {
+		s.providerSessionAdapter.mu.Lock()
+		actualEmit = s.providerSessionAdapter.eventSink
+		s.providerSessionAdapter.mu.Unlock()
+	}
+	if actualEmit == nil {
+		return
+	}
+	params := map[string]any{}
+	if len(event.Params) > 0 && json.Unmarshal(event.Params, &params) != nil {
+		return
+	}
+	sessionID := s.methods.sessionID(params)
+	if sessionID == "" {
+		sessionID = s.SessionID()
+	}
+	turnID := s.methods.turnID(params)
+	if turnID == "" {
+		turnID = s.currentTurn()
+	}
+	requestID := providerJSONValue(params, "request_id", "requestId", "control_id", "controlId")
+	if turnID != "" {
+		if lineage, ok := s.ResolveProviderSessionTurnLineage("", turnID); ok && lineage.ProviderTurnID == turnID {
+			requestID = lineage.RequestID
+		}
+	}
+	payload := task.EventPayload{
+		"provider":         s.provider,
+		"provider_event":   event.Method,
+		"request_id":       requestID,
+		"session_id":       sessionID,
+		"provider_turn_id": turnID,
+		"mode":             string(ProviderSessionModeSendTurn),
+		"outcome":          "retrying",
+	}
+	if message := codexErrorMessage(event.Params); message != "" {
+		payload["error"] = s.redactErrorMessage(message)
+	}
+	actualEmit(task.EventKindLifecycle, s.redactEventPayload(payload))
+}
+
+func codexWillRetry(raw json.RawMessage) bool {
+	params := map[string]any{}
+	if len(raw) == 0 || json.Unmarshal(raw, &params) != nil {
+		return false
+	}
+	for _, key := range []string{"willRetry", "will_retry"} {
+		if retry, ok := params[key].(bool); ok {
+			return retry
+		}
+	}
+	return false
+}
+
+func codexErrorMessage(raw json.RawMessage) string {
+	params := map[string]any{}
+	if len(raw) == 0 || json.Unmarshal(raw, &params) != nil {
+		return ""
+	}
+	if turn, ok := params["turn"].(map[string]any); ok {
+		if message := providerErrorMessage(turn); message != "" {
+			return message
+		}
+	}
+	return providerErrorMessage(params)
 }
 
 func codexTurnStatus(raw json.RawMessage) string {
