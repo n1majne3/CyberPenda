@@ -2,13 +2,23 @@ package report
 
 import (
 	"bytes"
+	"encoding/base64"
 	"html/template"
+	"image"
+	_ "image/gif"
+	_ "image/jpeg"
+	_ "image/png"
 	"strings"
 
 	"github.com/yuin/goldmark"
 	highlighting "github.com/yuin/goldmark-highlighting/v2"
 	"github.com/yuin/goldmark/extension"
 	xhtml "golang.org/x/net/html"
+)
+
+const (
+	maxEmbeddedImageBytes  = 5 << 20
+	maxEmbeddedImagePixels = 25_000_000
 )
 
 var markdownRenderer = goldmark.New(
@@ -67,12 +77,16 @@ func sanitizeMarkdownFragment(rendered string) (template.HTML, error) {
 					kept = append(kept, attribute)
 				}
 			}
-			if strings.HasPrefix(src, "data:image/png;base64,") || strings.HasPrefix(src, "data:image/jpeg;base64,") || strings.HasPrefix(src, "data:image/gif;base64,") {
+			if validEmbeddedImageDataURI(src) {
 				kept = append(kept, xhtml.Attribute{Key: "src", Val: src})
 			} else if src != "" {
+				reason := "external image not embedded: " + src
+				if strings.HasPrefix(src, "data:image/") {
+					reason = "embedded image not embedded: invalid or oversized image data"
+				}
 				for index, attribute := range kept {
 					if attribute.Key == "alt" {
-						kept[index].Val = alt + " (external image not embedded: " + src + ")"
+						kept[index].Val = alt + " (" + reason + ")"
 					}
 				}
 			}
@@ -90,4 +104,31 @@ func sanitizeMarkdownFragment(rendered string) (template.HTML, error) {
 		}
 	}
 	return template.HTML(output.String()), nil
+}
+
+func validEmbeddedImageDataURI(src string) bool {
+	metadata, encoded, found := strings.Cut(src, ",")
+	if !found || len(encoded) > ((maxEmbeddedImageBytes*4)/3)+8 {
+		return false
+	}
+	expectedFormat := ""
+	switch metadata {
+	case "data:image/png;base64":
+		expectedFormat = "png"
+	case "data:image/jpeg;base64":
+		expectedFormat = "jpeg"
+	case "data:image/gif;base64":
+		expectedFormat = "gif"
+	default:
+		return false
+	}
+	decoded, err := base64.StdEncoding.DecodeString(encoded)
+	if err != nil {
+		decoded, err = base64.RawStdEncoding.DecodeString(encoded)
+	}
+	if err != nil || len(decoded) == 0 || len(decoded) > maxEmbeddedImageBytes {
+		return false
+	}
+	config, format, err := image.DecodeConfig(bytes.NewReader(decoded))
+	return err == nil && format == expectedFormat && config.Width > 0 && config.Height > 0 && config.Width <= maxEmbeddedImagePixels/config.Height
 }
