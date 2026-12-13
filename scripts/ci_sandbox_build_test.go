@@ -196,7 +196,7 @@ func TestSandboxRuntimeImageProvidesPentestctlOnPath(t *testing.T) {
 		"AS pentestctl-build",
 		"go build -trimpath -o /out/pentestctl ./cmd/pentestctl",
 		"COPY --from=pentestctl-build /out/pentestctl /usr/local/bin/pentestctl",
-		"pentestctl 2>&1 | grep -q 'usage: pentestctl'",
+		"pentestctl --help | grep -q 'working-graph emit --input'",
 	} {
 		if !strings.Contains(dockerfile, required) {
 			t.Fatalf("sandbox Runtime image must provide a verified pentestctl CLI; missing %q", required)
