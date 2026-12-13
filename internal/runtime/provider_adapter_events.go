@@ -83,6 +83,12 @@ func (s *providerSessionAdapter) HandleEvent(event SandboxBridgeEvent, emit Prov
 		"provider": s.provider, "provider_event": event.Method, "request_id": requestID,
 		"session_id": sessionID, "provider_turn_id": turnID, "mode": string(mode), "outcome": outcome,
 	}
+	if outcome == "failed" {
+		payload["phase"] = "provider_turn_failed"
+		if message := providerJSONValue(params, "error", "error_message", "message"); message != "" {
+			payload["error"] = message
+		}
+	}
 	if mode == ProviderSessionModePermissionResponse {
 		payload["permission_request_id"] = providerJSONValue(params, "permission_request_id", "permissionRequestId", "permission_id", "permissionId")
 		payload["phase"] = "provider_permission_requested"

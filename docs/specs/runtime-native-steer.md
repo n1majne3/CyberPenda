@@ -75,6 +75,22 @@ reasoning summaries plus started and completed tool work.
     the matching result without duplicating the tool call.
 16. Scope, Project Interface authority, Runner choice, credentials, Workdir,
     and Runtime Non-Interactive Defaults do not change during steering.
+17. An applied Steering request does not mean that the model request succeeded.
+    A later provider Turn failure appears as an error in the Conversation, with
+    its redacted reason and Turn identity. Retained provider failure Events
+    without a phase or reason still show a generic error.
+
+## Failure Diagnosis
+
+If the Conversation shows `Native steer applied` and the Runtime becomes idle
+without a reply, check the next provider Turn result. DSH can acknowledge the
+prompt write before the model endpoint rejects the request.
+
+For a token-limit HTTP 400, compare the projected DSH model `maxTokens` and
+`contextWindow` with the limits of the deployed endpoint. Public model limits
+can exceed a private deployment's limits. Set endpoint-specific limits in the
+Model Provider catalog, then stop and resume only the affected Runtime Owner
+to load the new projection. Do not automatically replay Accepted Steering.
 
 ## Implementation Decisions
 
