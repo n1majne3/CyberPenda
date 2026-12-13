@@ -171,7 +171,11 @@ export function ScopeEditorPage() {
     );
   }
 
-  const field = (key: keyof ScopeDraft, label: string, placeholder: string, warning = false) => (
+  const hasDomainUrlEntry = draft.domains
+    .split("\n")
+    .some((line) => line.trim().includes("://"));
+
+  const field = (key: keyof ScopeDraft, label: string, placeholder: string, warning = false, hint?: string) => (
     <div className="space-y-2">
       <Label htmlFor={`scope-${key}`} className={warning ? "flex items-center gap-2 text-warning" : undefined}>
         {warning && <AlertTriangle className="h-3.5 w-3.5" />}
@@ -187,6 +191,7 @@ export function ScopeEditorPage() {
         autoComplete="off"
         spellCheck={false}
       />
+      {hint && <p className="text-xs text-muted-foreground">{hint}</p>}
     </div>
   );
 
@@ -204,10 +209,10 @@ export function ScopeEditorPage() {
 
       <section className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         {field("capabilities", t("scope.capabilities"), "challenge_platform\nnetwork_access")}
-        {field("domains", t("scope.domains"), "example.com\napi.example.com")}
+        {field("domains", t("scope.domains"), "example.com\n*.example.com", false, hasDomainUrlEntry ? t("scope.domainsUrlHint") : undefined)}
         {field("ips", t("scope.ips"), "203.0.113.5")}
         {field("cidrs", t("scope.cidrs"), "203.0.113.0/24")}
-        {field("urls", t("scope.urls"), "https://example.com/admin")}
+        {field("urls", t("scope.urls"), "https://example.com/*\nhttps://example.com/admin")}
         {field("ports", t("scope.ports"), "443\n8443")}
       </section>
 
