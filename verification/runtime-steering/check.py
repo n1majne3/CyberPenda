@@ -17,6 +17,7 @@ TLC_VERSION = "1.7.4"
 TLC_SHA256 = "936a262061c914694dfd669a543be24573c45d5aa0ff20a8b96b23d01e050e88"
 TLC_URL = f"https://github.com/tlaplus/tlaplus/releases/download/v{TLC_VERSION}/tla2tools.jar"
 STEERING_SOURCE = ROOT / "internal/runtime/provider_adapter_steering.go"
+WIRE_SOURCE = ROOT / "internal/runtime/provider_adapter_wire.go"
 TEST_PATTERN = "^TestFormalRuntimeSteering"
 
 
@@ -90,17 +91,55 @@ def skip_wait_for_settlement(source):
     return replace_once(source, anchor, "\t\t_, _, _ = settlementSession, settlementTurn, baseline\n")
 
 
-def run_go(scratch, label, test_pattern=TEST_PATTERN, mutate_skip_settle=False):
+def skip_ctx_check_before_replace(source):
+    anchor = (
+        "\tif err := ctx.Err(); err != nil {\n"
+        "\t\ts.storeFailure(request.RequestID, ProviderSessionModeInterruptThenReplace, fingerprint, err)\n"
+        "\t\ts.emit(emit, ProviderSessionModeInterruptThenReplace, \"failed\", request.RequestID, s.currentTurn())\n"
+        "\t\treturn ProviderSessionResult{}, err\n"
+        "\t}\n"
+    )
+    return replace_once(source, anchor, "")
+
+
+def resurrect_dead_turn_on_interrupt(source):
+    anchor = (
+        "\ts.mu.Lock()\n"
+        "\ts.sessionID = newSessionID\n"
+        "\tif method == s.methods.send && mode != ProviderSessionModeInTurnSteer {\n"
+    )
+    broken = (
+        "\ts.mu.Lock()\n"
+        "\ts.sessionID = newSessionID\n"
+        "\tif mode != ProviderSessionModeInTurnSteer {\n"
+    )
+    return replace_once(source, anchor, broken)
+
+
+def run_go(scratch, label, test_pattern=TEST_PATTERN, mutation=None):
     work = scratch / label
     work.mkdir()
     virtual_test = ROOT / "internal/daemon/formal_runtime_steering_test.go"
-    if virtual_test.exists():
-        raise RuntimeError(f"Overlay target already exists: {virtual_test}; file was not changed")
-    replacements = {str(virtual_test): str(HERE / "runtime_steering_test.go.txt")}
-    if mutate_skip_settle:
+    virtual_replace_test = ROOT / "internal/daemon/formal_runtime_steering_replace_test.go"
+    for path in (virtual_test, virtual_replace_test):
+        if path.exists():
+            raise RuntimeError(f"Overlay target already exists: {path}; file was not changed")
+    replacements = {
+        str(virtual_test): str(HERE / "runtime_steering_test.go.txt"),
+        str(virtual_replace_test): str(HERE / "runtime_steering_replace_test.go.txt"),
+    }
+    if mutation == "skip-settle":
         mutated = work / "provider_adapter_steering.go"
         mutated.write_text(skip_wait_for_settlement(STEERING_SOURCE.read_text(encoding="utf-8")), encoding="utf-8")
         replacements[str(STEERING_SOURCE)] = str(mutated)
+    elif mutation == "skip-ctx-check":
+        mutated = work / "provider_adapter_steering.go"
+        mutated.write_text(skip_ctx_check_before_replace(STEERING_SOURCE.read_text(encoding="utf-8")), encoding="utf-8")
+        replacements[str(STEERING_SOURCE)] = str(mutated)
+    elif mutation == "resurrect-turn":
+        mutated = work / "provider_adapter_wire.go"
+        mutated.write_text(resurrect_dead_turn_on_interrupt(WIRE_SOURCE.read_text(encoding="utf-8")), encoding="utf-8")
+        replacements[str(WIRE_SOURCE)] = str(mutated)
     overlay = work / "overlay.json"
     overlay.write_text(json.dumps({"Replace": replacements}), encoding="utf-8")
     print(f"\nGo: {label}", flush=True)
@@ -111,7 +150,7 @@ def run_go(scratch, label, test_pattern=TEST_PATTERN, mutate_skip_settle=False):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--self-test", action="store_true",
-                        help="verify that model and real-code mutations are caught and fixed model passes")
+                        help="verify that baseline passes and model/real-code mutations are caught")
     parser.add_argument("--tlc-jar", type=Path, help="use a local pinned jar (the SHA-256 must match)")
     args = parser.parse_args()
     jar = tlc_jar(args.tlc_jar)
@@ -120,39 +159,45 @@ def main():
         scratch = Path(directory)
         if args.self_test:
             checks = []
-            # 1. Fixed model must satisfy all 4 invariants (proves properties are satisfiable).
-            fixed = run_tlc(jar, scratch, "model-fixed",
-                            [("InterruptResurrectsTurn = TRUE", "InterruptResurrectsTurn = FALSE")])
-            checks.append(fixed.returncode == 0 and "Model checking completed. No error has been found." in fixed.stdout)
-
-            # 2. Model mutant skipping settlement wait must violate ReplaceOnlyAfterSettlement.
-            no_wait = run_tlc(jar, scratch, "model-mutant-no-wait", [
-                ("InterruptResurrectsTurn = TRUE", "InterruptResurrectsTurn = FALSE"),
-                ("WaitSettlementBeforeSend = TRUE", "WaitSettlementBeforeSend = FALSE"),
-            ])
-            checks.append(no_wait.returncode != 0 and "Invariant ReplaceOnlyAfterSettlement is violated." in no_wait.stdout)
-
-            # 3. Real-code mutant skipping waitForSettlement must fail with REPLACE_BEFORE_SETTLE.
-            go_mutant = run_go(scratch, "go-mutant-no-wait",
-                               test_pattern="^TestFormalRuntimeSteeringReplaceWaitsForSettlement$",
-                               mutate_skip_settle=True)
-            checks.append(go_mutant.returncode != 0 and "REPLACE_BEFORE_SETTLE:" in go_mutant.stdout)
-
-            # 4. Baseline model & real code must still expose the open finding NoDeadTurnResurrection
-            #    while passing the other three properties.
+            # 1. Baseline model and real code must satisfy all 4 invariants.
             base_model = run_tlc(jar, scratch, "model-baseline")
-            checks.append(base_model.returncode != 0 and "Invariant NoDeadTurnResurrection is violated." in base_model.stdout)
-            base_other = run_go(scratch, "go-baseline-other",
-                                test_pattern="^TestFormalRuntimeSteering(ModeSelection|InTurnPreconditionAndFallback|ReplaceWaitsForSettlement)$")
-            checks.append(base_other.returncode == 0)
-            base_finding = run_go(scratch, "go-baseline-finding",
-                                  test_pattern="^TestFormalRuntimeSteeringNoDeadTurnResurrection$")
-            checks.append(base_finding.returncode != 0 and "NO_DEAD_TURN_RESURRECTION:" in base_finding.stdout)
+            checks.append(base_model.returncode == 0 and "Model checking completed. No error has been found." in base_model.stdout)
+            base_go = run_go(scratch, "go-baseline")
+            checks.append(base_go.returncode == 0)
+
+            # 2. Model mutations must violate their respective invariants.
+            m_resurrect = run_tlc(jar, scratch, "model-mutant-resurrect",
+                                  [("InterruptResurrectsTurn = FALSE", "InterruptResurrectsTurn = TRUE")])
+            checks.append(m_resurrect.returncode != 0 and "Invariant NoDeadTurnResurrection is violated." in m_resurrect.stdout)
+
+            m_no_wait = run_tlc(jar, scratch, "model-mutant-no-wait",
+                                [("WaitSettlementBeforeSend = TRUE", "WaitSettlementBeforeSend = FALSE")])
+            checks.append(m_no_wait.returncode != 0 and "Invariant ReplaceOnlyAfterSettlement is violated." in m_no_wait.stdout)
+
+            m_adv_fail = run_tlc(jar, scratch, "model-mutant-advance-fail",
+                                 [("AbortReplaceOnAdvanceFail = TRUE", "AbortReplaceOnAdvanceFail = FALSE")])
+            checks.append(m_adv_fail.returncode != 0 and "Invariant ReplaceOnlyAfterSettlement is violated." in m_adv_fail.stdout)
+
+            # 3. Real-code mutations must fail with their specific property markers.
+            g_resurrect = run_go(scratch, "go-mutant-resurrect",
+                                 test_pattern="^TestFormalRuntimeSteeringNoDeadTurnResurrection$",
+                                 mutation="resurrect-turn")
+            checks.append(g_resurrect.returncode != 0 and "NO_DEAD_TURN_RESURRECTION:" in g_resurrect.stdout)
+
+            g_no_wait = run_go(scratch, "go-mutant-no-wait",
+                               test_pattern="^TestFormalRuntimeSteeringReplaceWaitsForSettlement$",
+                               mutation="skip-settle")
+            checks.append(g_no_wait.returncode != 0 and "REPLACE_BEFORE_SETTLE:" in g_no_wait.stdout)
+
+            g_adv_fail = run_go(scratch, "go-mutant-advance-fail",
+                                test_pattern="^TestFormalRuntimeSteeringAdvanceFailureAbortsReplace$",
+                                mutation="skip-ctx-check")
+            checks.append(g_adv_fail.returncode != 0 and "REPLACE_AFTER_ADVANCE_FAIL:" in g_adv_fail.stdout)
 
             if not all(checks):
                 print("FAIL: self-test sensitivity check failed. See output above.")
                 return 1
-            print("PASS: self-test confirmed fixed model passes, settlement mutations fail, and current code reproduces NoDeadTurnResurrection.")
+            print("PASS: self-test confirmed baseline passes and all 6 model/real-code mutations fail.")
             return 0
 
         model_res = run_tlc(jar, scratch, "model-current")

@@ -116,6 +116,8 @@ jobs:
           java-version: '17'
       - name: Accepted Steering model, crash-cut, and mutation checks
         run: python3 -I verification/accepted-steering/check.py --self-test
+      - name: All-Runtime Steering model and mutation checks
+        run: python3 -I verification/runtime-steering/check.py --self-test
 
   web:
     needs: changes
