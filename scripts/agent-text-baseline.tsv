@@ -24,7 +24,7 @@
 .claude/skills/verify-cyberpenda/features/steering.md	8215
 .claude/skills/verify-cyberpenda/features/task-launch.md	5297
 .claude/skills/verify-pentestctl-privacy/SKILL.md	3188
-.claude/skills/verify-runtime-steering/SKILL.md	8175
+.claude/skills/verify-runtime-steering/SKILL.md	7783
 AGENTS.md	192
 GLOSSARY.md	59725
 README.md	22010
@@ -126,5 +126,5 @@ mockups/quiet/README.md	6619
 plan/2026-06-20-skills-management-implementation.md	13703
 verification/accepted-steering/README.md	7556
 verification/invariant-audit/INVENTORY.md	12704
-verification/runtime-steering/README.md	3038
+verification/runtime-steering/README.md	2089
 web/README.md	1245

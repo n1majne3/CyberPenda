@@ -4,7 +4,8 @@ EXTENDS Naturals
 CONSTANTS
     Providers,
     InterruptResurrectsTurn,
-    WaitSettlementBeforeSend
+    WaitSettlementBeforeSend,
+    AbortReplaceOnAdvanceFail
 
 VARIABLES
     provider,
@@ -237,9 +238,7 @@ SettlementObserved ==
         settled, continuation, replaceSentBeforeSettle, inTurnViolation
        >>
 
-\* steerEmitProtocol runs spec.advance on settled before the replacement send.
-\* Assumes spec.advance succeeds; an advance error is recorded in transitionErr
-\* and handled fail-closed after spec.operation returns (steer_executor.go:79-89, 158-166).
+\* steerEmitProtocol advances Continuation on settled before sending replacement.
 AdvanceContinuationAndSendReplace ==
     /\ opPhase = "itr_settled"
     /\ continuation' = 2
@@ -249,6 +248,23 @@ AdvanceContinuationAndSendReplace ==
         provider, inTurnCap, activeTurn, activeTurnKind, providerTurn,
         terminatedTurns, controlBusy, controlMode, expectedTurn, snapActiveTurn,
         settled, inTurnViolation
+       >>
+
+\* steerEmitProtocol cancels opCtx when spec.advance fails so InterruptThenReplace aborts before send.
+AdvanceContinuationFails ==
+    /\ opPhase = "itr_settled"
+    /\ IF AbortReplaceOnAdvanceFail THEN
+           /\ controlBusy' = FALSE
+           /\ opPhase' = "done"
+           /\ UNCHANGED replaceSentBeforeSettle
+       ELSE
+           /\ controlBusy' = controlBusy
+           /\ opPhase' = "itr_sending"
+           /\ replaceSentBeforeSettle' = TRUE
+    /\ UNCHANGED <<
+        provider, inTurnCap, activeTurn, activeTurnKind, providerTurn,
+        terminatedTurns, controlMode, expectedTurn, snapActiveTurn,
+        settled, continuation, inTurnViolation
        >>
 
 ReplaceSendSucceeds ==
@@ -292,6 +308,7 @@ Next ==
     \/ InterruptFails
     \/ SettlementObserved
     \/ AdvanceContinuationAndSendReplace
+    \/ AdvanceContinuationFails
     \/ ReplaceSendSucceeds
     \/ ReplaceSendFails
     \/ Done

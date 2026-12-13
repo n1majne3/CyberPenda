@@ -71,6 +71,8 @@ export const step = (action, from, to) => {
       return "settlement observed";
     case "AdvanceContinuationAndSendReplace":
       return "advance continuation and send replacement";
+    case "AdvanceContinuationFails":
+      return to.opPhase === "done" ? "continuation advance fails, abort replace" : "continuation advance fails, still sends replace";
     case "ReplaceSendSucceeds":
       return "replacement turn starts";
     case "ReplaceSendFails":

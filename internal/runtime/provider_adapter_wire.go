@@ -173,7 +173,7 @@ func (s *providerSessionAdapter) native(ctx context.Context, mode ProviderSessio
 	}
 	s.mu.Lock()
 	s.sessionID = newSessionID
-	if mode != ProviderSessionModeInTurnSteer {
+	if method == s.methods.send && mode != ProviderSessionModeInTurnSteer {
 		_, terminal := s.pendingStartTerminalTurns[providerSettlementKey(newSessionID, turnID)]
 		if s.pendingStartGeneration == startGeneration {
 			s.pendingStartGeneration = 0

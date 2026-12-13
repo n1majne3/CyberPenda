@@ -67,6 +67,11 @@ func (s *providerSessionAdapter) InterruptThenReplace(ctx context.Context, reque
 	} else {
 		s.emit(emit, ProviderSessionModeInterruptThenReplace, "settled", request.RequestID, "")
 	}
+	if err := ctx.Err(); err != nil {
+		s.storeFailure(request.RequestID, ProviderSessionModeInterruptThenReplace, fingerprint, err)
+		s.emit(emit, ProviderSessionModeInterruptThenReplace, "failed", request.RequestID, s.currentTurn())
+		return ProviderSessionResult{}, err
+	}
 
 	replacement, err := s.native(ctx, ProviderSessionModeInterruptThenReplace, request, s.methods.send, request.RequestID+":replace")
 	if err != nil {
