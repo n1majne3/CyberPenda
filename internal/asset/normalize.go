@@ -283,10 +283,6 @@ func compatibleParent(child, parent Type) bool {
 	}
 }
 
-func endpointFromScopeURL(value string) (normalizedAsset, error) {
-	return normalizeEndpoint(value)
-}
-
 func assetSummary(kind Type, value string) string {
 	return fmt.Sprintf("%s:%s", kind, value)
 }

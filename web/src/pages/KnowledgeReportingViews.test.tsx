@@ -69,6 +69,10 @@ describe("knowledge and reporting views", () => {
       "grid-cols-1",
       "sm:grid-cols-2",
     );
+    expect(screen.queryByText(/matched as URL rules/i)).not.toBeInTheDocument();
+
+    await userEvent.type(screen.getByLabelText("Domains"), "\nhttps://smartdoc-uat.digital.oocl.com/*");
+    expect(screen.getByText(/matched as URL rules/i)).toBeInTheDocument();
   });
 
   it("proposes and approves a Scope Expansion before it changes Project Scope", async () => {
