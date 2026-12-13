@@ -232,3 +232,54 @@ func TestScopeExactURLMatchesIPv6ZoneCaseSensitively(t *testing.T) {
 		}
 	}
 }
+
+func TestScopeSingleTrailingSlashRulesMatchBareEndpoints(t *testing.T) {
+	service, projects, _ := newAssetTestServices(t)
+	created := createAssetProject(t, projects, project.Scope{
+		Domains:  []string{"admin.example.test"},
+		URLs:     []string{"https://wild.example.test/docs/*", "https://trail.example.test/docs/"},
+		Excluded: []string{"https://admin.example.test/admin/"},
+	})
+	result, err := service.Upsert(context.Background(), created.ID, []Input{
+		{Type: TypeEndpoint, Value: "https://wild.example.test/docs"},
+		{Type: TypeEndpoint, Value: "https://wild.example.test/docs/"},
+		{Type: TypeEndpoint, Value: "https://wild.example.test/docs/guide"},
+		{Type: TypeEndpoint, Value: "https://wild.example.test/docs2"},
+		{Type: TypeEndpoint, Value: "https://trail.example.test/docs"},
+		{Type: TypeEndpoint, Value: "https://trail.example.test/docs/"},
+		{Type: TypeEndpoint, Value: "https://trail.example.test/docs/guide"},
+		{Type: TypeEndpoint, Value: "https://trail.example.test/docs2"},
+		{Type: TypeEndpoint, Value: "https://admin.example.test/admin"},
+		{Type: TypeEndpoint, Value: "https://admin.example.test/admin/"},
+		{Type: TypeEndpoint, Value: "https://admin.example.test/admin/panel"},
+		{Type: TypeEndpoint, Value: "https://admin.example.test/administrator"},
+		{Type: TypeEndpoint, Value: "https://admin.example.test/login"},
+	}, operatorOrigin())
+	if err != nil {
+		t.Fatalf("upsert: %v", err)
+	}
+	statuses := map[string]string{}
+	for _, item := range result.Assets {
+		statuses[item.NormalizedValue] = item.ScopeStatus
+	}
+	want := map[string]string{
+		"https://wild.example.test/docs":           ScopeStatusInScope,
+		"https://wild.example.test/docs/":          ScopeStatusInScope,
+		"https://wild.example.test/docs/guide":     ScopeStatusInScope,
+		"https://wild.example.test/docs2":          ScopeStatusOutOfScope,
+		"https://trail.example.test/docs":          ScopeStatusInScope,
+		"https://trail.example.test/docs/":         ScopeStatusInScope,
+		"https://trail.example.test/docs/guide":    ScopeStatusInScope,
+		"https://trail.example.test/docs2":         ScopeStatusOutOfScope,
+		"https://admin.example.test/admin":         ScopeStatusExcluded,
+		"https://admin.example.test/admin/":        ScopeStatusExcluded,
+		"https://admin.example.test/admin/panel":   ScopeStatusExcluded,
+		"https://admin.example.test/administrator": ScopeStatusInScope,
+		"https://admin.example.test/login":         ScopeStatusInScope,
+	}
+	for value, expected := range want {
+		if statuses[value] != expected {
+			t.Fatalf("%s status = %q want %q; all=%#v", value, statuses[value], expected, statuses)
+		}
+	}
+}

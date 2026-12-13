@@ -58,10 +58,11 @@ func (rule scopeURLRule) matchesEndpoint(item Asset) bool {
 	if rule.isRootPath() {
 		return true
 	}
-	if strings.HasSuffix(rule.path, "/") {
+	if strings.HasSuffix(rule.path, "//") {
 		return strings.HasPrefix(item.Path, rule.path)
 	}
-	return item.Path == rule.path || strings.HasPrefix(item.Path, rule.path+"/")
+	base := strings.TrimSuffix(rule.path, "/")
+	return item.Path == base || strings.HasPrefix(item.Path, base+"/")
 }
 
 func ScopeStatusFor(item Asset, scope project.Scope) string {
