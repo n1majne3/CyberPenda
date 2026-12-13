@@ -85,8 +85,8 @@ func (s *providerSessionAdapter) HandleEvent(event SandboxBridgeEvent, emit Prov
 	}
 	if outcome == "failed" {
 		payload["phase"] = "provider_turn_failed"
-		if message := providerJSONValue(params, "error", "error_message", "message"); message != "" {
-			payload["error"] = message
+		if message := providerErrorMessage(params); message != "" {
+			payload["error"] = s.redactErrorMessage(message)
 		}
 	}
 	if mode == ProviderSessionModePermissionResponse {

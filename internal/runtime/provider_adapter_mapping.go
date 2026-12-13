@@ -26,6 +26,30 @@ func providerJSONValue(record map[string]any, keys ...string) string {
 	return ""
 }
 
+func extractErrorMessage(value any) string {
+	switch typed := value.(type) {
+	case string:
+		return strings.TrimSpace(typed)
+	case map[string]any:
+		if message := providerJSONValue(typed, "message", "error_message", "errorMessage", "detail"); message != "" {
+			return message
+		}
+		if nested, ok := typed["error"]; ok {
+			return extractErrorMessage(nested)
+		}
+	}
+	return ""
+}
+
+func providerErrorMessage(record map[string]any) string {
+	for _, key := range []string{"error", "error_message", "errorMessage", "message", "detail"} {
+		if message := extractErrorMessage(record[key]); message != "" {
+			return message
+		}
+	}
+	return ""
+}
+
 func nestedTurnID(record map[string]any) string {
 	if turn, ok := record["turn"].(map[string]any); ok {
 		return providerJSONValue(turn, "id", "turnId", "turn_id")

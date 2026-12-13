@@ -85,6 +85,7 @@ func (a codexAssembler) Setup(ctx context.Context, bridge productionBridgeTransp
 	return providerSessionSetup{
 		Session: runtime.NewCodexProviderSession(runtime.CodexProviderSessionConfig{
 			Transport: bridge, SessionID: threadID, Capabilities: capabilities,
+			SecretValues: runtime.SecretValuesFromEnv(assembly.facts().Env, providerCredentialEnvValues(assembly.facts())),
 		}),
 		NativePath: strings.TrimSpace(assembly.request.Continuation.NativeSessionPath),
 	}, nil

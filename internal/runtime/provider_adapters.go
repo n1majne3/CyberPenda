@@ -232,6 +232,19 @@ func (s *providerSessionAdapter) redactEventPayload(payload task.EventPayload) t
 	return out
 }
 
+func (s *providerSessionAdapter) redactErrorMessage(message string) string {
+	if strings.TrimSpace(message) == "" {
+		return ""
+	}
+	s.mu.Lock()
+	redactor := s.redactor
+	s.mu.Unlock()
+	if redactor != nil {
+		return redactor.RedactString(message)
+	}
+	return adapters.NewRedactor(nil).RedactString(message)
+}
+
 func (s *providerSessionAdapter) forwardEvent(emit ProviderSessionEmit, kind task.EventKind, payload task.EventPayload) {
 	if emit == nil {
 		s.mu.Lock()
