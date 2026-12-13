@@ -17,6 +17,9 @@ func TestAppDockerfileBuildsEmbeddedUIDaemonImage(t *testing.T) {
 	dockerfile := string(dockerfileBytes)
 
 	assertContains(t, dockerfile, "COPY --from=web-build /src/web/dist internal/daemon/webfs/dist")
+	assertContains(t, dockerfile, "py3-weasyprint")
+	assertContains(t, dockerfile, "font-dejavu")
+	assertContains(t, dockerfile, "font-wqy-zenhei")
 	assertContains(t, dockerfile, "CGO_ENABLED=0")
 	assertContains(t, dockerfile, "GOOS=${TARGETOS}")
 	assertContains(t, dockerfile, "GOARCH=${TARGETARCH}")

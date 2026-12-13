@@ -342,6 +342,9 @@ Platform 上检查未完成工作。这些记录不阻塞 Task Finish，且 Fini
 | `-auth-token` | `PENTEST_AUTH_TOKEN` | （未设置时自动生成） |
 | `-runtime-plugin-dirs` | `PENTEST_RUNTIME_PLUGIN_DIRS` | 受信任插件目录 |
 | `-runtime-extension-dirs` | `PENTEST_RUNTIME_EXTENSION_DIRS` | 受信任扩展目录 |
+| `-report-pdf-renderer` | `PENTEST_REPORT_PDF_RENDERER` | 自动（先 `weasyprint`，再 Chromium） |
+
+PDF 报告：Docker 镜像包含 WeasyPrint 和字体。原生 daemon 先查找 `weasyprint`，再查找可启用 sandbox 的 Chromium 或 Chrome。如果 PDF snapshot 报告 renderer unavailable，请安装 WeasyPrint 或配置 `-report-pdf-renderer`。HTML snapshot 不依赖此项。
 
 沙箱网络说明：
 

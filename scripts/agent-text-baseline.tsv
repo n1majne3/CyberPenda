@@ -25,8 +25,8 @@
 .claude/skills/verify-cyberpenda/features/task-launch.md	5297
 AGENTS.md	192
 GLOSSARY.md	59725
-README.md	21615
-README.zh-CN.md	20733
+README.md	22010
+README.zh-CN.md	21126
 docs/README.md	2677
 docs/adr/0001-global-default-on-skills.md	1238
 docs/adr/0002-separate-model-providers-from-runtime-profiles.md	13382

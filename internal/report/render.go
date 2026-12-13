@@ -43,7 +43,7 @@ func (s *Service) renderNewSnapshot(ctx context.Context, found project.Project, 
 	if options.PDF {
 		if s.renderer == nil {
 			status = SnapshotPDFUnavailable
-			renderError = ErrPDFRendererUnavailable.Error()
+			renderError = ErrPDFRendererUnavailable.Error() + ": install WeasyPrint and restart pentestd, or configure PENTEST_REPORT_PDF_RENDERER"
 		} else {
 			rendererName = s.renderer.Name()
 			renderCtx, cancel := context.WithTimeout(ctx, 30*time.Second)
