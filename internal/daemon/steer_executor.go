@@ -51,7 +51,8 @@ type steerEmitProtocolSpec struct {
 	advance func(currentID string, request runtime.ProviderSessionRequest) (string, error)
 	// onAdvanceSettled projects the owner's replacement boundary events; it
 	// runs under the emit mutex with the outcome of advance.
-	onAdvanceSettled func(currentID, replacementID string, advanceErr error)
+	onAdvanceSettled  func(currentID, replacementID string, advanceErr error)
+	onTransitionError func(error)
 }
 
 type steerEmitProtocol struct {
@@ -79,6 +80,9 @@ func newSteerEmitProtocol(initialContinuationID string, spec steerEmitProtocolSp
 			next, advanceErr := spec.advance(current, request)
 			if advanceErr != nil {
 				transitionErr = advanceErr
+				if spec.onTransitionError != nil {
+					spec.onTransitionError(advanceErr)
+				}
 			} else {
 				currentContinuationID = next
 			}
@@ -146,13 +150,16 @@ func runNativeSteerTurn(ctx context.Context, spec steerExecutionSpec) steeringEx
 		request.TurnKind = runtime.RuntimeTurnKindControl
 	}
 
+	opCtx, cancelOp := context.WithCancel(ctx)
+	defer cancelOp()
 	protocol := newSteerEmitProtocol(spec.initialContinuationID, steerEmitProtocolSpec{
-		advanceOnSettled: spec.advanceOnSettled,
-		persistEvent:     spec.persistEvent,
-		advance:          spec.advance,
-		onAdvanceSettled: spec.onAdvanceSettled,
+		advanceOnSettled:  spec.advanceOnSettled,
+		persistEvent:      spec.persistEvent,
+		advance:           spec.advance,
+		onAdvanceSettled:  spec.onAdvanceSettled,
+		onTransitionError: func(error) { cancelOp() },
 	}, request)
-	result, operationErr := spec.operation(ctx, request, protocol.emit)
+	result, operationErr := spec.operation(opCtx, request, protocol.emit)
 	// A failed Continuation transition is fail-closed even when the provider
 	// operation also failed: the delivery authority for later events is gone.
 	if transitionErr := protocol.transitionErr(); transitionErr != nil {

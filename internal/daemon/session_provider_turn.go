@@ -64,9 +64,12 @@ func (server *Server) enqueueSessionProviderTurn(sessionID string, provider runt
 		if mode != runtime.ProviderSessionModeSendTurn {
 			selection.TurnKind = runtime.RuntimeTurnKindControl
 		}
+		opCtx, cancelOp := context.WithCancel(ctx)
+		defer cancelOp()
 		spec := server.sessionSteerEmitSpec(ctx, sessionID, provider)
+		spec.onTransitionError = func(error) { cancelOp() }
 		protocol := newSteerEmitProtocol(continuationID, spec, selection)
-		result, err := operation(ctx, selection, protocol.emit)
+		result, err := operation(opCtx, selection, protocol.emit)
 		if err != nil || protocol.transitionErr() != nil {
 			failPayload := task.EventPayload{
 				"phase": "provider_turn_failed", "request_id": requestID, "mode": string(mode), "outcome": "failed",
