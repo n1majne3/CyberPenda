@@ -1,0 +1,480 @@
+package daemon
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"strings"
+	"sync"
+	"testing"
+
+	"pentest/internal/owner"
+	"pentest/internal/runtime"
+	"pentest/internal/runtimeplugin"
+	"pentest/internal/runtimeprofile"
+	"pentest/internal/task"
+	"pentest/internal/testsupport/fakeprovider"
+)
+
+type formalRuntimeCase struct {
+	name          string
+	provider      runtimeprofile.Provider
+	caps          runtimeplugin.Capabilities
+	sendMethod    string
+	interrupt     string
+	steerMethod   string
+	terminalEvent string
+	newSession    func(t runtime.ProviderSessionTransport, activeTurnID string) (runtime.ProviderSession, runtime.ProviderSessionEventHandler)
+}
+
+func formalBuiltinCaps(id string) runtimeplugin.Capabilities {
+	for _, plugin := range runtimeplugin.BuiltinPlugins() {
+		if plugin.ID == id {
+			return plugin.Capabilities
+		}
+	}
+	panic("missing builtin plugin " + id)
+}
+
+func formalRealRuntimes() []formalRuntimeCase {
+	return []formalRuntimeCase{
+		{
+			name:          "codex",
+			provider:      runtimeprofile.ProviderCodex,
+			caps:          formalBuiltinCaps("codex"),
+			sendMethod:    "turn/start",
+			interrupt:     "turn/interrupt",
+			steerMethod:   "turn/steer",
+			terminalEvent: "turn/completed",
+			newSession: func(tr runtime.ProviderSessionTransport, activeTurnID string) (runtime.ProviderSession, runtime.ProviderSessionEventHandler) {
+				s := runtime.NewCodexProviderSession(runtime.CodexProviderSessionConfig{
+					Transport: tr, ThreadID: "sess-1", ActiveTurnID: activeTurnID, Capabilities: formalBuiltinCaps("codex"),
+				})
+				return s, s
+			},
+		},
+		{
+			name:          "claude_code",
+			provider:      runtimeprofile.ProviderClaudeCode,
+			caps:          formalBuiltinCaps("claude_code"),
+			sendMethod:    "claude/input",
+			interrupt:     "claude/interrupt",
+			terminalEvent: "claude/turn/completed",
+			newSession: func(tr runtime.ProviderSessionTransport, activeTurnID string) (runtime.ProviderSession, runtime.ProviderSessionEventHandler) {
+				s := runtime.NewClaudeCodeProviderSession(runtime.ClaudeCodeProviderSessionConfig{
+					Transport: tr, SessionID: "sess-1", ActiveTurnID: activeTurnID, Capabilities: formalBuiltinCaps("claude_code"),
+				})
+				return s, s
+			},
+		},
+		{
+			name:          "dsh",
+			provider:      runtimeprofile.ProviderDSH,
+			caps:          formalBuiltinCaps("dsh"),
+			sendMethod:    "dsh/prompt",
+			interrupt:     "dsh/cancel",
+			terminalEvent: "dsh/turn_cancelled",
+			newSession: func(tr runtime.ProviderSessionTransport, activeTurnID string) (runtime.ProviderSession, runtime.ProviderSessionEventHandler) {
+				s := runtime.NewDSHProviderSession(runtime.DSHProviderSessionConfig{
+					Transport: tr, SessionID: "sess-1", ActiveTurnID: activeTurnID, Capabilities: formalBuiltinCaps("dsh"),
+				})
+				return s, s
+			},
+		},
+		{
+			name:          "pi",
+			provider:      runtimeprofile.ProviderPi,
+			caps:          formalBuiltinCaps("pi"),
+			sendMethod:    "pi/prompt",
+			interrupt:     "pi/abort",
+			steerMethod:   "pi/steer",
+			terminalEvent: "pi/agent_end",
+			newSession: func(tr runtime.ProviderSessionTransport, activeTurnID string) (runtime.ProviderSession, runtime.ProviderSessionEventHandler) {
+				s := runtime.NewPiProviderSession(runtime.PiProviderSessionConfig{
+					Transport: tr, SessionID: "sess-1", ActiveTurnID: activeTurnID, Capabilities: formalBuiltinCaps("pi"),
+				})
+				return s, s
+			},
+		},
+	}
+}
+
+type formalScriptedTransport struct {
+	mu      sync.Mutex
+	methods []string
+	onSend  func(ctx context.Context, req runtime.SandboxBridgeRequest) (runtime.SandboxBridgeResponse, error)
+}
+
+func (tr *formalScriptedTransport) Send(ctx context.Context, req runtime.SandboxBridgeRequest) (runtime.SandboxBridgeResponse, error) {
+	tr.mu.Lock()
+	tr.methods = append(tr.methods, req.Method)
+	tr.mu.Unlock()
+	return tr.onSend(ctx, req)
+}
+
+func (tr *formalScriptedTransport) Close(context.Context) error { return nil }
+
+func formalJSONResult(fields map[string]any) json.RawMessage {
+	raw, err := json.Marshal(fields)
+	if err != nil {
+		panic(err)
+	}
+	return raw
+}
+
+func TestFormalRuntimeSteeringModeSelection(t *testing.T) {
+	providers := []struct {
+		name           string
+		provider       runtimeprofile.Provider
+		caps           runtimeplugin.Capabilities
+		expectInTurnOK bool
+	}{
+		{"codex", runtimeprofile.ProviderCodex, formalBuiltinCaps("codex"), true},
+		{"claude_code", runtimeprofile.ProviderClaudeCode, formalBuiltinCaps("claude_code"), false},
+		{"dsh", runtimeprofile.ProviderDSH, formalBuiltinCaps("dsh"), false},
+		{"pi", runtimeprofile.ProviderPi, formalBuiltinCaps("pi"), false},
+		{"fake", runtimeprofile.ProviderFake, formalBuiltinCaps("fake"), true},
+	}
+	turnStates := []struct {
+		label  string
+		turnID string
+		kind   runtime.RuntimeTurnKind
+	}{
+		{"idle", "", ""},
+		{"work", "turn-1", runtime.RuntimeTurnKindWork},
+		{"control", "turn-1", runtime.RuntimeTurnKindControl},
+	}
+	for _, p := range providers {
+		for _, ts := range turnStates {
+			for _, selectionChanged := range []bool{false, true} {
+				for _, forceReplace := range []bool{false, true} {
+					name := fmt.Sprintf("%s/%s/sel=%t/force=%t", p.name, ts.label, selectionChanged, forceReplace)
+					t.Run(name, func(t *testing.T) {
+						session := fakeprovider.New(fakeprovider.Config{
+							SessionID: "sess-1", ActiveTurnID: ts.turnID, ActiveTurnKind: ts.kind, Capabilities: p.caps,
+						})
+						prepared, err := prepareNativeSteerForProvider(session, p.provider, selectionChanged, forceReplace)
+						if err != nil {
+							t.Fatalf("prepareNativeSteerForProvider(%s): %v", name, err)
+						}
+						if ts.turnID == "" {
+							if prepared.Mode != runtime.ProviderSessionModeSendTurn {
+								t.Fatalf("IN_TURN_PRECONDITION: idle %s got mode %s, want send_turn", name, prepared.Mode)
+							}
+							return
+						}
+						want := runtime.ProviderSessionModeInterruptThenReplace
+						if p.expectInTurnOK && ts.kind == runtime.RuntimeTurnKindWork && !selectionChanged && !forceReplace {
+							want = runtime.ProviderSessionModeInTurnSteer
+						}
+						if prepared.Mode != want {
+							t.Fatalf("IN_TURN_PRECONDITION: %s got mode %s, want %s", name, prepared.Mode, want)
+						}
+						if prepared.ExpectedProviderTurnID != ts.turnID {
+							t.Fatalf("IN_TURN_PRECONDITION: %s expectedTurn=%q, want %q", name, prepared.ExpectedProviderTurnID, ts.turnID)
+						}
+					})
+				}
+			}
+		}
+	}
+}
+
+func TestFormalRuntimeSteeringInTurnPreconditionAndFallback(t *testing.T) {
+	t.Run("codex_expected_turn_preconditions", func(t *testing.T) {
+		tr := &formalScriptedTransport{onSend: func(context.Context, runtime.SandboxBridgeRequest) (runtime.SandboxBridgeResponse, error) {
+			t.Fatal("IN_TURN_PRECONDITION: transport called despite failed precondition")
+			return runtime.SandboxBridgeResponse{}, nil
+		}}
+		idle := runtime.NewCodexProviderSession(runtime.CodexProviderSessionConfig{
+			Transport: tr, ThreadID: "sess-1", ActiveTurnID: "", Capabilities: formalBuiltinCaps("codex"),
+		})
+		if _, err := idle.SteerInTurn(context.Background(), runtime.ProviderSessionRequest{
+			RequestID: "req-idle", Message: "m", ProviderTurnID: "turn-1",
+		}, nil); !errors.Is(err, runtime.ErrProviderTurnUnavailable) {
+			t.Fatalf("IN_TURN_PRECONDITION: idle codex got %v, want ErrProviderTurnUnavailable", err)
+		}
+		changed := runtime.NewCodexProviderSession(runtime.CodexProviderSessionConfig{
+			Transport: tr, ThreadID: "sess-1", ActiveTurnID: "turn-2", Capabilities: formalBuiltinCaps("codex"),
+		})
+		if _, err := changed.SteerInTurn(context.Background(), runtime.ProviderSessionRequest{
+			RequestID: "req-changed", Message: "m", ProviderTurnID: "turn-1",
+		}, nil); !errors.Is(err, runtime.ErrProviderTurnChanged) {
+			t.Fatalf("IN_TURN_PRECONDITION: changed codex got %v, want ErrProviderTurnChanged", err)
+		}
+	})
+
+	t.Run("fake_expected_turn_preconditions", func(t *testing.T) {
+		idle := fakeprovider.New(fakeprovider.Config{
+			SessionID: "sess-1", ActiveTurnID: "", Capabilities: formalBuiltinCaps("fake"),
+		})
+		if _, err := idle.SteerInTurn(context.Background(), runtime.ProviderSessionRequest{
+			RequestID: "req-idle", Message: "m", ProviderTurnID: "turn-1",
+		}, nil); !errors.Is(err, runtime.ErrProviderTurnUnavailable) {
+			t.Fatalf("IN_TURN_PRECONDITION: idle fake got %v, want ErrProviderTurnUnavailable", err)
+		}
+		changed := fakeprovider.New(fakeprovider.Config{
+			SessionID: "sess-1", ActiveTurnID: "turn-2", ActiveTurnKind: runtime.RuntimeTurnKindWork, Capabilities: formalBuiltinCaps("fake"),
+		})
+		if _, err := changed.SteerInTurn(context.Background(), runtime.ProviderSessionRequest{
+			RequestID: "req-changed", Message: "m", ProviderTurnID: "turn-1",
+		}, nil); !errors.Is(err, runtime.ErrProviderTurnChanged) {
+			t.Fatalf("IN_TURN_PRECONDITION: changed fake got %v, want ErrProviderTurnChanged", err)
+		}
+	})
+
+	t.Run("claude_and_dsh_reject_in_turn_steer", func(t *testing.T) {
+		for _, rt := range formalRealRuntimes() {
+			if rt.name != "claude_code" && rt.name != "dsh" {
+				continue
+			}
+			tr := &formalScriptedTransport{onSend: func(context.Context, runtime.SandboxBridgeRequest) (runtime.SandboxBridgeResponse, error) {
+				t.Fatalf("IN_TURN_PRECONDITION: %s transport called for unsupported in_turn_steer", rt.name)
+				return runtime.SandboxBridgeResponse{}, nil
+			}}
+			sess, _ := rt.newSession(tr, "turn-1")
+			if sess.Capabilities().InTurnSteer {
+				t.Fatalf("IN_TURN_PRECONDITION: %s advertises InTurnSteer=true", rt.name)
+			}
+			_, err := sess.SteerInTurn(context.Background(), runtime.ProviderSessionRequest{
+				RequestID: "req-1", Message: "m", ProviderTurnID: "turn-1",
+			}, nil)
+			var unsupported *runtime.UnsupportedProviderSessionCapabilityError
+			if !errors.As(err, &unsupported) {
+				t.Fatalf("IN_TURN_PRECONDITION: %s got %v, want UnsupportedProviderSessionCapabilityError", rt.name, err)
+			}
+		}
+	})
+
+	t.Run("codex_method_not_found_fallback", func(t *testing.T) {
+		var sess *runtime.CodexProviderSession
+		tr := &formalScriptedTransport{}
+		tr.onSend = func(ctx context.Context, req runtime.SandboxBridgeRequest) (runtime.SandboxBridgeResponse, error) {
+			switch req.Method {
+			case "turn/steer":
+				return runtime.SandboxBridgeResponse{
+					ID:    req.ID,
+					Error: json.RawMessage(`{"code":-32601,"message":"method not found"}`),
+				}, nil
+			case "turn/interrupt":
+				go sess.HandleEvent(runtime.SandboxBridgeEvent{
+					Method: "turn/completed",
+					Params: formalJSONResult(map[string]any{"threadId": "sess-1", "turnId": "turn-1", "status": "interrupted"}),
+				}, nil)
+				return runtime.SandboxBridgeResponse{
+					ID:     req.ID,
+					Result: formalJSONResult(map[string]any{"threadId": "sess-1", "turnId": "turn-1"}),
+				}, nil
+			case "turn/start":
+				return runtime.SandboxBridgeResponse{
+					ID:     req.ID,
+					Result: formalJSONResult(map[string]any{"threadId": "sess-1", "turn": map[string]any{"id": "turn-2"}}),
+				}, nil
+			default:
+				return runtime.SandboxBridgeResponse{}, fmt.Errorf("unexpected method %s", req.Method)
+			}
+		}
+		sess = runtime.NewCodexProviderSession(runtime.CodexProviderSessionConfig{
+			Transport: tr, ThreadID: "sess-1", ActiveTurnID: "turn-1", Capabilities: formalBuiltinCaps("codex"),
+		})
+		advanced := false
+		exec := runNativeSteerTurn(context.Background(), steerExecutionSpec{
+			operation:             sess.SteerInTurn,
+			request:               runtime.ProviderSessionRequest{RequestID: "req-fb", Message: "steer", ProviderTurnID: "turn-1"},
+			mode:                  runtime.ProviderSessionModeInTurnSteer,
+			providerSessionID:     "sess-1",
+			initialContinuationID: "cont-1",
+			advanceOnSettled:      true,
+			vocabulary:            taskSteerEventVocabulary,
+			persistEvent:          func(string, task.EventKind, task.EventPayload) {},
+			advance: func(string, runtime.ProviderSessionRequest) (string, error) {
+				advanced = true
+				return "cont-2", nil
+			},
+		})
+		if exec.state != owner.SteeringApplied || exec.mode != runtime.ProviderSessionModeInterruptThenReplace {
+			t.Fatalf("codex fallback got state=%s mode=%s err=%s", exec.state, exec.mode, exec.message)
+		}
+		if !advanced || exec.continuationID != "cont-2" {
+			t.Fatalf("codex fallback did not advance continuation: advanced=%t cont=%q", advanced, exec.continuationID)
+		}
+		if sess.Capabilities().InTurnSteer {
+			t.Fatal("codex fallback did not disable InTurnSteer")
+		}
+		if providerSessionTurnState(sess).ControlBusy {
+			t.Fatal("STUCK_CONTROL_BUSY: codex ControlBusy remained true after fallback")
+		}
+	})
+}
+
+func TestFormalRuntimeSteeringReplaceWaitsForSettlement(t *testing.T) {
+	for _, rt := range formalRealRuntimes() {
+		rt := rt
+		t.Run(rt.name, func(t *testing.T) {
+			var mu sync.Mutex
+			settled := false
+			advanced := false
+			replaceSentBeforeSettle := false
+			interruptDone := make(chan struct{})
+			releaseSettlement := make(chan struct{})
+			var handler runtime.ProviderSessionEventHandler
+
+			tr := &formalScriptedTransport{
+				onSend: func(ctx context.Context, req runtime.SandboxBridgeRequest) (runtime.SandboxBridgeResponse, error) {
+					switch req.Method {
+					case rt.interrupt:
+						close(interruptDone)
+						return runtime.SandboxBridgeResponse{
+							ID:     req.ID,
+							Result: formalJSONResult(map[string]any{"session_id": "sess-1", "threadId": "sess-1", "turn_id": "turn-1", "turnId": "turn-1"}),
+						}, nil
+					case rt.sendMethod:
+						mu.Lock()
+						if !settled || !advanced {
+							replaceSentBeforeSettle = true
+						}
+						mu.Unlock()
+						return runtime.SandboxBridgeResponse{
+							ID:     req.ID,
+							Result: formalJSONResult(map[string]any{"session_id": "sess-1", "threadId": "sess-1", "turn_id": "turn-2", "turnId": "turn-2"}),
+						}, nil
+					default:
+						return runtime.SandboxBridgeResponse{
+							ID:     req.ID,
+							Result: formalJSONResult(map[string]any{"session_id": "sess-1", "status": "acknowledged"}),
+						}, nil
+					}
+				},
+			}
+			sess, h := rt.newSession(tr, "turn-1")
+			handler = h
+
+			go func() {
+				<-interruptDone
+				<-releaseSettlement
+				mu.Lock()
+				settled = true
+				mu.Unlock()
+				handler.HandleEvent(runtime.SandboxBridgeEvent{
+					Method: rt.terminalEvent,
+					Params: formalJSONResult(map[string]any{"session_id": "sess-1", "threadId": "sess-1", "turn_id": "turn-1", "turnId": "turn-1", "status": "interrupted"}),
+				}, nil)
+			}()
+			close(releaseSettlement)
+
+			exec := runNativeSteerTurn(context.Background(), steerExecutionSpec{
+				operation:             sess.InterruptThenReplace,
+				request:               runtime.ProviderSessionRequest{RequestID: "req-rep", Message: "replace", ProviderTurnID: "turn-1"},
+				mode:                  runtime.ProviderSessionModeInterruptThenReplace,
+				providerSessionID:     "sess-1",
+				initialContinuationID: "cont-1",
+				advanceOnSettled:      true,
+				vocabulary:            taskSteerEventVocabulary,
+				persistEvent:          func(string, task.EventKind, task.EventPayload) {},
+				advance: func(string, runtime.ProviderSessionRequest) (string, error) {
+					mu.Lock()
+					advanced = true
+					mu.Unlock()
+					return "cont-2", nil
+				},
+			})
+			if exec.state != owner.SteeringApplied {
+				t.Fatalf("%s InterruptThenReplace failed: state=%s reason=%s msg=%s", rt.name, exec.state, exec.reason, exec.message)
+			}
+			mu.Lock()
+			badOrder := replaceSentBeforeSettle
+			mu.Unlock()
+			if badOrder {
+				t.Fatalf("REPLACE_BEFORE_SETTLE: %s sent replacement %s before active turn settled and continuation advanced", rt.name, rt.sendMethod)
+			}
+			if providerSessionTurnState(sess).ControlBusy {
+				t.Fatalf("STUCK_CONTROL_BUSY: %s ControlBusy remained true", rt.name)
+			}
+		})
+	}
+}
+
+func TestFormalRuntimeSteeringNoDeadTurnResurrection(t *testing.T) {
+	for _, rt := range formalRealRuntimes() {
+		rt := rt
+		t.Run(rt.name+"/interrupt_then_replace_send_fails", func(t *testing.T) {
+			var handler runtime.ProviderSessionEventHandler
+			tr := &formalScriptedTransport{
+				onSend: func(ctx context.Context, req runtime.SandboxBridgeRequest) (runtime.SandboxBridgeResponse, error) {
+					switch req.Method {
+					case rt.interrupt:
+						handler.HandleEvent(runtime.SandboxBridgeEvent{
+							Method: rt.terminalEvent,
+							Params: formalJSONResult(map[string]any{
+								"session_id": "sess-1", "threadId": "sess-1",
+								"turn_id": "turn-1", "turnId": "turn-1", "status": "interrupted",
+							}),
+						}, nil)
+						return runtime.SandboxBridgeResponse{
+							ID:     req.ID,
+							Result: formalJSONResult(map[string]any{"session_id": "sess-1", "threadId": "sess-1", "turn_id": "turn-1", "turnId": "turn-1"}),
+						}, nil
+					case rt.sendMethod:
+						return runtime.SandboxBridgeResponse{
+							ID:    req.ID,
+							Error: json.RawMessage(`{"code":-32000,"message":"replacement rejected"}`),
+						}, nil
+					default:
+						return runtime.SandboxBridgeResponse{
+							ID:     req.ID,
+							Result: formalJSONResult(map[string]any{"session_id": "sess-1", "status": "acknowledged"}),
+						}, nil
+					}
+				},
+			}
+			sess, h := rt.newSession(tr, "turn-1")
+			handler = h
+
+			_, err := sess.InterruptThenReplace(context.Background(), runtime.ProviderSessionRequest{
+				RequestID: "req-race-itr", Message: "replace", ProviderTurnID: "turn-1",
+			}, nil)
+			if err == nil {
+				t.Fatalf("%s expected replacement failure, got nil", rt.name)
+			}
+			state := providerSessionTurnState(sess)
+			if strings.TrimSpace(state.ActiveTurnID) != "" {
+				t.Fatalf("NO_DEAD_TURN_RESURRECTION: %s resurrected already-terminated turn %q as activeTurnID after interrupt+failed replace", rt.name, state.ActiveTurnID)
+			}
+			if providerSessionTurnState(sess).ControlBusy {
+				t.Fatalf("STUCK_CONTROL_BUSY: %s ControlBusy remained true after failed replace", rt.name)
+			}
+		})
+
+		t.Run(rt.name+"/interrupt_turn_race", func(t *testing.T) {
+			var handler runtime.ProviderSessionEventHandler
+			tr := &formalScriptedTransport{
+				onSend: func(ctx context.Context, req runtime.SandboxBridgeRequest) (runtime.SandboxBridgeResponse, error) {
+					handler.HandleEvent(runtime.SandboxBridgeEvent{
+						Method: rt.terminalEvent,
+						Params: formalJSONResult(map[string]any{
+							"session_id": "sess-1", "threadId": "sess-1",
+							"turn_id": "turn-1", "turnId": "turn-1", "status": "interrupted",
+						}),
+					}, nil)
+					return runtime.SandboxBridgeResponse{
+						ID:     req.ID,
+						Result: formalJSONResult(map[string]any{"session_id": "sess-1", "threadId": "sess-1", "turn_id": "turn-1", "turnId": "turn-1"}),
+					}, nil
+				},
+			}
+			sess, h := rt.newSession(tr, "turn-1")
+			handler = h
+
+			if _, err := sess.InterruptTurn(context.Background(), runtime.ProviderSessionRequest{
+				RequestID: "req-race-int", ProviderTurnID: "turn-1",
+			}, nil); err != nil {
+				t.Fatalf("%s InterruptTurn failed: %v", rt.name, err)
+			}
+			state := providerSessionTurnState(sess)
+			if strings.TrimSpace(state.ActiveTurnID) != "" {
+				t.Fatalf("NO_DEAD_TURN_RESURRECTION: %s resurrected already-terminated turn %q as activeTurnID after InterruptTurn succeeded", rt.name, state.ActiveTurnID)
+			}
+		})
+	}
+}
