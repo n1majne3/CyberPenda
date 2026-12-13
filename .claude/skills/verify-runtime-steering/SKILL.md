@@ -7,7 +7,7 @@ description: Checks runtime-level steering across all CyberPenda runtimes (codex
 
 **Properties:**
 1. **NoDeadTurnResurrection:** A provider Runtime Turn that has already terminated is never resurrected as `activeTurnID` by an `interrupt` RPC response.
-2. **ReplaceOnlyAfterSettlement:** `InterruptThenReplace` never sends the replacement Turn before the interrupted Turn has settled and the Runtime Continuation has advanced.
+2. **ReplaceOnlyAfterSettlement:** `InterruptThenReplace` never sends the replacement Turn before the interrupted Turn has settled (and, when Continuation advancement succeeds, the `settled` callback has advanced the Runtime Continuation).
 3. **InTurnSteerPrecondition:** `SteerInTurn` never targets a non-`work` Turn, a changed/completed Turn when `expectedTurnId` is required (`codex`, `fake`), or a runtime that forbids it (`claude_code`, `dsh`, `pi` per ADR 0041).
 4. **NoStuckControlBusy:** Every completed steer operation clears `ControlBusy`.
 
@@ -44,7 +44,7 @@ The TLA+ model exhaustively explores one Runtime Owner across all five builtin r
 
 The real-code Go harness runs via `-overlay` against `NewCodexProviderSession`, `NewClaudeCodeProviderSession`, `NewDSHProviderSession`, `NewPiProviderSession`, `fakeprovider.New`, `prepareNativeSteerForProvider`, and `runNativeSteerTurn` with deterministic scripted transports. Workspace files are never modified.
 
-Limits: this does not verify SQLite crash recovery across daemon restarts (covered by `verify-accepted-steering`), live provider subprocesses (`codex`, `claude`, `dsh`, `pi`), PTY/container transport, multi-owner concurrency, or `prepareSend` (`pi/set_model`, `dsh/set_config_option`) provider-side error semantics.
+Limits: this does not verify SQLite crash recovery across daemon restarts (covered by `verify-accepted-steering`), live provider subprocesses (`codex`, `claude`, `dsh`, `pi`), PTY/container transport, multi-owner concurrency, `prepareSend` (`pi/set_model`, `dsh/set_config_option`) provider-side error semantics, or `spec.advance` failures inside `newSteerEmitProtocol` (which record `transitionErr` and fail closed after `spec.operation` returns rather than aborting the replacement send).
 
 ## Coverage record
 

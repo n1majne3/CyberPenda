@@ -3,7 +3,7 @@
 Verifies the runtime-level steering contract across all five CyberPenda runtimes (`codex`, `claude_code`, `dsh`, `pi`, and `fake`):
 
 1. **NoDeadTurnResurrection**: A provider Runtime Turn that has already terminated is never resurrected as `activeTurnID` by an `interrupt` RPC response.
-2. **ReplaceOnlyAfterSettlement**: `InterruptThenReplace` never sends the replacement Turn before the interrupted Turn has settled and the Runtime Continuation has advanced.
+2. **ReplaceOnlyAfterSettlement**: `InterruptThenReplace` never sends the replacement Turn before the interrupted Turn has settled (and, assuming `spec.advance` succeeds, the `settled` callback has advanced the Runtime Continuation; `spec.advance` errors are handled fail-closed after `spec.operation` returns).
 3. **InTurnSteerPrecondition**: `SteerInTurn` never targets a non-`work` Turn, a changed/completed Turn when `expectedTurnId` is required, or a runtime that forbids it (`claude_code`, `dsh`, `pi` per ADR 0041).
 4. **NoStuckControlBusy**: Every completed steer operation clears `ControlBusy`.
 

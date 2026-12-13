@@ -237,7 +237,9 @@ SettlementObserved ==
         settled, continuation, replaceSentBeforeSettle, inTurnViolation
        >>
 
-\* steerEmitProtocol advances Continuation on settled before sending replacement.
+\* steerEmitProtocol runs spec.advance on settled before the replacement send.
+\* Assumes spec.advance succeeds; an advance error is recorded in transitionErr
+\* and handled fail-closed after spec.operation returns (steer_executor.go:79-89, 158-166).
 AdvanceContinuationAndSendReplace ==
     /\ opPhase = "itr_settled"
     /\ continuation' = 2
