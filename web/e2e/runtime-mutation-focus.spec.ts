@@ -124,6 +124,7 @@ test("command stop moves focus to Resume when a Task stops", async ({ page }) =>
   await openTask(page, "running");
   await page.keyboard.press("Control+k");
   await page.getByRole("combobox", { name: "Command palette" }).fill("stop");
+  await expect(page.getByRole("option", { name: /Stop (task|session)/ })).toBeVisible();
   await page.keyboard.press("Enter");
   await expect(page.getByRole("alertdialog", { name: "Stop task?" })).toBeVisible();
   await page.keyboard.press("Tab");
@@ -157,6 +158,7 @@ test("stopping a Session moves focus to the composer because resume needs a mess
   await expect(page.getByRole("heading", { name: "Focus mutation session" })).toBeVisible();
   await page.keyboard.press("Control+k");
   await page.getByRole("combobox", { name: "Command palette" }).fill("stop");
+  await expect(page.getByRole("option", { name: /Stop (task|session)/ })).toBeVisible();
   await page.keyboard.press("Enter");
   await expect(page.getByRole("alertdialog", { name: "Stop session?" })).toBeVisible();
   await page.keyboard.press("Tab");
@@ -172,6 +174,7 @@ test("does not steal intentional composer focus while a stop settles", async ({ 
   await expect(page.getByRole("heading", { name: "Focus mutation owner" })).toBeVisible();
   await page.keyboard.press("Control+k");
   await page.getByRole("combobox", { name: "Command palette" }).fill("stop");
+  await expect(page.getByRole("option", { name: /Stop (task|session)/ })).toBeVisible();
   await page.keyboard.press("Enter");
   await expect(page.getByRole("alertdialog", { name: "Stop task?" })).toBeVisible();
   await page.keyboard.press("Tab");
@@ -190,6 +193,7 @@ test("mutation refresh failure focuses the live-refresh retry action", async ({ 
   await expect(page.getByRole("heading", { name: "Focus mutation owner" })).toBeVisible();
   await page.keyboard.press("Control+k");
   await page.getByRole("combobox", { name: "Command palette" }).fill("stop");
+  await expect(page.getByRole("option", { name: /Stop (task|session)/ })).toBeVisible();
   await page.keyboard.press("Enter");
   await expect(page.getByRole("alertdialog", { name: "Stop task?" })).toBeVisible();
   await page.keyboard.press("Tab");
@@ -206,6 +210,7 @@ test("command stop failure returns focus to the Stop control", async ({ page }) 
   await expect(page.getByRole("heading", { name: "Focus mutation owner" })).toBeVisible();
   await page.keyboard.press("Control+k");
   await page.getByRole("combobox", { name: "Command palette" }).fill("stop");
+  await expect(page.getByRole("option", { name: /Stop (task|session)/ })).toBeVisible();
   await page.keyboard.press("Enter");
   await expect(page.getByRole("alertdialog", { name: "Stop task?" })).toBeVisible();
   await page.keyboard.press("Tab");
