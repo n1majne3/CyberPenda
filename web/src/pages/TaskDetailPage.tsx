@@ -13,7 +13,7 @@ import { emptyHistory, type RuntimeOwnerKind, type RuntimeOwnerView } from "@/li
 import { runtimeOwnerBlackboardMode, liveReasoningEntryID } from "./runtimeOwnerView";
 import { TranscriptList } from "./RuntimeOwnerTranscript";
 import { ProviderPermissionRequests, RuntimeOwnerComposer } from "./RuntimeOwnerComposer";
-import { RuntimeOwnerConfirmDialogs, RuntimeOwnerHeader, RuntimeOwnerNotices } from "./RuntimeOwnerHeader";
+import { RuntimeOwnerConfirmDialogs, RuntimeOwnerHeader, RuntimeOwnerMetadata, RuntimeOwnerNotices } from "./RuntimeOwnerHeader";
 import { deriveConversationControls } from "./runtimeOwnerConversationControls";
 import { useRuntimeOwnerActions } from "./useRuntimeOwnerActions";
 import { useOwnerHistoryState, useRuntimeOwnerHistory } from "./useRuntimeOwnerHistory";
@@ -273,8 +273,6 @@ function RuntimeOwnerWorkspace({ ownerKind }: { ownerKind: RuntimeOwnerKind }) {
       <RuntimeOwnerHeader
         owner={owner}
         projectId={projectId}
-        currentContinuation={currentContinuation}
-        controls={controls}
         editingTitle={editingTitle}
         setEditingTitle={setEditingTitle}
         titleDraft={titleDraft}
@@ -306,6 +304,7 @@ function RuntimeOwnerWorkspace({ ownerKind }: { ownerKind: RuntimeOwnerKind }) {
       <RuntimeOwnerViewTabs
         activeView={activeView}
         hasSessionBlackboard={hasSessionBlackboard}
+        metadata={<RuntimeOwnerMetadata owner={owner} currentContinuation={currentContinuation} controls={controls} />}
         selectView={selectView}
         autoFollow={autoFollow}
         scrollToTop={scrollToTop}

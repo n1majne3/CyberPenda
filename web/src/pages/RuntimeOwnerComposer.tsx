@@ -143,21 +143,12 @@ export function RuntimeOwnerComposer({
   const turnPhase = conversationState.runtime.turn;
   const steeringPhase = conversationState.runtime.steering;
   const stopping = conversationState.request?.operation === "stop" && sending;
+  const statusText = runtimeOffline
+    ? `Offline — sending resumes this ${ownerLabel} with a new Runtime`
+    : conversationStatus(conversationState, turnPhase);
   return (
     <div data-testid="task-composer" className="fixed inset-x-0 bottom-0 z-30 shrink-0 bg-background/95 px-3 py-1.5 shadow-[0_-8px_24px] shadow-black/15 backdrop-blur-sm sm:px-4 md:static md:z-10 md:shadow-none lg:px-0">
       <div className="mx-auto max-w-3xl space-y-1.5">
-        <div role="status" aria-live="polite" aria-atomic="true" aria-label="Conversation status"
-          data-testid="conversation-status" data-turn-phase={turnPhase} data-steering-phase={steeringPhase} data-phase={conversationState.phase}
-          className={`flex min-h-4 items-center gap-2 text-xs ${runtimeOffline ? "text-[hsl(28_90%_32%)]" : "text-muted-foreground"}`}>
-          {runtimeOffline ? (
-            <PlugZap className="h-3.5 w-3.5 flex-none" aria-hidden="true" />
-          ) : (
-            <span aria-hidden="true" className={`h-1.5 w-1.5 rounded-full ${turnPhase === "busy" ? "bg-primary motion-safe:animate-pulse" : "bg-muted-foreground/50"}`} />
-          )}
-          {runtimeOffline
-            ? `Offline — sending a message resumes this ${ownerLabel} with a new Runtime.`
-            : conversationStatus(conversationState, turnPhase)}
-        </div>
         {actionError && <p role="alert" className="text-xs text-destructive">{actionError}</p>}
         {steeringPhase === "action_required" && (
           <div role="alert" className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-warning/40 bg-warning/10 px-3 py-2 text-xs">
@@ -271,6 +262,25 @@ export function RuntimeOwnerComposer({
                   Sent
                 </Badge>
               )}
+              <div
+                role="status"
+                aria-live="polite"
+                aria-atomic="true"
+                aria-label="Conversation status"
+                data-testid="conversation-status"
+                data-turn-phase={turnPhase}
+                data-steering-phase={steeringPhase}
+                data-phase={conversationState.phase}
+                title={runtimeOffline ? `Offline — sending a message resumes this ${ownerLabel} with a new Runtime.` : undefined}
+                className={`flex h-7 min-w-0 items-center gap-1.5 whitespace-nowrap text-xs ${runtimeOffline ? "text-[hsl(28_90%_32%)]" : "text-muted-foreground"}`}
+              >
+                {runtimeOffline ? (
+                  <PlugZap className="h-3.5 w-3.5 flex-none" aria-hidden="true" />
+                ) : (
+                  <span aria-hidden="true" className={`h-1.5 w-1.5 flex-none rounded-full ${turnPhase === "busy" ? "bg-primary motion-safe:animate-pulse" : "bg-muted-foreground/50"}`} />
+                )}
+                <span className="truncate">{statusText}</span>
+              </div>
             </div>
             <div className="ml-auto flex shrink-0 items-center gap-1">
               {running && queueAvailable && sendMode !== "queue" && (

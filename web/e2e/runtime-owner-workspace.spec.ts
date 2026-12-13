@@ -162,7 +162,7 @@ test("123 Projects use one bounded navigation projection and a small unchanged r
   expect(evidence.navigationResponses.at(-1)).toBeLessThan(200);
 });
 
-test("a long Task goal uses a compact header that preserves conversation space", async ({ page }) => {
+test("a long Task goal uses flattened chrome that preserves conversation space", async ({ page }) => {
   const goal = "Assess the documentation service with the supplied account credentials and validate every workflow";
   await routeRuntimeOwnerWorkspace(page, { goal });
 
@@ -181,9 +181,29 @@ test("a long Task goal uses a compact header that preserves conversation space",
   expect(headingBox).not.toBeNull();
   expect(workspaceBox).not.toBeNull();
   expect(headingBox!.height).toBeLessThanOrEqual(32);
-  expect(headerBox!.height).toBeLessThanOrEqual(72);
-  expect(headerBox!.y - (chromeBox!.y + chromeBox!.height)).toBeLessThanOrEqual(20);
-  expect(workspaceBox!.height).toBeGreaterThanOrEqual(300);
+  expect(headerBox!.height).toBeLessThanOrEqual(36);
+  expect(headerBox!.y - (chromeBox!.y + chromeBox!.height)).toBeLessThanOrEqual(8);
+  expect(workspaceBox!.height).toBeGreaterThanOrEqual(420);
+});
+
+test("tablet keeps Task continuation and Blackboard metadata visible", async ({ page }) => {
+  await page.setViewportSize({ width: 800, height: 720 });
+  await routeRuntimeOwnerWorkspace(page);
+
+  await page.goto("/projects/project-0/tasks/task-0");
+  await expect(page.getByTestId("continuation-summary")).toBeVisible();
+  await expect(page.getByTestId("blackboard-mode")).toBeVisible();
+});
+
+test("mobile keeps flattened Task status metadata visible", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 720 });
+  await routeRuntimeOwnerWorkspace(page);
+
+  await page.goto("/projects/project-0/tasks/task-0");
+  await expect(page.getByRole("button", { name: "Conversation" })).toBeVisible();
+  await expect(page.getByText("Completed", { exact: true })).toBeVisible();
+  await expect(page.getByTestId("runtime-activity")).toBeVisible();
+  await expect(page.getByTestId("conversation-status")).toBeVisible();
 });
 
 test("long Runtime Owner history keeps DOM rows bounded and older history reachable", async ({ page }) => {
