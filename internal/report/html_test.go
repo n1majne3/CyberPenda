@@ -63,6 +63,52 @@ func TestRenderDocumentHTMLOmitsRawMarkdownHTML(t *testing.T) {
 	}
 }
 
+func TestRenderDocumentHTMLRejectsMislabeledEmbeddedImages(t *testing.T) {
+	svgPayload := "PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciPjxpbWFnZSBocmVmPSJodHRwOi8vYXR0YWNrZXIuZXhhbXBsZS9waXhlbCIvPjwvc3ZnPg=="
+	input := DefaultInput(testDocumentProject())
+	input.Sections[0].Markdown = "![mislabeled](data:image/png;base64," + svgPayload + ")"
+	document := BuildDocument(testDocumentProject(), nil, input)
+	html, err := RenderDocumentHTML(document, time.Now().UTC())
+	if err != nil {
+		t.Fatalf("RenderDocumentHTML: %v", err)
+	}
+	if strings.Contains(html, svgPayload) {
+		t.Fatalf("HTML preserves a mislabeled embedded image:\n%s", html)
+	}
+	if !strings.Contains(html, "embedded image not embedded") {
+		t.Fatalf("HTML does not preserve a visible invalid-image reference:\n%s", html)
+	}
+}
+
+func TestRenderDocumentHTMLKeepsValidEmbeddedPNG(t *testing.T) {
+	validPNG := "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=="
+	input := DefaultInput(testDocumentProject())
+	input.Sections[0].Markdown = "![valid](data:image/png;base64," + validPNG + ")"
+	document := BuildDocument(testDocumentProject(), nil, input)
+	html, err := RenderDocumentHTML(document, time.Now().UTC())
+	if err != nil {
+		t.Fatalf("RenderDocumentHTML: %v", err)
+	}
+	if !strings.Contains(html, "src=\"data:image/png;base64,"+validPNG+"\"") {
+		t.Fatalf("HTML drops a valid embedded PNG:\n%s", html)
+	}
+}
+
+func TestRenderDocumentHTMLKeepsURLEscapedEmbeddedPNG(t *testing.T) {
+	validPNG := "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=="
+	escapedPNG := strings.ReplaceAll(validPNG, "=", "%3D")
+	input := DefaultInput(testDocumentProject())
+	input.Sections[0].Markdown = "![valid](data:image/png;base64," + escapedPNG + ")"
+	document := BuildDocument(testDocumentProject(), nil, input)
+	html, err := RenderDocumentHTML(document, time.Now().UTC())
+	if err != nil {
+		t.Fatalf("RenderDocumentHTML: %v", err)
+	}
+	if !strings.Contains(html, "src=\"data:image/png;base64,"+escapedPNG+"\"") {
+		t.Fatalf("HTML drops a URL-escaped embedded PNG:\n%s", html)
+	}
+}
+
 func TestCanonicalDocumentAndHTMLGoldenHashes(t *testing.T) {
 	input := Input{
 		Title: "ACME Report",

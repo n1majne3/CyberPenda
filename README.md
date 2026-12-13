@@ -344,6 +344,9 @@ Common `pentestd` options (flags or env):
 | `-auth-token` | `PENTEST_AUTH_TOKEN` | (generated when unset) |
 | `-runtime-plugin-dirs` | `PENTEST_RUNTIME_PLUGIN_DIRS` | trusted plugin dirs |
 | `-runtime-extension-dirs` | `PENTEST_RUNTIME_EXTENSION_DIRS` | trusted extension dirs |
+| `-report-pdf-renderer` | `PENTEST_REPORT_PDF_RENDERER` | auto (`weasyprint`, then Chromium) |
+
+PDF reports: the Docker image includes WeasyPrint and fonts. A native daemon finds `weasyprint` first and then a sandboxed Chromium or Chrome executable. Install WeasyPrint or configure `-report-pdf-renderer` if PDF snapshots report that the renderer is unavailable. HTML snapshots do not need it.
 
 Sandbox network notes:
 
