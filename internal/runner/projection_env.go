@@ -58,6 +58,9 @@ func launchProcessEnv(layout Layout, profile runtimeprofile.Profile, sandbox boo
 	// Runtime traffic authenticates with the narrower PENTEST_INTERFACE_TOKEN.
 	if ctx.InterfaceToken != "" {
 		env["PENTEST_INTERFACE_TOKEN"] = ctx.InterfaceToken
+		if profile.Provider == runtimeprofile.ProviderDSH {
+			env["PENTEST_INTERFACE_AUTH"] = ctx.InterfaceToken
+		}
 	}
 	if ctx.APIURL != "" {
 		env["PENTEST_API_URL"] = ctx.APIURL

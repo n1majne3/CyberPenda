@@ -149,6 +149,7 @@ func isOmittedProjectionTrustedMCPName(name string, trustedNames map[string]stru
 func containsBlackboardAuthorityText(raw []byte) bool {
 	upper := bytes.ToUpper(raw)
 	if bytes.Contains(upper, []byte("PENTEST_INTERFACE_TOKEN")) ||
+		bytes.Contains(upper, []byte("PENTEST_INTERFACE_AUTH")) ||
 		bytes.Contains(upper, []byte("PENTEST_AUTH_TOKEN")) ||
 		bytes.Contains(upper, []byte("PENTEST_MCP_URL")) ||
 		bytes.Contains(upper, []byte("PENTEST_API_URL")) {
