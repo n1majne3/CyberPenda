@@ -8,6 +8,7 @@ import (
 	_ "image/gif"
 	_ "image/jpeg"
 	_ "image/png"
+	"net/url"
 	"strings"
 
 	"github.com/yuin/goldmark"
@@ -108,7 +109,12 @@ func sanitizeMarkdownFragment(rendered string) (template.HTML, error) {
 
 func validEmbeddedImageDataURI(src string) bool {
 	metadata, encoded, found := strings.Cut(src, ",")
-	if !found || len(encoded) > ((maxEmbeddedImageBytes*4)/3)+8 {
+	maxEncodedLen := ((maxEmbeddedImageBytes * 4) / 3) + 8
+	if !found || len(encoded) > maxEncodedLen*3 {
+		return false
+	}
+	unescaped, err := url.PathUnescape(encoded)
+	if err != nil || len(unescaped) > maxEncodedLen {
 		return false
 	}
 	expectedFormat := ""
@@ -122,9 +128,9 @@ func validEmbeddedImageDataURI(src string) bool {
 	default:
 		return false
 	}
-	decoded, err := base64.StdEncoding.DecodeString(encoded)
+	decoded, err := base64.StdEncoding.DecodeString(unescaped)
 	if err != nil {
-		decoded, err = base64.RawStdEncoding.DecodeString(encoded)
+		decoded, err = base64.RawStdEncoding.DecodeString(unescaped)
 	}
 	if err != nil || len(decoded) == 0 || len(decoded) > maxEmbeddedImageBytes {
 		return false

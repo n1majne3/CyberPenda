@@ -94,6 +94,21 @@ func TestRenderDocumentHTMLKeepsValidEmbeddedPNG(t *testing.T) {
 	}
 }
 
+func TestRenderDocumentHTMLKeepsURLEscapedEmbeddedPNG(t *testing.T) {
+	validPNG := "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=="
+	escapedPNG := strings.ReplaceAll(validPNG, "=", "%3D")
+	input := DefaultInput(testDocumentProject())
+	input.Sections[0].Markdown = "![valid](data:image/png;base64," + escapedPNG + ")"
+	document := BuildDocument(testDocumentProject(), nil, input)
+	html, err := RenderDocumentHTML(document, time.Now().UTC())
+	if err != nil {
+		t.Fatalf("RenderDocumentHTML: %v", err)
+	}
+	if !strings.Contains(html, "src=\"data:image/png;base64,"+escapedPNG+"\"") {
+		t.Fatalf("HTML drops a URL-escaped embedded PNG:\n%s", html)
+	}
+}
+
 func TestCanonicalDocumentAndHTMLGoldenHashes(t *testing.T) {
 	input := Input{
 		Title: "ACME Report",
