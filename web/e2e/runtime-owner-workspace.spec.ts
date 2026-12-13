@@ -186,6 +186,15 @@ test("a long Task goal uses flattened chrome that preserves conversation space",
   expect(workspaceBox!.height).toBeGreaterThanOrEqual(420);
 });
 
+test("tablet keeps Task continuation and Blackboard metadata visible", async ({ page }) => {
+  await page.setViewportSize({ width: 800, height: 720 });
+  await routeRuntimeOwnerWorkspace(page);
+
+  await page.goto("/projects/project-0/tasks/task-0");
+  await expect(page.getByTestId("continuation-summary")).toBeVisible();
+  await expect(page.getByTestId("blackboard-mode")).toBeVisible();
+});
+
 test("mobile keeps flattened Task status metadata visible", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 720 });
   await routeRuntimeOwnerWorkspace(page);

@@ -53,8 +53,8 @@ export function RuntimeOwnerViewTabs({
         Blackboard
       </button>}
       </div>
-      {metadata && <div className="order-3 min-w-48 flex-1 overflow-hidden sm:order-2">{metadata}</div>}
-      <div className="order-2 ml-auto shrink-0 sm:order-3">
+      {metadata && <div className="order-3 min-w-0 flex-1 basis-full overflow-hidden lg:order-2 lg:basis-auto">{metadata}</div>}
+      <div className="order-2 ml-auto shrink-0 lg:order-3">
         {activeView === "conversation" ? (
           <FloatingScrollControls autoFollow={autoFollow} onTop={scrollToTop} onBottom={scrollToLatest} />
         ) : activeView === "timeline" ? (

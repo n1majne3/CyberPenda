@@ -43,7 +43,7 @@ export function RuntimeOwnerMetadata({
         <div
           data-testid="continuation-summary"
           title={continuationTitle}
-          className="hidden min-w-0 items-center gap-1 overflow-hidden whitespace-nowrap font-mono text-[11px] text-muted-foreground lg:flex"
+          className="hidden min-w-0 items-center gap-1 overflow-hidden whitespace-nowrap font-mono text-[11px] text-muted-foreground sm:flex"
         >
           <span>continuation #{currentContinuation.number}</span>
           <span aria-hidden="true">·</span>
