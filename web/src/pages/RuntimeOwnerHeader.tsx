@@ -12,11 +12,54 @@ import { BlackboardModeBadge, RuntimeActivityBadge, StatusBadge } from "./Runtim
 
 type ConfirmAction = "stop" | "finish" | "delete" | null;
 
+export function RuntimeOwnerMetadata({
+  owner,
+  currentContinuation,
+  controls,
+}: {
+  owner: RuntimeOwnerView;
+  currentContinuation: RuntimeOwnerView["activeContinuation"];
+  controls: RuntimeOwnerView["runtimeControls"];
+}) {
+  const continuationTitle = currentContinuation
+    ? [
+        `continuation #${currentContinuation.number}`,
+        `runtime: ${currentContinuation.runtimeProvider}`,
+        `runner: ${owner.runner}`,
+        `status: ${currentContinuation.status}`,
+        (controls?.native_session_captured || currentContinuation.nativeSessionID) ? "native session: captured" : "",
+        controls?.same_runtime_provider_only ? "same runtime only" : "",
+        owner.activeContinuation && owner.latestContinuation && owner.latestContinuation.id !== owner.activeContinuation.id
+          ? `prior terminal: #${owner.latestContinuation.number} (${owner.latestContinuation.status})`
+          : "",
+      ].filter(Boolean).join(" · ")
+    : "";
+
+  return (
+    <div className="flex min-w-0 items-center gap-1.5 overflow-hidden">
+      <StatusBadge status={owner.status} />
+      <RuntimeActivityBadge activity={owner.runtimeActivity} />
+      {currentContinuation && (
+        <div
+          data-testid="continuation-summary"
+          title={continuationTitle}
+          className="hidden min-w-0 items-center gap-1 overflow-hidden whitespace-nowrap font-mono text-[11px] text-muted-foreground lg:flex"
+        >
+          <span>continuation #{currentContinuation.number}</span>
+          <span aria-hidden="true">·</span>
+          <span>runtime {currentContinuation.runtimeProvider}</span>
+          <span aria-hidden="true">·</span>
+          <span>runner {owner.runner}</span>
+        </div>
+      )}
+      <BlackboardModeBadge owner={owner} />
+    </div>
+  );
+}
+
 export function RuntimeOwnerHeader({
   owner,
   projectId,
-  currentContinuation,
-  controls,
   editingTitle,
   setEditingTitle,
   titleDraft,
@@ -38,8 +81,6 @@ export function RuntimeOwnerHeader({
 }: {
   owner: RuntimeOwnerView;
   projectId: string | undefined;
-  currentContinuation: RuntimeOwnerView["activeContinuation"];
-  controls: RuntimeOwnerView["runtimeControls"];
   editingTitle: boolean;
   setEditingTitle: Dispatch<SetStateAction<boolean>>;
   titleDraft: string | null;
@@ -73,22 +114,8 @@ export function RuntimeOwnerHeader({
     }
   }, [lifecycleTransition]);
 
-  const continuationTitle = currentContinuation
-    ? [
-        `continuation #${currentContinuation.number}`,
-        `runtime: ${currentContinuation.runtimeProvider}`,
-        `runner: ${owner.runner}`,
-        `status: ${currentContinuation.status}`,
-        (controls?.native_session_captured || currentContinuation.nativeSessionID) ? "native session: captured" : "",
-        controls?.same_runtime_provider_only ? "same runtime only" : "",
-        owner.activeContinuation && owner.latestContinuation && owner.latestContinuation.id !== owner.activeContinuation.id
-          ? `prior terminal: #${owner.latestContinuation.number} (${owner.latestContinuation.status})`
-          : "",
-      ].filter(Boolean).join(" · ")
-    : "";
-
   return (
-    <header data-testid="task-session-header" className={focusMode ? "shrink-0 px-3 py-2" : "shrink-0 pb-1"}>
+    <header data-testid="task-session-header" className={focusMode ? "shrink-0 px-3 py-2" : "shrink-0"}>
       <div className="flex min-w-0 items-center gap-2">
         <div className="min-w-0 flex-1">
           <div className="flex min-w-0 flex-wrap items-center gap-1.5">
@@ -107,24 +134,6 @@ export function RuntimeOwnerHeader({
             ) : (
               <h1 className={focusMode ? "min-w-0 truncate text-base font-semibold tracking-tight" : "min-w-24 max-w-full flex-1 truncate text-lg font-semibold leading-7 tracking-tight"} title={owner.title}>{owner.title}</h1>
             )}
-          </div>
-          <div className="mt-0.5 flex min-w-0 flex-wrap items-center gap-1.5">
-            <StatusBadge status={owner.status} />
-            <RuntimeActivityBadge activity={owner.runtimeActivity} />
-            {currentContinuation && (
-              <div
-                data-testid="continuation-summary"
-                title={continuationTitle}
-                className="hidden min-w-0 items-center gap-1 overflow-hidden whitespace-nowrap font-mono text-[11px] text-muted-foreground sm:flex"
-              >
-                <span>continuation #{currentContinuation.number}</span>
-                <span aria-hidden="true">·</span>
-                <span>runtime {currentContinuation.runtimeProvider}</span>
-                <span aria-hidden="true">·</span>
-                <span>runner {owner.runner}</span>
-              </div>
-            )}
-            <BlackboardModeBadge owner={owner} />
           </div>
         </div>
         <div ref={actionsRef} className="flex shrink-0 flex-wrap items-center justify-end gap-1">

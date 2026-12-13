@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { FloatingScrollControls, TimelineScrollControls } from "./RuntimeOwnerChrome";
 import { tabClass } from "./runtimeOwnerView";
 
@@ -6,6 +7,7 @@ type RuntimeOwnerWorkspaceView = "conversation" | "timeline" | "blackboard";
 export function RuntimeOwnerViewTabs({
   activeView,
   hasSessionBlackboard,
+  metadata,
   selectView,
   autoFollow,
   scrollToTop,
@@ -15,6 +17,7 @@ export function RuntimeOwnerViewTabs({
 }: {
   activeView: RuntimeOwnerWorkspaceView;
   hasSessionBlackboard: boolean;
+  metadata?: ReactNode;
   selectView: (view: RuntimeOwnerWorkspaceView) => void;
   autoFollow: boolean;
   scrollToTop: () => void;
@@ -23,8 +26,8 @@ export function RuntimeOwnerViewTabs({
   scrollTimelineToBottom: () => void;
 }) {
   return (
-    <div className="mb-1 flex shrink-0 items-center gap-1 border-b border-border pb-1">
-      <div className="flex items-center rounded-md bg-muted/60 p-0.5">
+    <div className="mb-1 flex min-w-0 shrink-0 flex-wrap items-center gap-2 border-b border-border pb-1">
+      <div className="flex shrink-0 items-center rounded-md bg-muted/60 p-0.5">
       <button
         type="button"
         className={tabClass(activeView === "conversation")}
@@ -50,7 +53,8 @@ export function RuntimeOwnerViewTabs({
         Blackboard
       </button>}
       </div>
-      <div className="ml-auto">
+      {metadata && <div className="order-3 min-w-48 flex-1 overflow-hidden sm:order-2">{metadata}</div>}
+      <div className="order-2 ml-auto shrink-0 sm:order-3">
         {activeView === "conversation" ? (
           <FloatingScrollControls autoFollow={autoFollow} onTop={scrollToTop} onBottom={scrollToLatest} />
         ) : activeView === "timeline" ? (

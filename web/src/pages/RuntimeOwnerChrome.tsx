@@ -21,9 +21,9 @@ export type RuntimeOwnerShellProps = {
 };
 
 export function RuntimeOwnerShell({ projectChrome, children, hideChrome, className, bodyClassName, contentClassName, ...props }: RuntimeOwnerShellProps) {
-  const workspaceClassName = cn(!hideChrome && "pt-4 sm:pt-4", className);
+  const workspaceClassName = cn(!hideChrome && "pt-4 sm:pt-4 pb-0 lg:pb-0", className);
   if (projectChrome) {
-    return <ProjectPageShell hideChrome={hideChrome} className={workspaceClassName} chromeClassName="mb-3" bodyClassName={bodyClassName} contentClassName={contentClassName} {...props}>{children}</ProjectPageShell>;
+    return <ProjectPageShell hideChrome={hideChrome} className={workspaceClassName} compactChrome bodyClassName={bodyClassName} contentClassName={contentClassName} {...props}>{children}</ProjectPageShell>;
   }
   return (
     <PageContainer

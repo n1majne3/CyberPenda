@@ -194,7 +194,7 @@ export function ShellLayout() {
             mobileNavOpen ? "translate-x-0" : "-translate-x-full md:translate-x-0",
           )}
         >
-          <div className="flex h-[93px] shrink-0 items-center gap-2.5 px-[27px]">
+          <div className="flex h-14 shrink-0 items-center gap-2.5 px-[27px]">
             <Logo className="h-7 w-7" />
             <h2 className="flex items-center text-[17px] font-semibold tracking-[-0.6px]">
               <span className="sr-only">CyberPenda</span>

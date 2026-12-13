@@ -7,7 +7,7 @@ import { useTranslation } from "react-i18next";
 
 type NavItem = { to: string; label: string; end?: boolean; count?: number };
 
-export function ProjectNav() {
+export function ProjectNav({ compact = false }: { compact?: boolean }) {
   const { t } = useTranslation();
   const { projectId } = useParams<{ projectId: string }>();
   const [fgs, setFGS] = useState(false);
@@ -79,7 +79,8 @@ setFGS(project.blackboard_protocol === "fgs");
           end={link.end}
           className={({ isActive }) =>
             cn(
-              "shrink-0 whitespace-nowrap border-b-2 border-transparent pb-[13px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
+              "shrink-0 whitespace-nowrap border-b-2 border-transparent transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
+              compact ? "pb-1.5" : "pb-[13px]",
               isActive
                 ? "border-signal font-medium text-signal"
                 : "text-muted-foreground hover:text-foreground",

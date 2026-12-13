@@ -43,7 +43,7 @@ export function WorkspaceTopbar({
   const commandShortcut = typeof navigator !== "undefined" && /mac/i.test(navigator.platform) ? "⌘K" : "Ctrl K";
 
   return (
-    <header className="flex h-[58px] shrink-0 sm:h-[68px] items-center justify-between gap-4 border-b border-border bg-card px-5 sm:px-9 lg:px-10">
+    <header className="flex h-14 shrink-0 items-center justify-between gap-4 border-b border-border bg-card px-5 sm:px-9 lg:px-10">
       <div className="flex min-w-0 items-center gap-3">
         <button ref={menuButtonRef} type="button" aria-label={navigationOpen ? t("topbar.closeNavigation") : t("topbar.openNavigation")}
           aria-expanded={navigationOpen} aria-controls="workspace-sidebar" onClick={onToggleNavigation}
