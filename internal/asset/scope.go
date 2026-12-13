@@ -16,15 +16,18 @@ type scopeHostRule struct {
 }
 
 func (rule scopeHostRule) matches(host string) bool {
-	host = strings.ToLower(strings.TrimSpace(host))
+	host = strings.TrimSpace(host)
 	if host == "" || rule.host == "" {
 		return false
 	}
-	if rule.wildcard {
-		return strings.HasSuffix(host, "."+rule.host)
-	}
 	if rule.exact {
-		return host == rule.host
+		if strings.Contains(host, ":") || strings.Contains(rule.host, ":") {
+			return host == rule.host
+		}
+		return strings.EqualFold(host, rule.host)
+	}
+	if rule.wildcard {
+		return strings.HasSuffix(strings.ToLower(host), "."+rule.host)
 	}
 	return hostRuleMatch(host, rule.host)
 }
@@ -55,8 +58,10 @@ func (rule scopeURLRule) matchesEndpoint(item Asset) bool {
 	if rule.isRootPath() {
 		return true
 	}
-	base := strings.TrimSuffix(rule.path, "/")
-	return item.Path == base || strings.HasPrefix(item.Path, base+"/")
+	if strings.HasSuffix(rule.path, "/") {
+		return strings.HasPrefix(item.Path, rule.path)
+	}
+	return item.Path == rule.path || strings.HasPrefix(item.Path, rule.path+"/")
 }
 
 func ScopeStatusFor(item Asset, scope project.Scope) string {
@@ -208,7 +213,7 @@ func normalizeScopeURLPath(escapedPath string) string {
 		return "/"
 	}
 	if strings.HasSuffix(path, "/*") {
-		return strings.TrimSuffix(path, "/*")
+		return strings.TrimSuffix(path, "*")
 	}
 	return path
 }

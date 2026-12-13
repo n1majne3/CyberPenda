@@ -151,3 +151,84 @@ func TestScopeRejectsMalformedWildcardsAndRespectsPortRestrictionsOnURLHosts(t *
 		}
 	}
 }
+
+func TestScopePreservesRepeatedSlashWildcardPrefixes(t *testing.T) {
+	service, projects, _ := newAssetTestServices(t)
+	created := createAssetProject(t, projects, project.Scope{
+		Domains:  []string{"example.test"},
+		Excluded: []string{"https://example.test//*", "https://example.test/docs//*"},
+	})
+	result, err := service.Upsert(context.Background(), created.ID, []Input{
+		{Type: TypeRootDomain, Value: "example.test"},
+		{Type: TypeService, Value: "https://example.test:443"},
+		{Type: TypeEndpoint, Value: "https://example.test/"},
+		{Type: TypeEndpoint, Value: "https://example.test/status"},
+		{Type: TypeEndpoint, Value: "https://example.test//"},
+		{Type: TypeEndpoint, Value: "https://example.test//secret"},
+		{Type: TypeEndpoint, Value: "https://example.test/docs"},
+		{Type: TypeEndpoint, Value: "https://example.test/docs/"},
+		{Type: TypeEndpoint, Value: "https://example.test/docs/public"},
+		{Type: TypeEndpoint, Value: "https://example.test/docs//"},
+		{Type: TypeEndpoint, Value: "https://example.test/docs//private"},
+	}, operatorOrigin())
+	if err != nil {
+		t.Fatalf("upsert: %v", err)
+	}
+	statuses := map[string]string{}
+	for _, item := range result.Assets {
+		statuses[item.NormalizedValue] = item.ScopeStatus
+	}
+	want := map[string]string{
+		"example.test":                       ScopeStatusInScope,
+		"https://example.test:443":           ScopeStatusInScope,
+		"https://example.test/":              ScopeStatusInScope,
+		"https://example.test/status":        ScopeStatusInScope,
+		"https://example.test//":             ScopeStatusExcluded,
+		"https://example.test//secret":       ScopeStatusExcluded,
+		"https://example.test/docs":          ScopeStatusInScope,
+		"https://example.test/docs/":         ScopeStatusInScope,
+		"https://example.test/docs/public":   ScopeStatusInScope,
+		"https://example.test/docs//":        ScopeStatusExcluded,
+		"https://example.test/docs//private": ScopeStatusExcluded,
+	}
+	for value, expected := range want {
+		if statuses[value] != expected {
+			t.Fatalf("%s status = %q want %q; all=%#v", value, statuses[value], expected, statuses)
+		}
+	}
+}
+
+func TestScopeExactURLMatchesIPv6ZoneCaseSensitively(t *testing.T) {
+	service, projects, _ := newAssetTestServices(t)
+	created := createAssetProject(t, projects, project.Scope{
+		URLs: []string{"http://[fe80::1%25LAN]/"},
+	})
+	result, err := service.Upsert(context.Background(), created.ID, []Input{
+		{Type: TypeIP, Value: "fe80::1%LAN"},
+		{Type: TypeIP, Value: "fe80::1%lan"},
+		{Type: TypeService, Value: "http://[fe80::1%25LAN]:80"},
+		{Type: TypeService, Value: "http://[fe80::1%25lan]:80"},
+		{Type: TypeEndpoint, Value: "http://[fe80::1%25LAN]/status"},
+		{Type: TypeEndpoint, Value: "http://[fe80::1%25lan]/status"},
+	}, operatorOrigin())
+	if err != nil {
+		t.Fatalf("upsert: %v", err)
+	}
+	statuses := map[string]string{}
+	for _, item := range result.Assets {
+		statuses[item.NormalizedValue] = item.ScopeStatus
+	}
+	want := map[string]string{
+		"fe80::1%LAN":                   ScopeStatusInScope,
+		"fe80::1%lan":                   ScopeStatusOutOfScope,
+		"http://[fe80::1%LAN]:80":       ScopeStatusInScope,
+		"http://[fe80::1%lan]:80":       ScopeStatusOutOfScope,
+		"http://[fe80::1%25LAN]/status": ScopeStatusInScope,
+		"http://[fe80::1%25lan]/status": ScopeStatusOutOfScope,
+	}
+	for value, expected := range want {
+		if statuses[value] != expected {
+			t.Fatalf("%s status = %q want %q; all=%#v", value, statuses[value], expected, statuses)
+		}
+	}
+}
