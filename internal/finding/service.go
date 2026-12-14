@@ -273,7 +273,7 @@ func (s *Service) Update(ctx context.Context, projectID, findingID string, patch
 	if err := validateFindingFields(next); err != nil {
 		return Finding{}, err
 	}
-	if next.Status != existing.Status || patch.ProofBasis != nil {
+	if next.Status != existing.Status || next.Proof != existing.Proof || patch.ProofBasis != nil {
 		if err := validateRuntimeProofBasis(next, origin); err != nil {
 			return Finding{}, err
 		}

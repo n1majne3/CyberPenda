@@ -98,6 +98,14 @@ func TestRuntimeEditsKeepLegacyConfirmedFindingsWithoutProofBasis(t *testing.T) 
 	if _, err := service.Update(context.Background(), found.ID, created.ID, finding.Patch{Summary: &summary}, origin); err != nil {
 		t.Fatalf("runtime edit of unchanged confirmed Finding: %v", err)
 	}
+	proof := created.Proof
+	if _, err := service.Update(context.Background(), found.ID, created.ID, finding.Patch{Proof: &proof}, origin); err != nil {
+		t.Fatalf("runtime resend of unchanged proof: %v", err)
+	}
+	replaced := "Version banner matches a vulnerable release"
+	if _, err := service.Update(context.Background(), found.ID, created.ID, finding.Patch{Proof: &replaced}, origin); !errors.Is(err, finding.ErrInvalidInput) {
+		t.Fatalf("runtime proof replacement without proof_basis error = %v", err)
+	}
 	status := finding.StatusRetested
 	if _, err := service.Update(context.Background(), found.ID, created.ID, finding.Patch{Status: &status}, origin); !errors.Is(err, finding.ErrInvalidInput) {
 		t.Fatalf("runtime retest without proof_basis error = %v", err)
