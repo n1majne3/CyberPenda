@@ -86,3 +86,20 @@ func TestFindingRejectsUnknownProofBasis(t *testing.T) {
 		t.Fatalf("unknown proof basis error = %v", err)
 	}
 }
+
+func TestRuntimeEditsKeepLegacyConfirmedFindingsWithoutProofBasis(t *testing.T) {
+	service, _, _, found, db := newFindingService(t)
+	origin := seedRuntimeOrigin(t, db, found.ID)
+	created, err := service.Create(context.Background(), found.ID, confirmedInput(""), finding.Origin{Kind: finding.OriginOperator})
+	if err != nil {
+		t.Fatalf("operator confirmed Finding: %v", err)
+	}
+	summary := "Reimported scanner summary"
+	if _, err := service.Update(context.Background(), found.ID, created.ID, finding.Patch{Summary: &summary}, origin); err != nil {
+		t.Fatalf("runtime edit of unchanged confirmed Finding: %v", err)
+	}
+	status := finding.StatusRetested
+	if _, err := service.Update(context.Background(), found.ID, created.ID, finding.Patch{Status: &status}, origin); !errors.Is(err, finding.ErrInvalidInput) {
+		t.Fatalf("runtime retest without proof_basis error = %v", err)
+	}
+}
