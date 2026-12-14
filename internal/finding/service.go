@@ -156,6 +156,7 @@ func (s *Service) Create(ctx context.Context, projectID string, input Input, ori
 	item := Finding{
 		ID: newID(), ProjectID: projectID, Title: input.Title, SourceKey: input.SourceKey, SourceSnapshot: input.SourceSnapshot, Status: input.Status, Severity: input.Severity,
 		Category: input.Category, Summary: input.Summary, Description: input.Description, Proof: input.Proof,
+		ProofBasis: input.ProofBasis, Counterevidence: input.Counterevidence,
 		Impact: input.Impact, Recommendation: input.Recommendation, ReproductionSteps: input.ReproductionSteps, References: input.References,
 		CVSSVersion: input.CVSSVersion, CVSSVector: input.CVSSVector,
 		CreatedByKind: kind, CreatedByActorID: actor, CreatedTaskID: taskID, CreatedContinuationID: continuationID,
@@ -163,6 +164,9 @@ func (s *Service) Create(ctx context.Context, projectID string, input Input, ori
 		CreatedAt: stamp(now), UpdatedAt: stamp(now),
 	}
 	if err := validateFindingFields(item); err != nil {
+		return Finding{}, err
+	}
+	if err := validateRuntimeProofBasis(item, origin); err != nil {
 		return Finding{}, err
 	}
 	tx, err := s.db.BeginTx(ctx, nil)
@@ -267,6 +271,9 @@ func (s *Service) Update(ctx context.Context, projectID, findingID string, patch
 		return Finding{}, err
 	}
 	if err := validateFindingFields(next); err != nil {
+		return Finding{}, err
+	}
+	if err := validateRuntimeProofBasis(next, origin); err != nil {
 		return Finding{}, err
 	}
 	now := time.Now().UTC()

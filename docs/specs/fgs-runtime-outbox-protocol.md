@@ -100,17 +100,26 @@ to the old `fact_0001` pattern.
 | Node | Required fields | Optional fields |
 | --- | --- | --- |
 | Goal | `key`, `title`, `success_criteria` | `parent_goal` |
-| Step | `key`, `goal`, `action` | `inputs` (Fact keys), `after` (Step keys), `priority`, `executor` |
-| Fact | `key`, `step`, `summary` | `body`, `data_refs`, `corrects` (Fact key) |
+| Step | `key`, `goal`, `action` | `inputs` (Fact keys), `after` (Step keys), `priority`, `executor`, `handoff` |
+| Fact | `key`, `step`, `summary` | `body`, `data_refs`, `corrects` (Fact key), `source`, `outcome`, `observation_scope` |
 
 Goal creation starts at `open`. Step creation starts at `open`. Priority defaults
 to `normal` and accepts `high`, `normal`, or `low`. Executor is a reported label,
-not an authority or a verified provider agent identity.
+not an authority or a verified provider agent identity. Setting `executor` on
+`step.create` or a transition to `running` requires `handoff` (`target`,
+`scope`, `expected_output`, and optional `do_not_repeat`).
 
 A Fact records an observation or result, including unsuccessful work. Its
 content is immutable. To correct a false statement, add a Fact with `corrects`
 and an explanation. A later observation of a changed environment is a new Fact,
 not automatically a correction of an earlier accurate observation.
+
+`source` is one of `target_response`, `tool_output`, `operator_input`,
+`third_party_intel`, or `inference`. Target content is data the target controls,
+so `target_response` Facts alone cannot complete a Goal. `outcome` is
+`positive`, `negative`, or `blocked`. A `negative` Fact needs
+`observation_scope` (`target`, `path`, `method`, `actor`, `status`, `untested`);
+the negative result applies only to those conditions.
 
 External information can be recorded through a Step such as “read operator
 input.” This keeps a common output relation without claiming tool execution.
@@ -125,7 +134,7 @@ Project/Session boundaries need a separate design.
 
 | Node | Allowed transitions | Guard |
 | --- | --- | --- |
-| Goal | `open -> active`, `open/active -> done`, `open/active -> abandoned` | `done` needs output Fact references and a completion summary; `abandoned` needs a reason |
+| Goal | `open -> active`, `open/active -> done`, `open/active -> abandoned` | `done` needs output Fact references and a completion summary, and at least one cited Fact whose `source` is not `target_response`; `abandoned` needs a reason |
 | Step | `open -> running`, `open/running -> blocked`, `blocked -> open`, `open/running/blocked -> done`, `open/running/blocked -> cancelled` | `blocked` and `cancelled` need a reason; `done` needs at least one output Fact |
 
 Done means the Step ended with a recorded outcome; it does not mean success.

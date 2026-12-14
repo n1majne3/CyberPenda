@@ -171,7 +171,48 @@
               "executor": {
                 "type": "string",
                 "minLength": 1
+              },
+              "handoff": {
+                "description": "Required when executor is set on step.create or a transition to running. The Execute agent has no parent context: give the target address, the exclusive scope, routes already tried, and the result to return. Known Facts are inputs; the objective is action.",
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "target",
+                  "scope",
+                  "expected_output"
+                ],
+                "properties": {
+                  "target": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 2048
+                  },
+                  "scope": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 2048
+                  },
+                  "do_not_repeat": {
+                    "type": "array",
+                    "maxItems": 50,
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 512
+                    }
+                  },
+                  "expected_output": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 2048
+                  }
+                }
               }
+            },
+            "dependentRequired": {
+              "executor": [
+                "handoff"
+              ]
             }
           },
           {
@@ -250,7 +291,59 @@
               "executor": {
                 "type": "string",
                 "minLength": 1
+              },
+              "handoff": {
+                "description": "Required when executor is set on step.create or a transition to running. The Execute agent has no parent context: give the target address, the exclusive scope, routes already tried, and the result to return. Known Facts are inputs; the objective is action.",
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "target",
+                  "scope",
+                  "expected_output"
+                ],
+                "properties": {
+                  "target": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 2048
+                  },
+                  "scope": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 2048
+                  },
+                  "do_not_repeat": {
+                    "type": "array",
+                    "maxItems": 50,
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 512
+                    }
+                  },
+                  "expected_output": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 2048
+                  }
+                }
               }
+            },
+            "if": {
+              "required": [
+                "executor",
+                "to"
+              ],
+              "properties": {
+                "to": {
+                  "const": "running"
+                }
+              }
+            },
+            "then": {
+              "required": [
+                "handoff"
+              ]
             }
           },
           {
@@ -293,7 +386,81 @@
               "corrects": {
                 "type": "string",
                 "pattern": "^[a-z0-9][a-z0-9._:/-]{0,159}$"
+              },
+              "source": {
+                "description": "target_response: content the target returned (body, header, banner, error), even when a tool fetched it. tool_output: a tool's own measurement (port state, status code, timing). operator_input: given by the operator. third_party_intel: OSINT or public advisories. inference: your own reasoning.",
+                "enum": [
+                  "target_response",
+                  "tool_output",
+                  "operator_input",
+                  "third_party_intel",
+                  "inference"
+                ]
+              },
+              "outcome": {
+                "enum": [
+                  "positive",
+                  "negative",
+                  "blocked"
+                ]
+              },
+              "observation_scope": {
+                "description": "Conditions of the observation. A negative result applies only to these conditions.",
+                "type": "object",
+                "additionalProperties": false,
+                "minProperties": 1,
+                "properties": {
+                  "target": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 512
+                  },
+                  "path": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 512
+                  },
+                  "method": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 512
+                  },
+                  "actor": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 512
+                  },
+                  "status": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 512
+                  },
+                  "untested": {
+                    "type": "array",
+                    "maxItems": 20,
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 512
+                    }
+                  }
+                }
               }
+            },
+            "if": {
+              "properties": {
+                "outcome": {
+                  "const": "negative"
+                }
+              },
+              "required": [
+                "outcome"
+              ]
+            },
+            "then": {
+              "required": [
+                "observation_scope"
+              ]
             }
           }
         ]

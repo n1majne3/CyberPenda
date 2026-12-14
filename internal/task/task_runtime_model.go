@@ -180,6 +180,8 @@ func (t Type) RuntimeInstructions() string {
 		return "Task Type: Pentest" +
 			"\nUse Pentest conclusion and reporting semantics: Findings, evidence, and report-ready results." +
 			" Do not use CTF Solution or flag-solving semantics." +
+			"\nA confirmed Finding needs proof_basis executed_live or executed_lab; keep static_unexecuted analysis open." +
+			" Before you confirm, check reachability, preconditions, downstream controls, Scope, and a simpler explanation; record what argues against it in counterevidence." +
 			" This type never expands the authorized Scope."
 	case TypeCTFChallenge:
 		return "Task Type: CTF Challenge" +

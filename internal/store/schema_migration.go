@@ -135,7 +135,7 @@ func knownSchemaMigrations() []schemaMigration {
 		{
 			name:         "canonical-v3-report-schema",
 			from:         schemaIdentity{version: 3, name: baselineSchemaName, checksum: preReportCanonicalV3Checksum},
-			to:           canonicalV4,
+			to:           currentSchemaIdentity(),
 			backup:       true,
 			tableRebuild: true,
 			apply:        migratePreReportCanonicalSchema,
@@ -144,6 +144,14 @@ func knownSchemaMigrations() []schemaMigration {
 			name: "canonical-v3-schema-marker",
 			from: schemaIdentity{version: 3, name: baselineSchemaName, checksum: canonicalV4Checksum},
 			to:   canonicalV4,
+		},
+		{
+			name:         "canonical-v4-finding-proof-basis",
+			from:         canonicalV4,
+			to:           currentSchemaIdentity(),
+			backup:       true,
+			tableRebuild: true,
+			apply:        migrateCanonicalV4ToV5,
 		},
 	}
 }
@@ -376,8 +384,8 @@ func migratePreReportCanonicalSchema(tx *sql.Tx) error {
 	if _, err := tx.Exec(`ALTER TABLE project_findings RENAME TO project_findings_migration_old`); err != nil {
 		return fmt.Errorf("rename pre-report project_findings: %w", err)
 	}
-	if _, err := tx.Exec(canonicalV4FindingsTable); err != nil {
-		return fmt.Errorf("create canonical v4 project_findings: %w", err)
+	if _, err := tx.Exec(baselineFindingStatements[0]); err != nil {
+		return fmt.Errorf("create canonical project_findings: %w", err)
 	}
 	if _, err := tx.Exec(`INSERT INTO project_findings (
 	id, project_id, title, source_key, source_snapshot_json, status, severity, category, summary, description, proof, impact, recommendation,

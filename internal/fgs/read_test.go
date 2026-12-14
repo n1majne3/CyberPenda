@@ -37,7 +37,7 @@ func TestDeliveryStatusTracksRejectionAndWithdrawal(t *testing.T) {
 
 func TestStepPriorityAndFactDataReferencesSurviveAcceptance(t *testing.T) {
 	s, c := fixture(t)
-	r := submit(t, s, c, 1, fgs.Operation{Op: "goal.create", Key: "goal:a", Title: "A", SuccessCriteria: "Checked"}, fgs.Operation{Op: "step.create", Key: "step:b", Goal: "goal:a", Action: "Check", Priority: "high", Executor: "execute-1"}, fgs.Operation{Op: "fact.append", Key: "fact:c", Step: "step:b", Summary: "Checked", DataRefs: []string{"graph/data/response.txt"}})
+	r := submit(t, s, c, 1, fgs.Operation{Op: "goal.create", Key: "goal:a", Title: "A", SuccessCriteria: "Checked"}, fgs.Operation{Op: "step.create", Key: "step:b", Goal: "goal:a", Action: "Check", Priority: "high", Executor: "execute-1", Handoff: &fgs.Handoff{Target: "10.0.0.5", Scope: "Check only", ExpectedOutput: "Result file"}}, fgs.Operation{Op: "fact.append", Key: "fact:c", Step: "step:b", Summary: "Checked", DataRefs: []string{"graph/data/response.txt"}})
 	if r.State != "applied" {
 		t.Fatalf("accept: %+v", r)
 	}
