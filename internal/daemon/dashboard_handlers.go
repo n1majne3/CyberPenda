@@ -71,21 +71,9 @@ func (server *Server) handleDashboard(response http.ResponseWriter, request *htt
 		return
 	}
 	var factCount, findingCount, evidenceCount int
-	if found.BlackboardProtocol == "fgs" {
-		err := server.db.QueryRowContext(request.Context(), `SELECT COALESCE(SUM(json_extract(body_json,'$.type')='goal'),0),COALESCE(SUM(json_extract(body_json,'$.type')='step'),0),COALESCE(SUM(json_extract(body_json,'$.type')='fact'),0) FROM fgs_nodes WHERE board_kind='project' AND board_id=?`, found.ID).Scan(&summary.Counts.Goals, &summary.Counts.Steps, &factCount)
-		if err != nil {
-			writeError(response, http.StatusInternalServerError, "count FGS nodes")
-			return
-		}
-	} else if server.blackboardV2 != nil {
-		projection, snapshotErr := server.blackboardV2.ProjectRuntimeSnapshot(request.Context(), found.ID)
-		if snapshotErr != nil {
-			writeError(response, http.StatusInternalServerError, "read Blackboard snapshot")
-			return
-		}
-		factCount = len(projection.Snapshot.Knowledge.Facts)
-		findingCount = len(projection.Snapshot.Knowledge.Findings)
-		evidenceCount = len(projection.Snapshot.Knowledge.Evidence)
+	if err := server.db.QueryRowContext(request.Context(), `SELECT COALESCE(SUM(json_extract(body_json,'$.type')='goal'),0),COALESCE(SUM(json_extract(body_json,'$.type')='step'),0),COALESCE(SUM(json_extract(body_json,'$.type')='fact'),0) FROM fgs_nodes WHERE board_kind='project' AND board_id=?`, found.ID).Scan(&summary.Counts.Goals, &summary.Counts.Steps, &factCount); err != nil {
+		writeError(response, http.StatusInternalServerError, "count FGS nodes")
+		return
 	}
 	if server.assets != nil {
 		coverage, coverageErr := server.assets.Coverage(request.Context(), found.ID)

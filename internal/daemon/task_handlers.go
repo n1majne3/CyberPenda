@@ -7,8 +7,6 @@ import (
 	"net/http"
 	"strings"
 
-	"pentest/internal/blackboardv2"
-
 	"pentest/internal/modelprovider"
 	"pentest/internal/modeskill"
 	"pentest/internal/preflight"
@@ -234,7 +232,6 @@ type taskLaunchPlan struct {
 
 type continuationLaunchBinding struct {
 	ConfinedProjection bool
-	V2Header           *blackboardv2.LaunchHeader
 	InterfaceToken     string
 	ContinuationID     string
 	WorkingGraph       *workinggraph.Projection

@@ -236,18 +236,10 @@ func (server *Server) advanceSessionRuntimeContinuation(ctx context.Context, ses
 		_, _ = server.sessions.UpdateContinuationStatus(next.ID, session.RuntimeStatusFailed)
 		return fmt.Errorf("start Session replacement continuation: %w", err)
 	}
-	if !disabled {
-		if server.projectInterfaceGrants != nil {
-			if err := server.projectInterfaceGrants.RebindSessionContinuation(ctx, sessionID, old.ID, next.ID); err != nil {
-				_, _ = server.sessions.UpdateContinuationStatus(next.ID, session.RuntimeStatusFailed)
-				return fmt.Errorf("rebind Session Blackboard continuation: %w", err)
-			}
-		}
-		if found.BlackboardProtocol != "fgs" && server.blackboardV2 != nil {
-			if err := server.blackboardV2.RebindSessionContinuation(ctx, sessionID, old.ID, next.ID); err != nil {
-				_, _ = server.sessions.UpdateContinuationStatus(next.ID, session.RuntimeStatusFailed)
-				return fmt.Errorf("rebind Session Blackboard continuation: %w", err)
-			}
+	if !disabled && server.projectInterfaceGrants != nil {
+		if err := server.projectInterfaceGrants.RebindSessionContinuation(ctx, sessionID, old.ID, next.ID); err != nil {
+			_, _ = server.sessions.UpdateContinuationStatus(next.ID, session.RuntimeStatusFailed)
+			return fmt.Errorf("rebind Session Blackboard continuation: %w", err)
 		}
 	}
 	if server.sessionHarness != nil && server.sessionHarness.IsActive(sessionID) {

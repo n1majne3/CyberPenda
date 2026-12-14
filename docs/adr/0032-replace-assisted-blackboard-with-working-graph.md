@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted — September 1, 2026
+Accepted — September 1, 2026 (historical table retention amended by ADR 0048 — December 15, 2026)
 
 ## Context
 

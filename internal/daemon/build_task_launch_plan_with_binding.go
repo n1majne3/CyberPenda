@@ -27,7 +27,7 @@ func (server *Server) buildTaskLaunchPlanWithBinding(created task.Task, goal str
 	if captured != nil && strings.TrimSpace(launchReasoningEffort) == "" {
 		launchReasoningEffort = captured.LaunchReasoningEffort
 	}
-	v2 := binding != nil && (binding.ConfinedProjection || binding.V2Header != nil)
+	v2 := binding != nil && binding.ConfinedProjection
 	blackboardProjection := runner.BlackboardProjectionRequired
 	if captured != nil {
 		blackboardProjection = captured.BlackboardProjection
@@ -112,16 +112,6 @@ func (server *Server) buildTaskLaunchPlanWithBinding(created task.Task, goal str
 	projection, processEnv, err := prepared.Render(layout, projectionBinding)
 	if err != nil {
 		return taskLaunchPlan{}, err
-	}
-	if binding != nil && binding.V2Header != nil {
-		if !runner.BlackboardV2SupportsProvider(profile.Provider) {
-			return taskLaunchPlan{}, fmt.Errorf("Blackboard v2 launch projection is unsupported for provider %q", profile.Provider)
-		}
-		if created.BlackboardProtocol != "fgs" {
-			if err := runner.ProjectBlackboardV2Files(layout, profile.Provider, *binding.V2Header, created.ScopeSnapshot, created.Type); err != nil {
-				return taskLaunchPlan{}, err
-			}
-		}
 	}
 	configPath := runner.LaunchConfigPath(layout, profile.Provider, projection.ConfigPath, sandbox)
 	if v2 && !sandbox {

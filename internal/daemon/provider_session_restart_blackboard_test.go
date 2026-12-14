@@ -7,9 +7,9 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
-	"pentest/internal/blackboardv2"
 	"pentest/internal/owner"
 	"pentest/internal/project"
+	"pentest/internal/projectinterface"
 	"pentest/internal/runtime"
 	"pentest/internal/runtimeplugin"
 	"pentest/internal/runtimeprofile"
@@ -145,15 +145,12 @@ func TestNativeSteerReplacementRebindsOpenBlackboardGrant(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer server.Close()
-	if server.blackboardV2Continuity == nil || server.projectInterfaceGrants == nil {
-		t.Fatal("blackboard v2 grant surface is not wired")
+	if server.projectInterfaceGrants == nil {
+		t.Fatal("continuation interface grant surface is not wired")
 	}
 
 	createdProject, err := server.projects.Create("Project", "", project.Scope{}, project.Defaults{})
 	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := server.db.Exec(`UPDATE projects SET blackboard_protocol='legacy' WHERE id=?`, createdProject.ID); err != nil {
 		t.Fatal(err)
 	}
 	profile := createTestRuntimeProfile(t, server)
@@ -161,7 +158,7 @@ func TestNativeSteerReplacementRebindsOpenBlackboardGrant(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	launch, err := server.blackboardV2Continuity.CreateContinuation(context.Background(), blackboardv2.ContinuationLaunchRequest{
+	cfgVersion, initialContinuation, err := server.tasks.CreateContinuationLaunchWithoutBlackboard(context.Background(), task.ContinuationLaunchRequest{
 		ProjectID: createdProject.ID, TaskID: created.ID, RuntimeProfileID: profile.ID,
 		RuntimeProvider: string(runtimeprofile.ProviderCodex), Runner: task.RunnerSandbox,
 		RuntimeConfig: testTaskRuntimeSnapshot(t, server, profile, task.RunnerSandbox),
@@ -169,13 +166,22 @@ func TestNativeSteerReplacementRebindsOpenBlackboardGrant(t *testing.T) {
 	if err != nil {
 		t.Fatalf("launch Continuation: %v", err)
 	}
-	if strings.TrimSpace(launch.Token) == "" {
+	grantToken, _, err := server.projectInterfaceGrants.Issue(context.Background(), projectinterface.IssueGrantRequest{
+		ProjectID: createdProject.ID, TaskID: created.ID, ContinuationID: initialContinuation.ID,
+		RuntimeConfigVersionID: cfgVersion.ID, RuntimeProfileID: profile.ID,
+		RuntimePluginID: string(runtimeprofile.ProviderCodex), Runner: string(task.RunnerSandbox),
+		Access: projectinterface.GrantAccessReadOnly,
+	})
+	if err != nil {
+		t.Fatalf("issue grant: %v", err)
+	}
+	if strings.TrimSpace(grantToken) == "" {
 		t.Fatal("Continuation launch omitted opaque capability token")
 	}
 	if _, err := server.tasks.UpdateStatus(created.ID, task.StatusRunning); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := server.tasks.UpdateContinuationStatus(launch.Continuation.ID, task.StatusRunning); err != nil {
+	if _, err := server.tasks.UpdateContinuationStatus(initialContinuation.ID, task.StatusRunning); err != nil {
 		t.Fatal(err)
 	}
 
@@ -206,11 +212,11 @@ func TestNativeSteerReplacementRebindsOpenBlackboardGrant(t *testing.T) {
 	if err != nil || replacement == nil {
 		t.Fatalf("replacement Continuation = %#v, err=%v", replacement, err)
 	}
-	if replacement.ID == launch.Continuation.ID {
+	if replacement.ID == initialContinuation.ID {
 		t.Fatalf("expected a fresh replacement Continuation, got the original %q", replacement.ID)
 	}
 
-	grant, err := server.projectInterfaceGrants.Resolve(context.Background(), launch.Token)
+	grant, err := server.projectInterfaceGrants.Resolve(context.Background(), grantToken)
 	if err != nil {
 		t.Fatalf("resolve original grant after steer: %v", err)
 	}
@@ -221,22 +227,24 @@ func TestNativeSteerReplacementRebindsOpenBlackboardGrant(t *testing.T) {
 	httpServer := httptest.NewServer(server)
 	t.Cleanup(httpServer.Close)
 	base := httpServer.URL + "/api/v2/projects/" + createdProject.ID
-	writeResult := doV2HTTP(t, http.MethodPost, base+"/blackboard/changes", launch.Token, "", "post-steer-write", `{}`)
-	if writeResult.status != http.StatusNotFound {
-		t.Fatalf("post-steer retired Blackboard write with original token = %d %s", writeResult.status, writeResult.body)
-	}
-	if err := server.blackboardV2.AuthorizeContinuationBinding(context.Background(), createdProject.ID, created.ID, replacement.ID); err != nil {
+	if err := server.projectInterfaceGrants.AuthorizeContinuationBinding(context.Background(), createdProject.ID, created.ID, replacement.ID); err != nil {
 		t.Fatalf("authorize rebound Continuation directly: %v", err)
 	}
-	if _, err := server.blackboardV2.ProjectRuntimeSnapshot(context.Background(), createdProject.ID); err != nil {
-		t.Fatalf("project rebound snapshot directly: %v", err)
+	readReq, err := http.NewRequest(http.MethodGet, base+"/fgs", nil)
+	if err != nil {
+		t.Fatal(err)
 	}
-	readResult := doV2HTTP(t, http.MethodGet, base+"/blackboard/snapshot", launch.Token, "", "", "")
-	if readResult.status != http.StatusOK || !bytes.Contains(readResult.body, []byte(`"schema":"runtime-blackboard/v2"`)) {
-		t.Fatalf("post-steer snapshot read with original token = %d %s", readResult.status, readResult.body)
+	readReq.Header.Set("Authorization", "Bearer "+grantToken)
+	readResp, err := httpServer.Client().Do(readReq)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer readResp.Body.Close()
+	if readResp.StatusCode != http.StatusOK {
+		t.Fatalf("post-steer FGS read with original token = %d", readResp.StatusCode)
 	}
 
-	oldAfter, err := server.tasks.Continuation(launch.Continuation.ID)
+	oldAfter, err := server.tasks.Continuation(initialContinuation.ID)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -7,8 +7,6 @@ import (
 	"strings"
 
 	"pentest/internal/adapters"
-	"pentest/internal/blackboardv2"
-
 	"pentest/internal/project"
 	"pentest/internal/projectinterface"
 	"pentest/internal/runner"
@@ -19,10 +17,7 @@ import (
 
 func (server *Server) prepareTaskContinuationLaunch(created task.Task, plan taskLaunchPlan, goal string) (task.TaskContinuation, taskLaunchPlan, error) {
 	if plan.BlackboardProjection != runner.BlackboardProjectionOmitted {
-		if created.BlackboardProtocol == "fgs" {
-			return server.prepareFGSContinuationLaunch(created, plan, goal)
-		}
-		return server.prepareBlackboardV2ContinuationLaunch(created, plan, goal)
+		return server.prepareFGSContinuationLaunch(created, plan, goal)
 	}
 	_, continuation, err := server.tasks.CreateContinuationLaunchWithoutBlackboard(context.Background(), task.ContinuationLaunchRequest{
 		ProjectID: created.ProjectID, TaskID: created.ID, RuntimeProfileID: created.RuntimeProfileID,
@@ -237,103 +232,6 @@ func (server *Server) recoverActiveFGSContinuationFiles(ctx context.Context) err
 	return nil
 }
 
-func (server *Server) prepareBlackboardV2ContinuationLaunch(created task.Task, plan taskLaunchPlan, goal string) (task.TaskContinuation, taskLaunchPlan, error) {
-	var boundPlan taskLaunchPlan
-	boundPlanHandoff := false
-	defer func() {
-		if !boundPlanHandoff {
-			boundPlan.ControlPlaneLease.Release()
-		}
-	}()
-	if plan.ValidatedLayout == nil {
-		return task.TaskContinuation{}, taskLaunchPlan{}, fmt.Errorf("Blackboard v2 layout was not validated")
-	}
-	provider := plan.ResolvedProfile.Provider
-	if provider == "" {
-		profile, err := server.resolveTaskRuntimeProfile(created)
-		if err != nil {
-			return task.TaskContinuation{}, taskLaunchPlan{}, err
-		}
-		provider = profile.Provider
-		plan.ResolvedProfile = profile
-	}
-	if !runner.BlackboardV2SupportsProvider(provider) {
-		return task.TaskContinuation{}, taskLaunchPlan{}, fmt.Errorf("Blackboard v2 launch projection is unsupported for provider %q", provider)
-	}
-	if plan.PreparedProjection == nil {
-		prepared, err := server.prepareTaskConfigProjection(created, plan.ResolvedProfile, *plan.ValidatedLayout,
-			plan.LaunchModelOverride, plan.LaunchReasoningEffort, plan.BlackboardProjection, true)
-		if err != nil {
-			return task.TaskContinuation{}, taskLaunchPlan{}, err
-		}
-		plan.PreparedProjection = prepared
-	}
-	layout, err := runner.PrepareBlackboardV2TaskLayout(server.runtimeRoot, created.ID, provider)
-	if err != nil {
-		return task.TaskContinuation{}, taskLaunchPlan{}, err
-	}
-	plan.ValidatedLayout = &layout
-	var launchHeader blackboardv2.LaunchHeader
-	launch, err := server.blackboardV2Continuity.CreateContinuation(context.Background(), blackboardv2.ContinuationLaunchRequest{
-		ProjectID: created.ProjectID, TaskID: created.ID, RuntimeProfileID: created.RuntimeProfileID,
-		RuntimeProvider: string(provider), Runner: created.Runner, RuntimeConfig: plan.CapturedRuntimeConfig,
-		GrantAccess:      blackboardGrantAccessForMode(created.RunControls.BlackboardMode),
-		SteeringEventIDs: plan.BlackboardV2SteeringEventIDs,
-		NativeSessionID:  plan.NativeResumeSessionID, NativeSessionPath: plan.NativeResumeSessionPath,
-		Precommit: func(projection blackboardv2.ContinuationLaunchProjection) error {
-			launchHeader = blackboardv2.LaunchHeader{
-				Runner: string(created.Runner), ScopePath: ".pentest/scope.json", BlackboardPath: ".pentest/blackboard.json",
-				Schema: projection.Schema, Revision: projection.Revision,
-			}
-			// Codex completes projection here (networkless). Claude/Pi project
-			// grant-less layout/config first; BindGrant re-projects with the
-			// Continuation grant before the launch transaction commits.
-			binding := &continuationLaunchBinding{V2Header: &launchHeader}
-			var err error
-			boundPlan, err = server.buildTaskLaunchPlanWithBinding(created, goal, plan.LaunchModelOverride, plan.NativeResumeSessionID, plan.LaunchReasoningEffort, binding, &plan)
-			if err != nil {
-				return err
-			}
-			// Precommit runs before CreateContinuationLaunchTx stores RuntimeConfig.
-			// Copy only non-secret fixed-at-launch fields (Pi projected set) into
-			// the map CreateContinuation will persist so native turn selection
-			// can fail closed against the real projected set. Never copy auth,
-			// env, or credential material from projection previews.
-			mergeFixedAtLaunchRuntimeConfig(plan.CapturedRuntimeConfig, boundPlan.CapturedRuntimeConfig)
-			return nil
-		},
-		BindGrant: func(plaintextGrant string, continuation task.TaskContinuation) error {
-			if strings.TrimSpace(plaintextGrant) == "" {
-				return nil
-			}
-			binding := &continuationLaunchBinding{V2Header: &launchHeader, InterfaceToken: plaintextGrant, ContinuationID: continuation.ID}
-			if created.BlackboardProtocol == "fgs" && created.RunControls.BlackboardMode != task.BlackboardModeDisabled {
-				projection, prepareErr := workinggraph.NewService().Prepare(context.Background(), workinggraph.OwnerContext{
-					Owner: created.OwnerContract(layout.Workdir), ContinuationID: continuation.ID, Workdir: layout.Workdir,
-				})
-				if prepareErr != nil {
-					return prepareErr
-				}
-				binding.WorkingGraph = &projection
-			}
-			var err error
-			boundPlan, err = server.buildTaskLaunchPlanWithBinding(created, goal, plan.LaunchModelOverride, plan.NativeResumeSessionID, plan.LaunchReasoningEffort, binding, &plan)
-			if err != nil {
-				return err
-			}
-			// BindGrant runs after the config version is stored; still keep the
-			// in-memory plan consistent for the returned boundPlan path.
-			mergeFixedAtLaunchRuntimeConfig(plan.CapturedRuntimeConfig, boundPlan.CapturedRuntimeConfig)
-			return nil
-		},
-	})
-	if err != nil {
-		return task.TaskContinuation{}, taskLaunchPlan{}, err
-	}
-	boundPlanHandoff = true
-	return launch.Continuation, boundPlan, nil
-}
-
 func blackboardGrantAccessForMode(mode task.BlackboardMode) projectinterface.GrantAccess {
 	if mode == task.BlackboardModeWorkingGraph {
 		return projectinterface.GrantAccessReadOnly
@@ -358,47 +256,6 @@ func mergeFixedAtLaunchRuntimeConfig(dest, source map[string]any) {
 		}
 		projection["projected_model_provider_ids"] = ids
 	}
-}
-
-func (server *Server) recoverBlackboardV2ContinuationFiles(ctx context.Context) error {
-	active, err := server.blackboardV2Continuity.ActiveSnapshots(ctx)
-	if err != nil {
-		return err
-	}
-	for _, snapshot := range active {
-		provider := runtimeprofile.Provider(snapshot.RuntimeProvider)
-		if !runner.BlackboardV2SupportsProvider(provider) {
-			continue
-		}
-		created, err := server.tasks.Get(snapshot.TaskID)
-		if err != nil {
-			return fmt.Errorf("recover Blackboard v2 Continuation Task: %w", err)
-		}
-		layout, err := runner.PrepareBlackboardV2TaskLayout(server.runtimeRoot, snapshot.TaskID, provider)
-		if err != nil {
-			return fmt.Errorf("recover Blackboard v2 layout: %w", err)
-		}
-		if err := server.blackboardV2Continuity.MaterializeWorkingSnapshot(ctx, snapshot.ContinuationID); err != nil {
-			return fmt.Errorf("recover Blackboard v2 Working Snapshot: %w", err)
-		}
-		if created.BlackboardProtocol == "fgs" {
-			if err := runner.ProjectFGSFiles(layout, runner.RuntimeOwnerContext{
-				Owner: created.OwnerContract(layout.Workdir), TaskType: created.Type, BlackboardProtocol: created.BlackboardProtocol,
-				ScopeSnapshot: created.ScopeSnapshot, Provider: provider, Sandbox: snapshot.Runner == task.RunnerSandbox,
-			}); err != nil {
-				return fmt.Errorf("recover FGS context: %w", err)
-			}
-			continue
-		}
-		header := blackboardv2.LaunchHeader{
-			Runner: string(snapshot.Runner), ScopePath: ".pentest/scope.json", BlackboardPath: ".pentest/blackboard.json",
-			Schema: snapshot.Schema, Revision: snapshot.Revision,
-		}
-		if err := runner.ProjectBlackboardV2Files(layout, provider, header, created.ScopeSnapshot, created.Type); err != nil {
-			return fmt.Errorf("recover Blackboard v2 context: %w", err)
-		}
-	}
-	return nil
 }
 
 type taskLaunchDefaults struct {

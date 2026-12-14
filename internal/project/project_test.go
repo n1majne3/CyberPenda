@@ -1,7 +1,6 @@
 package project_test
 
 import (
-	"encoding/json"
 	"errors"
 	"path/filepath"
 	"testing"
@@ -112,9 +111,8 @@ func TestProjectKindConversionPreviewBlocksActiveTasksAndIncompatibleKnowledge(t
 		"task-running", created.ID, "work", "running", "sandbox", "profile", `{}`, `{}`, now, now); err != nil {
 		t.Fatalf("insert active Task: %v", err)
 	}
-	findingJSON, _ := json.Marshal(map[string]any{"status": "confirmed", "title": "Existing Finding"})
-	if _, err := db.Exec(`INSERT INTO blackboard_v2_records(project_id,key,type,version,record_json,created_at,updated_at) VALUES(?,?,'finding',1,?,?,?)`,
-		created.ID, "finding/existing", string(findingJSON), now, now); err != nil {
+	if _, err := db.Exec(`INSERT INTO project_findings(id,project_id,title,status,severity,created_by_kind,updated_by_kind,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?)`,
+		"finding-1", created.ID, "Existing Finding", "confirmed", "high", "operator", "operator", now, now); err != nil {
 		t.Fatalf("insert Finding: %v", err)
 	}
 

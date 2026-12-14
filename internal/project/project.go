@@ -265,25 +265,14 @@ func previewKindConversionTx(tx *sql.Tx, id, targetKind string) (KindConversionP
 	if activeTasks > 0 {
 		preview.Blockers = append(preview.Blockers, KindConversionBlocker{Code: KindConversionBlockerActiveTasks, Count: activeTasks})
 	}
-	incompatibleType := "finding"
-	incompatibleCode := KindConversionBlockerIncompatibleFindings
-	if targetKind == KindPentest {
-		incompatibleType = "solution"
-		incompatibleCode = KindConversionBlockerIncompatibleSolutions
-	}
-	var incompatible int
-	if err := tx.QueryRow(`SELECT COUNT(*) FROM blackboard_v2_records WHERE project_id=? AND type=?`, id, incompatibleType).Scan(&incompatible); err != nil {
-		return KindConversionPreview{}, fmt.Errorf("count incompatible Project Knowledge: %w", err)
-	}
 	if targetKind == KindCTFChallenge {
 		var standaloneFindings int
 		if err := tx.QueryRow(`SELECT COUNT(*) FROM project_findings WHERE project_id=?`, id).Scan(&standaloneFindings); err != nil {
 			return KindConversionPreview{}, fmt.Errorf("count incompatible Findings: %w", err)
 		}
-		incompatible += standaloneFindings
-	}
-	if incompatible > 0 {
-		preview.Blockers = append(preview.Blockers, KindConversionBlocker{Code: incompatibleCode, Count: incompatible})
+		if standaloneFindings > 0 {
+			preview.Blockers = append(preview.Blockers, KindConversionBlocker{Code: KindConversionBlockerIncompatibleFindings, Count: standaloneFindings})
+		}
 	}
 	preview.Ready = len(preview.Blockers) == 0
 	return preview, nil

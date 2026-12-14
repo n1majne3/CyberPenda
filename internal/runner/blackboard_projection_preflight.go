@@ -89,7 +89,9 @@ func preflightOmittedBlackboardProjection(layout Layout, profile runtimeprofile.
 }
 
 func containsGeneratedBlackboardInstructions(raw []byte) bool {
-	if bytes.Contains(raw, []byte("# Blackboard workflow\n\n")) || bytes.Contains(raw, []byte("# Blackboard compatibility\n\n")) {
+	if bytes.Contains(raw, []byte("cyberpenda:fgs:")) ||
+		bytes.Contains(raw, []byte("# Blackboard workflow\n\n")) ||
+		bytes.Contains(raw, []byte("# Blackboard compatibility\n\n")) {
 		return true
 	}
 	return (bytes.Contains(raw, []byte("# Pentest task context")) ||

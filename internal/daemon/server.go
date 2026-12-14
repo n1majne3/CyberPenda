@@ -13,7 +13,6 @@ import (
 	"time"
 
 	"pentest/internal/asset"
-	"pentest/internal/blackboardv2"
 	"pentest/internal/challengeworkflow"
 	"pentest/internal/credential"
 	"pentest/internal/execution"
@@ -116,7 +115,6 @@ type Server struct {
 	steering                      *steering.Service
 	harness                       *runtime.Harness
 	sessionHarness                *runtime.SessionHarness
-	blackboardV2                  *blackboardv2.Service
 	fgs                           *fgs.Service
 	fgsCancel                     context.CancelFunc
 	fgsWG                         sync.WaitGroup
@@ -127,7 +125,6 @@ type Server struct {
 	challengeWorkflow             *challengeworkflow.Service
 	finishReadiness               *finishreadiness.Service
 	executions                    *execution.Service
-	blackboardV2Continuity        *blackboardv2.ContinuityService
 	projectInterfaceGrants        *projectinterface.GrantStore
 	runtimeRoot                   string
 	sessionRoot                   string
@@ -402,7 +399,6 @@ func newServer(config Config, openStore func(string) (*store.DB, error)) (*Serve
 	server.projectInterfaceGrants = projectinterface.NewGrantStore(db, projectinterface.SystemClock{}, projectinterface.RandomIDSource{}, projectinterface.RandomTokenSource{})
 	server.tasks.SetContinuationTerminalMarker(server.projectInterfaceGrants)
 	server.sessions.SetContinuationTerminalMarker(server.projectInterfaceGrants)
-	server.blackboardV2 = blackboardv2.NewServiceWithEvidence(db, blackboardv2.EvidenceConfig{ArtifactRoot: artifactRoot, RuntimeRoot: runtimeRoot})
 	server.assets = asset.NewService(db, server.projects)
 	server.findings = finding.NewService(db, server.projects)
 	reportRenderer, reportRendererErr := report.DetectPDFRendererWithBinary(config.ReportPDFRenderer)
@@ -435,14 +431,9 @@ func newServer(config Config, openStore func(string) (*store.DB, error)) (*Serve
 	}
 	server.finishReadiness = finishreadiness.NewService(db, server.tasks)
 	server.finishReadiness.SetExecutionCounter(server.executions)
-	server.blackboardV2Continuity = blackboardv2.NewContinuityService(db, server.blackboardV2, server.tasks, runtimeRoot)
 	if err := server.recoverActiveFGSContinuationFiles(context.Background()); err != nil {
 		_ = server.Close()
 		return nil, fmt.Errorf("recover active FGS Continuation files: %w", err)
-	}
-	if err := server.recoverBlackboardV2ContinuationFiles(context.Background()); err != nil {
-		_ = server.Close()
-		return nil, err
 	}
 	profiles.SetImportBaselineProvenance(func(profile runtimeprofile.Profile) (string, []string, error) {
 		req := server.previewProjectionRequest(profile)

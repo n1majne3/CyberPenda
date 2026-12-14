@@ -140,9 +140,6 @@ func TestSessionLaunchWithoutBlackboardStartsOrdinaryContinuation(t *testing.T) 
 	if continuation.SessionID != fixture.found.ID || continuation.RuntimeConfigID == "" || continuation.RuntimeProfileID != fixture.profile.ID {
 		t.Fatalf("ordinary Session Continuation is incomplete: %#v", continuation)
 	}
-	if _, err := fixture.server.blackboardV2.ReadSessionContinuationPin(t.Context(), fixture.found.ID, continuation.ID); err == nil {
-		t.Fatal("ordinary Session Continuation unexpectedly has a Launch Blackboard Pin")
-	}
 	requests := fixture.factory.Requests()
 	if len(requests) != 1 {
 		t.Fatalf("provider launch requests = %d, want 1", len(requests))

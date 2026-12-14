@@ -65,14 +65,11 @@ const BlackboardPage = lazy(() =>
 const FindingsPage = lazy(() =>
   import("@/pages/FindingsPage").then(({ FindingsPage }) => ({ default: FindingsPage })),
 );
-const EvidencePage = lazy(() =>
-  import("@/pages/EvidencePage").then(({ EvidencePage }) => ({ default: EvidencePage })),
-);
 const ReportPage = lazy(() =>
   import("@/pages/ReportPage").then(({ ReportPage }) => ({ default: ReportPage })),
 );
-const SolutionPage = lazy(() =>
-  import("@/pages/SolutionPage").then(({ SolutionPage }) => ({ default: SolutionPage })),
+const FGSReportPage = lazy(() =>
+  import("@/pages/FGSReport").then(({ FGSReportPage }) => ({ default: FGSReportPage })),
 );
 
 export function ShellErrorBoundary() {
@@ -248,9 +245,9 @@ function createAppRouter() {
         { path: "/projects/:projectId/blackboard/*", element: <BlackboardPage /> },
         { path: "/projects/:projectId/blackboard", element: <BlackboardPage /> },
         { path: "/projects/:projectId/findings", element: <FindingsPage /> },
-        { path: "/projects/:projectId/evidence", element: <EvidencePage /> },
+        { path: "/projects/:projectId/evidence", element: <BlackboardPage /> },
         { path: "/projects/:projectId/report", element: <ReportPage /> },
-        { path: "/projects/:projectId/solution", element: <SolutionPage /> },
+        { path: "/projects/:projectId/solution", element: <FGSReportPage /> },
       ],
     },
   ]);

@@ -25,6 +25,13 @@ type continuationInterfaceError struct {
 	Details   map[string]any `json:"details,omitempty"`
 }
 
+func (err *continuationInterfaceError) Error() string {
+	if err == nil {
+		return ""
+	}
+	return err.Message
+}
+
 func isContinuationInterfaceHTTPTransport(request *http.Request) bool {
 	return strings.HasPrefix(request.URL.Path, "/api/v2/projects/") || strings.HasPrefix(request.URL.Path, "/api/v2/sessions/")
 }

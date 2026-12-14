@@ -59,7 +59,7 @@ func TestFGSTaskBoundLaunchKeepsInstructionsAndSchema(t *testing.T) {
 			if typeIndex < 0 || goalIndex < 0 || typeIndex > goalIndex {
 				t.Fatalf("bound launch goal lost or misordered %s: %q", test.wantType, bound.LaunchGoal)
 			}
-			if err := server.recoverBlackboardV2ContinuationFiles(t.Context()); err != nil {
+			if err := server.recoverActiveFGSContinuationFiles(t.Context()); err != nil {
 				t.Fatalf("recover bound FGS files: %v", err)
 			}
 			workdir := filepath.Join(root, "runs", found.ID, "workdir")
