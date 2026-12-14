@@ -82,7 +82,7 @@ func (fixture optionalBlackboardTaskFixture) omittedPlan(t *testing.T, goal stri
 func TestTaskLaunchPlanCanOmitBlackboardProjection(t *testing.T) {
 	fixture := newOptionalBlackboardTaskFixture(t)
 	plan := fixture.omittedPlan(t, fixture.created.Goal)
-	if plan.BlackboardProjection != runner.BlackboardProjectionOmitted || plan.BlackboardV2 {
+	if plan.BlackboardProjection != runner.BlackboardProjectionOmitted || plan.ConfinedLayout {
 		t.Fatalf("Task plan did not represent omitted Blackboard projection: %#v", plan)
 	}
 	if !strings.Contains(plan.LaunchGoal, fixture.created.Goal) ||

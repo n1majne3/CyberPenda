@@ -235,7 +235,7 @@ func (server *Server) prepareNativeResumeContinuation(found task.Task, resumedMe
 	var steeringEventIDs []string
 	if found.RunControls.BlackboardMode == task.BlackboardModeDisabled {
 		resumedMessage, steeringEventIDs, err = server.taskResumeContextWithoutBlackboard(found)
-	} else if server.isBlackboardV2Task(found) {
+	} else if server.usesConfinedTaskLayout(found) {
 		resumedMessage, steeringEventIDs, err = server.taskResumeContext(found)
 	}
 	if err != nil {
@@ -247,7 +247,7 @@ func (server *Server) prepareNativeResumeContinuation(found task.Task, resumedMe
 		return task.Task{}, "", taskLaunchPlan{}, err
 	}
 	plan.NativeResumeSessionPath = nativeResume.NativeSessionPath
-	plan.BlackboardV2SteeringEventIDs = steeringEventIDs
+	plan.SteeringEventIDs = steeringEventIDs
 	return found, resumedMessage, plan, nil
 }
 
@@ -286,7 +286,7 @@ func (server *Server) prepareFreshResumeContinuation(found task.Task) (task.Task
 	var steeringEventIDs []string
 	if found.RunControls.BlackboardMode == task.BlackboardModeDisabled {
 		resumeGoal, steeringEventIDs, err = server.taskResumeContextWithoutBlackboard(found)
-	} else if runner.BlackboardV2SupportsProvider(effectiveProfile.Provider) {
+	} else if runner.SupportsConfinedTaskLayout(effectiveProfile.Provider) {
 		resumeGoal, steeringEventIDs, err = server.taskResumeContext(found)
 	} else {
 		resumeGoal, err = server.buildResumeGoal(found)
@@ -299,7 +299,7 @@ func (server *Server) prepareFreshResumeContinuation(found task.Task) (task.Task
 	if err != nil {
 		return task.Task{}, "", taskLaunchPlan{}, err
 	}
-	plan.BlackboardV2SteeringEventIDs = steeringEventIDs
+	plan.SteeringEventIDs = steeringEventIDs
 	return found, resumeGoal, plan, nil
 }
 
@@ -322,7 +322,7 @@ func (server *Server) buildResumeGoal(found task.Task) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	if server.isBlackboardV2Task(found) {
+	if server.usesConfinedTaskLayout(found) {
 		goal, _, err := server.taskResumeContext(found)
 		return goal, err
 	}
@@ -348,9 +348,9 @@ func (server *Server) taskResumeContextWithoutBlackboard(found task.Task) (strin
 	}), eventIDs, nil
 }
 
-func (server *Server) isBlackboardV2Task(found task.Task) bool {
+func (server *Server) usesConfinedTaskLayout(found task.Task) bool {
 	profile, err := server.resolveTaskRuntimeProfile(found)
-	return err == nil && runner.BlackboardV2SupportsProvider(profile.Provider)
+	return err == nil && runner.SupportsConfinedTaskLayout(profile.Provider)
 }
 
 func (server *Server) taskResumeContext(found task.Task) (string, []string, error) {

@@ -38,10 +38,7 @@ const testPreReportFindingsTable = `CREATE TABLE project_findings (
 
 func writePreReportCanonicalStore(t *testing.T, path string) {
 	t.Helper()
-	db, err := Open(path)
-	if err != nil {
-		t.Fatalf("open migration fixture baseline: %v", err)
-	}
+	db := openCanonicalV5StoreFixture(t, path)
 	for _, statement := range []string{
 		`DROP TABLE project_report_snapshots`,
 		`DROP TABLE project_report_documents`,

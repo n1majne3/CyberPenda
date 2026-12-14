@@ -50,7 +50,7 @@ func (server *Server) buildSessionRuntimePlanForOwnerContext(found session.Sessi
 		return sessionRuntimePlan{}, err
 	}
 	if modelSnapshot != nil {
-		profile = runner.BlackboardV2ProfileWithModelSnapshot(profile, *modelSnapshot)
+		profile = runner.ProfileWithModelSnapshot(profile, *modelSnapshot)
 	}
 	config := sessionRuntimeConfig(profile, run, input)
 	if capturedSnapshot != nil {

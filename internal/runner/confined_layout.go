@@ -13,41 +13,36 @@ import (
 	"pentest/internal/runtimeprofile"
 )
 
-// ErrUnsafeBlackboardV2Layout is returned when a v2 task layout fails confined
-// validation before any credential or Runtime projection.
-var ErrUnsafeBlackboardV2Layout = errors.New("unsafe Blackboard v2 task layout")
+var ErrUnsafeTaskLayout = errors.New("unsafe task layout")
 
-// PrepareBlackboardV2TaskLayout validates every existing task-local directory
-// before creating any missing directory. V2 launch preparation uses this
-// before projecting config, credentials, or Runtime context.
-func PrepareBlackboardV2TaskLayout(rootDir, taskID string, provider runtimeprofile.Provider) (Layout, error) {
+func PrepareConfinedTaskLayout(rootDir, taskID string, provider runtimeprofile.Provider) (Layout, error) {
 	if strings.TrimSpace(rootDir) == "" {
-		return Layout{}, fmt.Errorf("%w: runner root is required", ErrUnsafeBlackboardV2Layout)
+		return Layout{}, fmt.Errorf("%w: runner root is required", ErrUnsafeTaskLayout)
 	}
-	if !safeBlackboardV2PathComponent(taskID) {
-		return Layout{}, fmt.Errorf("%w: invalid task path component", ErrUnsafeBlackboardV2Layout)
+	if !safeLayoutPathComponent(taskID) {
+		return Layout{}, fmt.Errorf("%w: invalid task path component", ErrUnsafeTaskLayout)
 	}
 	providerDir := providerHomeDir(provider)
 	if providerDir == "" {
-		return Layout{}, fmt.Errorf("%w: runtime provider is required", ErrUnsafeBlackboardV2Layout)
+		return Layout{}, fmt.Errorf("%w: runtime provider is required", ErrUnsafeTaskLayout)
 	}
 	rootDir = filepath.Clean(rootDir)
 	if info, err := os.Lstat(rootDir); err == nil {
 		if info.Mode()&os.ModeSymlink != 0 || !info.IsDir() {
-			return Layout{}, fmt.Errorf("%w: Runtime Root is not a real directory", ErrUnsafeBlackboardV2Layout)
+			return Layout{}, fmt.Errorf("%w: Runtime Root is not a real directory", ErrUnsafeTaskLayout)
 		}
 	} else if !errors.Is(err, os.ErrNotExist) {
-		return Layout{}, fmt.Errorf("%w: inspect Runtime Root: %v", ErrUnsafeBlackboardV2Layout, err)
+		return Layout{}, fmt.Errorf("%w: inspect Runtime Root: %v", ErrUnsafeTaskLayout, err)
 	} else if err := os.MkdirAll(rootDir, 0o700); err != nil {
-		return Layout{}, fmt.Errorf("%w: prepare Runtime Root: %v", ErrUnsafeBlackboardV2Layout, err)
+		return Layout{}, fmt.Errorf("%w: prepare Runtime Root: %v", ErrUnsafeTaskLayout, err)
 	}
 
 	root, err := os.OpenRoot(rootDir)
 	if err != nil {
-		return Layout{}, fmt.Errorf("%w: open Runtime Root: %v", ErrUnsafeBlackboardV2Layout, err)
+		return Layout{}, fmt.Errorf("%w: open Runtime Root: %v", ErrUnsafeTaskLayout, err)
 	}
 	defer root.Close()
-	layout := blackboardV2Layout(rootDir, taskID, providerDir)
+	layout := confinedTaskLayout(rootDir, taskID, providerDir)
 	relatives := []string{
 		taskID,
 		filepath.Join(taskID, "workdir"),
@@ -65,8 +60,8 @@ func PrepareBlackboardV2TaskLayout(rootDir, taskID string, provider runtimeprofi
 		)
 	}
 	for _, relative := range relatives {
-		if err := validateExistingBlackboardV2Directory(root, relative); err != nil {
-			return Layout{}, fmt.Errorf("%w: %v", ErrUnsafeBlackboardV2Layout, err)
+		if err := validateExistingConfinedDirectory(root, relative); err != nil {
+			return Layout{}, fmt.Errorf("%w: %v", ErrUnsafeTaskLayout, err)
 		}
 	}
 	rejectRelatives := []string{
@@ -100,21 +95,21 @@ func PrepareBlackboardV2TaskLayout(rootDir, taskID string, provider runtimeprofi
 		)
 	}
 	for _, relative := range rejectRelatives {
-		if err := rejectBlackboardV2Symlink(root, relative); err != nil {
-			return Layout{}, fmt.Errorf("%w: %v", ErrUnsafeBlackboardV2Layout, err)
+		if err := rejectConfinedSymlink(root, relative); err != nil {
+			return Layout{}, fmt.Errorf("%w: %v", ErrUnsafeTaskLayout, err)
 		}
 	}
 	for _, relative := range relatives {
-		directory, err := openBlackboardV2Directory(root, relative)
+		directory, err := openConfinedDirectory(root, relative)
 		if err != nil {
-			return Layout{}, fmt.Errorf("%w: %v", ErrUnsafeBlackboardV2Layout, err)
+			return Layout{}, fmt.Errorf("%w: %v", ErrUnsafeTaskLayout, err)
 		}
 		_ = directory.Close()
 	}
 	return layout, nil
 }
 
-func ProjectBlackboardV2RuntimeConfig(layout Layout, profile runtimeprofile.Profile, req ProjectionRequest) (ConfigProjection, error) {
+func ProjectConfinedRuntimeConfig(layout Layout, profile runtimeprofile.Profile, req ProjectionRequest) (ConfigProjection, error) {
 	if err := validateBlackboardMode(req.BlackboardMode); err != nil {
 		return ConfigProjection{}, err
 	}
@@ -200,7 +195,7 @@ func projectClaudeV2RuntimeConfig(layout Layout, profile runtimeprofile.Profile,
 	if profile.Provider != runtimeprofile.ProviderClaudeCode {
 		return ConfigProjection{}, fmt.Errorf("Claude v2 projection requires the Claude Code provider")
 	}
-	if err := prepareBlackboardV2Skills(layout, profile, req); err != nil {
+	if err := prepareConfinedSkills(layout, profile, req); err != nil {
 		return ConfigProjection{}, err
 	}
 	// Identity stays off model-visible context files. DaemonAddr and grant
@@ -226,7 +221,7 @@ func projectPiV2RuntimeConfig(layout Layout, profile runtimeprofile.Profile, req
 	if profile.Provider != runtimeprofile.ProviderPi {
 		return ConfigProjection{}, fmt.Errorf("Pi v2 projection requires the Pi provider")
 	}
-	if err := prepareBlackboardV2Skills(layout, profile, req); err != nil {
+	if err := prepareConfinedSkills(layout, profile, req); err != nil {
 		return ConfigProjection{}, err
 	}
 	projectionRequest := req
@@ -250,7 +245,7 @@ func projectDSHV2RuntimeConfig(layout Layout, profile runtimeprofile.Profile, re
 	if profile.Provider != runtimeprofile.ProviderDSH {
 		return ConfigProjection{}, fmt.Errorf("DSH v2 projection requires the DSH provider")
 	}
-	if err := prepareBlackboardV2Skills(layout, profile, req); err != nil {
+	if err := prepareConfinedSkills(layout, profile, req); err != nil {
 		return ConfigProjection{}, err
 	}
 	projectionRequest := req
@@ -270,7 +265,7 @@ func projectDSHV2RuntimeConfig(layout Layout, profile runtimeprofile.Profile, re
 	return projection, nil
 }
 
-func prepareBlackboardV2Skills(layout Layout, profile runtimeprofile.Profile, req ProjectionRequest) error {
+func prepareConfinedSkills(layout Layout, profile runtimeprofile.Profile, req ProjectionRequest) error {
 	if err := os.MkdirAll(layout.ProviderHome, 0o700); err != nil {
 		return fmt.Errorf("prepare provider home: %w", err)
 	}
@@ -284,13 +279,13 @@ func prepareBlackboardV2Skills(layout Layout, profile runtimeprofile.Profile, re
 	return PrepareSandboxSkills(layout, profile.Provider, skillsTarget)
 }
 
-// BlackboardV2ProfileWithModelSnapshot is the shared name for model snapshot
+// ProfileWithModelSnapshot is the shared name for model snapshot
 // application during v2 launch planning.
-func BlackboardV2ProfileWithModelSnapshot(profile runtimeprofile.Profile, snapshot modelprovider.Snapshot) runtimeprofile.Profile {
+func ProfileWithModelSnapshot(profile runtimeprofile.Profile, snapshot modelprovider.Snapshot) runtimeprofile.Profile {
 	return profileWithModelSnapshot(profile, snapshot)
 }
 
-func blackboardV2Layout(rootDir, taskID, providerDir string) Layout {
+func confinedTaskLayout(rootDir, taskID, providerDir string) Layout {
 	taskRoot := filepath.Join(rootDir, taskID)
 	return Layout{
 		TaskRoot:     taskRoot,
@@ -303,12 +298,12 @@ func blackboardV2Layout(rootDir, taskID, providerDir string) Layout {
 	}
 }
 
-func safeBlackboardV2PathComponent(value string) bool {
+func safeLayoutPathComponent(value string) bool {
 	return value != "" && value != "." && value != ".." && filepath.Base(value) == value &&
 		!filepath.IsAbs(value) && !strings.ContainsAny(value, `/\\`)
 }
 
-func validateExistingBlackboardV2Directory(root *os.Root, relative string) error {
+func validateExistingConfinedDirectory(root *os.Root, relative string) error {
 	current, err := root.OpenRoot(".")
 	if err != nil {
 		return err
@@ -345,7 +340,7 @@ func validateExistingBlackboardV2Directory(root *os.Root, relative string) error
 	return nil
 }
 
-func openBlackboardV2Directory(root *os.Root, relative string) (*os.Root, error) {
+func openConfinedDirectory(root *os.Root, relative string) (*os.Root, error) {
 	current, err := root.OpenRoot(".")
 	if err != nil {
 		return nil, err
@@ -384,7 +379,7 @@ func openBlackboardV2Directory(root *os.Root, relative string) (*os.Root, error)
 	return current, nil
 }
 
-func rejectBlackboardV2Symlink(root *os.Root, relative string) error {
+func rejectConfinedSymlink(root *os.Root, relative string) error {
 	info, err := root.Lstat(relative)
 	if errors.Is(err, os.ErrNotExist) {
 		return nil

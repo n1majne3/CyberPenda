@@ -3,13 +3,6 @@ package store
 var baselineConstraintStatements = []string{
 	`CREATE INDEX idx_blackboard_continuation_grants_continuation
 	ON blackboard_continuation_grants (continuation_id)`,
-	`CREATE INDEX idx_blackboard_v2_evidence_requests_managed_path
-	ON blackboard_v2_evidence_requests (project_id, managed_internal_path)`,
-	`CREATE INDEX idx_blackboard_v2_key_redirects_canonical
-	ON blackboard_v2_key_redirects (project_id, canonical_key)`,
-	`CREATE TRIGGER blackboard_v2_continuation_pins_no_update BEFORE UPDATE ON blackboard_v2_continuation_pins BEGIN SELECT RAISE(ABORT, 'Blackboard v2 Launch Pin is immutable'); END`,
-	`CREATE TRIGGER blackboard_v2_continuation_pins_no_delete BEFORE DELETE ON blackboard_v2_continuation_pins BEGIN SELECT RAISE(ABORT, 'Blackboard v2 Launch Pin is immutable'); END`,
-	`CREATE TRIGGER blackboard_v2_continuation_state_monotonic BEFORE UPDATE ON blackboard_v2_continuation_state WHEN NEW.continuation_id <> OLD.continuation_id OR NEW.last_acknowledged_revision < OLD.last_acknowledged_revision BEGIN SELECT RAISE(ABORT, 'Blackboard v2 acknowledged revision cannot move backwards'); END`,
 	`CREATE INDEX idx_sessions_lifecycle_activity
 	ON sessions(lifecycle, last_activity_at DESC, created_at DESC)`,
 	`CREATE INDEX idx_session_events_session_seq
@@ -25,21 +18,7 @@ var baselineConstraintStatements = []string{
 	ON session_continuations(session_id, number DESC)`,
 	`CREATE INDEX idx_session_continuations_active
 	ON session_continuations(session_id, status)`,
-	`CREATE INDEX idx_blackboard_v2_session_history_key
-	ON blackboard_v2_session_record_history(session_id, key, version ASC)`,
-	`CREATE INDEX idx_blackboard_v2_session_relationship_history_key
-	ON blackboard_v2_session_relationship_history(session_id, from_key, relation, to_key, version ASC)`,
-	`CREATE TRIGGER trg_blackboard_v2_session_delete_continuations
-		 AFTER DELETE ON sessions
-		 BEGIN
-		  DELETE FROM session_continuations WHERE session_id=OLD.id;
-		 END`,
-	`CREATE TRIGGER trg_blackboard_v2_session_continuation_pin_launch_immutable
-		 BEFORE UPDATE OF launch_revision, launch_snapshot_json, launch_snapshot_sha256
-		 ON blackboard_v2_session_continuation_pins
-		 BEGIN
-		  SELECT RAISE(ABORT, 'Session launch pin is immutable');
-		 END`,
+	sessionDeleteContinuationsTriggerSQL,
 	`CREATE INDEX idx_session_continuation_interface_grants_continuation
 	ON session_continuation_interface_grants (continuation_id)`,
 	`CREATE INDEX idx_tasks_project_activity
@@ -53,10 +32,6 @@ var baselineConstraintStatements = []string{
 	ON accepted_steering(owner_kind, owner_id, queue_order ASC)`,
 	`CREATE INDEX idx_accepted_steering_state
 	ON accepted_steering(state ASC)`,
-	`CREATE INDEX idx_blackboard_v2_operator_evidence_source_task
-	ON blackboard_v2_operator_evidence_origins (source_task_id)`,
-	`CREATE INDEX idx_blackboard_v2_operator_evidence_request_continuation
-	ON blackboard_v2_operator_evidence_requests (source_continuation_id)`,
 	`CREATE INDEX child_history_items_page ON child_history_items(owner_kind,owner_id,child_id,position)`,
 	`CREATE INDEX child_history_items_event ON child_history_items(owner_kind,owner_id,child_id,first_seq,position)`,
 	`CREATE INDEX child_history_changes_page ON child_history_changes(owner_kind,owner_id,child_id,cursor)`,

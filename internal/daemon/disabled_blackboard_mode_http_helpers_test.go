@@ -108,17 +108,16 @@ func createDisabledTaskHTTP(t *testing.T, server *Server, projectID, profileID, 
 
 func seedCorruptBlackboardRecordFixture(t *testing.T, db *store.DB, projectID, continuationID string) {
 	t.Helper()
-	now := time.Now().UTC().Format(time.RFC3339Nano)
 	statements := []struct {
 		query string
 		args  []any
 	}{
-		{`INSERT OR IGNORE INTO blackboard_v2_project_state(project_id,revision) VALUES (?,0)`, []any{projectID}},
-		{`INSERT INTO blackboard_v2_records(project_id,key,type,version,record_json,created_at,updated_at) VALUES (?,?,?,?,?,?,?)`, []any{projectID, "attempt/legacy-disabled-corrupt", "attempt", 1, "{", now, now}},
+		{`INSERT OR IGNORE INTO fgs_boards(kind,owner_id,revision) VALUES ('project',?,1)`, []any{projectID}},
+		{`INSERT INTO fgs_nodes(board_kind,board_id,node_key,body_json) VALUES ('project',?,?,?)`, []any{projectID, "fact/corrupt-disabled", "{"}},
 	}
 	for _, statement := range statements {
 		if _, err := db.Exec(statement.query, statement.args...); err != nil {
-			t.Fatalf("seed corrupt historical Blackboard record: %v", err)
+			t.Fatalf("seed corrupt Blackboard node: %v", err)
 		}
 	}
 }

@@ -77,15 +77,15 @@ func (server *Server) buildTaskLaunchPlanWithBinding(created task.Task, goal str
 		return taskLaunchPlan{Adapter: runtime.NewFakeAdapter(), RuntimeConfig: runtimeConfig, CapturedRuntimeConfig: capturedRuntimeConfig, LaunchModelOverride: launchModelOverride, LaunchReasoningEffort: launchReasoningEffort, NativeResumeSessionID: nativeResumeSessionID, ResolvedProfile: profile, LaunchGoal: launchGoal, BlackboardProjection: blackboardProjection}, nil
 	}
 	if blackboardProjection != runner.BlackboardProjectionOmitted && !v2 {
-		return taskLaunchPlan{}, fmt.Errorf("Blackboard v2 binding is required for Blackboard projection")
+		return taskLaunchPlan{}, fmt.Errorf("confined binding is required for Blackboard projection")
 	}
 	var layout runner.Layout
 	var err error
 	if v2 {
 		if captured == nil || captured.ValidatedLayout == nil {
-			return taskLaunchPlan{}, fmt.Errorf("Blackboard v2 layout was not validated")
+			return taskLaunchPlan{}, fmt.Errorf("confined task layout was not validated")
 		}
-		layout, err = runner.PrepareBlackboardV2TaskLayout(server.runtimeRoot, created.ID, profile.Provider)
+		layout, err = runner.PrepareConfinedTaskLayout(server.runtimeRoot, created.ID, profile.Provider)
 	} else {
 		layout, err = runner.PrepareTaskLayout(server.runtimeRoot, created.ID, profile.Provider)
 	}
@@ -116,7 +116,7 @@ func (server *Server) buildTaskLaunchPlanWithBinding(created task.Task, goal str
 	configPath := runner.LaunchConfigPath(layout, profile.Provider, projection.ConfigPath, sandbox)
 	if v2 && !sandbox {
 		// Host argv must not embed TaskRoot absolute paths (they contain the Task ID).
-		configPath = blackboardV2HostRelativePath(layout.Workdir, configPath)
+		configPath = taskHostRelativePath(layout.Workdir, configPath)
 	}
 	launchProfile := profile
 	if projection.ResolvedProfile.Provider != "" {
@@ -268,14 +268,14 @@ func (server *Server) buildTaskLaunchPlanWithBinding(created task.Task, goal str
 		PreparedProjection:      prepared,
 		LaunchGoal:              launchGoal,
 		BlackboardProjection:    blackboardProjection,
-		BlackboardV2:            v2,
+		ConfinedLayout:          v2,
 		ValidatedLayout:         &layout,
 		Facts:                   launchFacts,
 		ControlPlaneLease:       controlPlaneLease,
 	}, nil
 }
 
-func blackboardV2ModelSnapshotPreview(snapshot *modelprovider.Snapshot) any {
+func taskModelSnapshotPreview(snapshot *modelprovider.Snapshot) any {
 	if snapshot == nil || snapshot.ModelProviderID == "" {
 		return nil
 	}
@@ -287,10 +287,10 @@ func blackboardV2ModelSnapshotPreview(snapshot *modelprovider.Snapshot) any {
 	}
 }
 
-// blackboardV2HostRelativePath rewrites task-local host paths to workdir-relative
+// taskHostRelativePath rewrites task-local host paths to workdir-relative
 // form so model-visible argv never embeds the Task ID from TaskRoot. Paths under
 // runtime-home become "../runtime-home/..." which is intentional and ID-free.
-func blackboardV2HostRelativePath(workdir, path string) string {
+func taskHostRelativePath(workdir, path string) string {
 	path = strings.TrimSpace(path)
 	if path == "" {
 		return path

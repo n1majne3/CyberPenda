@@ -11,7 +11,7 @@ func migrateCanonicalV4ToV5(tx *sql.Tx) error {
 		return fmt.Errorf("inspect v4 project_findings: %w", err)
 	}
 	if actual != canonicalV4FindingsTable {
-		return fmt.Errorf("v4 project_findings does not match schema %q version 4", baselineSchemaName)
+		return fmt.Errorf("v4 project_findings does not match schema %q version 4", legacyBaselineSchemaName)
 	}
 	var residue int
 	if err := tx.QueryRow(`SELECT COUNT(*) FROM sqlite_master WHERE lower(name) NOT GLOB 'sqlite_*' AND name='project_findings_migration_old'`).Scan(&residue); err != nil {

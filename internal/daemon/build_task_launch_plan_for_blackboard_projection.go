@@ -37,14 +37,14 @@ func (server *Server) buildTaskLaunchPlanForBlackboardProjection(created task.Ta
 	if server.projectInterfaceGrants == nil {
 		return taskLaunchPlan{}, fmt.Errorf("Continuation Interface grant store is required for Blackboard projection")
 	}
-	if !runner.BlackboardV2SupportsProvider(profile.Provider) {
-		return taskLaunchPlan{}, fmt.Errorf("Blackboard v2 launch projection is unsupported for provider %q", profile.Provider)
+	if !runner.SupportsConfinedTaskLayout(profile.Provider) {
+		return taskLaunchPlan{}, fmt.Errorf("confined launch projection is unsupported for provider %q", profile.Provider)
 	}
-	return server.prepareBlackboardV2TaskLaunchPlan(created, goal, launchModelOverride, nativeResumeSessionID, launchReasoningEffort, profile)
+	return server.prepareConfinedTaskLaunchPlan(created, goal, launchModelOverride, nativeResumeSessionID, launchReasoningEffort, profile)
 }
 
-func (server *Server) prepareBlackboardV2TaskLaunchPlan(created task.Task, goal string, launchModelOverride string, nativeResumeSessionID string, launchReasoningEffort string, profile runtimeprofile.Profile) (taskLaunchPlan, error) {
-	layout, err := runner.PrepareBlackboardV2TaskLayout(server.runtimeRoot, created.ID, profile.Provider)
+func (server *Server) prepareConfinedTaskLaunchPlan(created task.Task, goal string, launchModelOverride string, nativeResumeSessionID string, launchReasoningEffort string, profile runtimeprofile.Profile) (taskLaunchPlan, error) {
+	layout, err := runner.PrepareConfinedTaskLayout(server.runtimeRoot, created.ID, profile.Provider)
 	if err != nil {
 		return taskLaunchPlan{}, err
 	}
@@ -55,7 +55,7 @@ func (server *Server) prepareBlackboardV2TaskLaunchPlan(created task.Task, goal 
 	}
 	profile = prepared.Profile()
 	modelSnapshot := prepared.ModelSnapshot()
-	capturedRuntimeConfig, err := server.capturedTaskRuntimeConfig(created, profile, blackboardV2ModelSnapshotPreview(modelSnapshot), launchModelOverride, launchReasoningEffort)
+	capturedRuntimeConfig, err := server.capturedTaskRuntimeConfig(created, profile, taskModelSnapshotPreview(modelSnapshot), launchModelOverride, launchReasoningEffort)
 	if err != nil {
 		return taskLaunchPlan{}, err
 	}
@@ -70,7 +70,7 @@ func (server *Server) prepareBlackboardV2TaskLaunchPlan(created task.Task, goal 
 		PreparedProjection:      prepared,
 		LaunchGoal:              goal,
 		BlackboardProjection:    runner.BlackboardProjectionRequired,
-		BlackboardV2:            true,
+		ConfinedLayout:          true,
 		ValidatedLayout:         &layout,
 	}, nil
 }
@@ -94,7 +94,7 @@ func (server *Server) prepareTaskConfigProjection(created task.Task, profile run
 		req.ModelProviders = server.modelProviders
 	}
 	return runner.PrepareConfigProjection(profile, runner.ConfigProjectionInput{
-		ProjectionRequest: req, Skills: server.skills, CapturedSkillIDs: skillIDs, BlackboardV2: v2,
+		ProjectionRequest: req, Skills: server.skills, CapturedSkillIDs: skillIDs, Confined: v2,
 	})
 }
 

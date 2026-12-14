@@ -7,10 +7,7 @@ import (
 
 func writeCanonicalV4Store(t *testing.T, path string) {
 	t.Helper()
-	db, err := Open(path)
-	if err != nil {
-		t.Fatalf("open v4 fixture baseline: %v", err)
-	}
+	db := openCanonicalV5StoreFixture(t, path)
 	for _, statement := range []string{
 		`DROP TABLE project_findings`,
 		canonicalV4FindingsTable,

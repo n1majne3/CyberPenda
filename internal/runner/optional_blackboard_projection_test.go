@@ -19,7 +19,7 @@ func TestRuntimeProvidersRejectRequiredArtifactsWithoutChangingLayout(t *testing
 	for _, provider := range optionalProjectionProviders() {
 		t.Run(string(provider), func(t *testing.T) {
 			taskID := "required-then-omitted-" + string(provider)
-			layout, err := runner.PrepareBlackboardV2TaskLayout(t.TempDir(), taskID, provider)
+			layout, err := runner.PrepareConfinedTaskLayout(t.TempDir(), taskID, provider)
 			if err != nil {
 				t.Fatalf("prepare reused Runtime layout: %v", err)
 			}
@@ -40,7 +40,7 @@ func TestRuntimeProvidersRejectRequiredArtifactsWithoutChangingLayout(t *testing
 				DaemonAddr:                  "127.0.0.1:8787",
 				AuthToken:                   "required-token",
 			}
-			if _, err := runner.ProjectBlackboardV2RuntimeConfig(layout, profile, required); err != nil {
+			if _, err := runner.ProjectConfinedRuntimeConfig(layout, profile, required); err != nil {
 				t.Fatalf("project required Runtime config: %v", err)
 			}
 			if err := runner.ProjectFGSFiles(layout, runner.RuntimeOwnerContext{
@@ -92,7 +92,7 @@ func TestRuntimeProvidersRejectModifiedGeneratedInstructionsWithoutChangingLayou
 	for _, provider := range optionalProjectionProviders() {
 		t.Run(string(provider), func(t *testing.T) {
 			taskID := "modified-generated-instructions-" + string(provider)
-			layout, err := runner.PrepareBlackboardV2TaskLayout(t.TempDir(), taskID, provider)
+			layout, err := runner.PrepareConfinedTaskLayout(t.TempDir(), taskID, provider)
 			if err != nil {
 				t.Fatalf("prepare Runtime layout: %v", err)
 			}

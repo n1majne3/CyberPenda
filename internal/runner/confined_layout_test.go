@@ -10,9 +10,9 @@ import (
 	"pentest/internal/runtimeprofile"
 )
 
-func TestPrepareBlackboardV2TaskLayoutRejectsExecutionExtensionDirectorySymlink(t *testing.T) {
+func TestPrepareConfinedTaskLayoutRejectsExecutionExtensionDirectorySymlink(t *testing.T) {
 	root := t.TempDir()
-	layout, err := runner.PrepareBlackboardV2TaskLayout(root, "task-layout", runtimeprofile.ProviderPi)
+	layout, err := runner.PrepareConfinedTaskLayout(root, "task-layout", runtimeprofile.ProviderPi)
 	if err != nil {
 		t.Fatalf("prepare layout: %v", err)
 	}
@@ -24,8 +24,8 @@ func TestPrepareBlackboardV2TaskLayoutRejectsExecutionExtensionDirectorySymlink(
 	if err := os.Symlink(target, extensions); err != nil {
 		t.Fatalf("create extensions symlink: %v", err)
 	}
-	_, err = runner.PrepareBlackboardV2TaskLayout(root, "task-layout", runtimeprofile.ProviderPi)
-	if !errors.Is(err, runner.ErrUnsafeBlackboardV2Layout) {
+	_, err = runner.PrepareConfinedTaskLayout(root, "task-layout", runtimeprofile.ProviderPi)
+	if !errors.Is(err, runner.ErrUnsafeTaskLayout) {
 		t.Fatalf("prepare error = %v, want unsafe layout", err)
 	}
 }

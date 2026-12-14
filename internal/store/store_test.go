@@ -100,34 +100,46 @@ func TestOpenInstallsCanonicalBlackboardSchema(t *testing.T) {
 	}
 	t.Cleanup(func() { _ = db.Close() })
 
-	// A fresh active store contains only v2 semantic state and trusted control
-	// records; the historical v1 graph ledger is not installed.
 	for _, table := range []string{
 		"store_schema_state",
 		"blackboard_read_state",
-		"blackboard_v2_project_state",
-		"blackboard_v2_records",
-		"blackboard_v2_record_history",
-		"blackboard_v2_relationships",
-		"blackboard_v2_relationship_history",
-		"blackboard_v2_idempotency_receipts",
-		"blackboard_v2_operator_evidence_origins",
-		"blackboard_v2_operator_evidence_requests",
-		"blackboard_v2_evidence_requests",
-		"blackboard_v2_evidence_payloads",
-		"blackboard_v2_key_redirects",
+		"blackboard_continuation_grants",
+		"fgs_boards",
+		"fgs_nodes",
+		"fgs_history",
+		"fgs_receipts",
 	} {
 		if !tableExists(t, db.DB, table) {
 			t.Fatalf("expected table %s", table)
 		}
 	}
-	for _, table := range []string{"blackboard_graph_mutations", "blackboard_nodes", "blackboard_migration_runs", "assisted_conclusion_receipts", "assisted_conclusion_retry_keys", "session_assisted_conclusion_receipts", "session_assisted_conclusion_retry_keys", "blackboard_v2_finish_intents", "blackboard_v2_session_finish_intents", "blackboard_v2_continuation_finishes", "blackboard_v2_sync_delivery_receipts", "blackboard_v2_session_finish_receipts", "blackboard_v2_session_idempotency_receipts", "blackboard_v2_attempt_origins", "blackboard_v2_operator_attempt_origins", "blackboard_v2_session_key_redirects", "blackboard_v2_session_attempt_origins", "reason_tasks", "reason_task_proposals", "working_graph_intents", "pending_blackboard_conclusions", "conclusion_dispatches", "session_pending_blackboard_conclusions", "session_conclusion_dispatches", "blackboard_store_state", "schema_migrations"} {
+	for _, table := range []string{
+		"blackboard_graph_mutations", "blackboard_nodes", "blackboard_migration_runs",
+		"assisted_conclusion_receipts", "assisted_conclusion_retry_keys",
+		"session_assisted_conclusion_receipts", "session_assisted_conclusion_retry_keys",
+		"blackboard_v2_project_state", "blackboard_v2_records", "blackboard_v2_record_history",
+		"blackboard_v2_idempotency_receipts", "blackboard_v2_relationships", "blackboard_v2_relationship_history",
+		"blackboard_v2_evidence_requests", "blackboard_v2_evidence_payloads", "blackboard_v2_key_redirects",
+		"blackboard_v2_continuation_pins", "blackboard_v2_continuation_state",
+		"blackboard_v2_session_state", "blackboard_v2_session_records", "blackboard_v2_session_record_history",
+		"blackboard_v2_session_snapshots", "blackboard_v2_session_continuation_pins",
+		"blackboard_v2_session_relationships", "blackboard_v2_session_relationship_history",
+		"blackboard_v2_operator_evidence_origins", "blackboard_v2_operator_evidence_requests",
+		"blackboard_v2_finish_intents", "blackboard_v2_session_finish_intents",
+		"blackboard_v2_continuation_finishes", "blackboard_v2_sync_delivery_receipts",
+		"blackboard_v2_session_finish_receipts", "blackboard_v2_session_idempotency_receipts",
+		"blackboard_v2_attempt_origins", "blackboard_v2_operator_attempt_origins",
+		"blackboard_v2_session_key_redirects", "blackboard_v2_session_attempt_origins",
+		"reason_tasks", "reason_task_proposals", "working_graph_intents",
+		"pending_blackboard_conclusions", "conclusion_dispatches",
+		"session_pending_blackboard_conclusions", "session_conclusion_dispatches",
+		"blackboard_store_state", "schema_migrations",
+	} {
 		if tableExists(t, db.DB, table) {
 			t.Fatalf("retired table %s remains", table)
 		}
 	}
 
-	// Trusted runtime and v2 evidence columns are present.
 	for _, col := range []struct {
 		table, column string
 	}{
@@ -135,11 +147,6 @@ func TestOpenInstallsCanonicalBlackboardSchema(t *testing.T) {
 		{"task_events", "continuation_id"},
 		{"task_events", "attempt_node_id"},
 		{"task_continuations", "runtime_config_version_id"},
-		{"blackboard_v2_idempotency_receipts", "continuation_id"},
-		{"blackboard_v2_evidence_requests", "temp_internal_path"},
-		{"blackboard_v2_evidence_requests", "publisher_token"},
-		{"blackboard_v2_evidence_requests", "publisher_temp_identity"},
-		{"blackboard_v2_evidence_requests", "previous_temp_internal_path"},
 	} {
 		if !columnExists(t, db.DB, col.table, col.column) {
 			t.Fatalf("expected column %s.%s", col.table, col.column)

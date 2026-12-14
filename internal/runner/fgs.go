@@ -129,8 +129,6 @@ func writeFGSInstructions(workdir string, ctx RuntimeOwnerContext) error {
 			return err
 		}
 		text := string(raw)
-		// Replace only the exact checklist produced by ProjectBlackboardV2Files.
-		// Operator additions and modified text remain intact.
 		legacy := "# Blackboard workflow\n\n" + legacySemanticChecklist() + "\n"
 		text = strings.TrimPrefix(text, legacy)
 		a, b := strings.Index(text, start), strings.Index(text, end)

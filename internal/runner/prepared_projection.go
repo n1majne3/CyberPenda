@@ -18,7 +18,7 @@ type ConfigProjectionInput struct {
 	ProjectionRequest
 	Skills           *skill.Service
 	CapturedSkillIDs []string
-	BlackboardV2     bool
+	Confined         bool
 }
 
 // ProjectionBinding supplies only the authority and paths created after capture.
@@ -33,9 +33,9 @@ type ProjectionBinding struct {
 // PreparedConfigProjection retains one launch's configuration and secrets in
 // memory. Render does not query the Store and does not roll back file writes.
 type PreparedConfigProjection struct {
-	profile      runtimeprofile.Profile
-	request      ProjectionRequest
-	blackboardV2 bool
+	profile  runtimeprofile.Profile
+	request  ProjectionRequest
+	confined bool
 }
 
 func PrepareConfigProjection(profile runtimeprofile.Profile, input ConfigProjectionInput) (*PreparedConfigProjection, error) {
@@ -155,7 +155,7 @@ func PrepareConfigProjection(profile runtimeprofile.Profile, input ConfigProject
 	req.Credentials = nil
 	req.ModelProviders = nil
 	req.AuthToken = ""
-	return &PreparedConfigProjection{profile: profile, request: req, blackboardV2: input.BlackboardV2}, nil
+	return &PreparedConfigProjection{profile: profile, request: req, confined: input.Confined}, nil
 }
 
 func (p *PreparedConfigProjection) Profile() runtimeprofile.Profile {
@@ -182,8 +182,8 @@ func (p *PreparedConfigProjection) Render(layout Layout, binding ProjectionBindi
 	req.AuthToken = binding.InterfaceToken
 	var projection ConfigProjection
 	var err error
-	if p.blackboardV2 {
-		projection, err = ProjectBlackboardV2RuntimeConfig(layout, profile, req)
+	if p.confined {
+		projection, err = ProjectConfinedRuntimeConfig(layout, profile, req)
 	} else {
 		projection, err = ProjectRuntimeConfig(layout, profile, req)
 	}
@@ -208,8 +208,8 @@ func (p *PreparedConfigProjection) Render(layout Layout, binding ProjectionBindi
 	if err != nil {
 		return ConfigProjection{}, nil, err
 	}
-	if p.blackboardV2 {
-		env = BlackboardV2ProcessEnv(env, layout, req.Sandbox)
+	if p.confined {
+		env = ConfinedProcessEnv(env, layout, req.Sandbox)
 	}
 	return projection, env, nil
 }

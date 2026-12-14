@@ -14,8 +14,10 @@ import (
 	"time"
 )
 
+const legacyBaselineSchemaName = "baseline_blackboard_v2"
 const preReportCanonicalV3Checksum = "d8a4813ae64b3101695e180b97bf69ecbcae559d2148aaa094a6dfb0228e37fb"
 const canonicalV4Checksum = "2d1b9a5c2fec6f3e6d142463b8daf77e1ec6a70bfad9858e5ba62be57b5076f1"
+const canonicalV5Checksum = "c80c4b92c76a317293bec7ed0c16160b84126c156349d3f2a34345598c8f9b2d"
 
 const preReportCanonicalFindingsTable = `CREATE TABLE project_findings (
 	id TEXT PRIMARY KEY,
@@ -130,19 +132,25 @@ func currentSchemaIdentity() schemaIdentity {
 }
 
 func knownSchemaMigrations() []schemaMigration {
-	canonicalV4 := schemaIdentity{version: 4, name: baselineSchemaName, checksum: canonicalV4Checksum}
+	canonicalV4 := schemaIdentity{version: 4, name: legacyBaselineSchemaName, checksum: canonicalV4Checksum}
+	canonicalV5 := schemaIdentity{version: 5, name: legacyBaselineSchemaName, checksum: canonicalV5Checksum}
 	return []schemaMigration{
 		{
 			name:         "canonical-v3-report-schema",
-			from:         schemaIdentity{version: 3, name: baselineSchemaName, checksum: preReportCanonicalV3Checksum},
+			from:         schemaIdentity{version: 3, name: legacyBaselineSchemaName, checksum: preReportCanonicalV3Checksum},
 			to:           currentSchemaIdentity(),
 			backup:       true,
 			tableRebuild: true,
-			apply:        migratePreReportCanonicalSchema,
+			apply: func(tx *sql.Tx) error {
+				if err := migratePreReportCanonicalSchema(tx); err != nil {
+					return err
+				}
+				return migrateCanonicalV5ToV6(tx)
+			},
 		},
 		{
 			name: "canonical-v3-schema-marker",
-			from: schemaIdentity{version: 3, name: baselineSchemaName, checksum: canonicalV4Checksum},
+			from: schemaIdentity{version: 3, name: legacyBaselineSchemaName, checksum: canonicalV4Checksum},
 			to:   canonicalV4,
 		},
 		{
@@ -151,7 +159,20 @@ func knownSchemaMigrations() []schemaMigration {
 			to:           currentSchemaIdentity(),
 			backup:       true,
 			tableRebuild: true,
-			apply:        migrateCanonicalV4ToV5,
+			apply: func(tx *sql.Tx) error {
+				if err := migrateCanonicalV4ToV5(tx); err != nil {
+					return err
+				}
+				return migrateCanonicalV5ToV6(tx)
+			},
+		},
+		{
+			name:         "canonical-v5-drop-blackboard-v2",
+			from:         canonicalV5,
+			to:           currentSchemaIdentity(),
+			backup:       true,
+			tableRebuild: true,
+			apply:        migrateCanonicalV5ToV6,
 		},
 	}
 }
@@ -425,7 +446,7 @@ func validatePreReportFindingShape(tx *sql.Tx) error {
 			return fmt.Errorf("inspect pre-report %s %s: %w", object.kind, object.name, err)
 		}
 		if actual != object.sql {
-			return fmt.Errorf("pre-report %s %s does not match schema %q version 3", object.kind, object.name, baselineSchemaName)
+			return fmt.Errorf("pre-report %s %s does not match schema %q version 3", object.kind, object.name, legacyBaselineSchemaName)
 		}
 	}
 	return nil

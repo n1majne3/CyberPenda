@@ -122,8 +122,8 @@ func (server *Server) discoverProviderNativeSession(taskID string, provider runt
 	}
 	var layout runner.Layout
 	var err error
-	if runner.BlackboardV2SupportsProvider(provider) {
-		layout, err = runner.PrepareBlackboardV2TaskLayout(server.runtimeRoot, taskID, provider)
+	if runner.SupportsConfinedTaskLayout(provider) {
+		layout, err = runner.PrepareConfinedTaskLayout(server.runtimeRoot, taskID, provider)
 	} else {
 		layout, err = runner.PrepareTaskLayout(server.runtimeRoot, taskID, provider)
 	}
