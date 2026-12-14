@@ -38,11 +38,20 @@ func (server *Server) createWritableContinuationForLiveSession(found task.Task, 
 		return fail(fmt.Errorf("bind provider continuation: %w", err))
 	}
 	if !disabled {
-		if server.blackboardV2Continuity == nil {
-			return fail(fmt.Errorf("Blackboard continuation rebind is unavailable"))
-		}
-		if err := server.blackboardV2Continuity.RebindContinuationForNativeSteer(context.Background(), previous.ID, next.ID); err != nil {
-			return fail(fmt.Errorf("rebind Blackboard continuation grant: %w", err))
+		if found.BlackboardProtocol == "fgs" {
+			if server.projectInterfaceGrants == nil {
+				return fail(fmt.Errorf("Blackboard continuation rebind is unavailable"))
+			}
+			if err := server.projectInterfaceGrants.RebindContinuation(context.Background(), previous.ID, next.ID); err != nil {
+				return fail(fmt.Errorf("rebind Blackboard continuation grant: %w", err))
+			}
+		} else {
+			if server.blackboardV2Continuity == nil {
+				return fail(fmt.Errorf("Blackboard continuation rebind is unavailable"))
+			}
+			if err := server.blackboardV2Continuity.RebindContinuationForNativeSteer(context.Background(), previous.ID, next.ID); err != nil {
+				return fail(fmt.Errorf("rebind Blackboard continuation grant: %w", err))
+			}
 		}
 	}
 	if _, err := server.tasks.UpdateContinuationStatus(next.ID, task.StatusRunning); err != nil {

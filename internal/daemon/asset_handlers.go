@@ -122,11 +122,11 @@ func (server *Server) handleOperatorImportAssets(response http.ResponseWriter, r
 	writeJSON(response, http.StatusOK, result)
 }
 
-func (server *Server) authenticateAssetV2(response http.ResponseWriter, request *http.Request) (blackboardV2Principal, asset.Origin, bool) {
-	principal, authErr := server.authenticateBlackboardV2(request)
+func (server *Server) authenticateAssetV2(response http.ResponseWriter, request *http.Request) (continuationInterfacePrincipal, asset.Origin, bool) {
+	principal, authErr := server.authenticateProjectContinuationInterface(request)
 	if authErr != nil {
-		writeBlackboardV2Error(response, authErr)
-		return blackboardV2Principal{}, asset.Origin{}, false
+		writeContinuationInterfaceError(response, authErr)
+		return continuationInterfacePrincipal{}, asset.Origin{}, false
 	}
 	if principal.operator {
 		return principal, asset.Origin{Kind: asset.OriginOperator, ActorID: principal.actorID}, true
@@ -134,11 +134,11 @@ func (server *Server) authenticateAssetV2(response http.ResponseWriter, request 
 	return principal, asset.Origin{Kind: asset.OriginRuntime, TaskID: principal.taskID, ContinuationID: principal.continuationID}, true
 }
 
-func requireAssetV2WriteAccess(response http.ResponseWriter, principal blackboardV2Principal) bool {
+func requireAssetV2WriteAccess(response http.ResponseWriter, principal continuationInterfacePrincipal) bool {
 	if principal.operator || principal.grant.Status().IsWriteable() {
 		return true
 	}
-	writeBlackboardV2Error(response, blackboardV2HTTPError("authority_denied", "Continuation Interface capability is closed for new asset writes", "authority"))
+	writeContinuationInterfaceError(response, continuationInterfaceHTTPError("authority_denied", "Continuation Interface capability is closed for new asset writes", "authority"))
 	return false
 }
 

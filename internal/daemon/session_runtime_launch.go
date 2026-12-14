@@ -102,9 +102,11 @@ func (server *Server) startPreparedSessionRuntimeForBlackboardProjection(ctx con
 		}
 	}()
 	if blackboardProjection != runner.BlackboardProjectionOmitted {
-		if _, pinErr := server.blackboardV2.BindSessionContinuation(ctx, found.ID, continuation.ID); pinErr != nil {
-			server.failSessionProviderLaunch(found.ID, continuation.ID, pinErr)
-			return continuation, pinErr
+		if found.BlackboardProtocol != "fgs" {
+			if _, pinErr := server.blackboardV2.BindSessionContinuation(ctx, found.ID, continuation.ID); pinErr != nil {
+				server.failSessionProviderLaunch(found.ID, continuation.ID, pinErr)
+				return continuation, pinErr
+			}
 		}
 		var grantErr error
 		interfaceToken, _, grantErr = server.projectInterfaceGrants.IssueSession(ctx, projectinterface.IssueSessionGrantRequest{

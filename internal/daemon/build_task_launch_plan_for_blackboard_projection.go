@@ -34,7 +34,11 @@ func (server *Server) buildTaskLaunchPlanForBlackboardProjection(created task.Ta
 		seed := &taskLaunchPlan{ResolvedProfile: profile, BlackboardProjection: blackboardProjection}
 		return server.buildTaskLaunchPlanWithBinding(created, goal, launchModelOverride, nativeResumeSessionID, launchReasoningEffort, nil, seed)
 	}
-	if server.blackboardV2Continuity == nil {
+	if created.BlackboardProtocol == "fgs" {
+		if server.projectInterfaceGrants == nil {
+			return taskLaunchPlan{}, fmt.Errorf("Continuation Interface grant store is required for Blackboard projection")
+		}
+	} else if server.blackboardV2Continuity == nil {
 		return taskLaunchPlan{}, fmt.Errorf("Blackboard v2 continuity is required for Blackboard projection")
 	}
 	if !runner.BlackboardV2SupportsProvider(profile.Provider) {

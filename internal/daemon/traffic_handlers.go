@@ -69,11 +69,11 @@ func operatorTrafficOrigin(request *http.Request) traffic.Origin {
 	return traffic.Origin{Kind: traffic.OriginOperator, ActorID: actorID}
 }
 
-func authenticateTrafficProjectV2(server *Server, response http.ResponseWriter, request *http.Request) (blackboardV2Principal, traffic.Origin, bool) {
-	principal, authErr := server.authenticateBlackboardV2(request)
+func authenticateTrafficProjectV2(server *Server, response http.ResponseWriter, request *http.Request) (continuationInterfacePrincipal, traffic.Origin, bool) {
+	principal, authErr := server.authenticateProjectContinuationInterface(request)
 	if authErr != nil {
-		writeBlackboardV2Error(response, authErr)
-		return blackboardV2Principal{}, traffic.Origin{}, false
+		writeContinuationInterfaceError(response, authErr)
+		return continuationInterfacePrincipal{}, traffic.Origin{}, false
 	}
 	if principal.operator {
 		return principal, traffic.Origin{Kind: traffic.OriginOperator, ActorID: principal.actorID}, true
@@ -81,11 +81,11 @@ func authenticateTrafficProjectV2(server *Server, response http.ResponseWriter, 
 	return principal, traffic.Origin{Kind: traffic.OriginRuntime, ActorID: principal.grant.ActorID, TaskID: principal.taskID, ContinuationID: principal.continuationID}, true
 }
 
-func authenticateTrafficSessionV2(server *Server, response http.ResponseWriter, request *http.Request) (blackboardV2Principal, traffic.Origin, bool) {
-	principal, authErr := server.authenticateSessionBlackboardV2(request)
+func authenticateTrafficSessionV2(server *Server, response http.ResponseWriter, request *http.Request) (continuationInterfacePrincipal, traffic.Origin, bool) {
+	principal, authErr := server.authenticateSessionContinuationInterface(request)
 	if authErr != nil {
-		writeBlackboardV2Error(response, authErr)
-		return blackboardV2Principal{}, traffic.Origin{}, false
+		writeContinuationInterfaceError(response, authErr)
+		return continuationInterfacePrincipal{}, traffic.Origin{}, false
 	}
 	if principal.operator {
 		return principal, traffic.Origin{Kind: traffic.OriginOperator, ActorID: principal.actorID}, true
@@ -93,19 +93,19 @@ func authenticateTrafficSessionV2(server *Server, response http.ResponseWriter, 
 	return principal, traffic.Origin{Kind: traffic.OriginRuntime, ActorID: principal.grant.ActorID, SessionID: principal.sessionID, ContinuationID: principal.continuationID}, true
 }
 
-func requireTrafficWriteAccess(response http.ResponseWriter, principal blackboardV2Principal) bool {
+func requireTrafficWriteAccess(response http.ResponseWriter, principal continuationInterfacePrincipal) bool {
 	if principal.operator || principal.grant.AllowsWrite() {
 		return true
 	}
-	writeBlackboardV2Error(response, blackboardV2HTTPError("authority_denied", "Continuation Interface capability is closed for new HTTP traffic writes", "authority"))
+	writeContinuationInterfaceError(response, continuationInterfaceHTTPError("authority_denied", "Continuation Interface capability is closed for new HTTP traffic writes", "authority"))
 	return false
 }
 
-func requireTrafficOperator(response http.ResponseWriter, principal blackboardV2Principal) bool {
+func requireTrafficOperator(response http.ResponseWriter, principal continuationInterfacePrincipal) bool {
 	if principal.operator {
 		return true
 	}
-	writeBlackboardV2Error(response, blackboardV2HTTPError("authority_denied", "HTTP traffic policy and deletion require operator authority", "authority"))
+	writeContinuationInterfaceError(response, continuationInterfaceHTTPError("authority_denied", "HTTP traffic policy and deletion require operator authority", "authority"))
 	return false
 }
 

@@ -35,10 +35,9 @@ func (server *Server) authorized(request *http.Request) bool {
 		}
 	}
 	// A Continuation Interface Grant is a separate, narrower credential from
-	// the daemon operator token. Accept it only on Blackboard v2 HTTP.
+	// the daemon operator token. Accept it only on Continuation Interface HTTP.
 	if token := projectinterface.BearerToken(request); token != "" {
-		if server.blackboardV2 != nil && server.projectInterfaceGrants != nil &&
-			isBlackboardV2HTTPTransport(request) {
+		if server.projectInterfaceGrants != nil && isContinuationInterfaceHTTPTransport(request) {
 			_, err := server.projectInterfaceGrants.Resolve(request.Context(), token)
 			return err == nil
 		}

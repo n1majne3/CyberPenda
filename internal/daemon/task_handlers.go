@@ -233,10 +233,11 @@ type taskLaunchPlan struct {
 }
 
 type continuationLaunchBinding struct {
-	V2Header       *blackboardv2.LaunchHeader
-	InterfaceToken string
-	ContinuationID string
-	WorkingGraph   *workinggraph.Projection
+	ConfinedProjection bool
+	V2Header           *blackboardv2.LaunchHeader
+	InterfaceToken     string
+	ContinuationID     string
+	WorkingGraph       *workinggraph.Projection
 }
 
 func (server *Server) launchTaskInBackground(created task.Task, plan taskLaunchPlan, goal string) (err error) {

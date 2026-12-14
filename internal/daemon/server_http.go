@@ -16,9 +16,9 @@ func (server *Server) ServeHTTP(response http.ResponseWriter, request *http.Requ
 	}
 	if server.authToken != "" && !server.publicPath(request) {
 		if !server.authorized(request) {
-			// Blackboard v2 handlers own their narrower Continuation capability
-			// checks. Every other API remains behind this middleware.
-			handlerOwnsCapability := server.blackboardV2 != nil && isBlackboardV2HTTPTransport(request)
+			// Continuation Interface handlers own their narrower Continuation
+			// capability checks. Every other API remains behind this middleware.
+			handlerOwnsCapability := server.projectInterfaceGrants != nil && isContinuationInterfaceHTTPTransport(request)
 			if !handlerOwnsCapability {
 				writeError(response, http.StatusUnauthorized, "unauthorized")
 				return

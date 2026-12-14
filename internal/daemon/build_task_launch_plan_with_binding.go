@@ -27,7 +27,7 @@ func (server *Server) buildTaskLaunchPlanWithBinding(created task.Task, goal str
 	if captured != nil && strings.TrimSpace(launchReasoningEffort) == "" {
 		launchReasoningEffort = captured.LaunchReasoningEffort
 	}
-	v2 := binding != nil && binding.V2Header != nil
+	v2 := binding != nil && (binding.ConfinedProjection || binding.V2Header != nil)
 	blackboardProjection := runner.BlackboardProjectionRequired
 	if captured != nil {
 		blackboardProjection = captured.BlackboardProjection

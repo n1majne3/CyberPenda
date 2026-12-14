@@ -275,10 +275,19 @@ func (server *Server) advanceNativeSteerContinuation(currentID string, session r
 			return fmt.Errorf("rebind runtime continuation: %w", err)
 		}
 	}
-	if !disabled && server.blackboardV2Continuity != nil {
-		if err := server.blackboardV2Continuity.RebindContinuationForNativeSteer(context.Background(), old.ID, next.ID); err != nil {
-			_, _ = server.tasks.UpdateContinuationStatus(next.ID, task.StatusFailed)
-			return fmt.Errorf("rebind Blackboard continuation grant: %w", err)
+	if !disabled {
+		if found.BlackboardProtocol == "fgs" {
+			if server.projectInterfaceGrants != nil {
+				if err := server.projectInterfaceGrants.RebindContinuation(context.Background(), old.ID, next.ID); err != nil {
+					_, _ = server.tasks.UpdateContinuationStatus(next.ID, task.StatusFailed)
+					return fmt.Errorf("rebind Blackboard continuation grant: %w", err)
+				}
+			}
+		} else if server.blackboardV2Continuity != nil {
+			if err := server.blackboardV2Continuity.RebindContinuationForNativeSteer(context.Background(), old.ID, next.ID); err != nil {
+				_, _ = server.tasks.UpdateContinuationStatus(next.ID, task.StatusFailed)
+				return fmt.Errorf("rebind Blackboard continuation grant: %w", err)
+			}
 		}
 	}
 	if _, err := server.tasks.UpdateContinuationStatus(old.ID, task.StatusCompleted); err != nil {

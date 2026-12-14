@@ -55,7 +55,7 @@ func (server *Server) handleOperatorDownloadReportSnapshot(response http.Respons
 	}
 }
 
-func (server *Server) reportPrincipal(response http.ResponseWriter, request *http.Request) (blackboardV2Principal, finding.Origin, bool) {
+func (server *Server) reportPrincipal(response http.ResponseWriter, request *http.Request) (continuationInterfacePrincipal, finding.Origin, bool) {
 	return server.authenticateFindingV2(response, request)
 }
 
