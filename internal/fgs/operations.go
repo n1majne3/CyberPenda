@@ -50,7 +50,11 @@ func applyOperation(nodes map[string]Node, op Operation) (Node, error) {
 				return n, errors.New("Step dependency does not exist")
 			}
 		}
-		return Node{Key: op.Key, Type: "step", Goal: op.Goal, Action: op.Action, State: "open", Inputs: op.Inputs, After: op.After, Priority: op.Priority, Executor: op.Executor}, nil
+		created := Node{Key: op.Key, Type: "step", Goal: op.Goal, Action: op.Action, State: "open", Inputs: op.Inputs, After: op.After, Priority: op.Priority, Executor: op.Executor, Handoff: op.Handoff}
+		if err := validateStepHandoff(created, op.Executor != ""); err != nil {
+			return n, err
+		}
+		return created, nil
 	case "fact.append":
 		if exists {
 			if n.Type == "fact" {
@@ -64,7 +68,10 @@ func applyOperation(nodes map[string]Node, op Operation) (Node, error) {
 		if op.Corrects != "" && nodes[op.Corrects].Type != "fact" {
 			return n, errors.New("corrected Fact does not exist")
 		}
-		return Node{Key: op.Key, Type: "fact", Step: op.Step, Summary: op.Summary, Body: op.Body, Corrects: op.Corrects, DataRefs: op.DataRefs}, nil
+		if err := validateFactProvenance(op); err != nil {
+			return n, err
+		}
+		return Node{Key: op.Key, Type: "fact", Step: op.Step, Summary: op.Summary, Body: op.Body, Corrects: op.Corrects, DataRefs: op.DataRefs, Source: op.Source, Outcome: op.Outcome, ObservationScope: op.ObservationScope}, nil
 	case "step.transition":
 		if n.Type != "step" {
 			return n, fmt.Errorf("Step %q does not exist", op.Key)
@@ -89,11 +96,20 @@ func applyOperation(nodes map[string]Node, op Operation) (Node, error) {
 				return n, fmt.Errorf("output Fact %q belongs to Step %q, not Step %q", f, nodes[f].Step, n.Key)
 			}
 		}
+		if op.Handoff != nil && op.To != "running" {
+			return n, errors.New("handoff is allowed only on step.create or a transition to running")
+		}
 		n.State = op.To
 		n.Outputs = op.Outputs
 		n.Reason = op.Reason
 		if op.Executor != "" {
 			n.Executor = op.Executor
+		}
+		if op.Handoff != nil {
+			n.Handoff = op.Handoff
+		}
+		if err := validateStepHandoff(n, op.To == "running" && op.Executor != ""); err != nil {
+			return n, err
 		}
 		return n, nil
 	case "goal.transition":
@@ -129,6 +145,9 @@ func applyOperation(nodes map[string]Node, op Operation) (Node, error) {
 			if nodes[f].Type != "fact" || !underGoal(nodes, nodes[nodes[f].Step].Goal, n.Key) {
 				return n, errors.New("completion Fact belongs to another Goal")
 			}
+		}
+		if err := validateCompletionSources(nodes, op.Facts); err != nil {
+			return n, err
 		}
 		for _, step := range nodes {
 			if step.Goal == n.Key && step.State != "done" && step.State != "cancelled" {
@@ -200,10 +219,10 @@ func validateOperation(op Operation) error {
 		"goal.create":     "title success_criteria parent_goal",
 		"goal.transition": "from to facts summary reason",
 		"goal.describe":   "title success_criteria expected",
-		"step.create":     "goal action inputs after priority executor",
-		"step.transition": "from to outputs reason executor",
+		"step.create":     "goal action inputs after priority executor handoff",
+		"step.transition": "from to outputs reason executor handoff",
 		"step.describe":   "action priority expected",
-		"fact.append":     "step summary body corrects data_refs",
+		"fact.append":     "step summary body corrects data_refs source outcome observation_scope",
 	}
 	allowed, ok := fields[op.Op]
 	if !ok {

@@ -1,11 +1,17 @@
 import { useState } from "react";
 import { Download, Trash2, X } from "lucide-react";
-import { apiDelete, apiPatch, type Finding, type FindingStatus } from "@/lib/api";
+import { apiDelete, apiPatch, type Finding, type FindingProofBasis, type FindingStatus } from "@/lib/api";
 import { formatDateTime } from "@/lib/format";
 import { Badge, Button, Card, CardDescription, CardTitle, Select, Textarea } from "@/components/ui";
 import { SectionLabel, SettingsAlert } from "@/components/shared";
 
 const statuses: FindingStatus[] = ["draft", "open", "confirmed", "fixed", "retested", "dismissed"];
+const proofBases: { value: FindingProofBasis; label: string }[] = [
+  { value: "", label: "not set" },
+  { value: "executed_live", label: "executed live" },
+  { value: "executed_lab", label: "executed in lab" },
+  { value: "static_unexecuted", label: "static, not executed" },
+];
 
 function severityVariant(severity: string): "destructive" | "warning" | "info" | "outline" {
   if (severity === "critical" || severity === "high") return "destructive";
@@ -38,6 +44,7 @@ export function FindingDetailPanel({
 }) {
   const [status, setStatus] = useState<FindingStatus>(finding.status);
   const [proof, setProof] = useState(finding.proof ?? "");
+  const [proofBasis, setProofBasis] = useState<FindingProofBasis>(finding.proof_basis ?? "");
   const [impact, setImpact] = useState(finding.impact ?? "");
   const [recommendation, setRecommendation] = useState(finding.recommendation ?? "");
   const [reproductionSteps, setReproductionSteps] = useState(finding.reproduction_steps ?? "");
@@ -50,7 +57,7 @@ export function FindingDetailPanel({
     setBusy(true);
     setError("");
     try {
-      onChanged(await apiPatch<Finding>(base, { status, proof, impact, recommendation, reproduction_steps: reproductionSteps, references: references.split("\n").map((item) => item.trim()).filter(Boolean) }));
+      onChanged(await apiPatch<Finding>(base, { status, proof, proof_basis: proofBasis, impact, recommendation, reproduction_steps: reproductionSteps, references: references.split("\n").map((item) => item.trim()).filter(Boolean) }));
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not update the Finding");
     } finally {
@@ -100,7 +107,12 @@ export function FindingDetailPanel({
             {statuses.map((value) => <option key={value} value={value}>{value}</option>)}
           </Select>
         </label>
-        <Button type="button" disabled={busy || (status === finding.status && proof === (finding.proof ?? "") && impact === (finding.impact ?? "") && recommendation === (finding.recommendation ?? "") && reproductionSteps === (finding.reproduction_steps ?? "") && references === (finding.references ?? []).join("\n"))} onClick={saveStatus}>{busy ? "Saving…" : "Save Finding"}</Button>
+        <label className="text-xs font-medium text-muted-foreground">Proof basis
+          <Select className="mt-1 w-48" value={proofBasis} onChange={(event) => setProofBasis(event.target.value as FindingProofBasis)}>
+            {proofBases.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}
+          </Select>
+        </label>
+        <Button type="button" disabled={busy || (status === finding.status && proof === (finding.proof ?? "") && proofBasis === (finding.proof_basis ?? "") && impact === (finding.impact ?? "") && recommendation === (finding.recommendation ?? "") && reproductionSteps === (finding.reproduction_steps ?? "") && references === (finding.references ?? []).join("\n"))} onClick={saveStatus}>{busy ? "Saving…" : "Save Finding"}</Button>
         <Badge variant={severityVariant(finding.severity)}>{finding.severity}</Badge>
         {finding.category && <Badge variant="outline">{finding.category}</Badge>}
         {finding.cvss_version && <Badge variant="outline">CVSS {finding.cvss_version}</Badge>}
@@ -110,6 +122,7 @@ export function FindingDetailPanel({
           <TextBlock label="Summary" value={finding.summary} />
           <TextBlock label="Description" value={finding.description} />
           <EditBlock label="Proof" value={proof} onChange={setProof} />
+          <TextBlock label="Counterevidence" value={finding.counterevidence} />
           <EditBlock label="Impact" value={impact} onChange={setImpact} />
           <EditBlock label="Recommendation" value={recommendation} onChange={setRecommendation} />
           <EditBlock label="Reproduction steps" value={reproductionSteps} onChange={setReproductionSteps} />

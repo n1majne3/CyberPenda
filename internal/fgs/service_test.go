@@ -39,7 +39,7 @@ func TestDescriptionsAndGoalReopenKeepHistoryButStepRetryNeedsNewNode(t *testing
 	r := submit(t, s, c, 1,
 		fgs.Operation{Op: "goal.create", Key: "goal:access", Title: "Check access", SuccessCriteria: "Receive ok"},
 		fgs.Operation{Op: "step.create", Key: "step:check", Goal: "goal:access", Action: "Read health endpoint"},
-		fgs.Operation{Op: "step.transition", Key: "step:check", From: "open", To: "running", Executor: "worker-a"})
+		fgs.Operation{Op: "step.transition", Key: "step:check", From: "open", To: "running", Executor: "worker-a", Handoff: &fgs.Handoff{Target: "10.0.0.5", Scope: "Check only", ExpectedOutput: "Result file"}})
 	if r.State != "applied" {
 		t.Fatalf("start: %+v", r)
 	}

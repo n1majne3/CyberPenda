@@ -2,6 +2,7 @@ package finding
 
 import (
 	"encoding/hex"
+	"fmt"
 	"regexp"
 	"strings"
 	"time"
@@ -24,6 +25,7 @@ func normalizeInput(input Input) Input {
 	input.Title = strings.TrimSpace(input.Title)
 	input.SourceKey = strings.TrimSpace(input.SourceKey)
 	input.Category = strings.TrimSpace(input.Category)
+	input.ProofBasis = ProofBasis(strings.TrimSpace(string(input.ProofBasis)))
 	if input.Status == "" {
 		input.Status = StatusDraft
 	}
@@ -59,13 +61,14 @@ func ValidateInput(input Input) error {
 	return validateFindingFields(Finding{
 		Title: input.Title, Status: input.Status, Severity: input.Severity, SourceKey: input.SourceKey,
 		Category: input.Category, Summary: input.Summary, Description: input.Description, Proof: input.Proof,
+		ProofBasis: input.ProofBasis, Counterevidence: input.Counterevidence,
 		Impact: input.Impact, Recommendation: input.Recommendation, ReproductionSteps: input.ReproductionSteps,
 		References: input.References, CVSSVersion: input.CVSSVersion, CVSSVector: input.CVSSVector,
 	})
 }
 
 func validateFindingFields(item Finding) error {
-	if !validStatus(item.Status) || !validSeverity(item.Severity) {
+	if !validStatus(item.Status) || !validSeverity(item.Severity) || !validProofBasis(item.ProofBasis) {
 		return ErrInvalidInput
 	}
 	if item.Title == "" || len(item.Title) > 240 || strings.ContainsAny(item.Title, "\r\n") {
@@ -74,7 +77,7 @@ func validateFindingFields(item Finding) error {
 	if item.SourceKey != "" && !findingKeyPattern.MatchString(item.SourceKey) {
 		return ErrInvalidInput
 	}
-	for _, value := range []string{item.Category, item.Summary, item.Description, item.Proof, item.Impact, item.Recommendation, item.ReproductionSteps} {
+	for _, value := range []string{item.Category, item.Summary, item.Description, item.Proof, item.Counterevidence, item.Impact, item.Recommendation, item.ReproductionSteps} {
 		if len(value) > maxFindingTextBytes || !utf8.ValidString(value) {
 			return ErrInvalidInput
 		}
@@ -118,6 +121,22 @@ func validateConfirmedContent(item Finding) error {
 	case StatusConfirmed, StatusFixed, StatusRetested:
 		if strings.TrimSpace(item.Proof) == "" || strings.TrimSpace(item.Impact) == "" || strings.TrimSpace(item.Recommendation) == "" {
 			return ErrInvalidInput
+		}
+		if item.ProofBasis == ProofBasisStaticUnexecuted {
+			return fmt.Errorf("%w: confirmed Finding cannot use proof_basis static_unexecuted; execute live or lab reproduction or keep status draft/open", ErrInvalidInput)
+		}
+	}
+	return nil
+}
+
+func validateRuntimeProofBasis(item Finding, origin Origin) error {
+	if origin.Kind != OriginRuntime {
+		return nil
+	}
+	switch item.Status {
+	case StatusConfirmed, StatusFixed, StatusRetested:
+		if item.ProofBasis != ProofBasisExecutedLive && item.ProofBasis != ProofBasisExecutedLab {
+			return fmt.Errorf("%w: Runtime confirmed Finding requires proof_basis executed_live or executed_lab", ErrInvalidInput)
 		}
 	}
 	return nil
@@ -225,6 +244,12 @@ func applyPatch(item Finding, patch Patch) Finding {
 	}
 	if patch.Proof != nil {
 		item.Proof = *patch.Proof
+	}
+	if patch.ProofBasis != nil {
+		item.ProofBasis = ProofBasis(strings.TrimSpace(string(*patch.ProofBasis)))
+	}
+	if patch.Counterevidence != nil {
+		item.Counterevidence = *patch.Counterevidence
 	}
 	if patch.Impact != nil {
 		item.Impact = *patch.Impact

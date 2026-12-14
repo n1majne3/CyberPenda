@@ -10,7 +10,7 @@ import (
 	"time"
 )
 
-const baselineSchemaVersion = 4
+const baselineSchemaVersion = 5
 
 const baselineSchemaName = "baseline_blackboard_v2"
 

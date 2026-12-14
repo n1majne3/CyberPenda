@@ -266,16 +266,17 @@ func TestOpenMigratesCanonicalV3PreReportSchema(t *testing.T) {
 
 func TestOpenMigratesCanonicalV3CurrentSchemaMarker(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "canonical-v3-current.db")
-	db, err := Open(path)
+	writeCanonicalV4Store(t, path)
+	raw, err := sql.Open("sqlite", path)
 	if err != nil {
-		t.Fatalf("open current schema fixture: %v", err)
+		t.Fatalf("open v4 fixture raw: %v", err)
 	}
-	if _, err := db.Exec(`UPDATE store_schema_state SET version=? WHERE id=1`, 3); err != nil {
-		_ = db.Close()
-		t.Fatalf("write current schema v3 marker: %v", err)
+	if _, err := raw.Exec(`UPDATE store_schema_state SET version=? WHERE id=1`, 3); err != nil {
+		_ = raw.Close()
+		t.Fatalf("write v4 schema v3 marker: %v", err)
 	}
-	if err := db.Close(); err != nil {
-		t.Fatalf("close current schema fixture: %v", err)
+	if err := raw.Close(); err != nil {
+		t.Fatalf("close v4 schema fixture: %v", err)
 	}
 
 	migrated, err := Open(path)

@@ -26,6 +26,14 @@ const (
 	SeverityInfo     Severity = "info"
 )
 
+type ProofBasis string
+
+const (
+	ProofBasisExecutedLive     ProofBasis = "executed_live"
+	ProofBasisExecutedLab      ProofBasis = "executed_lab"
+	ProofBasisStaticUnexecuted ProofBasis = "static_unexecuted"
+)
+
 var (
 	ErrInvalidInput       = errors.New("invalid Finding input")
 	ErrNotFound           = errors.New("Finding not found")
@@ -74,6 +82,8 @@ type Input struct {
 	Summary           string          `json:"summary,omitempty"`
 	Description       string          `json:"description,omitempty"`
 	Proof             string          `json:"proof,omitempty"`
+	ProofBasis        ProofBasis      `json:"proof_basis,omitempty"`
+	Counterevidence   string          `json:"counterevidence,omitempty"`
 	Impact            string          `json:"impact,omitempty"`
 	Recommendation    string          `json:"recommendation,omitempty"`
 	ReproductionSteps string          `json:"reproduction_steps,omitempty"`
@@ -94,6 +104,8 @@ type Patch struct {
 	Summary           *string          `json:"summary,omitempty"`
 	Description       *string          `json:"description,omitempty"`
 	Proof             *string          `json:"proof,omitempty"`
+	ProofBasis        *ProofBasis      `json:"proof_basis,omitempty"`
+	Counterevidence   *string          `json:"counterevidence,omitempty"`
 	Impact            *string          `json:"impact,omitempty"`
 	Recommendation    *string          `json:"recommendation,omitempty"`
 	ReproductionSteps *string          `json:"reproduction_steps,omitempty"`
@@ -163,6 +175,8 @@ type Finding struct {
 	Summary               string         `json:"summary,omitempty"`
 	Description           string         `json:"description,omitempty"`
 	Proof                 string         `json:"proof,omitempty"`
+	ProofBasis            ProofBasis     `json:"proof_basis,omitempty"`
+	Counterevidence       string         `json:"counterevidence,omitempty"`
 	Impact                string         `json:"impact,omitempty"`
 	Recommendation        string         `json:"recommendation,omitempty"`
 	ReproductionSteps     string         `json:"reproduction_steps,omitempty"`
@@ -188,6 +202,15 @@ type Finding struct {
 func validStatus(status Status) bool {
 	switch status {
 	case StatusDraft, StatusOpen, StatusConfirmed, StatusFixed, StatusRetested, StatusDismissed:
+		return true
+	default:
+		return false
+	}
+}
+
+func validProofBasis(basis ProofBasis) bool {
+	switch basis {
+	case "", ProofBasisExecutedLive, ProofBasisExecutedLab, ProofBasisStaticUnexecuted:
 		return true
 	default:
 		return false

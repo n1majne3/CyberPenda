@@ -13,6 +13,8 @@ var baselineFindingStatements = []string{
 	summary TEXT NOT NULL DEFAULT '',
 	description TEXT NOT NULL DEFAULT '',
 	proof TEXT NOT NULL DEFAULT '',
+	proof_basis TEXT NOT NULL DEFAULT '',
+	counterevidence TEXT NOT NULL DEFAULT '',
 	impact TEXT NOT NULL DEFAULT '',
 	recommendation TEXT NOT NULL DEFAULT '',
 	reproduction_steps TEXT NOT NULL DEFAULT '',

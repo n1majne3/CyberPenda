@@ -44,6 +44,7 @@ Runtime 投影同一 Execute 类型，身份与收束纪律已内置），派发
 
 - [ ] step 足够小（≤15 分钟可完成一轮试探）
 - [ ] 互斥范围写明（同资源其他 agent 在做什么）
+- [ ] FGS step 发布 running 时带 handoff：target、scope（互斥范围）、do_not_repeat（已排除路径）、expected_output（fact 文件名），与 prompt 一致
 - [ ] fact 编号 NNN 已分配且不冲突
 - [ ] ledger.tsv 已追加（code, agent_id, budget, hard_stop = now + N*60）
 - [ ] 不贴长方法论清单——探索交给 agent 自己做，知识由它在轮内沉淀进图
