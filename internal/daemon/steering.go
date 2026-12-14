@@ -79,13 +79,14 @@ type steeringAdapter struct {
 	projectApplied func(record owner.SteeringRecord, continuationID string, result map[string]any)
 }
 
-func (adapter *steeringAdapter) providerRequest(record *owner.SteeringRecord) runtime.ProviderSessionRequest {
+func isQueuedTurn(record *owner.SteeringRecord) bool {
 	var intent steeringClientSelectionIdentity
-	if record.Mode == owner.SteeringModeInTurnSteer {
-		_ = json.Unmarshal([]byte(record.ClientSelectionIdentity), &intent)
-	}
+	return json.Unmarshal([]byte(record.ClientSelectionIdentity), &intent) == nil && intent.NextTurn
+}
+
+func (adapter *steeringAdapter) providerRequest(record *owner.SteeringRecord) runtime.ProviderSessionRequest {
 	return runtime.ProviderSessionRequest{
-		RequireSameTurn:          intent.NextTurn,
+		RequireSameTurn:          record.Mode == owner.SteeringModeInTurnSteer && isQueuedTurn(record),
 		RequestID:                record.RequestID,
 		Message:                  record.Message,
 		ModelProviderID:          record.ModelProviderID,
@@ -200,7 +201,7 @@ func sessionSteeringAdapter(server *Server, sessionID string, settlement provide
 			return steeringExecution{state: owner.SteeringFailed, reason: owner.SteeringReasonProviderControlUnavailable, message: "provider session does not support the accepted steer mode"}
 		}
 		return server.executeSessionNativeSteerOperation(ctx, sessionID, boundSession, mode, operation,
-			adapter.providerRequest(record), continuationID)
+			adapter.providerRequest(record), continuationID, isQueuedTurn(record))
 	}
 	return adapter
 }

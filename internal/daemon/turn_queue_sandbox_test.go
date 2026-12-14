@@ -237,11 +237,29 @@ func TestSandboxRuntimeTurnQueueLive(t *testing.T) {
 			p.queue(t, "last-note")
 			p.releaseRequest(t)
 			p.record(t, "after-note", owner.SteeringApplied)
-			p.waitRequest(t, "after-note")
+			afterModel := p.waitRequest(t, "after-note")
 			p.record(t, "last-note", owner.SteeringPending)
-			p.releaseRequest(t)
+			if kind == owner.KindSession {
+				if afterModel != "gpt-session" {
+					t.Fatalf("original queued model = %q", afterModel)
+				}
+				_, _, target := p.identity(t)
+				promote("last-note", "interrupt_then_replace", target, http.StatusAccepted)
+			} else {
+				p.releaseRequest(t)
+			}
 			p.record(t, "last-note", owner.SteeringApplied)
-			p.waitRequest(t, "last-note")
+			if model := p.waitRequest(t, "last-note"); model != "gpt-strong" {
+				t.Fatalf("last queued model = %q", model)
+			}
+			if kind == owner.KindSession {
+				p.checkSessionModel(t, "gpt-strong")
+			} else {
+				p.triggerTaskRecovery(t)
+				if model := p.waitRequest(t, noProgressRecoveryMessage); model != "gpt-strong" {
+					t.Fatalf("recovery model = %q", model)
+				}
+			}
 			p.queue(t, "stopped-note")
 			p.post(t, "/stop", "", `{}`, http.StatusOK)
 			if r := p.record(t, "stopped-note", owner.SteeringFailed); r.SendStartedAt != nil || r.ErrorCode != owner.SteeringReasonOwnerStopped {

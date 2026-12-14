@@ -13,6 +13,24 @@ func (s *Service) OldestTurnControl(kind owner.Kind, ownerID string) (*owner.Ste
 	return s.oldestPending(kind, ownerID, true)
 }
 
+func (s *Service) AppliedWorkTurn(kind owner.Kind, ownerID, sessionID, turnID string) (*owner.SteeringRecord, error) {
+	if sessionID == "" || turnID == "" {
+		return nil, nil
+	}
+	record, err := scanSteeringRecord(s.db.QueryRow(`SELECT `+steeringRecordColumns+`
+		FROM accepted_steering WHERE owner_kind=? AND owner_id=? AND session_id=?
+		AND state='applied' AND mode IN ('send_turn','interrupt_then_replace')
+		AND json_extract(result_json,'$.provider_turn_id')=?
+		ORDER BY queue_order DESC LIMIT 1`, kind, ownerID, sessionID, turnID))
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("load applied work turn: %w", err)
+	}
+	return record, nil
+}
+
 func (s *Service) oldestPending(kind owner.Kind, ownerID string, controlOnly bool) (*owner.SteeringRecord, error) {
 	record, err := scanSteeringRecord(s.db.QueryRow(`SELECT `+steeringRecordColumns+`
 		FROM accepted_steering WHERE owner_kind=? AND owner_id=? AND state=?

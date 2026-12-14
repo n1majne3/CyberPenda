@@ -317,7 +317,7 @@ func (b *HostSessionBridge) BeginSend(request SandboxBridgeRequest) (ProviderSes
 	_, err = stdin.Write(frame)
 	b.writeMu.Unlock()
 	if err != nil {
-		writeErr := fmt.Errorf("write host bridge request: %w", err)
+		writeErr := fmt.Errorf("write host bridge request: %w: %w", ErrHostBridgeClosed, err)
 		b.finish(request.ID, SandboxBridgeResponse{}, writeErr)
 		return nil, writeErr
 	}
@@ -351,7 +351,11 @@ func (b *HostSessionBridge) readLoop(reader io.Reader) {
 		b.state = "failed"
 	}
 	b.mu.Unlock()
-	b.failPending(fmt.Errorf("host bridge protocol stream ended"))
+	err := scanner.Err()
+	if err == nil {
+		err = io.EOF
+	}
+	b.failPending(fmt.Errorf("host bridge protocol stream ended: %w: %w", ErrHostBridgeClosed, err))
 	if unexpected {
 		b.signalTerminated()
 	}

@@ -11,6 +11,7 @@ import (
 	"pentest/internal/owner"
 	"pentest/internal/runtime"
 	"pentest/internal/runtimeprofile"
+	"pentest/internal/session"
 	"pentest/internal/steering"
 	"pentest/internal/task"
 )
@@ -172,7 +173,8 @@ func (server *Server) waitForIdleTurn(ctx context.Context, adapter *steeringAdap
 }
 
 func (server *Server) commitSteeringDelivery(ctx context.Context, adapter *steeringAdapter, record *owner.SteeringRecord, mode owner.SteeringMode, execution steeringExecution) (*owner.SteeringRecord, error) {
-	if adapter.kind != owner.KindSession || mode != owner.SteeringModeSendTurn {
+	queuedReplacement := mode == owner.SteeringModeInterruptThenReplace && isQueuedTurn(record)
+	if adapter.kind != owner.KindSession || (mode != owner.SteeringModeSendTurn && !queuedReplacement) {
 		return server.steering.MarkApplied(ctx, record.ID, mode, execution.result)
 	}
 	version, err := server.sessions.LatestRuntimeConfig(adapter.id)
@@ -184,6 +186,23 @@ func (server *Server) commitSteeringDelivery(ctx context.Context, adapter *steer
 		return nil, err
 	}
 	selection := adapter.providerRequest(record)
+	if queuedReplacement {
+		replacement, err := server.sessions.Continuation(execution.continuationID)
+		if err != nil || replacement.SessionID != adapter.id || replacement.ID == record.ContinuationID {
+			return nil, errSteeringContinuationUnavailable
+		}
+		pinned, err := server.sessions.RuntimeConfigVersion(adapter.id, replacement.RuntimeConfigID)
+		if err != nil || pinned == nil {
+			return nil, errSteeringContinuationUnavailable
+		}
+		previous, _, err := selectionFromRuntimeConfigSnapshot(pinned.Config, pinned.CreatedAt)
+		if err != nil {
+			return nil, err
+		}
+		if !sameProviderTurnSelection(previous, selection) {
+			return server.commitReplacementSelection(ctx, replacement, pinned, selection, record.ID, execution.result)
+		}
+	}
 	if sameProviderTurnSelection(current, selection) {
 		return server.steering.MarkApplied(ctx, record.ID, mode, execution.result)
 	}
@@ -194,5 +213,15 @@ func (server *Server) commitSteeringDelivery(ctx context.Context, adapter *steer
 	return server.steering.MarkAppliedWithProjection(ctx, record.ID, mode, execution.result, func(tx *sql.Tx) error {
 		_, err := server.sessions.RecordRuntimeConfigTx(tx, adapter.id, version.RuntimeProfileID, config)
 		return err
+	})
+}
+
+func (server *Server) commitReplacementSelection(ctx context.Context, replacement session.Continuation, pinned *session.RuntimeConfigVersion, selection runtime.ProviderSessionRequest, recordID string, result map[string]any) (*owner.SteeringRecord, error) {
+	config, err := server.sessionTurnSelectionConfigFromSnapshot(pinned.Config, selection)
+	if err != nil {
+		return nil, err
+	}
+	return server.steering.MarkAppliedWithProjection(ctx, recordID, owner.SteeringModeInterruptThenReplace, result, func(tx *sql.Tx) error {
+		return server.sessions.RecordReplacementConfigTx(tx, replacement, config)
 	})
 }

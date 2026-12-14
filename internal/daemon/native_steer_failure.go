@@ -32,7 +32,7 @@ func classifyNativeSteerFailure(operationErr error) nativeSteerFailure {
 		return nativeSteerFailure{owner.SteeringActionRequired, owner.SteeringReasonTargetTurnChanged, string(owner.SteeringReasonTargetTurnChanged), "target provider Runtime Turn changed"}
 	case errors.Is(operationErr, runtime.ErrProviderTurnNotSteerable):
 		return nativeSteerFailure{owner.SteeringActionRequired, owner.SteeringReasonActiveTurnNotSteerable, string(owner.SteeringReasonActiveTurnNotSteerable), "active provider Runtime Turn is not steerable"}
-	case errors.Is(operationErr, runtime.ErrProviderSessionClosed), errors.Is(operationErr, runtime.ErrSandboxBridgeClosed),
+	case errors.Is(operationErr, runtime.ErrProviderSessionClosed), errors.Is(operationErr, runtime.ErrHostBridgeClosed), errors.Is(operationErr, runtime.ErrSandboxBridgeClosed),
 		errors.Is(operationErr, io.EOF),
 		errors.Is(operationErr, io.ErrUnexpectedEOF), errors.Is(operationErr, io.ErrClosedPipe), errors.Is(operationErr, net.ErrClosed):
 		return nativeSteerFailure{owner.SteeringActionRequired, owner.SteeringReasonDeliveryAmbiguous, string(owner.SteeringReasonDeliveryAmbiguous), "Provider disconnected before delivery could be confirmed."}

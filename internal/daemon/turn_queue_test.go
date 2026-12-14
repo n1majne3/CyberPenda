@@ -280,7 +280,7 @@ func TestQueueRestartSettlesBeforeAndAfterSendFence(t *testing.T) {
 }
 
 func TestProviderDisconnectAfterSendIsAmbiguous(t *testing.T) {
-	for _, err := range []error{io.EOF, io.ErrUnexpectedEOF, io.ErrClosedPipe, runtime.ErrProviderSessionClosed, runtime.ErrSandboxBridgeClosed} {
+	for _, err := range []error{io.EOF, io.ErrUnexpectedEOF, io.ErrClosedPipe, runtime.ErrProviderSessionClosed, runtime.ErrSandboxBridgeClosed, runtime.ErrHostBridgeClosed} {
 		failure := classifyNativeSteerFailure(&runtime.ProviderSessionOperationError{Mode: runtime.ProviderSessionModeSendTurn, Cause: err})
 		if failure.state != owner.SteeringActionRequired || failure.reason != owner.SteeringReasonDeliveryAmbiguous {
 			t.Errorf("transport loss %v became %s/%s", err, failure.state, failure.reason)

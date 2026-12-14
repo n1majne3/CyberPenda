@@ -66,7 +66,7 @@ func (server *Server) enqueueSessionProviderTurn(sessionID string, provider runt
 		}
 		opCtx, cancelOp := context.WithCancel(ctx)
 		defer cancelOp()
-		spec := server.sessionSteerEmitSpec(ctx, sessionID, provider)
+		spec := server.sessionSteerEmitSpec(ctx, sessionID, provider, false)
 		spec.onTransitionError = func(error) { cancelOp() }
 		protocol := newSteerEmitProtocol(continuationID, spec, selection)
 		result, err := operation(opCtx, selection, protocol.emit)
@@ -105,7 +105,7 @@ func (server *Server) enqueueSessionProviderTurn(sessionID string, provider runt
 // emit protocol: provider events persist bound to the current Session
 // Continuation and an interrupt_then_replace settlement advances it with the
 // Session's boundary lifecycle events.
-func (server *Server) sessionSteerEmitSpec(ctx context.Context, sessionID string, provider runtime.ProviderSession) steerEmitProtocolSpec {
+func (server *Server) sessionSteerEmitSpec(ctx context.Context, sessionID string, provider runtime.ProviderSession, deferSelection bool) steerEmitProtocolSpec {
 	return steerEmitProtocolSpec{
 		advanceOnSettled: true,
 		persistEvent: func(current string, kind task.EventKind, payload task.EventPayload) {
@@ -113,7 +113,7 @@ func (server *Server) sessionSteerEmitSpec(ctx context.Context, sessionID string
 		},
 		advance: func(current string, request runtime.ProviderSessionRequest) (string, error) {
 			next := current
-			if err := server.advanceSessionRuntimeContinuation(ctx, sessionID, provider, current, request, &next); err != nil {
+			if err := server.advanceSessionRuntimeContinuation(ctx, sessionID, provider, current, request, deferSelection, &next); err != nil {
 				return "", err
 			}
 			return next, nil
@@ -136,8 +136,8 @@ func (server *Server) sessionSteerEmitSpec(ctx context.Context, sessionID string
 // Session-owned provider session and projects applied/failed/action_required
 // outcome events. The caller runs under the Session provider control queue.
 // The returned execution is the durable terminal outcome.
-func (server *Server) executeSessionNativeSteerOperation(ctx context.Context, sessionID string, provider runtime.ProviderSession, mode runtime.ProviderSessionMode, operation nativeSteerOperationFunc, providerRequest runtime.ProviderSessionRequest, continuationID string) steeringExecution {
-	spec := server.sessionSteerEmitSpec(ctx, sessionID, provider)
+func (server *Server) executeSessionNativeSteerOperation(ctx context.Context, sessionID string, provider runtime.ProviderSession, mode runtime.ProviderSessionMode, operation nativeSteerOperationFunc, providerRequest runtime.ProviderSessionRequest, continuationID string, deferSelection bool) steeringExecution {
+	spec := server.sessionSteerEmitSpec(ctx, sessionID, provider, deferSelection)
 	return runNativeSteerTurn(ctx, steerExecutionSpec{
 		operation:             operation,
 		request:               providerRequest,
@@ -172,7 +172,7 @@ func payloadOutcome(payload task.EventPayload) string {
 	return strings.TrimSpace(value)
 }
 
-func (server *Server) advanceSessionRuntimeContinuation(ctx context.Context, sessionID string, provider runtime.ProviderSession, currentID string, selection runtime.ProviderSessionRequest, continuationID *string) error {
+func (server *Server) advanceSessionRuntimeContinuation(ctx context.Context, sessionID string, provider runtime.ProviderSession, currentID string, selection runtime.ProviderSessionRequest, deferSelection bool, continuationID *string) error {
 	found, err := server.sessions.Get(sessionID)
 	if err != nil {
 		return fmt.Errorf("load Session for replacement continuation: %w", err)
@@ -186,7 +186,9 @@ func (server *Server) advanceSessionRuntimeContinuation(ctx context.Context, ses
 		return fmt.Errorf("load Session continuation: %w", err)
 	}
 	var next session.Continuation
-	if old.RuntimeConfigID != "" {
+	if deferSelection && old.RuntimeConfigID != "" {
+		next, err = server.sessions.CreateReplacementContinuationPinned(old)
+	} else if old.RuntimeConfigID != "" {
 		var version *session.RuntimeConfigVersion
 		version, err = server.sessions.RuntimeConfigVersion(sessionID, old.RuntimeConfigID)
 		if err != nil {
