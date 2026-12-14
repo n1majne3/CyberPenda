@@ -1,5 +1,6 @@
 export type FindingStatus = "draft" | "open" | "confirmed" | "fixed" | "retested" | "dismissed";
 export type FindingSeverity = "critical" | "high" | "medium" | "low" | "info";
+export type FindingProofBasis = "" | "executed_live" | "executed_lab" | "static_unexecuted";
 
 export interface FindingFactAnchor {
   project_id: string;
@@ -46,6 +47,8 @@ export interface Finding {
   summary?: string;
   description?: string;
   proof?: string;
+  proof_basis?: FindingProofBasis;
+  counterevidence?: string;
   impact?: string;
   recommendation?: string;
   reproduction_steps?: string;
