@@ -211,11 +211,11 @@ func (server *Server) handleOperatorExportFinding(response http.ResponseWriter, 
 	server.exportFindings(response, request, projectID, request.PathValue("finding_id"))
 }
 
-func (server *Server) authenticateFindingV2(response http.ResponseWriter, request *http.Request) (blackboardV2Principal, finding.Origin, bool) {
-	principal, authErr := server.authenticateBlackboardV2(request)
+func (server *Server) authenticateFindingV2(response http.ResponseWriter, request *http.Request) (continuationInterfacePrincipal, finding.Origin, bool) {
+	principal, authErr := server.authenticateProjectContinuationInterface(request)
 	if authErr != nil {
-		writeBlackboardV2Error(response, authErr)
-		return blackboardV2Principal{}, finding.Origin{}, false
+		writeContinuationInterfaceError(response, authErr)
+		return continuationInterfacePrincipal{}, finding.Origin{}, false
 	}
 	if principal.operator {
 		return principal, finding.Origin{Kind: finding.OriginOperator, ActorID: principal.actorID}, true
@@ -223,11 +223,11 @@ func (server *Server) authenticateFindingV2(response http.ResponseWriter, reques
 	return principal, finding.Origin{Kind: finding.OriginRuntime, TaskID: principal.taskID, ContinuationID: principal.continuationID}, true
 }
 
-func requireFindingV2WriteAccess(response http.ResponseWriter, principal blackboardV2Principal) bool {
+func requireFindingV2WriteAccess(response http.ResponseWriter, principal continuationInterfacePrincipal) bool {
 	if principal.operator || principal.grant.Status().IsWriteable() {
 		return true
 	}
-	writeBlackboardV2Error(response, blackboardV2HTTPError("authority_denied", "Continuation Interface capability is closed for new Finding writes", "authority"))
+	writeContinuationInterfaceError(response, continuationInterfaceHTTPError("authority_denied", "Continuation Interface capability is closed for new Finding writes", "authority"))
 	return false
 }
 

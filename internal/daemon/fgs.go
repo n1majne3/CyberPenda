@@ -11,7 +11,6 @@ import (
 	"strings"
 	"time"
 
-	"pentest/internal/blackboardv2"
 	"pentest/internal/owner"
 )
 
@@ -25,25 +24,25 @@ func (server *Server) registerFGSRoutes() {
 }
 
 func (server *Server) handleFGSRead(w http.ResponseWriter, r *http.Request) {
-	var principal blackboardV2Principal
-	var authErr *blackboardv2.Error
+	var principal continuationInterfacePrincipal
+	var authErr *continuationInterfaceError
 	if strings.HasPrefix(r.URL.Path, "/api/v2/sessions/") {
-		principal, authErr = server.authenticateSessionBlackboardV2(r)
+		principal, authErr = server.authenticateSessionContinuationInterface(r)
 	} else {
-		principal, authErr = server.authenticateBlackboardV2(r)
+		principal, authErr = server.authenticateProjectContinuationInterface(r)
 	}
 	if authErr != nil {
-		writeBlackboardV2Error(w, authErr)
+		writeContinuationInterfaceError(w, authErr)
 		return
 	}
-	var bindingErr *blackboardv2.Error
+	var bindingErr *continuationInterfaceError
 	if principal.sessionID != "" {
-		bindingErr = server.authorizeSessionBlackboardV2Read(r, principal)
+		bindingErr = server.authorizeSessionContinuationInterfaceRead(r, principal)
 	} else {
-		bindingErr = server.authorizeBlackboardV2Read(r, principal)
+		bindingErr = server.authorizeProjectContinuationInterfaceRead(r, principal)
 	}
 	if bindingErr != nil {
-		writeBlackboardV2Error(w, bindingErr)
+		writeContinuationInterfaceError(w, bindingErr)
 		return
 	}
 	var contract owner.Contract

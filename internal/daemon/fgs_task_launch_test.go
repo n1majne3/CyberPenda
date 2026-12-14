@@ -50,7 +50,7 @@ func TestFGSTaskBoundLaunchKeepsInstructionsAndSchema(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			_, bound, err := server.prepareBlackboardV2ContinuationLaunch(found, plan, found.Goal)
+			_, bound, err := server.prepareTaskContinuationLaunch(found, plan, found.Goal)
 			if err != nil {
 				t.Fatal(err)
 			}

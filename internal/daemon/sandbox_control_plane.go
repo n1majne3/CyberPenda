@@ -33,13 +33,13 @@ func (lease *sandboxControlPlaneLease) Release() {
 	})
 }
 
-type blackboardV2OnlyHandler struct {
+type continuationInterfaceOnlyHandler struct {
 	next http.Handler
 }
 
-func (handler blackboardV2OnlyHandler) ServeHTTP(response http.ResponseWriter, request *http.Request) {
-	if !isBlackboardV2HTTPTransport(request) {
-		writeError(response, http.StatusForbidden, "sandbox control plane only serves Blackboard v2 API transport")
+func (handler continuationInterfaceOnlyHandler) ServeHTTP(response http.ResponseWriter, request *http.Request) {
+	if !isContinuationInterfaceHTTPTransport(request) {
+		writeError(response, http.StatusForbidden, "sandbox control plane only serves Continuation Interface API transport")
 		return
 	}
 	handler.next.ServeHTTP(response, request)
@@ -99,7 +99,7 @@ func (server *Server) startSandboxControlPlane(ownerKind, ownerID, socketPath st
 		_ = os.Remove(socketPath)
 		return nil, fmt.Errorf("open sandbox control plane socket to container runtime: %w", err)
 	}
-	httpServer := &http.Server{Handler: blackboardV2OnlyHandler{next: server}}
+	httpServer := &http.Server{Handler: continuationInterfaceOnlyHandler{next: server}}
 	entry := &sandboxControlPlaneListener{server: httpServer, path: socketPath, done: make(chan struct{}), refs: 1}
 	go func() {
 		defer close(entry.done)

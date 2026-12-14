@@ -434,6 +434,9 @@ func newServer(config Config, openStore func(string) (*store.DB, error)) (*Serve
 	server.finishReadiness = finishreadiness.NewService(db, server.tasks)
 	server.finishReadiness.SetExecutionCounter(server.executions)
 	server.blackboardV2Continuity = blackboardv2.NewContinuityService(db, server.blackboardV2, server.tasks, runtimeRoot)
+	if err := server.recoverActiveFGSContinuationFiles(context.Background()); err != nil {
+		return nil, fmt.Errorf("recover active FGS Continuation files: %w", err)
+	}
 	if err := server.recoverBlackboardV2ContinuationFiles(context.Background()); err != nil {
 		_ = server.Close()
 		return nil, err
