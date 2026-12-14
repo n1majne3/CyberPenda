@@ -1,8 +1,10 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useParams } from "react-router-dom";
 import { Download, Plus, Search, ShieldAlert, X } from "lucide-react";
-import { apiGet, apiPost, type Finding, type FindingInput, type FindingSeverity, type FindingStatus, type Project } from "@/lib/api";
+import { apiGet, apiPost, type Finding, type FindingInput, type FindingProofBasis, type FindingSeverity, type FindingStatus, type Project } from "@/lib/api";
 import type { ProjectAsset } from "@/lib/assetTypes";
+import { factOutcomeVariant, factSourceLabel, type FGSNode } from "@/lib/fgsTypes";
+import { findingProofBases, findingProofBasisLabel, findingProofBasisVariant, isConfirmedStatusWithStaticProof } from "@/lib/findingTypes";
 import { notifyProjectCountsChanged } from "@/lib/projectEvents";
 import { ProjectPageShell } from "@/components/ProjectPageShell";
 import { Badge, Button, Card, CardDescription, CardTitle, Input, Select, Textarea } from "@/components/ui";
@@ -13,19 +15,6 @@ const statuses: FindingStatus[] = ["draft", "open", "confirmed", "fixed", "retes
 const severities: FindingSeverity[] = ["critical", "high", "medium", "low", "info"];
 const severityVariant = (severity: string): "destructive" | "warning" | "info" | "outline" =>
   severity === "critical" || severity === "high" ? "destructive" : severity === "medium" ? "warning" : severity === "low" || severity === "info" ? "info" : "outline";
-
-
-interface FGSNode {
-  key: string;
-  type: string;
-  state?: string;
-  title?: string;
-  action?: string;
-  summary?: string;
-  body?: string;
-  step?: string;
-  accepted_at?: string;
-}
 
 interface FGSGraphPage {
   revision: number;
@@ -40,10 +29,10 @@ interface FindingsPageData {
   assets: ProjectAsset[];
 }
 
-
 const emptyFindingForm = {
   title: "", severity: "medium" as FindingSeverity, status: "draft" as FindingStatus,
-  category: "", summary: "", proof: "", impact: "", recommendation: "", reproductionSteps: "", references: "", factKeys: "", assetIDs: "",
+  proofBasis: "" as FindingProofBasis, category: "", summary: "", proof: "", counterevidence: "",
+  impact: "", recommendation: "", reproductionSteps: "", references: "", factKeys: "", assetIDs: "",
 };
 
 function truncateUTF8Bytes(value: string, maxBytes: number): string {
@@ -103,9 +92,19 @@ export function FindingsPage() {
   const [statusFilter, setStatusFilter] = useState("all");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [createError, setCreateError] = useState("");
+  const [createErrorTick, setCreateErrorTick] = useState(0);
+  const createAlertRef = useRef<HTMLDivElement>(null);
   const [formOpen, setFormOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [form, setForm] = useState(emptyFindingForm);
+
+  useEffect(() => {
+    if (!createError) return;
+    if (typeof createAlertRef.current?.scrollIntoView === "function") {
+      createAlertRef.current.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    }
+  }, [createError, createErrorTick]);
 
   const load = async () => {
     const data = await fetchFindingsPageData(projectId);
@@ -142,7 +141,7 @@ export function FindingsPage() {
     return findings.filter((item) => {
       if (statusFilter !== "all" && item.status !== statusFilter) return false;
       if (!needle) return true;
-      return [item.title, item.summary, item.category, item.proof, item.impact, item.recommendation, item.reproduction_steps, ...(item.references ?? [])].filter(Boolean).join(" ").toLowerCase().includes(needle);
+      return [item.title, item.summary, item.category, item.proof, item.proof_basis, findingProofBasisLabel(item.proof_basis), item.counterevidence, item.impact, item.recommendation, item.reproduction_steps, ...(item.references ?? [])].filter(Boolean).join(" ").toLowerCase().includes(needle);
     });
   }, [findings, query, statusFilter]);
   const selected = findings.find((item) => item.id === selectedID);
@@ -177,10 +176,11 @@ export function FindingsPage() {
 
   const createFinding = async () => {
     setBusy(true);
-    setError("");
+    setCreateError("");
     const input: FindingInput = {
       title: form.title, severity: form.severity, status: form.status, category: form.category,
-      summary: form.summary, proof: form.proof, impact: form.impact, recommendation: form.recommendation,
+      summary: form.summary, proof: form.proof, proof_basis: form.proofBasis, counterevidence: form.counterevidence,
+      impact: form.impact, recommendation: form.recommendation,
       reproduction_steps: form.reproductionSteps, references: form.references.split("\n").map((item) => item.trim()).filter(Boolean),
       fact_keys: csv(form.factKeys), asset_ids: csv(form.assetIDs),
     };
@@ -192,7 +192,8 @@ export function FindingsPage() {
       setForm(emptyFindingForm);
       notifyProjectCountsChanged();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not create the Finding");
+      setCreateError(err instanceof Error ? err.message : "Could not create the Finding");
+      setCreateErrorTick((n) => n + 1);
     } finally {
       setBusy(false);
     }
@@ -219,17 +220,27 @@ export function FindingsPage() {
             <div><CardTitle>New Finding</CardTitle><CardDescription className="mt-1">Evidence snapshots can be attached through the API or pentestctl. Fact keys and Asset IDs are comma-separated.</CardDescription></div>
             <Button type="button" variant="ghost" onClick={() => setFormOpen(false)}><X className="size-3.5" />Close</Button>
           </div>
+          {createError && (
+            <div ref={createAlertRef} className="sticky top-2 z-10">
+              <SettingsAlert className="mb-0 bg-card shadow-sm">{createError}</SettingsAlert>
+            </div>
+          )}
           <div className="grid gap-3 md:grid-cols-2">
             <label className="text-xs font-medium text-muted-foreground md:col-span-2">Title<Input className="mt-1" required {...field("title")} /></label>
             <label className="text-xs font-medium text-muted-foreground">Status<Select className="mt-1" {...field("status")}>{statuses.map((value) => <option key={value} value={value}>{value}</option>)}</Select></label>
             <label className="text-xs font-medium text-muted-foreground">Severity<Select className="mt-1" {...field("severity")}>{severities.map((value) => <option key={value} value={value}>{value}</option>)}</Select></label>
+            <label className="text-xs font-medium text-muted-foreground">Proof basis<Select className="mt-1" {...field("proofBasis")}>{findingProofBases.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}</Select></label>
             <label className="text-xs font-medium text-muted-foreground">Category<Input className="mt-1" placeholder="xss, tls, access-control" {...field("category")} /></label>
+            {isConfirmedStatusWithStaticProof(form.status, form.proofBasis) && (
+              <p className="text-xs text-warning md:col-span-2">Confirmed, fixed, and retested Findings cannot use static, not executed proof basis.</p>
+            )}
             <label className="text-xs font-medium text-muted-foreground">FGS Fact keys<Input className="mt-1" placeholder="fact:login,fact:admin" {...field("factKeys")} /></label>
-            <label className="text-xs font-medium text-muted-foreground md:col-span-2">Project Asset IDs<Input className="mt-1" placeholder="asset-id-1,asset-id-2" {...field("assetIDs")} /></label>
+            <label className="text-xs font-medium text-muted-foreground">Project Asset IDs<Input className="mt-1" placeholder="asset-id-1,asset-id-2" {...field("assetIDs")} /></label>
             <label className="text-xs font-medium text-muted-foreground md:col-span-2">Summary<Textarea className="mt-1" {...field("summary")} /></label>
             <label className="text-xs font-medium text-muted-foreground">Proof<Textarea className="mt-1" {...field("proof")} /></label>
+            <label className="text-xs font-medium text-muted-foreground">Counterevidence<Textarea className="mt-1" {...field("counterevidence")} /></label>
             <label className="text-xs font-medium text-muted-foreground">Impact<Textarea className="mt-1" {...field("impact")} /></label>
-            <label className="text-xs font-medium text-muted-foreground md:col-span-2">Recommendation<Textarea className="mt-1" {...field("recommendation")} /></label>
+            <label className="text-xs font-medium text-muted-foreground">Recommendation<Textarea className="mt-1" {...field("recommendation")} /></label>
             <label className="text-xs font-medium text-muted-foreground">Reproduction steps<Textarea className="mt-1" {...field("reproductionSteps")} /></label>
             <label className="text-xs font-medium text-muted-foreground">References, one per line<Textarea className="mt-1" {...field("references")} /></label>
           </div>
@@ -252,6 +263,8 @@ export function FindingsPage() {
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="text-sm font-medium">{fact.summary || fact.title || fact.key}</span>
                       <Badge variant="outline">{fact.key}</Badge>
+                      {fact.outcome && <Badge variant={factOutcomeVariant(fact.outcome)}>{fact.outcome}</Badge>}
+                      {fact.source && <Badge variant="outline">{factSourceLabel(fact.source)}</Badge>}
                     </div>
                     {fact.body && <p className="mt-1 line-clamp-2 text-xs text-muted-foreground">{fact.body}</p>}
                     {linkedAssets.length > 0 && <div className="mt-2 flex flex-wrap gap-1">{linkedAssets.map((asset) => <Badge key={asset.id} variant="info">{asset.value}</Badge>)}</div>}
@@ -280,7 +293,12 @@ export function FindingsPage() {
               <li key={item.id}>
                 <button type="button" className="flex w-full flex-col gap-2 p-4 text-left transition-colors hover:bg-muted/45 sm:flex-row sm:items-center sm:justify-between" onClick={() => setSelectedID(item.id)}>
                   <span className="min-w-0"><span className="block truncate text-sm font-medium">{item.title}</span><span className="mt-1 block truncate text-xs text-muted-foreground">{item.summary || item.category || item.id}</span></span>
-                  <span className="flex flex-wrap gap-1"><Badge variant={severityVariant(item.severity)}>{item.severity}</Badge><Badge variant="outline">{item.status}</Badge>{item.evidence.length > 0 && <Badge variant="outline">{item.evidence.length} evidence</Badge>}</span>
+                  <span className="flex flex-wrap gap-1">
+                    <Badge variant={severityVariant(item.severity)}>{item.severity}</Badge>
+                    <Badge variant="outline">{item.status}</Badge>
+                    {item.proof_basis && <Badge variant={findingProofBasisVariant(item.proof_basis)}>{findingProofBasisLabel(item.proof_basis)}</Badge>}
+                    {item.evidence.length > 0 && <Badge variant="outline">{item.evidence.length} evidence</Badge>}
+                  </span>
                 </button>
               </li>
             ))}
