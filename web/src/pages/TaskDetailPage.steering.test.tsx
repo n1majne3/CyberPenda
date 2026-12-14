@@ -423,4 +423,51 @@ describe("TaskDetailPage", () => {
     expect(typeof body.request_id).toBe("string");
     expect(body.request_id.length).toBeGreaterThan(8);
   });
+
+  it("restores individual delivery states and targets the selected queued message", async () => {
+    const { fetchMock } = stubTaskDetailApi({
+      status: "running",
+      runtime_activity: { liveness: "live", turn_activity: "busy" },
+      runtime_controls: {
+        native_steer_available: true, native_steer_mode: "in_turn_steer", runtime_provider: "codex",
+        next_turn_available: true, queue_steer_available: true,
+        deliveries: [
+          { id: "a", request_id: "old", text: "old note", state: "action_required", mode: "send_turn", error_code: "delivery_ambiguous" },
+          { id: "b", request_id: "first", text: "check inputs", state: "pending", mode: "send_turn", promote_mode: "in_turn_steer", target_turn_id: "turn-1" },
+          { id: "c", request_id: "second", text: "write summary", state: "pending", mode: "send_turn", promote_mode: "interrupt_then_replace", target_turn_id: "turn-1" },
+        ],
+      },
+    });
+    const user = userEvent.setup();
+    renderPage();
+    expect(await screen.findByText("check inputs")).toBeVisible();
+    expect(screen.getByText(/delivery unknown/i)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /retry.*old note/i })).toBeNull();
+    expect(screen.getByRole("button", { name: "Steer with check inputs" })).toBeEnabled();
+    await user.click(screen.getByRole("button", { name: "Interrupt and send write summary" }));
+    const call = fetchMock.mock.calls.find(([input]) => String(input).endsWith("/steer/queue/control"));
+    expect(JSON.parse(String(call?.[1]?.body))).toEqual({ request_id: "second", action: "interrupt_then_replace", expected_turn_id: "turn-1" });
+    await user.click(screen.getByRole("button", { name: "Cancel queued message check inputs" }));
+    const last = fetchMock.mock.calls.filter(([input]) => String(input).endsWith("/steer/queue/control")).at(-1);
+    expect(JSON.parse(String(last?.[1]?.body))).toEqual({ request_id: "first", action: "cancel" });
+  });
+
+  it("queues on the next turn with an idempotency key and keeps Stop available", async () => {
+    const { fetchMock } = stubTaskDetailApi({
+      status: "running",
+      runtime_activity: { liveness: "live", turn_activity: "busy" },
+      runtime_controls: {
+        native_steer_available: true, native_steer_mode: "in_turn_steer", runtime_provider: "codex",
+        next_turn_available: true, queue_steer_available: true,
+      },
+    });
+    const user = userEvent.setup();
+    renderPage();
+    await user.type(await screen.findByRole("textbox", { name: "Task message" }), "later");
+    await user.click(screen.getByRole("button", { name: "Queue for next turn" }));
+    const call = fetchMock.mock.calls.find(([input]) => String(input).endsWith("/steer/queue?delivery=next_turn"));
+    expect(new Headers(call?.[1]?.headers).get("Idempotency-Key")).toBeTruthy();
+    expect(JSON.parse(String(call?.[1]?.body))).toMatchObject({ directive: "later" });
+    expect(screen.getByRole("button", { name: "Stop task" })).toBeEnabled();
+  });
 });

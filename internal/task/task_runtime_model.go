@@ -44,6 +44,9 @@ type TaskContinuation struct {
 const continuationSelectColumns = `id, task_id, number, runtime_profile_id, runtime_provider, runner, status, container_id, native_session_id, native_session_path, started_at, updated_at, ended_at, runtime_config_version_id`
 
 type RuntimeControls struct {
+	NextTurnAvailable bool                     `json:"next_turn_available"`
+	Deliveries        []owner.SteeringDelivery `json:"deliveries,omitempty"`
+
 	NativeResumeAvailable bool   `json:"native_resume_available"`
 	NativeResumeReason    string `json:"native_resume_reason,omitempty"`
 	NativeSteerAvailable  bool   `json:"native_steer_available"`

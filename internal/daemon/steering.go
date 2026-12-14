@@ -3,6 +3,7 @@ package daemon
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"time"
 
@@ -52,7 +53,7 @@ func (server *Server) latestSteeringControl(kind owner.Kind, ownerID string) (st
 		state:       steeringOutcomeFromRecord(record),
 		errorCode:   string(record.ErrorCode),
 		error:       record.ErrorMessage,
-		nonTerminal: !record.State.Terminal(),
+		nonTerminal: record.BlocksSteering(),
 	}, nil
 }
 
@@ -79,7 +80,12 @@ type steeringAdapter struct {
 }
 
 func (adapter *steeringAdapter) providerRequest(record *owner.SteeringRecord) runtime.ProviderSessionRequest {
+	var intent steeringClientSelectionIdentity
+	if record.Mode == owner.SteeringModeInTurnSteer {
+		_ = json.Unmarshal([]byte(record.ClientSelectionIdentity), &intent)
+	}
 	return runtime.ProviderSessionRequest{
+		RequireSameTurn:          intent.NextTurn,
 		RequestID:                record.RequestID,
 		Message:                  record.Message,
 		ModelProviderID:          record.ModelProviderID,
@@ -135,7 +141,7 @@ func taskSteeringAdapter(server *Server, taskID string, settlement providerContr
 			return steeringExecution{state: owner.SteeringFailed, reason: owner.SteeringReasonOwnerStateChanged, message: err.Error()}
 		}
 		boundSession, bound := server.providerSessions.get(taskID)
-		if !bound || boundSession == nil {
+		if !bound || boundSession == nil || (record.SessionID != "" && record.SessionID != boundSession.SessionID()) {
 			return steeringExecution{state: owner.SteeringFailed, reason: owner.SteeringReasonSessionClosed, message: "provider session is unavailable"}
 		}
 		mode := runtime.ProviderSessionMode(record.Mode)
@@ -185,7 +191,7 @@ func sessionSteeringAdapter(server *Server, sessionID string, settlement provide
 	}
 	adapter.execute = func(ctx context.Context, record *owner.SteeringRecord, continuationID string, fresh bool) steeringExecution {
 		boundSession, bound := server.sessionProviderSessions.get(sessionID)
-		if !bound || boundSession == nil {
+		if !bound || boundSession == nil || (record.SessionID != "" && record.SessionID != boundSession.SessionID()) {
 			return steeringExecution{state: owner.SteeringFailed, reason: owner.SteeringReasonSessionClosed, message: "provider session is unavailable"}
 		}
 		mode := runtime.ProviderSessionMode(record.Mode)
@@ -229,19 +235,12 @@ func (server *Server) acceptSteeringDurably(ctx context.Context, adapter *steeri
 	return record, nil
 }
 
-// enqueueAcceptedSteeringDispatch triggers the owner-neutral FIFO dispatcher
-// for one owner. The dispatch loop drains every pending record in durable
-// queue order, so repeated triggers are safe.
 func (server *Server) enqueueAcceptedSteeringDispatch(adapter *steeringAdapter) {
 	server.enqueueProviderTaskControlWithSettlement(adapter.id, false, adapter.settlement, func(ctx context.Context) {
 		server.dispatchAcceptedSteering(ctx, adapter)
 	})
 }
 
-// dispatchAcceptedSteering sends every pending Accepted Steering record for one
-// owner in durable FIFO order. Each request is fenced (dispatch_started +
-// send_started_at) before the irreversible provider step, and the next record
-// is dispatched only after the previous one reached a terminal outcome.
 func (server *Server) dispatchAcceptedSteering(ctx context.Context, adapter *steeringAdapter) {
 	for {
 		record, err := server.steering.OldestPending(adapter.kind, adapter.id)
@@ -249,8 +248,28 @@ func (server *Server) dispatchAcceptedSteering(ctx context.Context, adapter *ste
 			server.logger.Printf("Accepted Steering dispatch: %v", err)
 			return
 		}
-		if record == nil {
+		if record == nil || ctx.Err() != nil {
 			return
+		}
+		provider, bound := server.steeringProvider(adapter.kind, adapter.id)
+		if !bound || sessionOffline(provider) || sessionHealthUnknown(provider) || (record.SessionID != "" && record.SessionID != provider.SessionID()) {
+			server.settleSteeringRecord(ctx, adapter, *record, owner.SteeringFailed, owner.SteeringReasonSessionClosed, "The original Runtime is unavailable. The message was not sent.")
+			continue
+		}
+		if record.Mode == owner.SteeringModeSendTurn && providerSessionTurnState(provider).TurnBusy() {
+			server.waitForIdleTurn(ctx, adapter, provider)
+			record, err = server.steering.OldestTurnControl(adapter.kind, adapter.id)
+			if err != nil {
+				server.logger.Printf("Accepted Steering control: %v", err)
+				return
+			}
+			if record == nil {
+				return
+			}
+			if record.SessionID != "" && record.SessionID != provider.SessionID() {
+				server.settleSteeringRecord(ctx, adapter, *record, owner.SteeringFailed, owner.SteeringReasonSessionClosed, "The target Runtime changed before delivery.")
+				continue
+			}
 		}
 		continuationID, freshContinuation, resolveErr := adapter.resolveContinuation(ctx)
 		if resolveErr != nil {
@@ -273,6 +292,17 @@ func (server *Server) dispatchAcceptedSteering(ctx context.Context, adapter *ste
 		if fenced.State != owner.SteeringDispatchStarted {
 			continue
 		}
+		if fenced.ExpectedProviderTurnID != "" {
+			turn := providerSessionTurnState(provider)
+			if turn.ActiveTurnID != fenced.ExpectedProviderTurnID {
+				reason := owner.SteeringReasonTargetTurnChanged
+				if turn.ActiveTurnID == "" {
+					reason = owner.SteeringReasonTargetTurnCompleted
+				}
+				server.settleSteeringRecord(ctx, adapter, *fenced, owner.SteeringActionRequired, reason, "The target turn ended or changed before delivery.")
+				continue
+			}
+		}
 		if execution, blocked := server.noProgressRecoveryPrecondition(adapter.kind, adapter.id, fenced.RequestID); blocked {
 			server.settleSteeringRecord(ctx, adapter, *fenced, execution.state, execution.reason, execution.message)
 			continue
@@ -282,27 +312,29 @@ func (server *Server) dispatchAcceptedSteering(ctx context.Context, adapter *ste
 		runCtx, cancel := context.WithTimeout(ctx, server.steeringDispatchTimeout)
 		execution := adapter.execute(runCtx, fenced, continuationID, freshContinuation)
 		cancel()
+		commitCtx := context.WithoutCancel(ctx)
 		switch execution.state {
 		case owner.SteeringApplied:
 			effectiveMode := owner.SteeringMode(execution.mode)
 			if effectiveMode == "" {
 				effectiveMode = fenced.Mode
 			}
-			updated, err := server.steering.MarkApplied(ctx, fenced.ID, effectiveMode, execution.result)
+			updated, err := server.commitSteeringDelivery(commitCtx, adapter, fenced, effectiveMode, execution)
 			if err != nil && !errors.Is(err, steering.ErrNotFound) {
 				server.logger.Printf("Accepted Steering applied: %v", err)
+				server.settleSteeringRecord(commitCtx, adapter, *fenced, owner.SteeringActionRequired, owner.SteeringReasonDeliveryAmbiguous, "The provider accepted the message but its outcome could not be saved.")
 				return
 			}
-			if err == nil && updated != nil && adapter.projectApplied != nil {
+			if err == nil && updated != nil && updated.State == owner.SteeringApplied && adapter.projectApplied != nil {
 				adapter.projectApplied(*updated, execution.continuationID, execution.result)
 			}
 		case owner.SteeringFailed:
-			server.settleSteeringRecord(ctx, adapter, *fenced, owner.SteeringFailed, execution.reason, execution.message)
+			server.settleSteeringRecord(commitCtx, adapter, *fenced, owner.SteeringFailed, execution.reason, execution.message)
 			if execution.failOwner {
 				server.failSteeringOwner(adapter)
 			}
 		case owner.SteeringActionRequired:
-			server.settleSteeringRecord(ctx, adapter, *fenced, owner.SteeringActionRequired, execution.reason, execution.message)
+			server.settleSteeringRecord(commitCtx, adapter, *fenced, owner.SteeringActionRequired, execution.reason, execution.message)
 		default:
 			// The dispatch was canceled without a provider outcome. The record
 			// stays fenced; Stop/Finish settlement or restart recovery resolves
@@ -349,7 +381,9 @@ func (server *Server) settleSteeringRecord(ctx context.Context, adapter *steerin
 		}
 		return
 	}
-	adapter.project(*updated, state, reason, message)
+	if updated.State == state && updated.ErrorCode == reason {
+		adapter.project(*updated, state, reason, message)
+	}
 }
 
 // failSteeringOwner marks the Task failed after an accepted steer's required

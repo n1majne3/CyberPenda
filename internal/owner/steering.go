@@ -37,6 +37,21 @@ const (
 	SteeringModeInterruptThenReplace SteeringMode = "interrupt_then_replace"
 )
 
+type SteeringDelivery struct {
+	ID              string                `json:"id"`
+	RequestID       string                `json:"request_id"`
+	Text            string                `json:"text"`
+	ModelProviderID string                `json:"model_provider_id,omitempty"`
+	Model           string                `json:"model,omitempty"`
+	ReasoningEffort string                `json:"reasoning_effort,omitempty"`
+	PromoteMode     SteeringMode          `json:"promote_mode,omitempty"`
+	TargetTurnID    string                `json:"target_turn_id,omitempty"`
+	State           SteeringState         `json:"state"`
+	Mode            SteeringMode          `json:"mode"`
+	ErrorCode       SteeringFailureReason `json:"error_code,omitempty"`
+	Error           string                `json:"error,omitempty"`
+}
+
 // SteeringFailureReason is the closed reason vocabulary for Steering failure
 // and action-required outcomes. The owner boundary rejects arbitrary reason
 // strings so the UI can present stable, bounded recovery actions.
@@ -82,7 +97,8 @@ const (
 	SteeringReasonActiveTurnNotSteerable SteeringFailureReason = "active_turn_not_steerable"
 	// SteeringReasonOwnerStopped means Stop settled the queued request before
 	// delivery.
-	SteeringReasonOwnerStopped SteeringFailureReason = "owner_stopped"
+	SteeringReasonOwnerStopped     SteeringFailureReason = "owner_stopped"
+	SteeringReasonOperatorCanceled SteeringFailureReason = "operator_canceled"
 	// SteeringReasonOwnerFinished means Task Finish settled the queued request
 	// before delivery.
 	SteeringReasonOwnerFinished SteeringFailureReason = "owner_finished"
@@ -107,11 +123,15 @@ func ValidSteeringFailureReason(reason SteeringFailureReason) bool {
 		SteeringReasonTargetTurnChanged,
 		SteeringReasonActiveTurnNotSteerable, SteeringReasonOwnerStopped,
 		SteeringReasonOwnerFinished, SteeringReasonOwnerRuntimeLost,
-		SteeringReasonOwnerArchived:
+		SteeringReasonOwnerArchived, SteeringReasonOperatorCanceled:
 		return true
 	default:
 		return false
 	}
+}
+
+func (record SteeringRecord) BlocksSteering() bool {
+	return record.State == SteeringDispatchStarted || (record.State == SteeringPending && record.Mode != SteeringModeSendTurn)
 }
 
 // SteeringRecord is the owner-neutral durable record for one Accepted Steering

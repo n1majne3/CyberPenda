@@ -113,6 +113,10 @@ func (server *Server) stopSessionRuntime(sessionID string) error {
 	deadline := time.Now().Add(server.runtimeStopTimeout)
 	stopContext, cancel := context.WithDeadline(context.Background(), deadline)
 	defer cancel()
+	if !server.waitAcquireTaskControl(stopContext, sessionID) {
+		return fmt.Errorf("Session Runtime control operation did not stop in time")
+	}
+	defer server.releaseTaskControl(sessionID)
 	if _, err := server.stopRuntimeExecutions(stopContext, execution.OwnerKindSession, sessionID); err != nil {
 		return executionCleanupError(err)
 	}

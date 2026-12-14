@@ -1,5 +1,5 @@
 import type { BlackboardMode } from "./runtimeTypes";
-import type { RuntimeActivity, RuntimeConfigurationSummary } from "./taskTypes";
+import type { RuntimeActivity, RuntimeConfigurationSummary, SteeringDelivery } from "./taskTypes";
 
 export type SessionLifecycle = "open" | "archived";
 
@@ -51,6 +51,8 @@ export interface SessionPermission {
 }
 
 export interface SessionRuntimeControls {
+  next_turn_available?: boolean;
+  deliveries?: SteeringDelivery[];
   native_resume_available: boolean;
   native_steer_available: boolean;
   native_steer_mode?: string;

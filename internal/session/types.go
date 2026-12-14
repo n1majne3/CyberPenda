@@ -101,6 +101,9 @@ type RuntimeActivity struct {
 }
 
 type RuntimeControls struct {
+	NextTurnAvailable bool                     `json:"next_turn_available"`
+	Deliveries        []owner.SteeringDelivery `json:"deliveries,omitempty"`
+
 	NativeResumeAvailable   bool                  `json:"native_resume_available"`
 	NativeSteerAvailable    bool                  `json:"native_steer_available"`
 	NativeSteerMode         string                `json:"native_steer_mode,omitempty"`

@@ -33,7 +33,7 @@ Each invocation creates an isolated temporary directory for models, TLC modules/
 
 Each `Accept`, `Fence`, `Settle`, and `RecoverFenced` action represents **one** committed transaction. A crash inside a transaction is represented by its before-commit or after-commit state. Recovery is per record, not one transaction over the whole queue. `Send` is a separate external event. It is never atomic with `Fence` or `Settle`.
 
-The single dispatcher selects the oldest pending row. Continuation resolution is assumed to succeed and not change delivery authority in this scope. Startup recovery changes `dispatch_started` to `action_required`. It leaves `pending` eligible for later dispatch when a Runtime becomes available. Terminal outcomes are not replayed.
+The single dispatcher selects the oldest pending row. Continuation resolution is assumed to succeed and not change delivery authority in this scope. Startup recovery changes `dispatch_started` to `action_required`. The model assumes a matching Runtime is available to dispatch `pending` requests. A daemon restart without the original binding settles them as failed under ADR 0048. Terminal outcomes are not replayed.
 
 ### Limits
 
@@ -58,7 +58,7 @@ For each of two accepted requests, the test forces these cuts:
 | After receipt, before outcome commit | `action_required`, one receipt |
 | After outcome commit | `applied`, one receipt |
 
-A sentinel panic drops the dispatch stack at the cut. With no live Runtime or control goroutine, closing the server only releases services and SQLite; the test then reopens the same database through `NewServer`. This is a deterministic persistence-boundary simulation, **not** an OS process-kill or power-loss test. No sleeps select the disputed ordering. The final assertions check delivery counts, durable state, and the ambiguity reason; merely counting a dispatched call is not treated as durable completion.
+A panic drops the dispatch stack. The test reopens SQLite with a matching fake Runtime and retries eligible rows. `NewServer` then reconciles fenced rows. Assertions cover receipt counts, durable state, and the ambiguity reason. `TestQueueRestartSettlesBeforeAndAfterSendFence` covers startup with a lost binding.
 
 ## Negative control and counterexample
 

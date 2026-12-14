@@ -52,6 +52,10 @@ func (server *Server) writeResumePreparationError(response http.ResponseWriter, 
 }
 
 func (server *Server) handleQueueSteerTask(response http.ResponseWriter, request *http.Request) {
+	if request.URL.Query().Get("delivery") == "next_turn" {
+		server.handleSteerTask(response, request)
+		return
+	}
 	projectID := request.PathValue("id")
 	taskID := request.PathValue("task_id")
 	if !server.requireProject(response, projectID) {
@@ -170,10 +174,11 @@ func (server *Server) handleSteerTask(response http.ResponseWriter, request *htt
 		return
 	}
 	adapter := taskSteeringAdapter(server, found.ID, server.taskWorkingGraphSettlementForID(found.ID))
-	clientSelectionIdentity := canonicalSteeringClientSelectionIdentity(input.ModelProviderID, input.selectedModel(), input.ReasoningEffort)
+	identity := steeringClientSelection(input.ModelProviderID, input.selectedModel(), input.ReasoningEffort)
+	identity.NextTurn = request.URL.Query().Get("delivery") == "next_turn"
 	replayIdentity := steeringReplayIdentity{
 		requestID: input.RequestID, operatorMessage: input.Message,
-		clientSelectionIdentity: clientSelectionIdentity,
+		clientSelectionIdentity: identity.canonical(),
 	}
 	if record, replayed, replayErr := server.findAcceptedSteeringReplayByIdentity(adapter, replayIdentity); replayErr != nil || replayed {
 		if replayErr != nil {
@@ -189,7 +194,11 @@ func (server *Server) handleSteerTask(response http.ResponseWriter, request *htt
 		return
 	}
 	if providerSession, ok := server.providerSessions.get(taskID); ok {
-		server.handleProviderSessionSteer(response, request, found, providerSession, input)
+		server.handleProviderSessionSteer(response, request, found, providerSession, input, identity)
+		return
+	}
+	if identity.NextTurn {
+		writeError(response, http.StatusConflict, "next turn requires a live Runtime")
 		return
 	}
 
@@ -296,8 +305,7 @@ func (server *Server) handleSteerTask(response http.ResponseWriter, request *htt
 	})
 }
 
-func (server *Server) handleProviderSessionSteer(response http.ResponseWriter, request *http.Request, found task.Task, session runtime.ProviderSession, input nativeSteerRequest) {
-	clientSelectionIdentity := canonicalSteeringClientSelectionIdentity(input.ModelProviderID, input.selectedModel(), input.ReasoningEffort)
+func (server *Server) handleProviderSessionSteer(response http.ResponseWriter, request *http.Request, found task.Task, session runtime.ProviderSession, input nativeSteerRequest, identity steeringClientSelectionIdentity) {
 	// Runtime Plugin / Runtime Profile switches need Config Projection and a
 	// restart. Model Provider changes stay native for Pi when the provider was
 	// projected at startup (ADR 0015); Codex/Claude still restart.
@@ -325,10 +333,10 @@ func (server *Server) handleProviderSessionSteer(response http.ResponseWriter, r
 		return
 	}
 	settlement := server.taskWorkingGraphSettlementForID(found.ID)
-	prepared, err := prepareAcceptedNativeSteerForProvider(
+	prepared, err := prepareOperatorSteer(
 		request.Context(), session, runtimeProfile.Provider,
 		providerSelectionRequiresReplacement(runtimeProfile.Provider, currentSelection, selection),
-		input.ForceReplace, settlement,
+		input.ForceReplace, settlement, identity.NextTurn,
 	)
 	if err != nil {
 		writeError(response, http.StatusConflict, err.Error())
@@ -355,7 +363,7 @@ func (server *Server) handleProviderSessionSteer(response http.ResponseWriter, r
 	}
 	record, _, err := server.acceptSteeringOrReplay(request.Context(), taskSteeringAdapter(server, found.ID, settlement), steering.AcceptRequest{
 		RequestID:                input.RequestID,
-		ClientSelectionIdentity:  clientSelectionIdentity,
+		ClientSelectionIdentity:  identity.canonical(),
 		OperatorMessage:          input.Message,
 		Message:                  input.Message,
 		Mode:                     owner.SteeringMode(mode),

@@ -40,6 +40,16 @@ func (s *providerSessionAdapter) begin(request ProviderSessionRequest, mode Prov
 		}
 		return providerSessionBeginSnapshot{}, ErrProviderSessionControlConflict
 	}
+	if expected := strings.TrimSpace(request.ProviderTurnID); expected != "" && mode == ProviderSessionModeInterruptThenReplace {
+		if s.activeTurnID == "" {
+			return providerSessionBeginSnapshot{}, &ProviderSessionOperationError{Mode: mode, Cause: ErrProviderTurnUnavailable}
+		}
+		if s.activeTurnID != expected {
+			return providerSessionBeginSnapshot{}, &ProviderSessionOperationError{Mode: mode, Cause: &ProviderTurnChangedError{
+				ExpectedTurnID: expected, ActiveTurnID: s.activeTurnID,
+			}}
+		}
+	}
 	snapshot := providerSessionBeginSnapshot{
 		activeTurnID:  s.activeTurnID,
 		sessionID:     s.sessionID,
@@ -103,6 +113,7 @@ func (s *providerSessionAdapter) storeFailure(requestID string, mode ProviderSes
 
 func providerSessionRequestFingerprint(request ProviderSessionRequest) string {
 	encoded, _ := json.Marshal(struct {
+		RequireSameTurn          bool   `json:"require_same_turn,omitempty"`
 		Message                  string `json:"message"`
 		ProviderTurnID           string `json:"provider_turn_id"`
 		PermissionRequestID      string `json:"permission_request_id"`
@@ -112,6 +123,7 @@ func providerSessionRequestFingerprint(request ProviderSessionRequest) string {
 		RequestedReasoningEffort string `json:"requested_reasoning_effort"`
 		TurnKind                 string `json:"turn_kind"`
 	}{
+		RequireSameTurn:          request.RequireSameTurn,
 		Message:                  request.Message,
 		ProviderTurnID:           request.ProviderTurnID,
 		PermissionRequestID:      request.PermissionRequestID,

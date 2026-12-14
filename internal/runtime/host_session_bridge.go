@@ -232,8 +232,8 @@ func (b *HostSessionBridge) Start(ctx context.Context) error {
 		handle.IO.Stdin, handle.IO.Stdout, handle.IO.Wait, handle.KillProcessGroup, handle.ProcessGroupID, "running"
 	b.mu.Unlock()
 	go b.readLoop(handle.IO.Stdout)
-	if handle.IO.Diagnostics != nil && b.config.Diagnostics != nil {
-		go b.diagnosticLoop(handle.IO.Diagnostics)
+	if handle.IO.Diagnostics != nil {
+		go drainBridgeDiagnostics(handle.IO.Diagnostics, b.config.Diagnostics)
 	}
 	return nil
 }
@@ -354,17 +354,6 @@ func (b *HostSessionBridge) readLoop(reader io.Reader) {
 	b.failPending(fmt.Errorf("host bridge protocol stream ended"))
 	if unexpected {
 		b.signalTerminated()
-	}
-}
-
-func (b *HostSessionBridge) diagnosticLoop(reader io.Reader) {
-	scanner := bufio.NewScanner(reader)
-	for scanner.Scan() {
-		if b.config.Diagnostics != nil {
-			// Match sandbox bridge redaction so host provider diagnostics cannot
-			// leak secrets into daemon logs.
-			b.config.Diagnostics(redactedDockerString(scanner.Text()))
-		}
 	}
 }
 

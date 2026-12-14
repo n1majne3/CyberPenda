@@ -59,7 +59,7 @@ export function resolveConversationAction(
     if (state.running && state.queueSteerAvailable) {
       return {
         run: async (message, selection, adapter, attachments, _isCurrent, onAdmitted) => {
-          await adapter.queueSteer(message, selection, attachments);
+          await adapter.queueSteer(message, selection, attachments, owner.runtimeControls?.next_turn_available ? requestID : undefined);
           onAdmitted?.();
         },
       };
@@ -104,7 +104,7 @@ export function resolveConversationAction(
   if (state.running && state.queueSteerAvailable) {
     return {
       run: async (message, selection, adapter, _attachments, _isCurrent, onAdmitted) => {
-        await adapter.queueSteer(message, selection, []);
+        await adapter.queueSteer(message, selection, [], owner.runtimeControls?.next_turn_available ? requestID : undefined);
         onAdmitted?.();
       },
     };

@@ -110,7 +110,7 @@ internal/daemon/reasoning_effort_test.go	2
 internal/daemon/resolve_selected_runtime_profile.go	8
 internal/daemon/resume_harness_wait_test.go	4
 internal/daemon/runtime_activity.go	39
-internal/daemon/runtime_activity_test.go	20
+internal/daemon/runtime_activity_test.go	14
 internal/daemon/runtime_controls_for_task.go	12
 internal/daemon/runtime_profile_handlers.go	6
 internal/daemon/runtime_snapshot_test_helpers_test.go	2
@@ -144,7 +144,7 @@ internal/daemon/session_test.go	2
 internal/daemon/spa.go	5
 internal/daemon/steer_executor.go	39
 internal/daemon/steer_executor_turn_kind_test.go	3
-internal/daemon/steering.go	56
+internal/daemon/steering.go	49
 internal/daemon/task_attachments.go	35
 internal/daemon/task_handlers.go	14
 internal/daemon/task_helpers_test.go	5
@@ -248,7 +248,7 @@ internal/runtime/container.go	4
 internal/runtime/docker_sandbox.go	25
 internal/runtime/host_process_unix.go	5
 internal/runtime/host_process_windows.go	5
-internal/runtime/host_session_bridge.go	31
+internal/runtime/host_session_bridge.go	29
 internal/runtime/host_session_bridge_unix_test.go	1
 internal/runtime/output_batch.go	1
 internal/runtime/output_reader.go	10
@@ -284,7 +284,7 @@ internal/runtime/reasoning_batcher_test.go	7
 internal/runtime/runtime.go	27
 internal/runtime/runtime_lifecycle_test.go	3
 internal/runtime/runtime_test.go	8
-internal/runtime/session_bridge.go	47
+internal/runtime/session_bridge.go	44
 internal/runtime/session_bridge_docker.go	11
 internal/runtime/session_bridge_test.go	2
 internal/runtime/session_metadata.go	4

@@ -8,6 +8,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	goruntime "runtime"
 	"strings"
 	"sync"
 	"testing"
@@ -79,7 +80,7 @@ func TestProductionProviderSessionFactoryOpensCodexAppServerBridgeWithoutPTY(t *
 	binding, err := factory.Open(context.Background(), ProviderSessionLaunchRequest{
 		Owner: owner.NewTaskContract("task-1", "project-test", ""), Continuation: owner.Continuation{ID: "continuation-1", OwnerID: "task-1"},
 		Provider: runtimeprofile.ProviderCodex, Runner: task.RunnerSandbox,
-		Facts: legacy.facts(ProviderSessionLaunchFacts{Workdir: "/task/workdir"}),
+		Facts: legacy.facts(ProviderSessionLaunchFacts{Workdir: "/task/workdir", CustomArgs: []string{"-c", "analytics.enabled=false"}}),
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -92,7 +93,7 @@ func TestProductionProviderSessionFactoryOpensCodexAppServerBridgeWithoutPTY(t *
 	args := append([]string(nil), docker.createArgs...)
 	docker.mu.Unlock()
 	joined := strings.Join(args, " ")
-	for _, want := range []string{"create", "sandbox:test /usr/local/bin/pentest-provider-bridge --provider codex -- codex app-server"} {
+	for _, want := range []string{"create", "sandbox:test /usr/local/bin/pentest-provider-bridge --provider codex -- codex app-server -c analytics.enabled=false"} {
 		if !strings.Contains(joined, want) {
 			t.Fatalf("create args %q missing %q", joined, want)
 		}
@@ -300,6 +301,10 @@ func TestProductionProviderSessionFactoryUsesLaunchContainerCLI(t *testing.T) {
 		"echo \"$*\" >> " + logPath + "\n" +
 		"echo 'podman create refused for test' 1>&2\n" +
 		"exit 1\n"
+	if goruntime.GOOS == "windows" {
+		podman += ".cmd"
+		script = "@echo off\r\necho %1 >> \"%~dp0cli.log\"\r\necho podman create refused for test 1>&2\r\nexit /b 1\r\n"
+	}
 	if err := os.WriteFile(podman, []byte(script), 0o700); err != nil {
 		t.Fatalf("write podman stub: %v", err)
 	}

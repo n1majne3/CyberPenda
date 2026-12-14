@@ -3,10 +3,12 @@ package daemon
 import (
 	"sort"
 
+	"pentest/internal/owner"
 	"pentest/internal/runtime"
 	"pentest/internal/runtimeconfig"
 	"pentest/internal/runtimeprofile"
 	"pentest/internal/session"
+	"pentest/internal/task"
 )
 
 func (server *Server) decorateSession(found session.Session) (session.Session, error) {
@@ -14,7 +16,13 @@ func (server *Server) decorateSession(found session.Session) (session.Session, e
 	if err != nil {
 		return session.Session{}, err
 	}
-	return decorated[0], nil
+	result := decorated[0]
+	controls := &result.RuntimeControls
+	controls.Deliveries, err = server.steering.Deliveries(owner.KindSession, found.ID)
+	if provider, ok := server.sessionProviderSessions.get(found.ID); ok && controls.NextTurnAvailable && controls.TurnSelection != nil && len(controls.ProviderPermissions) == 0 {
+		addQueueActions(controls.Deliveries, provider, runtimeprofile.Provider(controls.RuntimeProvider), task.TurnSelection(*controls.TurnSelection))
+	}
+	return result, err
 }
 
 func (server *Server) decorateSessionFromData(found session.Session, data session.DecorationData, steeringControl steeringControlProjection) (session.Session, error) {
@@ -69,6 +77,7 @@ func (server *Server) decorateSessionFromData(found session.Session, data sessio
 	controls.NativeSteerError = steeringControl.error
 	if isBound {
 		capabilities := bound.Capabilities()
+		controls.NextTurnAvailable = active != nil && harnessActive && found.Lifecycle == session.LifecycleOpen && canQueueNextTurn(bound)
 		controls.QueueSteerAvailable = capabilities.SendTurn
 		if mode, modeErr := nativeSteerModeForSession(bound, runtimeprofile.Provider(provider), false); modeErr == nil {
 			controls.NativeSteerAvailable = true

@@ -5,6 +5,7 @@ import {
   apiPost,
   apiPostForm,
   type FinishReadiness,
+  type QueueAction,
   type Session,
   type Task,
   type TaskTimeline,
@@ -28,7 +29,8 @@ export type RuntimeOwnerAdapter = {
   loadOlderTimeline(before: number): Promise<TaskTimeline>;
   sendMessage(text: string, selection: ConversationSelection, attachments: File[]): Promise<RuntimeOwnerView>;
   steer(input: { text: string; selection: ConversationSelection; requestID: string; native: boolean; forceReplace?: boolean; attachments?: File[] }): Promise<unknown>;
-  queueSteer(text: string, selection: ConversationSelection, attachments: File[]): Promise<unknown>;
+  queueSteer(text: string, selection: ConversationSelection, attachments: File[], nextTurnID?: string): Promise<unknown>;
+  controlQueue(requestID: string, action: QueueAction, expectedTurnID?: string): Promise<unknown>;
   stop(): Promise<unknown>;
   finish(): Promise<unknown>;
   resume(selection: ConversationSelection): Promise<unknown>;
@@ -59,13 +61,16 @@ function ownerHistory(timeline: TaskTimeline, transcript: TaskTranscript, curren
 }
 
 type SharedOwnerOperations = Pick<RuntimeOwnerAdapter,
-  "loadOlderTranscript" | "loadOlderTimeline" | "stop" | "finish" | "resume" | "respondPermission" | "remove"
+  "loadOlderTranscript" | "loadOlderTimeline" | "stop" | "finish" | "resume" | "respondPermission" | "remove" | "controlQueue"
 >;
 
 function sharedOwnerOperations(base: string): SharedOwnerOperations {
   return {
     loadOlderTranscript: (before) => apiGet<TaskTranscript>(`${base}/transcript?before=${before}`),
     loadOlderTimeline: (before) => apiGet<TaskTimeline>(`${base}/timeline?before=${before}`),
+    controlQueue: (requestID, action, expectedTurnID) => apiPost(`${base}/steer/queue/control`, {
+      request_id: requestID, action, expected_turn_id: expectedTurnID,
+    }),
     stop: () => apiPost(`${base}/stop`, {}),
     finish: () => apiPost(`${base}/finish`, {}),
     resume: (selection) => apiPost(`${base}/resume`, selection),
@@ -108,7 +113,10 @@ export function taskRuntimeOwnerAdapter(base: string): RuntimeOwnerAdapter {
           ? { request_id: requestID, message: text, ...(forceReplace ? { force_replace: true } : {}), ...selection }
           : { directive: text, ...selection },
       ),
-    queueSteer: (text, selection) => apiPost(`${base}/steer/queue`, { directive: text, ...selection }),
+    queueSteer: (text, selection, _attachments, nextTurnID) => apiPost(
+      queueURL(base, nextTurnID), { directive: text, ...selection },
+      nextTurnID ? { headers: { "Idempotency-Key": nextTurnID } } : undefined,
+    ),
     async rename() {
       throw new Error("Tasks cannot be renamed");
     },
@@ -138,12 +146,18 @@ export function sessionRuntimeOwnerAdapter(base: string): RuntimeOwnerAdapter {
     steer: ({ text, selection, requestID, attachments, forceReplace }) => postSessionRuntimeMessage(
       `${base}/steer`, text, selection, attachments ?? [], forceReplace ? { force_replace: true } : {}, requestID,
     ),
-    queueSteer: (text, selection, attachments) => postSessionRuntimeMessage(`${base}/steer/queue`, text, selection, attachments),
+    queueSteer: (text, selection, attachments, nextTurnID) => postSessionRuntimeMessage(
+      queueURL(base, nextTurnID), text, selection, attachments, {}, nextTurnID,
+    ),
     async rename(title) {
       return sessionAsRuntimeOwner(await apiPatch<Session>(base, { title }));
     },
     changeLifecycle: async (action) => sessionAsRuntimeOwner(await apiPost<Session>(`${base}/${action}`, {})),
   };
+}
+
+function queueURL(base: string, nextTurnID?: string) {
+  return nextTurnID ? `${base}/steer/queue?delivery=next_turn` : `${base}/steer/queue`;
 }
 
 async function postSessionRuntimeMessage(
@@ -249,6 +263,8 @@ export function sessionAsRuntimeOwner(session: Session): RuntimeOwnerView {
       native_steer_error_code: controls.native_steer_error_code,
       native_steer_error: controls.native_steer_error,
       queue_steer_available: controls.queue_steer_available,
+      next_turn_available: controls.next_turn_available,
+      deliveries: controls.deliveries,
       interrupt_steer_available: controls.interrupt_steer_available,
       native_session_captured: controls.native_session_captured,
       same_runtime_provider_only: true,
@@ -325,6 +341,9 @@ export function fakeRuntimeOwnerAdapter(options: { kind: RuntimeOwnerKind }): Ru
     },
     async queueSteer(text) {
       adapter.__recorded.push({ op: "queueSteer", text });
+    },
+    async controlQueue(requestID, action, expectedTurnID) {
+      adapter.__recorded.push({ op: "controlQueue", requestID, action, expectedTurnID });
     },
     async stop() {
       adapter.__recorded.push({ op: "stop" });

@@ -147,6 +147,7 @@ type Server struct {
 	hostBrowserProcesses          map[string]*hostBrowserProcess
 	controlMu                     sync.Mutex
 	activeControls                map[string]bool
+	waitingForIdle                map[string]bool
 	providerControlCtx            context.Context
 	providerControlCancel         context.CancelFunc
 	providerControlWG             sync.WaitGroup
@@ -185,7 +186,7 @@ func newServer(config Config, openStore func(string) (*store.DB, error)) (*Serve
 	if err := os.MkdirAll(controlPlaneBase, 0o700); err != nil {
 		return nil, fmt.Errorf("prepare sandbox control plane base: %w", err)
 	}
-	controlPlaneRoot, err := os.MkdirTemp(controlPlaneBase, "cyberpenda-controlplane-")
+	controlPlaneRoot, err := os.MkdirTemp(controlPlaneBase, "cp-")
 	if err != nil {
 		return nil, fmt.Errorf("prepare sandbox control plane root: %w", err)
 	}
@@ -372,6 +373,7 @@ func newServer(config Config, openStore func(string) (*store.DB, error)) (*Serve
 		hostBrowserExecutable:         config.HostBrowserExecutable,
 		hostBrowserProcesses:          map[string]*hostBrowserProcess{},
 		activeControls:                map[string]bool{},
+		waitingForIdle:                map[string]bool{},
 		providerControlCtx:            providerControlCtx,
 		providerControlCancel:         providerControlCancel,
 		runtimeLaunchCtx:              runtimeLaunchCtx,

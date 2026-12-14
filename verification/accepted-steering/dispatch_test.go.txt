@@ -8,6 +8,8 @@ import (
 
 	"pentest/internal/owner"
 	"pentest/internal/steering"
+	"pentest/internal/store"
+	"pentest/internal/testsupport/fakeprovider"
 )
 
 // The overlay installs this test in internal/daemon without changing that package.
@@ -19,10 +21,18 @@ func TestFormalAcceptedSteeringCrashDoesNotReplay(t *testing.T) {
 				root := t.TempDir()
 				server, created, _ := newFinishTaskFixtureAt(t, root, nil)
 				ctx := context.Background()
+				bindRuntime := func(s *Server) {
+					t.Helper()
+					provider := fakeprovider.New(fakeprovider.Config{SessionID: "formal-session"})
+					if err := s.providerSessions.bind(created.ID, provider); err != nil {
+						t.Fatal(err)
+					}
+				}
+				bindRuntime(server)
 				for i := 1; i <= 2; i++ {
 					_, err := server.steering.Accept(ctx, owner.KindTask, created.ID, steering.AcceptRequest{
 						RequestID: fmt.Sprintf("request-%d", i), ClientSelectionIdentity: canonicalSteeringClientSelectionIdentity("", "", ""),
-						Message: "Inspect the authorized target.", Mode: owner.SteeringModeSendTurn,
+						SessionID: "formal-session", Message: "Check delivery.", Mode: owner.SteeringModeSendTurn,
 					}, nil)
 					if err != nil {
 						t.Fatal(err)
@@ -68,12 +78,22 @@ func TestFormalAcceptedSteeringCrashDoesNotReplay(t *testing.T) {
 					server.dispatchAcceptedSteering(ctx, adapter)
 				}()
 
-				// No Runtime or control goroutine was started. Close only releases services
-				// and SQLite; it does not settle this synthetic owner's Steering queue.
 				if err := server.Close(); err != nil {
 					t.Fatal(err)
 				}
-				var err error
+				db, err := store.Open(filepath.Join(root, "pentest.db"))
+				if err != nil {
+					t.Fatal(err)
+				}
+				server = &Server{
+					steering: steering.NewService(db), providerSessions: newProviderSessionRegistry(),
+					steeringDispatchTimeout: defaultAcceptedSteeringDispatchTimeout,
+				}
+				bindRuntime(server)
+				server.dispatchAcceptedSteering(ctx, adapter)
+				if err := db.Close(); err != nil {
+					t.Fatal(err)
+				}
 				server, err = NewServer(Config{
 					DBPath: filepath.Join(root, "pentest.db"), RuntimeRoot: filepath.Join(root, "runs"), DisableBuiltinSkills: true,
 				})

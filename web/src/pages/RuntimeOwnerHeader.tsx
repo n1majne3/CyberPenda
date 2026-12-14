@@ -298,7 +298,9 @@ export function RuntimeOwnerConfirmDialogs({
         title={owner ? `Stop ${owner.kind}?` : "Stop?"}
         description={
           owner
-            ? `Stopping “${owner.title}” closes its Runtime without deleting its work.`
+            ? owner.runtimeControls?.deliveries?.some((item) => item.state === "pending")
+              ? `Stopping ${owner.title} closes its Runtime and cancels pending messages. Their text stays in the conversation.`
+              : `Stopping “${owner.title}” closes its Runtime without deleting its work.`
             : undefined
         }
         confirmLabel="Stop"

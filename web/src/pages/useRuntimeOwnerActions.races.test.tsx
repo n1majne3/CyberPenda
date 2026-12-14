@@ -193,4 +193,21 @@ describe("Runtime Owner conversation races", () => {
     expect(result.current.steering).toBe("");
     expect(result.current.actionError).toBe("Runtime launch failed");
   });
+  it("uses the same delivery id when a lost queue acknowledgement is retried", async () => {
+    const active = owner();
+    active.runtimeControls!.next_turn_available = true;
+    const { result, adapter } = harness(active);
+    const queue = vi.mocked(adapter.queueSteer);
+    queue.mockRejectedValueOnce(new TypeError("network lost")).mockResolvedValue(undefined);
+    await act(async () => { await result.current.queueSteer(); });
+    expect(result.current.steering).toBe("first instruction");
+    await act(async () => { await result.current.queueSteer(); });
+    const first = queue.mock.calls[0][3];
+    expect(first).toBeTruthy();
+    expect(queue.mock.calls[1][3]).toBe(first);
+    act(() => { result.current.setSteering("first instruction"); });
+    await act(async () => { await result.current.queueSteer(); });
+    expect(queue.mock.calls[2][3]).not.toBe(first);
+  });
+
 });

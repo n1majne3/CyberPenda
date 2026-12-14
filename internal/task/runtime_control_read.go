@@ -70,7 +70,8 @@ func (s *Service) latestTurnSelectionEvent(taskID, kinds, label string) (*Event,
  CASE WHEN json_type(payload_json,'$.model_provider_id')='text' THEN json_extract(payload_json,'$.model_provider_id') ELSE '' END AS provider,
  CASE WHEN json_type(payload_json,'$.model')='text' THEN json_extract(payload_json,'$.model') ELSE '' END AS model,
  COALESCE(NULLIF(CASE WHEN json_type(payload_json,'$.requested_reasoning_effort')='text' THEN json_extract(payload_json,'$.requested_reasoning_effort') ELSE '' END,''), CASE WHEN json_type(payload_json,'$.reasoning_effort')='text' THEN json_extract(payload_json,'$.reasoning_effort') ELSE '' END) AS effort
- FROM task_events WHERE task_id=? AND kind IN (`+kinds+`))
+ FROM task_events WHERE task_id=? AND kind IN (`+kinds+`)
+ AND COALESCE(json_extract(payload_json,'$.outcome'),'') NOT IN ('pending', 'failed', 'action_required'))
  SELECT id,task_id,continuation_id,attempt_node_id,seq,kind,payload_json,created_at FROM candidates
  WHERE trim(provider,?)!='' OR trim(model,?)!='' OR (kind='conversation' AND trim(effort,?)!='') ORDER BY seq DESC LIMIT 1`, taskID, whitespace, whitespace, whitespace)
 	if err != nil {

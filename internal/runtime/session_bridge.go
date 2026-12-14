@@ -162,22 +162,21 @@ type SandboxSessionBridge struct {
 	docker SandboxBridgeDocker
 	config SandboxBridgeConfig
 
-	mu            sync.Mutex
-	writeMu       sync.Mutex
-	state         string
-	containerID   string
-	stdin         io.WriteCloser
-	stdout        io.ReadCloser
-	wait          func() error
-	pending       map[string]*bridgePending
-	completed     map[string]bridgeCompletion
-	requests      map[string][sha256.Size]byte
-	continuation  string
-	closed        chan struct{}
-	terminated    chan struct{}
-	terminateOnce sync.Once
-	closeOnce     sync.Once
-	cleanupErr    error
+	mu           sync.Mutex
+	writeSlot    chan struct{}
+	startDone    chan struct{}
+	cancelStart  context.CancelFunc
+	state        string
+	containerID  string
+	connection   SandboxBridgeIO
+	pending      map[string]*bridgePending
+	completed    map[string]bridgeCompletion
+	requests     map[string][sha256.Size]byte
+	continuation string
+	closed       chan struct{}
+	terminated   chan struct{}
+	closeOnce    sync.Once
+	cleanupErr   error
 }
 
 // SandboxSessionBridgeRegistry owns bridges by Task identity. Binding a new
@@ -290,7 +289,7 @@ func NewSandboxSessionBridge(docker SandboxBridgeDocker, config SandboxBridgeCon
 	args := append([]string(nil), config.CreateArgs...)
 	config.CreateArgs = args
 	return &SandboxSessionBridge{
-		docker: docker, config: config, state: "idle",
+		docker: docker, config: config, state: "idle", writeSlot: make(chan struct{}, 1),
 		pending: map[string]*bridgePending{}, completed: map[string]bridgeCompletion{},
 		requests: map[string][sha256.Size]byte{},
 		closed:   make(chan struct{}), terminated: make(chan struct{}),
@@ -310,64 +309,61 @@ func (b *SandboxSessionBridge) Start(ctx context.Context) error {
 		return err
 	}
 	b.state = "starting"
+	ctx, cancel := context.WithCancel(ctx)
+	b.startDone = make(chan struct{})
+	b.cancelStart = cancel
 	b.mu.Unlock()
+	defer cancel()
+	defer func() {
+		b.mu.Lock()
+		if b.state == "starting" {
+			b.state = "idle"
+		}
+		close(b.startDone)
+		b.cancelStart = nil
+		b.mu.Unlock()
+	}()
 
 	id, err := b.docker.Create(ctx, b.config.CreateArgs)
 	if err != nil {
-		b.mu.Lock()
-		b.state = "idle"
-		b.mu.Unlock()
 		return fmt.Errorf("create sandbox bridge container: %w", err)
 	}
 	id = strings.TrimSpace(id)
 	if id == "" {
-		b.mu.Lock()
-		b.state = "idle"
-		b.mu.Unlock()
 		return fmt.Errorf("create sandbox bridge container returned empty id")
 	}
 	if len(b.config.PostCreateNetworks) != 0 {
 		connector, ok := b.docker.(SandboxBridgeNetworkConnector)
 		if !ok {
-			_ = b.docker.Remove(context.Background(), id)
-			b.mu.Lock()
-			b.state = "idle"
-			b.mu.Unlock()
+			_ = b.docker.Remove(context.WithoutCancel(ctx), id)
 			return fmt.Errorf("sandbox bridge Docker cannot connect post-create networks")
 		}
 		for _, network := range b.config.PostCreateNetworks {
 			if err := connector.ConnectNetwork(ctx, id, network); err != nil {
-				_ = b.docker.Remove(context.Background(), id)
-				b.mu.Lock()
-				b.state = "idle"
-				b.mu.Unlock()
+				_ = b.docker.Remove(context.WithoutCancel(ctx), id)
 				return fmt.Errorf("connect sandbox bridge container to %s: %w", network, err)
 			}
 		}
 	}
-	ioConn, err := b.docker.Start(ctx, id)
-	if err != nil {
-		_ = b.docker.Stop(context.Background(), id)
-		_ = b.docker.Remove(context.Background(), id)
-		b.mu.Lock()
-		b.state = "idle"
-		b.mu.Unlock()
-		return fmt.Errorf("start sandbox bridge container: %w", err)
-	}
-	if ioConn.Stdin == nil || ioConn.Stdout == nil {
-		_ = b.docker.Stop(context.Background(), id)
-		_ = b.docker.Remove(context.Background(), id)
-		b.mu.Lock()
-		b.state = "idle"
-		b.mu.Unlock()
+	conn, err := b.docker.Start(ctx, id)
+	if err != nil || conn.Stdin == nil || conn.Stdout == nil {
+		_ = b.cleanup(context.WithoutCancel(ctx), id, conn)
+		if err != nil {
+			return fmt.Errorf("start sandbox bridge container: %w", err)
+		}
 		return fmt.Errorf("start sandbox bridge: stdin and stdout are required")
 	}
 	b.mu.Lock()
-	b.containerID, b.stdin, b.stdout, b.wait, b.state = id, ioConn.Stdin, ioConn.Stdout, ioConn.Wait, "running"
+	b.containerID, b.connection = id, conn
+	if b.state == "closed" {
+		b.mu.Unlock()
+		return ErrSandboxBridgeClosed
+	}
+	b.state = "running"
 	b.mu.Unlock()
-	go b.readLoop(ioConn.Stdout)
-	if ioConn.Diagnostics != nil && b.config.Diagnostics != nil {
-		go b.diagnosticLoop(ioConn.Diagnostics)
+	go b.readLoop(conn.Stdout)
+	if conn.Diagnostics != nil {
+		go drainBridgeDiagnostics(conn.Diagnostics, b.config.Diagnostics)
 	}
 	return nil
 }
@@ -396,7 +392,7 @@ func (b *SandboxSessionBridge) BindContinuation(continuationID string) error {
 // Send writes one framed request and waits for its response. Request IDs are
 // idempotency keys: retries never write a second frame.
 func (b *SandboxSessionBridge) Send(ctx context.Context, request SandboxBridgeRequest) (SandboxBridgeResponse, error) {
-	waiter, err := b.BeginSend(request)
+	waiter, err := b.beginSend(ctx, request)
 	if err != nil {
 		return SandboxBridgeResponse{}, err
 	}
@@ -407,6 +403,10 @@ func (b *SandboxSessionBridge) Send(ctx context.Context, request SandboxBridgeRe
 // by the bridge. The waiter retains the idempotent response even when an
 // operation-level caller stops waiting.
 func (b *SandboxSessionBridge) BeginSend(request SandboxBridgeRequest) (ProviderSessionResponseWaiter, error) {
+	return b.beginSend(context.Background(), request)
+}
+
+func (b *SandboxSessionBridge) beginSend(ctx context.Context, request SandboxBridgeRequest) (ProviderSessionResponseWaiter, error) {
 	request.JSONRPC = "2.0"
 	request.ID = strings.TrimSpace(request.ID)
 	request.TaskID = strings.TrimSpace(request.TaskID)
@@ -418,6 +418,19 @@ func (b *SandboxSessionBridge) BeginSend(request SandboxBridgeRequest) (Provider
 	}
 	if request.TaskID != b.config.TaskID {
 		return nil, ErrSandboxBridgeTaskMismatch
+	}
+	select {
+	case b.writeSlot <- struct{}{}:
+		defer func() { <-b.writeSlot }()
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	case <-b.closed:
+		return nil, ErrSandboxBridgeClosed
+	case <-b.terminated:
+		return nil, ErrSandboxBridgeClosed
+	}
+	if err := ctx.Err(); err != nil {
+		return nil, err
 	}
 	b.mu.Lock()
 	if b.state != "running" {
@@ -448,16 +461,24 @@ func (b *SandboxSessionBridge) BeginSend(request SandboxBridgeRequest) (Provider
 	pending := &bridgePending{done: make(chan struct{})}
 	b.pending[request.ID] = pending
 	b.requests[request.ID] = fingerprint
-	stdin := b.stdin
+	stdin := b.connection.Stdin
 	b.mu.Unlock()
 
 	frame := append(encoded, '\n')
-	b.writeMu.Lock()
-	_, err = stdin.Write(frame)
-	b.writeMu.Unlock()
+	stopCancel := context.AfterFunc(ctx, func() {
+		b.terminate(ctx.Err())
+		_ = stdin.Close()
+	})
+	n, err := stdin.Write(frame)
+	if !stopCancel() {
+		return nil, ctx.Err()
+	}
+	if err == nil && n != len(frame) {
+		err = io.ErrShortWrite
+	}
 	if err != nil {
-		writeErr := fmt.Errorf("write sandbox bridge request: %w", err)
-		b.finish(request.ID, SandboxBridgeResponse{}, writeErr)
+		writeErr := fmt.Errorf("write sandbox bridge request: %w: %w", ErrSandboxBridgeClosed, err)
+		b.terminate(writeErr)
 		return nil, writeErr
 	}
 	return bridgeResponseWaiter{pending: pending}, nil
@@ -485,32 +506,40 @@ func (b *SandboxSessionBridge) readLoop(reader io.Reader) {
 	if err == nil {
 		err = io.EOF
 	}
+	b.terminate(fmt.Errorf("sandbox bridge protocol closed: %w: %w", ErrSandboxBridgeClosed, err))
+}
+
+func (b *SandboxSessionBridge) terminate(err error) {
 	b.mu.Lock()
-	// Only unexpected protocol/process exit signals Terminated. Explicit Close
-	// sets state to closed first; the resulting stream end must not look like
-	// an unexpected exit.
-	unexpected := b.state == "running"
-	if unexpected {
+	defer b.mu.Unlock()
+	if b.state == "running" {
 		b.state = "failed"
-	}
-	ids := make([]string, 0, len(b.pending))
-	for id := range b.pending {
-		ids = append(ids, id)
-	}
-	b.mu.Unlock()
-	for _, id := range ids {
-		b.finish(id, SandboxBridgeResponse{}, fmt.Errorf("sandbox bridge protocol closed: %w", err))
-	}
-	if unexpected {
-		b.signalTerminated()
+		b.failPendingLocked(err)
+		close(b.terminated)
 	}
 }
 
-func (b *SandboxSessionBridge) diagnosticLoop(reader io.Reader) {
-	scanner := bufio.NewScanner(reader)
-	for scanner.Scan() {
-		if b.config.Diagnostics != nil {
-			b.config.Diagnostics(redactedDockerString(scanner.Text()))
+func (b *SandboxSessionBridge) failPendingLocked(err error) {
+	for id, pending := range b.pending {
+		pending.result = bridgeCompletion{err: err}
+		delete(b.pending, id)
+		close(pending.done)
+	}
+}
+
+func drainBridgeDiagnostics(reader io.Reader, emit func(string)) {
+	if emit == nil {
+		_, _ = io.Copy(io.Discard, reader)
+		return
+	}
+	buffer := bufio.NewReader(reader)
+	for {
+		line, truncated, err := ReadBoundedLine(buffer, bufio.MaxScanTokenSize)
+		if err != nil {
+			return
+		}
+		if !truncated {
+			emit(redactedDockerString(line))
 		}
 	}
 }
@@ -544,25 +573,37 @@ func (b *SandboxSessionBridge) Close(ctx context.Context) error {
 	b.closeOnce.Do(func() {
 		b.mu.Lock()
 		b.state = "closed"
-		id, stdin, wait := b.containerID, b.stdin, b.wait
+		b.failPendingLocked(ErrSandboxBridgeClosed)
+		startDone, cancel := b.startDone, b.cancelStart
 		b.mu.Unlock()
-		if stdin != nil {
-			_ = stdin.Close()
+		if cancel != nil {
+			cancel()
+			<-startDone
 		}
-		if id != "" {
-			if err := b.docker.Stop(ctx, id); err != nil {
-				b.cleanupErr = err
-			}
-			if err := b.docker.Remove(ctx, id); err != nil && b.cleanupErr == nil {
-				b.cleanupErr = err
-			}
-		}
-		if wait != nil {
-			_ = wait()
-		}
+		b.cleanupErr = b.cleanup(ctx, b.containerID, b.connection)
 		close(b.closed)
 	})
 	return b.cleanupErr
+}
+
+func (b *SandboxSessionBridge) cleanup(ctx context.Context, id string, conn SandboxBridgeIO) error {
+	if conn.Stdin != nil {
+		_ = conn.Stdin.Close()
+	}
+	var err error
+	if id != "" {
+		err = errors.Join(b.docker.Stop(ctx, id), b.docker.Remove(ctx, id))
+	}
+	if conn.Stdout != nil {
+		_ = conn.Stdout.Close()
+	}
+	if conn.Diagnostics != nil {
+		_ = conn.Diagnostics.Close()
+	}
+	if conn.Wait != nil {
+		_ = conn.Wait()
+	}
+	return err
 }
 
 func (b *SandboxSessionBridge) Closed() <-chan struct{} { return b.closed }
@@ -571,12 +612,6 @@ func (b *SandboxSessionBridge) Closed() <-chan struct{} { return b.closed }
 // distinct from Closed: Terminated does not perform container cleanup and does
 // not fire solely because Close was invoked.
 func (b *SandboxSessionBridge) Terminated() <-chan struct{} { return b.terminated }
-
-func (b *SandboxSessionBridge) signalTerminated() {
-	b.terminateOnce.Do(func() {
-		close(b.terminated)
-	})
-}
 
 func validateSandboxBridgeCreateArgs(args []string) error {
 	if len(args) == 0 {

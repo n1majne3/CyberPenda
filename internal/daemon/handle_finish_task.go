@@ -307,11 +307,12 @@ func (server *Server) providerTaskContext(taskID string) context.Context {
 
 func (server *Server) cancelProviderTaskControls(taskID string) bool {
 	server.controlMu.Lock()
-	if !server.activeProviderControls[taskID] && server.queuedProviderControls[taskID] == 0 {
+	if !server.activeProviderControls[taskID] && server.queuedProviderControls[taskID] == 0 && !server.waitingForIdle[taskID] {
 		server.controlMu.Unlock()
 		return false
 	}
 	cancel := server.providerTaskCancels[taskID]
+	delete(server.waitingForIdle, taskID)
 	delete(server.providerTaskContexts, taskID)
 	delete(server.providerTaskCancels, taskID)
 	server.controlMu.Unlock()

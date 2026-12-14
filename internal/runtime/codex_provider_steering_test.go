@@ -262,3 +262,17 @@ func TestCodexProviderSessionRejectsSteerResponseForAnotherTurn(t *testing.T) {
 		t.Fatalf("mismatched response changed active Turn: %#v", state)
 	}
 }
+
+func TestCodexReplacementCannotInterruptANewerTurn(t *testing.T) {
+	transport := &fakeProviderTransport{err: errors.New("unexpected wire call")}
+	session := NewCodexProviderSession(CodexProviderSessionConfig{
+		Transport: transport, ThreadID: "thread", ActiveTurnID: "new",
+		Capabilities: runtimeplugin.Capabilities{PersistentSession: true, SendTurn: true, InterruptThenReplace: true},
+	})
+	_, err := session.InterruptThenReplace(t.Context(), ProviderSessionRequest{
+		RequestID: "replace", ProviderTurnID: "old", Message: "only for old",
+	}, nil)
+	if !errors.Is(err, ErrProviderTurnChanged) || len(transport.snapshot()) != 0 {
+		t.Fatalf("stale replacement sent %d wire calls, err=%v", len(transport.snapshot()), err)
+	}
+}

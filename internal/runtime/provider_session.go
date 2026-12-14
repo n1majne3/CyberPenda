@@ -112,6 +112,7 @@ func (e *ProviderSessionOperationError) Unwrap() error { return e.Cause }
 // is the idempotency key. Message remains on the control channel and is not
 // copied into provider lifecycle events.
 type ProviderSessionRequest struct {
+	RequireSameTurn     bool
 	RequestID           string
 	Message             string
 	ProviderTurnID      string

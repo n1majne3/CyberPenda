@@ -90,8 +90,8 @@ def fence_after_send(source):
     source = replace_once(source,
                           "adapter.execute(runCtx, fenced, continuationID, freshContinuation)",
                           "adapter.execute(runCtx, record, continuationID, freshContinuation)")
-    return replace_once(source, "\t\tcancel()\n\t\tswitch execution.state {",
-                        "\t\tcancel()\n" + fence + "\t\tswitch execution.state {")
+    commit = "\t\tcommitCtx := context.WithoutCancel(ctx)"
+    return replace_once(source, commit, fence + commit)
 
 
 def check_go(scratch, broken=False):

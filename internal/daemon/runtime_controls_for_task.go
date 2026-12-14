@@ -74,7 +74,15 @@ func (server *Server) runtimeControlsForTask(found task.Task, latest *task.TaskC
 		controls.NativeSteerErrorCode = steeringControl.errorCode
 		controls.NativeSteerError = steeringControl.error
 	}
+	controls.Deliveries, err = server.steering.Deliveries(owner.KindTask, found.ID)
+	if err != nil {
+		return task.RuntimeControls{}, err
+	}
 	if session, bound := server.providerSessions.get(found.ID); bound {
+		controls.NextTurnAvailable = active && canQueueNextTurn(session)
+		if controls.NextTurnAvailable && controls.TurnSelection != nil && len(controls.ProviderPermissions) == 0 {
+			addQueueActions(controls.Deliveries, session, profile.Provider, *controls.TurnSelection)
+		}
 		if selectedMode, modeErr := nativeSteerModeForSession(session, profile.Provider, false); modeErr == nil {
 			controls.NativeSteerAvailable = active
 			controls.NativeSteerMode = string(selectedMode)

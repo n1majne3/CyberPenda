@@ -21,7 +21,7 @@ func (server *Server) decorateSessions(found []session.Session) ([]session.Sessi
 	for _, item := range found {
 		control := steeringControlProjection{}
 		if record := steeringRecords[item.ID]; record != nil {
-			control = steeringControlProjection{requestID: record.RequestID, state: steeringOutcomeFromRecord(record), errorCode: string(record.ErrorCode), error: record.ErrorMessage, nonTerminal: !record.State.Terminal()}
+			control = steeringControlProjection{requestID: record.RequestID, state: steeringOutcomeFromRecord(record), errorCode: string(record.ErrorCode), error: record.ErrorMessage, nonTerminal: record.BlocksSteering()}
 		}
 		projected, err := server.decorateSessionFromData(item, data[item.ID], control)
 		if err != nil {
