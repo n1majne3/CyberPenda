@@ -5,6 +5,7 @@
 SANDBOX_IMAGE ?= ghcr.io/n1majne3/cyberpenda-sandbox:latest
 SANDBOX_SMOKE_IMAGE ?= cyberpenda-sandbox-smoke:ci
 TSECBENCH_HOSTED_IMAGE ?= cyberpenda-tsecbench-hosted:local
+RUNTIME_RELEASE_CACHE_BUST ?= $(shell date +%s)
 # Container CLI for the dev daemon: docker, podman, or auto (probe PATH,
 # docker first). PENTEST_CONTAINER_CLI in the environment wins over auto.
 CONTAINER_CLI ?= $(or $(PENTEST_CONTAINER_CLI),auto)
@@ -47,7 +48,7 @@ dev: build-ui
 
 # Build the self-contained pentest sandbox image (no external base-image dependency).
 build-sandbox-image:
-	docker build -t $(SANDBOX_IMAGE) -f docker/pentest-sandbox/Dockerfile .
+	docker build --build-arg RUNTIME_RELEASE_CACHE_BUST=$(RUNTIME_RELEASE_CACHE_BUST) -t $(SANDBOX_IMAGE) -f docker/pentest-sandbox/Dockerfile .
 
 # Build the small container-side HTTP probe used by pull-request live smoke.
 # The full Runtime stage is validated by Buildx without loading its large image.
@@ -56,7 +57,7 @@ build-sandbox-smoke-image:
 
 # Build the separate one-use TSecBench Hosted Image for its required platform.
 build-tsecbench-hosted-image:
-	docker buildx build --platform linux/amd64 --load -t $(TSECBENCH_HOSTED_IMAGE) -f docker/tsecbench-hosted/Dockerfile .
+	docker buildx build --platform linux/amd64 --load --build-arg RUNTIME_RELEASE_CACHE_BUST=$(RUNTIME_RELEASE_CACHE_BUST) -t $(TSECBENCH_HOSTED_IMAGE) -f docker/tsecbench-hosted/Dockerfile .
 
 # Exercise durable execution handles in a real Sandbox container without a model provider.
 smoke-sandbox-executions: build-sandbox-smoke-image ensure-embed-stub

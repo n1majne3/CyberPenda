@@ -294,6 +294,8 @@ func TestPullRequestSandboxSmokeSkipsFullKaliImageBuild(t *testing.T) {
 	}
 	makefile := string(makefileBytes)
 	assertContains(t, makefile, "SANDBOX_SMOKE_IMAGE ?= cyberpenda-sandbox-smoke:ci")
+	assertContains(t, makefile, "RUNTIME_RELEASE_CACHE_BUST ?= $(shell date +%s)")
+	assertContains(t, makefile, "docker build --build-arg RUNTIME_RELEASE_CACHE_BUST=$(RUNTIME_RELEASE_CACHE_BUST) -t $(SANDBOX_IMAGE) -f docker/pentest-sandbox/Dockerfile .")
 	assertContains(t, makefile, "docker build --target smoke -t $(SANDBOX_SMOKE_IMAGE) -f docker/pentest-sandbox/Dockerfile .")
 	assertContains(t, makefile, "go test -timeout 20m ./cmd/... ./internal/... ./scripts")
 
