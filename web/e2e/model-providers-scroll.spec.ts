@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-test("the mouse wheel reaches the last model and Save in a long catalog", async ({ page }) => {
+test("the mouse wheel reaches the last model and Save in a long catalog", async ({ page }, testInfo) => {
   await page.setViewportSize({ width: 1280, height: 700 });
   const provider = {
     id: "fixture", name: "Fixture", base_url: "https://example.test/v1",
@@ -22,4 +22,8 @@ test("the mouse wheel reaches the last model and Save in a long catalog", async 
   await page.mouse.wheel(0, 30000);
   await expect(last).toBeInViewport();
   await expect(page.getByRole("button", { name: "Save provider" })).toBeInViewport();
+  await testInfo.attach("catalog-scroll", {
+    body: await page.screenshot({ animations: "disabled", caret: "hide" }),
+    contentType: "image/png",
+  });
 });
