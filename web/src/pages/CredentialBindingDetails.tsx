@@ -25,7 +25,12 @@ export function CredentialBindingDetails({ binding, provider, profileNames, onEd
           ? protectedBinding
             ? <span className="text-xs text-muted-foreground">Managed globally</span>
             : <Button size="sm" variant="outline" onClick={onEdit} disabled={saving}>Override for this project</Button>
-          : <ActionMenu label="More"><Button variant="ghost" onClick={onEdit}>Edit binding</Button><Button variant="ghost" onClick={onDelete} className="text-destructive">Delete binding</Button></ActionMenu>}
+          : protectedBinding
+            ? <>
+              <span className="text-xs text-muted-foreground">Read-only project binding</span>
+              <Button size="sm" variant="outline" onClick={onDelete} className="text-destructive">Delete binding</Button>
+            </>
+            : <ActionMenu label="More"><Button variant="ghost" onClick={onEdit}>Edit binding</Button><Button variant="ghost" onClick={onDelete} className="text-destructive">Delete binding</Button></ActionMenu>}
         {projectScoped && !binding.disabled && !protectedBinding && <Button size="sm" variant="outline" onClick={onDisable} disabled={saving}>Disable for this project</Button>}
       </div>
     </header>

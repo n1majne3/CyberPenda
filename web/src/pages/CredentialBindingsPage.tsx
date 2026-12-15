@@ -83,8 +83,8 @@ export function CredentialBindingsPage({ projectId }: { projectId?: string }) {
   }
 
   function startEdit(binding: CredentialBinding) {
+    if (isProtectedProjectBinding(binding)) return;
     if (projectId && binding.scope === "global") {
-      if (isModelKeyBinding(binding, modelKeys)) return;
       startCreate(binding);
       return;
     }
@@ -387,6 +387,7 @@ export function CredentialBindingsPage({ projectId }: { projectId?: string }) {
               modelProviderForRef={modelProviderForRef}
               profilesUsingRef={profilesUsingRef}
               startEdit={startEdit}
+              isProtectedBinding={isProtectedProjectBinding}
               setConfirmDelete={setConfirmDelete}
               bindings={bindings}
               projectScoped={!!projectId}

@@ -6,7 +6,7 @@ import { cn } from "@/lib/utils";
 
 export function CredentialBindingsTable({
   filteredBindings, modelProviderForRef, profilesUsingRef, startEdit, setConfirmDelete, bindings,
-  selectedId, onSelect, projectScoped = false,
+  selectedId, onSelect, isProtectedBinding, projectScoped = false,
 }: {
   filteredBindings: CredentialBinding[];
   modelProviderForRef: (ref: string) => ModelProvider | undefined;
@@ -16,6 +16,7 @@ export function CredentialBindingsTable({
   bindings: CredentialBinding[];
   selectedId?: string;
   onSelect: (binding: CredentialBinding) => void;
+  isProtectedBinding: (binding: CredentialBinding) => boolean;
   projectScoped?: boolean;
 }) {
   return (
@@ -36,7 +37,7 @@ export function CredentialBindingsTable({
             {usedByProfiles.length > 0 && <span className="block text-[10px] text-muted-foreground">{usedByProfiles.length} Runtime Profiles</span>}
           </button>
           {!inherited && <div className="absolute right-1 top-2 flex gap-0.5 opacity-0 focus-within:opacity-100 group-hover:opacity-100">
-            <Button variant="ghost" size="icon-sm" aria-label={`Edit ${binding.credential_ref} binding`} onClick={() => startEdit(binding)}><Pencil className="size-3" /></Button>
+            {!isProtectedBinding(binding) && <Button variant="ghost" size="icon-sm" aria-label={`Edit ${binding.credential_ref} binding`} onClick={() => startEdit(binding)}><Pencil className="size-3" /></Button>}
             <Button variant="ghost" size="icon-sm" aria-label={`Delete ${binding.credential_ref} binding`} onClick={() => setConfirmDelete({ id: binding.id, credentialRef: binding.credential_ref })}><Trash2 className="size-3" /></Button>
           </div>}
         </div>;

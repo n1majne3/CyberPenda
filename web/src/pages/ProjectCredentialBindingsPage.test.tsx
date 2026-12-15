@@ -45,6 +45,13 @@ it.each([
   expect(screen.getByText("Managed globally")).toBeInTheDocument();
   expect(screen.queryByRole("button", { name: "Override for this project" })).not.toBeInTheDocument();
   expect(screen.queryByRole("button", { name: "Disable for this project" })).not.toBeInTheDocument();
+  expect(within(localRow).queryByRole("button", { name: "Edit provider-alias binding" })).not.toBeInTheDocument();
+  await user.click(within(localRow).getByRole("button", { name: "View provider-alias binding" }));
+  const details = screen.getByRole("region", { name: "Credential details" });
+  expect(within(details).getByText("Read-only project binding")).toBeInTheDocument();
+  expect(within(details).queryByRole("button", { name: "More" })).not.toBeInTheDocument();
+  expect(within(details).queryByRole("button", { name: "Disable for this project" })).not.toBeInTheDocument();
+  expect(within(details).getByRole("button", { name: "Delete binding" })).toBeInTheDocument();
   await user.click(within(localRow).getByRole("button", { name: "Delete provider-alias binding" }));
   await user.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Delete" }));
   expect(await screen.findByTestId("credential-row-global")).toHaveTextContent("Inherited");
