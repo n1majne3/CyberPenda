@@ -83,11 +83,10 @@ func (server *Server) attachFindingImageEvidence(ctx context.Context, projectID,
 		MediaType: upload.mediaType, ArtifactRef: stage.artifactRef, SHA256: upload.contentHash,
 		Size: int64(len(upload.data)), CapturedAt: upload.capturedAt,
 	}
-	updated, err := server.findings.AppendEvidence(ctx, projectID, findingID, input, origin)
+	updated, err := server.findings.AppendEvidenceWithHook(ctx, projectID, findingID, input, origin, func(context.Context, finding.EvidenceInput) error {
+		return stage.commit(upload.contentHash)
+	})
 	if err != nil {
-		return finding.Finding{}, err
-	}
-	if err := stage.commit(upload.contentHash); err != nil {
 		return finding.Finding{}, err
 	}
 	return updated, nil

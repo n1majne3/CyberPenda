@@ -9,6 +9,10 @@ import (
 )
 
 func (s *Service) AppendEvidence(ctx context.Context, projectID, findingID string, input EvidenceInput, origin Origin) (Finding, error) {
+	return s.AppendEvidenceWithHook(ctx, projectID, findingID, input, origin, nil)
+}
+
+func (s *Service) AppendEvidenceWithHook(ctx context.Context, projectID, findingID string, input EvidenceInput, origin Origin, beforeCommit func(context.Context, EvidenceInput) error) (Finding, error) {
 	if err := s.prepareWrite(ctx, projectID, origin); err != nil {
 		return Finding{}, err
 	}
@@ -39,6 +43,11 @@ func (s *Service) AppendEvidence(ctx context.Context, projectID, findingID strin
 		duplicate = true
 	}
 	if duplicate {
+		if beforeCommit != nil {
+			if err := beforeCommit(ctx, input); err != nil {
+				return Finding{}, err
+			}
+		}
 		_ = tx.Rollback()
 		return s.Get(ctx, projectID, findingID)
 	}
@@ -58,6 +67,11 @@ func (s *Service) AppendEvidence(ctx context.Context, projectID, findingID strin
 	for index, item := range evidence {
 		if prior, ok := existingEvidence[item.ID]; ok {
 			evidence[index].CreatedAt = prior.CreatedAt
+		}
+	}
+	if beforeCommit != nil {
+		if err := beforeCommit(ctx, input); err != nil {
+			return Finding{}, err
 		}
 	}
 	if err := updateFindingTx(ctx, tx, existing); err != nil {
