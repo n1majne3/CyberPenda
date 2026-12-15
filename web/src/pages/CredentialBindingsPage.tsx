@@ -108,7 +108,7 @@ export function CredentialBindingsPage({ projectId }: { projectId?: string }) {
     if (!projectId) return true;
     const inherited = bindings.find((binding) => binding.scope === "global" && binding.credential_ref === ref);
     if (modelKeys.has(ref) || modelKeys.has(destinationEnv) || (inherited && isModelKeyBinding(inherited, modelKeys))) {
-      setError("Model Provider credential bindings are managed globally.");
+      setError("Model Provider and runtime authentication credentials are managed globally.");
       return false;
     }
     return true;

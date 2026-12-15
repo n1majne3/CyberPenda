@@ -110,13 +110,7 @@ func ResolveLaunchBindingEnv(creds *credential.Service, projectID string, runtim
 			return nil, fmt.Errorf("list model provider credential names: %w", err)
 		}
 	}
-	modelKeyEnvs := make([]string, 0, len(all)+3)
-	switch runtime {
-	case runtimeprofile.ProviderClaudeCode:
-		modelKeyEnvs = append(modelKeyEnvs, "ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN")
-	case runtimeprofile.ProviderCodex:
-		modelKeyEnvs = append(modelKeyEnvs, "OPENAI_API_KEY")
-	}
+	modelKeyEnvs := NativeAuthEnvNames(runtime)
 	if modelKeyEnv != "" {
 		modelKeyEnvs = append(modelKeyEnvs, modelKeyEnv)
 	}
@@ -126,6 +120,19 @@ func ResolveLaunchBindingEnv(creds *credential.Service, projectID string, runtim
 		}
 	}
 	return creds.ResolveEffectiveEnv(projectID, modelKeyEnvs...)
+}
+
+func NativeAuthEnvNames(runtimes ...runtimeprofile.Provider) []string {
+	var names []string
+	for _, runtime := range runtimes {
+		switch runtime {
+		case runtimeprofile.ProviderClaudeCode:
+			names = append(names, "ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN")
+		case runtimeprofile.ProviderCodex:
+			names = append(names, "OPENAI_API_KEY")
+		}
+	}
+	return names
 }
 
 func profileForBlackboardProjection(profile runtimeprofile.Profile, projection BlackboardProjection) runtimeprofile.Profile {

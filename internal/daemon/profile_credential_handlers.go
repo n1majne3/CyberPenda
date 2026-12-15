@@ -7,6 +7,7 @@ import (
 
 	"pentest/internal/credential"
 	"pentest/internal/project"
+	"pentest/internal/runner"
 	"pentest/internal/runtimeprofile"
 )
 
@@ -70,6 +71,17 @@ func (server *Server) handleUpsertProjectCredentialBinding(response http.Respons
 	var input credentialBindingInput
 	if err := json.NewDecoder(request.Body).Decode(&input); err != nil {
 		writeError(response, http.StatusBadRequest, "invalid JSON body")
+		return
+	}
+
+	protected, err := server.creds.ProjectBindingConflictsWith(input.CredentialRef, input.Source,
+		runner.NativeAuthEnvNames(runtimeprofile.ProviderClaudeCode, runtimeprofile.ProviderCodex))
+	if err != nil {
+		writeError(response, http.StatusInternalServerError, "check inherited credential binding")
+		return
+	}
+	if protected {
+		writeError(response, http.StatusBadRequest, "runtime authentication credentials are managed globally")
 		return
 	}
 

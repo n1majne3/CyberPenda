@@ -12,8 +12,8 @@ export function bindingDestination(binding: BindingSource) {
 
 export function modelCredentialEnvNames(providers: ModelProvider[], runtime?: string) {
   const names = new Set(providers.map((provider) => provider.api_key_env).filter(Boolean));
-  if (runtime === "codex") names.add("OPENAI_API_KEY");
-  if (runtime === "claude_code") {
+  if (runtime === undefined || runtime === "codex") names.add("OPENAI_API_KEY");
+  if (runtime === undefined || runtime === "claude_code") {
     names.add("ANTHROPIC_API_KEY");
     names.add("ANTHROPIC_AUTH_TOKEN");
   }

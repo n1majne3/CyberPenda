@@ -5,17 +5,21 @@ import { expect, it, vi } from "vitest";
 import { mockApi } from "@/test/mockApi";
 import { ProjectCredentialBindingsPage } from "./CredentialBindingsPage";
 
-it("shows protected global provider bindings as read-only instead of showing an ignored override", async () => {
+it.each([
+  { destination: "EXAMPLE_PROVIDER_API_KEY", providerKey: "EXAMPLE_PROVIDER_API_KEY" },
+  { destination: "ANTHROPIC_API_KEY", providerKey: "EXAMPLE_PROVIDER_API_KEY" },
+  { destination: "ANTHROPIC_AUTH_TOKEN", providerKey: "EXAMPLE_PROVIDER_API_KEY" },
+])("shows protected global $destination as read-only instead of showing an ignored override", async ({ destination, providerKey }) => {
   const inherited = {
     id: "global", credential_ref: "provider-alias", scope: "global",
-    source: { kind: "literal", value: "[configured]", destination_env: "EXAMPLE_PROVIDER_API_KEY" },
+    source: { kind: "literal", value: "[configured]", destination_env: destination },
   };
   mockApi({
     "/api/projects/first/credential-bindings": {
       bindings: [{ ...inherited, id: "ignored", scope: "project", disabled: true, source: {} }],
     },
     "/api/credential-bindings": { bindings: [inherited] },
-    "/api/model-providers": { providers: [{ id: "example", api_key_env: "EXAMPLE_PROVIDER_API_KEY" }] },
+    "/api/model-providers": { providers: [{ id: "example", api_key_env: providerKey }] },
   });
   render(
     <MemoryRouter initialEntries={["/projects/first/credentials"]}>
@@ -36,7 +40,7 @@ it("shows protected global provider bindings as read-only instead of showing an 
   await user.type(screen.getByLabelText("Secret value"), "fake-project-value");
   await user.type(screen.getByLabelText("Runtime environment variable name"), "OTHER_ENV");
   await user.click(screen.getByRole("button", { name: "Create binding" }));
-  expect(screen.getByText("Model Provider credential bindings are managed globally.")).toBeInTheDocument();
+  expect(screen.getByText("Model Provider and runtime authentication credentials are managed globally.")).toBeInTheDocument();
   expect(vi.mocked(fetch).mock.calls.some(([, init]) => init?.method === "PUT")).toBe(false);
 });
 

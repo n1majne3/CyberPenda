@@ -4,10 +4,33 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"pentest/internal/credential"
 )
+
+func TestProjectCredentialPutRejectsNativeAuthBindings(t *testing.T) {
+	server := newDaemon(t)
+	path := "/api/projects/" + createProject(t, server, `{"name":"first"}`) + "/credential-bindings"
+	global := putBindingRaw(t, server, "/api/credential-bindings",
+		`{"credential_ref":"global-auth","source":{"kind":"literal","value":"fake-global","destination_env":"ANTHROPIC_API_KEY"}}`)
+	if global.Code != http.StatusOK {
+		t.Fatalf("global PUT = %d, want 200", global.Code)
+	}
+	for _, input := range []string{
+		`{"credential_ref":"global-auth","disabled":true}`,
+		`{"credential_ref":"global-auth","source":{"kind":"literal","value":"fake-project","destination_env":"OTHER_ENV"}}`,
+		`{"credential_ref":"project-auth","source":{"kind":"literal","value":"fake-project","destination_env":"ANTHROPIC_AUTH_TOKEN"}}`,
+		`{"credential_ref":"OPENAI_API_KEY","source":{"kind":"literal","value":"fake-project","destination_env":"OTHER_ENV"}}`,
+	} {
+		response := httptest.NewRecorder()
+		server.ServeHTTP(response, httptest.NewRequest(http.MethodPut, path, strings.NewReader(input)))
+		if response.Code != http.StatusBadRequest || !strings.Contains(response.Body.String(), "runtime authentication") {
+			t.Errorf("protected project PUT = %d, want 400 with runtime authentication error", response.Code)
+		}
+	}
+}
 
 func TestProjectCredentialEndpointsCheckScope(t *testing.T) {
 	server := newDaemon(t)
