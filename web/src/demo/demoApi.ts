@@ -457,6 +457,7 @@ const readRoutes: Array<[RegExp, unknown | ((path: string) => unknown)]> = [
   [/^\/api\/runtime-extension-catalog$/, { items: [] }],
   [/^\/api\/model-providers$/, { providers: [] }],
   [/^\/api\/credential-bindings$/, { bindings: [] }],
+  [new RegExp(`^/api/projects/${PROJECT_ID}/credential-bindings$`), { bindings: [] }],
   [/^\/api\/skills(?:\?.*)?$/, { skills }],
   [/^\/api\/skills\/([^/?]+)$/, (path: string) => {
     const id = decodeURIComponent(path.split("/").pop() ?? "");

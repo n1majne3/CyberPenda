@@ -1,0 +1,63 @@
+import { render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { Link, MemoryRouter, Route, Routes } from "react-router-dom";
+import { expect, it, vi } from "vitest";
+import { ProjectCredentialBindingsPage } from "./CredentialBindingsPage";
+
+it("manages isolated project overrides and restores inheritance", async () => {
+  const path = "/api/projects/first/credential-bindings";
+  const global = {
+    id: "global", credential_ref: "example", scope: "global",
+    source: { kind: "literal", value: "[configured]", destination_env: "EXAMPLE" },
+  };
+  let local: Record<string, unknown> | undefined;
+  const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = String(input);
+    if (url.endsWith(path) && init?.method === "PUT") {
+      const data = JSON.parse(String(init.body));
+      local = { ...data, id: "local", scope: "project", scope_id: "first",
+        source: data.source.kind === "literal" ? { ...data.source, value: "[configured]" } : data.source };
+    }
+    if (url.endsWith(path + "/local") && init?.method === "DELETE") {
+      local = undefined;
+      return new Response(null, { status: 204 });
+    }
+    const body = url.endsWith(path) ? { bindings: local ? [local] : [] }
+      : url.endsWith("/api/credential-bindings") ? { bindings: [global] } : {};
+    return Response.json(body);
+  });
+  vi.stubGlobal("fetch", fetchMock);
+  render(
+    <MemoryRouter initialEntries={["/projects/first/credentials"]}>
+      <Link to="/projects/second/credentials">Switch project</Link>
+      <Routes>
+        <Route path="/projects/:projectId/credentials" element={<ProjectCredentialBindingsPage />} />
+      </Routes>
+    </MemoryRouter>,
+  );
+  const user = userEvent.setup();
+  expect(await screen.findByRole("link", { name: "Credentials" })).toHaveAttribute("aria-current", "page");
+  expect(await screen.findByTestId("credential-row-global")).toHaveTextContent("Inherited");
+  expect(screen.queryByRole("button", { name: "Delete example binding" })).not.toBeInTheDocument();
+  await user.click(screen.getByRole("button", { name: "Override for this project" }));
+  expect(screen.getByLabelText("Credential reference")).toHaveValue("example");
+  expect(screen.getByLabelText("Secret value")).toHaveValue("");
+  await user.type(screen.getByLabelText("Secret value"), "fake-project-value");
+  await user.click(screen.getByRole("button", { name: "Create binding" }));
+  expect(await screen.findByTestId("credential-row-local")).toHaveTextContent("Project binding");
+  expect(screen.queryByText("fake-project-value")).not.toBeInTheDocument();
+  await user.click(screen.getByRole("button", { name: "Disable for this project" }));
+  expect(await screen.findByTestId("credential-row-local")).toHaveTextContent("Disabled");
+  await user.click(screen.getByRole("button", { name: "Delete example binding" }));
+  await user.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Delete" }));
+  expect(await screen.findByTestId("credential-row-global")).toHaveTextContent("Inherited");
+  await user.click(screen.getByRole("button", { name: "Disable for this project" }));
+  expect(await screen.findByTestId("credential-row-local")).toHaveTextContent("Disabled");
+  await user.click(screen.getByRole("link", { name: "Switch project" }));
+  expect(await screen.findByTestId("credential-row-global")).toHaveTextContent("Inherited");
+  expect(screen.queryByTestId("credential-row-local")).not.toBeInTheDocument();
+  const writes = fetchMock.mock.calls.filter(([, init]) => init?.method === "PUT" || init?.method === "DELETE");
+  expect(writes.map(([url, init]) => [url, init?.method])).toEqual([
+    [path, "PUT"], [path, "PUT"], [path + "/local", "DELETE"], [path, "PUT"],
+  ]);
+});

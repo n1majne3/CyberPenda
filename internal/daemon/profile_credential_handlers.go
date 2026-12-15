@@ -63,18 +63,7 @@ func (server *Server) handleListGlobalCredentialBindings(response http.ResponseW
 
 func (server *Server) handleUpsertProjectCredentialBinding(response http.ResponseWriter, request *http.Request) {
 	projectID := request.PathValue("id")
-	if projectID == "" {
-		writeError(response, http.StatusNotFound, "project not found")
-		return
-	}
-
-	// A project-scoped binding must reference a real project.
-	if _, err := server.projects.Get(projectID); err != nil {
-		if errors.Is(err, project.ErrNotFound) {
-			writeError(response, http.StatusNotFound, err.Error())
-			return
-		}
-		writeError(response, http.StatusInternalServerError, "load project")
+	if !server.checkCredentialBindingProject(response, projectID) {
 		return
 	}
 
@@ -94,8 +83,7 @@ func (server *Server) handleUpsertProjectCredentialBinding(response http.Respons
 
 func (server *Server) handleListProjectCredentialBindings(response http.ResponseWriter, request *http.Request) {
 	projectID := request.PathValue("id")
-	if projectID == "" {
-		writeError(response, http.StatusNotFound, "project not found")
+	if !server.checkCredentialBindingProject(response, projectID) {
 		return
 	}
 
@@ -115,13 +103,32 @@ func (server *Server) handleListProjectCredentialBindings(response http.Response
 }
 
 func (server *Server) handleDeleteCredentialBinding(response http.ResponseWriter, request *http.Request) {
-	bindingID := request.PathValue("binding_id")
-	if bindingID == "" {
-		writeError(response, http.StatusNotFound, "credential binding not found")
+	writeCredentialBindingDelete(response, server.creds.Delete(request.PathValue("binding_id")))
+}
+
+func (server *Server) handleDeleteProjectCredentialBinding(response http.ResponseWriter, request *http.Request) {
+	projectID := request.PathValue("id")
+	if !server.checkCredentialBindingProject(response, projectID) {
 		return
 	}
+	writeCredentialBindingDelete(response, server.creds.DeleteForProject(request.PathValue("binding_id"), projectID))
+}
 
-	err := server.creds.Delete(bindingID)
+// A project-scoped binding must reference a real project.
+func (server *Server) checkCredentialBindingProject(response http.ResponseWriter, projectID string) bool {
+	_, err := server.projects.Get(projectID)
+	switch {
+	case errors.Is(err, project.ErrNotFound):
+		writeError(response, http.StatusNotFound, err.Error())
+	case err != nil:
+		writeError(response, http.StatusInternalServerError, "load project")
+	default:
+		return true
+	}
+	return false
+}
+
+func writeCredentialBindingDelete(response http.ResponseWriter, err error) {
 	if errors.Is(err, credential.ErrNotFound) {
 		writeError(response, http.StatusNotFound, err.Error())
 		return

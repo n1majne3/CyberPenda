@@ -171,9 +171,17 @@ func (s *Service) ListForProject(projectID string) ([]Binding, error) {
 	return s.list(scopeFilter{scope: ScopeProject, scopeID: projectID})
 }
 
-// Delete removes a binding. For project bindings, scopeID must match.
+// Delete removes a global binding.
 func (s *Service) Delete(id string) error {
-	result, err := s.db.Exec(`DELETE FROM credential_bindings WHERE id = ?`, id)
+	return s.delete(id, ScopeGlobal, "")
+}
+
+func (s *Service) DeleteForProject(id, projectID string) error {
+	return s.delete(id, ScopeProject, projectID)
+}
+
+func (s *Service) delete(id string, scope Scope, scopeID string) error {
+	result, err := s.db.Exec(`DELETE FROM credential_bindings WHERE id = ? AND scope = ? AND scope_id = ?`, id, scope, scopeID)
 	if err != nil {
 		return fmt.Errorf("delete credential binding: %w", err)
 	}

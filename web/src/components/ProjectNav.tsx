@@ -69,6 +69,7 @@ setFGS(project.blackboard_protocol === "fgs");
     ...(!isCTF ? [{ to: "/report", label: t("navigation.report") } satisfies NavItem] : []),
     { to: "/scope", label: t("navigation.scope") },
   ];
+  links.push({ to: "/credentials", label: t("navigation.credentials") });
 
   return (
     <nav aria-label={t("navigation.projectSections")} className="flex w-full gap-[27px] overflow-x-auto text-xs">

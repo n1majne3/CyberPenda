@@ -1,0 +1,50 @@
+package runner_test
+
+import (
+	"testing"
+
+	"pentest/internal/credential"
+	"pentest/internal/modeskill"
+	"pentest/internal/owner"
+	"pentest/internal/runner"
+	"pentest/internal/runtimeprofile"
+)
+
+func TestPreparedProjectCredentialsUseOnlyTheTaskOwner(t *testing.T) {
+	creds := newGlobalEnvTestService(t)
+	for _, row := range []struct {
+		scope           credential.Scope
+		id, dest, value string
+	}{
+		{credential.ScopeGlobal, "", "GLOBAL_ENV", "global-value"},
+		{credential.ScopeProject, "first", "PROJECT_ENV", "first-value"},
+		{credential.ScopeProject, "second", "PROJECT_ENV", "second-value"},
+	} {
+		if _, err := creds.Upsert("example", row.scope, row.id, credential.Source{
+			Kind: credential.SourceLiteral, Value: row.value, DestinationEnv: row.dest,
+		}, false); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	for _, test := range []struct {
+		owner           owner.Contract
+		global, project string
+	}{
+		{owner.NewTaskContract("first-task", "first", ""), "", "first-value"},
+		{owner.NewTaskContract("second-task", "second", ""), "", "second-value"},
+		{owner.NewSessionContract("session", ""), "global-value", ""},
+	} {
+		profile := runtimeprofile.Profile{Provider: runtimeprofile.ProviderCodex}
+		prepared, err := runner.PrepareConfigProjection(profile, runner.ConfigProjectionInput{
+			ProjectionRequest: runner.ProjectionRequest{Owner: test.owner, Credentials: creds, BlackboardMode: modeskill.ModeWorkingGraph},
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		got := prepared.Credentials()
+		if got["GLOBAL_ENV"] != test.global || got["PROJECT_ENV"] != test.project {
+			t.Errorf("unexpected credential snapshot for %s", test.owner.ID)
+		}
+	}
+}

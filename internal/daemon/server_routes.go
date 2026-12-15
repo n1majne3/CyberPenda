@@ -101,6 +101,7 @@ func (server *Server) routes() {
 	server.mux.HandleFunc("POST /api/projects/{id}/traffic/exchanges/{exchange_id}/finding-evidence", server.handleOperatorTrafficFindingEvidence)
 	server.mux.HandleFunc("PUT /api/projects/{id}/credential-bindings", server.handleUpsertProjectCredentialBinding)
 	server.mux.HandleFunc("GET /api/projects/{id}/credential-bindings", server.handleListProjectCredentialBindings)
+	server.mux.HandleFunc("DELETE /api/projects/{id}/credential-bindings/{binding_id}", server.handleDeleteProjectCredentialBinding)
 	server.mux.HandleFunc("POST /api/projects/{id}/tasks", server.handleCreateTask)
 	server.mux.HandleFunc("POST /api/projects/{id}/tasks/{task_id}/runtime-profile", server.handleSaveTaskRuntimeProfile)
 	server.mux.HandleFunc("GET /api/projects/{id}/tasks", server.handleListTasks)

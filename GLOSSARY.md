@@ -568,31 +568,35 @@ The operator's explicit choice to let one **Runtime Owner** use the **Host Brows
 _Avoid_: automatic browser selection, Host Runner Activation, sandbox-only capability
 
 **Credential Reference**:
-A non-secret pointer that lets a task receive required credentials without storing the secret in a **Runtime Profile**.
+A non-secret pointer to a **Credential Binding**.
 _Avoid_: credential value, embedded secret
 
 **Credential Binding**:
-A project-level mapping from a **Credential Reference** to the credential source used for that **Project**.
+Maps a **Credential Reference** to a global or **Project** credential source.
 _Avoid_: embedded secret, copied credential
 
 **Global Credential Binding**:
-A default credential mapping used when a **Project** does not override a **Credential Reference**.
+The default **Credential Binding** for a reference.
 _Avoid_: hidden credential, project credential
 
 **Global Environment Variable**:
-A non-disabled **Global Credential Binding** that **Config Projection** injects into every **Runtime** as a process environment variable, without a **Runtime Profile** **Credential Reference**. Its name is the binding **Destination Environment Variable**.
+An active **Global Credential Binding** injected without a **Runtime Profile** reference. A **Task** inherits it unless its **Project** overrides or disables it. A **Non-Project Session** uses only global bindings.
 _Avoid_: automatic global mount, profile-local env var, runtime-only env
 
+**Project Credential Binding**:
+Sets or replaces an injected variable for **Tasks** by **Credential Reference**. **Model Credential Projection** is unchanged.
+_Avoid_: project Scope, Session credential
+
 **Destination Environment Variable**:
-The name under which a **Credential Binding** makes a credential available to a **Runtime**.
+The **Runtime** environment variable name for a **Credential Binding**.
 _Avoid_: credential reference, source value, inline env var
 
 **Credential Binding Mode**:
-The project setting that chooses whether a **Credential Reference** uses the global default binding or a project override.
+Whether a **Project** inherits, overrides, or disables a binding.
 _Avoid_: implicit credential behavior, hidden override
 
 **Disabled Credential Binding**:
-A project override that explicitly prevents a **Credential Reference** from using any credential source.
+A binding that is unavailable and masks an inherited row with the same reference. Deleting the project row restores inheritance.
 _Avoid_: missing binding, broken secret
 
 **Config Projection**:
