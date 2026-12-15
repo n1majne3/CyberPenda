@@ -5,6 +5,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"pentest/internal/finding"
 )
@@ -42,5 +43,30 @@ func TestAppendEvidenceKeepsConcurrentAppends(t *testing.T) {
 	}
 	if len(updated.Evidence) != 2 {
 		t.Fatalf("evidence lost: %#v", updated.Evidence)
+	}
+}
+
+func TestAppendEvidenceExactDuplicateDoesNotRewriteFinding(t *testing.T) {
+	service, _, _, found, _ := newFindingService(t)
+	created, err := service.Create(context.Background(), found.ID, finding.Input{
+		Title: "Idempotent evidence", Status: finding.StatusDraft, Severity: finding.SeverityInfo,
+	}, finding.Origin{Kind: finding.OriginOperator})
+	if err != nil {
+		t.Fatal(err)
+	}
+	input := finding.EvidenceInput{
+		ID: "evidence-one", ArtifactType: "http_traffic_exchange", Summary: "proof", SHA256: strings.Repeat("a", 64), Snapshot: "proof",
+	}
+	first, err := service.AppendEvidence(context.Background(), found.ID, created.ID, input, finding.Origin{Kind: finding.OriginOperator})
+	if err != nil {
+		t.Fatal(err)
+	}
+	time.Sleep(time.Millisecond)
+	second, err := service.AppendEvidence(context.Background(), found.ID, created.ID, input, finding.Origin{Kind: finding.OriginOperator})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(second.Evidence) != 1 || !second.UpdatedAt.Equal(first.UpdatedAt) {
+		t.Fatalf("duplicate append rewrote Finding: first=%s second=%s evidence=%#v", first.UpdatedAt, second.UpdatedAt, second.Evidence)
 	}
 }

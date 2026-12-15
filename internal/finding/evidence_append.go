@@ -38,9 +38,11 @@ func (s *Service) AppendEvidence(ctx context.Context, projectID, findingID strin
 		}
 		duplicate = true
 	}
-	if !duplicate {
-		inputs = append(inputs, input)
+	if duplicate {
+		_ = tx.Rollback()
+		return s.Get(ctx, projectID, findingID)
 	}
+	inputs = append(inputs, input)
 	if err := validateEvidenceInputs(inputs); err != nil {
 		return Finding{}, err
 	}
