@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted for FGS working model; legacy Blackboard v2 retirement authorized by ADR 0048 (December 15, 2026).
+Accepted for FGS working model; legacy Blackboard v2 retirement authorized by ADR 0049 (December 15, 2026).
 
 Originally Proposed — September 6, 2026.
 
