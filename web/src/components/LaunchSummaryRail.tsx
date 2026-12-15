@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Rocket, ShieldCheck } from "lucide-react";
-import { apiGet, type CredentialBinding, type Skill } from "@/lib/api";
+import type { Skill } from "@/lib/api";
+import { bindingDestination, effectiveProjectCredentialBindings, loadCredentialBindings, modelCredentialEnvNames } from "@/lib/projectCredentialBindings";
 import { Button } from "@/components/ui";
 import { displayReasoningEffortForProvider } from "@/pages/runtimeProfileForm";
 import type { RuntimeLaunchController } from "./useRuntimeLaunchControls";
@@ -14,6 +15,7 @@ export function LaunchSummaryRail({
   busyLabel,
   onClick,
   submit = false,
+  projectId,
 }: {
   controller: RuntimeLaunchController;
   disabled: boolean;
@@ -22,6 +24,7 @@ export function LaunchSummaryRail({
   busyLabel?: string;
   onClick?: () => void;
   submit?: boolean;
+  projectId?: string;
 }) {
   const { t } = useTranslation();
   const {
@@ -31,22 +34,26 @@ export function LaunchSummaryRail({
     profiles,
     plugins,
     compatibleProviders,
+    modelProviders,
     containerCLI,
     blackboardMode,
     enabledSkillsPreview,
   } = controller;
-  const [bindings, setBindings] = useState<CredentialBinding[] | null>(null);
+  const [bindingData, setBindingData] = useState<{
+    projectId?: string;
+    bindings: Awaited<ReturnType<typeof loadCredentialBindings>>;
+  } | null>(null);
   useEffect(() => {
     let cancelled = false;
-    apiGet<{ bindings: CredentialBinding[] }>("/api/credential-bindings")
-      .then((data) => {
-        if (!cancelled) setBindings(data.bindings ?? []);
+    loadCredentialBindings(projectId)
+      .then((bindings) => {
+        if (!cancelled) setBindingData({ projectId, bindings });
       })
       .catch(() => {});
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [projectId]);
 
   const runtimeDisplay = plugins.find((plugin) => plugin.id === form.runtime)?.name ?? (form.runtime || "—");
   const summaryProvider = compatibleProviders.find((provider) => provider.id === form.modelProviderId);
@@ -60,7 +67,18 @@ export function LaunchSummaryRail({
   const blackboardDisplay = blackboardMode === "disabled" ? t("launch.disabled") : "FGS";
   const profileDisplay = presetMode ? t("launch.runtimeProfilePrefix", { name: profiles.find((profile) => profile.id === presetId)?.name ?? presetId }) : t("launch.directConfiguration");
   const apiKeyEnv = summaryProvider?.api_key_env ?? "";
-  const credentialConfigured = bindings !== null && bindings.some((binding) => binding.credential_ref === apiKeyEnv && !binding.disabled);
+  const bindings = bindingData?.projectId === projectId ? bindingData?.bindings : undefined;
+  const globalKeyBinding = bindings?.global.find((binding) => binding.credential_ref === apiKeyEnv && !binding.disabled);
+  const projectKeyBinding = bindings?.project.find((binding) => binding.credential_ref === apiKeyEnv && !binding.disabled);
+  const configuredBinding = globalKeyBinding ?? projectKeyBinding;
+  const projectBindings = projectId && bindings
+    ? effectiveProjectCredentialBindings(bindings.global, bindings.project, modelCredentialEnvNames(modelProviders, form.runtime))
+    : [];
+  if (projectId && configuredBinding?.scope === "project") {
+    const index = projectBindings.findIndex((binding) => binding.credential_ref === apiKeyEnv);
+    if (index >= 0) projectBindings[index] = configuredBinding;
+    else projectBindings.push(configuredBinding);
+  }
 
   return (
     <aside className="h-fit pb-24 lg:sticky lg:top-6 lg:pb-0">
@@ -89,12 +107,24 @@ export function LaunchSummaryRail({
             <>
               {" · "}
               <span className="font-mono">{apiKeyEnv}</span>
-              {bindings !== null && (credentialConfigured
+              {bindings && (configuredBinding
                 ? <span className="text-success"> {t("launch.configured")}</span>
                 : <span className="text-warning"> {t("launch.notConfigured")}</span>)}
             </>
           )}
         </p>
+        {projectBindings.length > 0 && (
+          <ul aria-label={t("launch.projectCredentialBindings")} className="mt-2 space-y-0.5">
+            {projectBindings.map((binding) => (
+              <li key={binding.id} className="flex justify-between gap-2">
+                <span className="truncate font-mono" title={binding.credential_ref}>
+                  {binding.disabled ? binding.credential_ref : bindingDestination(binding) || binding.credential_ref}
+                </span>
+                <span>{binding.disabled ? t("launch.disabled") : binding.scope === "project" ? t("launch.projectBinding") : t("launch.inheritedBinding")}</span>
+              </li>
+            ))}
+          </ul>
+        )}
       </div>
     </aside>
   );

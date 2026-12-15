@@ -13,6 +13,7 @@ export function CredentialBindingCreatePane({
   destinationEnvRequired,
   setForm,
   sourceValueLabel,
+  projectScoped = false,
 }: {
   cancelCreate: () => void;
   create: () => Promise<void>;
@@ -21,6 +22,7 @@ export function CredentialBindingCreatePane({
   destinationEnvRequired: boolean;
   setForm: Dispatch<SetStateAction<{ credential_ref: string; kind: string; value: string; destination_env: string; }>>;
   sourceValueLabel: "Host environment variable name" | "Secret value";
+  projectScoped?: boolean;
 }) {
   return (
     <SettingsDetailPane
@@ -128,7 +130,7 @@ export function CredentialBindingCreatePane({
           className="font-mono text-xs"
         />
         <p className="mt-1 text-[11px] text-muted-foreground">
-          The runtime env var name. Injected into every Runtime.
+          {projectScoped ? "The runtime env var name for this project's Tasks." : "The runtime env var name. Injected into every Runtime."}
           {destinationEnvRequired
             ? " Required."
             : " Defaults to the host variable name when empty."}
@@ -149,6 +151,7 @@ export function CredentialBindingEditPane({
   sourceValueLabel,
   editingLiteralKeep,
   destinationEnvRequired,
+  projectScoped = false,
 }: {
   editing: CredentialBinding;
   cancelEdit: () => void;
@@ -160,6 +163,7 @@ export function CredentialBindingEditPane({
   sourceValueLabel: "Host environment variable name" | "Secret value";
   editingLiteralKeep: boolean;
   destinationEnvRequired: boolean;
+  projectScoped?: boolean;
 }) {
   return (
     <SettingsDetailPane
@@ -186,7 +190,7 @@ export function CredentialBindingEditPane({
       footer={
         <>
           <Button onClick={saveEdit} disabled={saving || editSaveDisabled}>
-            Save changes
+            {projectScoped && editing.disabled ? "Save and enable" : "Save changes"}
           </Button>
           <Button variant="outline" onClick={cancelEdit} disabled={saving}>
             Cancel
@@ -267,7 +271,7 @@ export function CredentialBindingEditPane({
           className="font-mono text-xs"
         />
         <p className="mt-1 text-[11px] text-muted-foreground">
-          The runtime env var name. Injected into every Runtime.
+          {projectScoped ? "The runtime env var name for this project's Tasks." : "The runtime env var name. Injected into every Runtime."}
           {destinationEnvRequired ? " Required." : " Defaults to the host variable name when empty."}
         </p>
       </div>

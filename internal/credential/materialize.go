@@ -2,7 +2,9 @@ package credential
 
 import (
 	"fmt"
+	"maps"
 	"os"
+	"slices"
 	"strings"
 )
 
@@ -44,17 +46,41 @@ func Materialize(source Source) (string, error) {
 // global binding injects into every Runtime without a per-profile
 // credential_ref.
 func (s *Service) ResolveGlobalEnv() (map[string]string, error) {
+	return s.ResolveEffectiveEnv("")
+}
+
+func (s *Service) ResolveEffectiveEnv(projectID string, modelKeyEnvs ...string) (map[string]string, error) {
 	bindings, err := s.ListGlobal()
 	if err != nil {
 		return nil, fmt.Errorf("list global bindings: %w", err)
 	}
+	if projectID != "" {
+		bindings, err = s.mergeProjectBindings(bindings, projectID, modelKeyEnvs)
+		if err != nil {
+			return nil, err
+		}
+	}
 	out := make(map[string]string, len(bindings))
+	destinations := make(map[string]Binding, len(bindings))
 	for _, binding := range bindings {
 		if binding.Disabled {
 			continue
 		}
 		if err := validateStoredBindingSource(binding); err != nil {
 			return nil, err
+		}
+		envName, err := DestinationEnv(binding.Source)
+		if err != nil {
+			return nil, fmt.Errorf("credential %q: %w", binding.CredentialRef, err)
+		}
+		if prior, exists := destinations[envName]; exists && (binding.Scope == ScopeProject || prior.Scope == ScopeProject) {
+			return nil, fmt.Errorf("credential bindings %q and %q share destination_env %q", prior.CredentialRef, binding.CredentialRef, envName)
+		}
+		destinations[envName] = binding
+	}
+	for _, binding := range bindings {
+		if binding.Disabled {
+			continue
 		}
 		envName, value, err := ResolveSourceEnv(binding.Source)
 		if err != nil {
@@ -63,6 +89,45 @@ func (s *Service) ResolveGlobalEnv() (map[string]string, error) {
 		out[envName] = value
 	}
 	return out, nil
+}
+
+func (s *Service) mergeProjectBindings(global []Binding, projectID string, modelKeyEnvs []string) ([]Binding, error) {
+	local, err := s.ListForProject(projectID)
+	if err != nil {
+		return nil, fmt.Errorf("list project bindings: %w", err)
+	}
+	effective := make(map[string]Binding, len(global)+len(local))
+	for _, binding := range global {
+		effective[binding.CredentialRef] = binding
+	}
+	for _, binding := range local {
+		if matchesBindingEnv(binding, modelKeyEnvs) || matchesBindingEnv(effective[binding.CredentialRef], modelKeyEnvs) {
+			continue
+		}
+		effective[binding.CredentialRef] = binding
+	}
+	merged := make([]Binding, 0, len(effective))
+	for _, ref := range slices.Sorted(maps.Keys(effective)) {
+		merged = append(merged, effective[ref])
+	}
+	return merged, nil
+}
+
+func (s *Service) ProjectBindingConflictsWith(ref string, source Source, protectedEnvs []string) (bool, error) {
+	ref = strings.TrimSpace(ref)
+	if matchesBindingEnv(Binding{CredentialRef: ref, Source: source}, protectedEnvs) {
+		return true, nil
+	}
+	inherited, err := s.findOptional(ref, ScopeGlobal, "")
+	if err != nil {
+		return false, err
+	}
+	return inherited != nil && matchesBindingEnv(*inherited, protectedEnvs), nil
+}
+
+func matchesBindingEnv(binding Binding, envs []string) bool {
+	dest, _ := DestinationEnv(binding.Source)
+	return slices.Contains(envs, binding.CredentialRef) || (dest != "" && slices.Contains(envs, dest))
 }
 
 // ResolveMaterializedEnv resolves credential references to env var name -> value

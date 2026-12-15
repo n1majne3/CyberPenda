@@ -115,20 +115,29 @@ func Resolve(req ResolveRequest) (Snapshot, error) {
 
 // APIKeySourceAvailable reports whether the generated Model Provider API key
 // environment variable can be materialized from the process environment or a
-// matching Credential Binding.
+// matching Credential Binding, preferring an enabled global binding.
 func APIKeySourceAvailable(credentials *credential.Service, projectID, envName string) bool {
 	if strings.TrimSpace(os.Getenv(envName)) != "" {
 		return true
 	}
+	_, ok := MaterializeAPIKeyBinding(credentials, projectID, envName)
+	return ok
+}
+
+func MaterializeAPIKeyBinding(credentials *credential.Service, projectID, envName string) (string, bool) {
 	if credentials == nil {
-		return false
+		return "", false
 	}
-	resolution, err := credentials.Resolve(envName, projectID)
+	resolution, err := credentials.Resolve(envName, "")
+	if err == nil && !resolution.Found && projectID != "" {
+		resolution, err = credentials.Resolve(envName, projectID)
+	}
 	if err != nil || !resolution.Found || resolution.Disabled || resolution.Source == nil {
-		return false
+		return "", false
 	}
 	value, err := credential.Materialize(*resolution.Source)
-	return err == nil && strings.TrimSpace(value) != ""
+	value = strings.TrimSpace(value)
+	return value, err == nil && value != ""
 }
 
 func resolveProtocol(provider Provider, plugin runtimeplugin.Plugin, pin string) (Protocol, error) {

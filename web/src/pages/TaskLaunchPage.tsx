@@ -111,6 +111,7 @@ export function TaskLaunchPage() {
 
 <LaunchSummaryRail
         controller={launchControls}
+        projectId={projectId}
         disabled={!taskTypeSelected || !launchControls.launchReady(goal) || launching || hostBlocked}
         busy={launching}
         label={t("taskLaunch.launch")}

@@ -1,10 +1,13 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { KeyRound, LoaderCircle, Plus, RefreshCw, Search } from "lucide-react";
+import { useParams } from "react-router-dom";
 import { apiGet, apiPut, apiDelete, type CredentialBinding, type ModelProvider, type RuntimeProfile } from "@/lib/api";
 import { Button } from "@/components/ui";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
+import { ProjectPageShell } from "@/components/ProjectPageShell";
 import { SettingsAlert, SettingsPageHeader, SettingsPanel, SettingsSplitLayout, SettingsPageShell } from "@/components/shared";
 import { SettingsListColumn } from "@/components/settingsLibrary";
+import { credentialBindingsPath, isModelKeyBinding, loadCredentialBindings, modelCredentialEnvNames, projectCredentialBindingsForManagement } from "@/lib/projectCredentialBindings";
 import { cn } from "@/lib/utils";
 import { CredentialBindingDetails } from "./CredentialBindingDetails";
 import { CredentialBindingsTable } from "./CredentialBindingsTable";
@@ -15,7 +18,13 @@ type SourceFilter = "all" | "env" | "literal";
 
 const emptyForm = { credential_ref: "", kind: "literal", value: "", destination_env: "" };
 
-export function CredentialBindingsPage() {
+export function ProjectCredentialBindingsPage() {
+  const { projectId } = useParams<{ projectId: string }>();
+  return projectId ? <CredentialBindingsPage key={projectId} projectId={projectId} /> : null;
+}
+
+export function CredentialBindingsPage({ projectId }: { projectId?: string }) {
+  const path = credentialBindingsPath(projectId);
   const [bindings, setBindings] = useState<CredentialBinding[]>([]);
   const [profiles, setProfiles] = useState<RuntimeProfile[]>([]);
   const [modelProviders, setModelProviders] = useState<ModelProvider[]>([]);
@@ -30,16 +39,17 @@ export function CredentialBindingsPage() {
   const [editing, setEditing] = useState<CredentialBinding | null>(null);
   const [loading, setLoading] = useState(true);
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const modelKeys = modelCredentialEnvNames(modelProviders);
 
-  async function load() {
+  const load = useCallback(async () => {
     setLoading(true);
     try {
       const [d, p, providers] = await Promise.all([
-        apiGet<{ bindings: CredentialBinding[] }>("/api/credential-bindings"),
+        loadCredentialBindings(projectId),
         apiGet<{ profiles: RuntimeProfile[] }>("/api/runtime-profiles"),
         apiGet<{ providers: ModelProvider[] }>("/api/model-providers"),
       ]);
-      setBindings(d.bindings ?? []);
+      setBindings(projectId ? projectCredentialBindingsForManagement(d.global, d.project, modelCredentialEnvNames(providers.providers ?? [])) : d.global);
       setProfiles(p.profiles ?? []);
       setModelProviders(providers.providers ?? []);
       setError(null);
@@ -48,16 +58,21 @@ export function CredentialBindingsPage() {
     } finally {
       setLoading(false);
     }
-  }
+  }, [projectId]);
 
   /* eslint-disable react-hooks/set-state-in-effect */
   useEffect(() => {
     load();
-  }, []);
+  }, [load]);
   /* eslint-enable react-hooks/set-state-in-effect */
 
-  function startCreate() {
-    setForm(emptyForm);
+  function startCreate(binding?: CredentialBinding) {
+    setForm(binding ? {
+      ...emptyForm,
+      credential_ref: binding.credential_ref,
+      kind: binding.source.kind || emptyForm.kind,
+      destination_env: binding.source.destination_env ?? "",
+    } : emptyForm);
     setEditing(null);
     setCreating(true);
   }
@@ -68,12 +83,17 @@ export function CredentialBindingsPage() {
   }
 
   function startEdit(binding: CredentialBinding) {
+    if (isProtectedProjectBinding(binding)) return;
+    if (projectId && binding.scope === "global") {
+      startCreate(binding);
+      return;
+    }
     setSelectedId(binding.id);
     setCreating(false);
     setEditing(binding);
     setForm({
       credential_ref: binding.credential_ref,
-      kind: binding.source.kind,
+      kind: binding.source.kind || emptyForm.kind,
       value: binding.source.kind === "env" ? (binding.source.value ?? "") : "",
       destination_env: binding.source.destination_env ?? "",
     });
@@ -84,6 +104,24 @@ export function CredentialBindingsPage() {
     setForm(emptyForm);
   }
 
+  function hasProtectedGlobalBinding(ref: string) {
+    const inherited = bindings.find((binding) => binding.scope === "global" && binding.credential_ref === ref);
+    return !!inherited && isModelKeyBinding(inherited, modelKeys);
+  }
+
+  function isProtectedProjectBinding(binding: CredentialBinding) {
+    return !!projectId && (isModelKeyBinding(binding, modelKeys) || hasProtectedGlobalBinding(binding.credential_ref));
+  }
+
+  function canSaveProjectBinding(ref: string, destinationEnv: string) {
+    if (!projectId) return true;
+    if (modelKeys.has(ref) || modelKeys.has(destinationEnv) || hasProtectedGlobalBinding(ref)) {
+      setError("Model Provider and runtime authentication credentials are managed globally.");
+      return false;
+    }
+    return true;
+  }
+
   async function saveEdit() {
     if (!editing) return;
     const destinationEnv =
@@ -92,12 +130,13 @@ export function CredentialBindingsPage() {
         : form.destination_env.trim();
     const trimmedValue = form.value.trim();
     const value = form.kind === "literal" && !trimmedValue ? "[configured]" : trimmedValue;
+    if (!canSaveProjectBinding(editing.credential_ref, destinationEnv)) return;
     setSaving(true);
     setError(null);
     try {
-      await apiPut("/api/credential-bindings", {
+      await apiPut(path, {
         credential_ref: editing.credential_ref,
-        disabled: editing.disabled ?? false,
+        disabled: projectId ? false : editing.disabled ?? false,
         source: { kind: form.kind, value, destination_env: destinationEnv },
       });
       setEditing(null);
@@ -115,12 +154,13 @@ export function CredentialBindingsPage() {
       form.kind === "env"
         ? (form.destination_env.trim() || form.value.trim())
         : form.destination_env.trim();
-    if (!form.credential_ref.trim() || !form.value.trim() || !destinationEnv) return;
+    const ref = form.credential_ref.trim();
+    if (!ref || !form.value.trim() || !destinationEnv || !canSaveProjectBinding(ref, destinationEnv)) return;
     setSaving(true);
     setError(null);
     try {
-      await apiPut("/api/credential-bindings", {
-        credential_ref: form.credential_ref.trim(),
+      await apiPut(path, {
+        credential_ref: ref,
         source: { kind: form.kind, value: form.value.trim(), destination_env: destinationEnv },
       });
       setForm(emptyForm);
@@ -136,10 +176,28 @@ export function CredentialBindingsPage() {
   async function remove(id: string) {
     setError(null);
     try {
-      await apiDelete(`/api/credential-bindings/${encodeURIComponent(id)}`);
+      await apiDelete(`${path}/${encodeURIComponent(id)}`);
       await load();
     } catch (e) {
       setError((e as Error).message);
+    }
+  }
+
+  async function disableForProject(binding: CredentialBinding) {
+    if (!projectId || isProtectedProjectBinding(binding)) return;
+    setSaving(true);
+    setError(null);
+    try {
+      await apiPut(path, {
+        credential_ref: binding.credential_ref,
+        disabled: true,
+        source: binding.scope === "project" ? binding.source : {},
+      });
+      await load();
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setSaving(false);
     }
   }
 
@@ -194,18 +252,21 @@ export function CredentialBindingsPage() {
   const editSaveDisabled =
     !editing || editValueMissing || (destinationEnvRequired && !form.destination_env.trim());
 
+  const PageShell = projectId ? ProjectPageShell : SettingsPageShell;
   return (
-    <SettingsPageShell>
+    <PageShell>
       <SettingsPageHeader
         className="mb-4 shrink-0"
-        title="Credentials"
-        description="References and sources only. Secret values are never shown."
+        title={projectId ? "Project credentials" : "Credentials"}
+        description={projectId
+          ? "Manage credentials for this project's Tasks. A project binding replaces the global binding with the same reference."
+          : "References and sources only. Secret values are never shown."}
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <Button variant="outline" onClick={() => load()} aria-label="Refresh credentials">
               <RefreshCw className="h-4 w-4" /> Refresh
             </Button>
-            <Button onClick={startCreate} aria-label="New binding">
+            <Button onClick={() => startCreate()} aria-label="New binding">
               <Plus className="h-4 w-4" /> New binding
             </Button>
           </div>
@@ -291,12 +352,12 @@ export function CredentialBindingsPage() {
                 <KeyRound className="h-5 w-5 text-muted-foreground" />
               </div>
               <div>
-                <p className="font-medium">No global bindings yet</p>
+                <p className="font-medium">{projectId ? "No credential bindings yet" : "No global bindings yet"}</p>
                 <p className="mt-1 text-sm text-muted-foreground">
                   Create a binding when a runtime needs a credential ref outside model provider setup.
                 </p>
               </div>
-              <Button size="sm" onClick={startCreate}>
+              <Button size="sm" onClick={() => startCreate()}>
                 <Plus className="h-3.5 w-3.5" /> New binding
               </Button>
             </SettingsPanel>
@@ -326,8 +387,10 @@ export function CredentialBindingsPage() {
               modelProviderForRef={modelProviderForRef}
               profilesUsingRef={profilesUsingRef}
               startEdit={startEdit}
+              isProtectedBinding={isProtectedProjectBinding}
               setConfirmDelete={setConfirmDelete}
               bindings={bindings}
+              projectScoped={!!projectId}
             />
           )}
         </SettingsListColumn>
@@ -345,11 +408,16 @@ export function CredentialBindingsPage() {
               sourceValueLabel={sourceValueLabel}
               editingLiteralKeep={editingLiteralKeep}
               destinationEnvRequired={destinationEnvRequired}
+              projectScoped={!!projectId}
             />
           ) : !creating ? (
             selectedBinding ? <CredentialBindingDetails binding={selectedBinding}
               provider={modelProviderForRef(selectedBinding.credential_ref)} profileNames={profilesUsingRef(selectedBinding.credential_ref)}
               onEdit={() => startEdit(selectedBinding)}
+              projectScoped={!!projectId}
+              saving={saving}
+              protectedBinding={isProtectedProjectBinding(selectedBinding)}
+              onDisable={() => void disableForProject(selectedBinding)}
               onDelete={() => setConfirmDelete({ id: selectedBinding.id, credentialRef: selectedBinding.credential_ref })} /> :
               <p data-testid="credential-binding-create-panel" className="py-8 text-xs text-muted-foreground">Select a credential or create a binding.</p>
           ) : (
@@ -361,6 +429,7 @@ export function CredentialBindingsPage() {
               destinationEnvRequired={destinationEnvRequired}
               setForm={setForm}
               sourceValueLabel={sourceValueLabel}
+              projectScoped={!!projectId}
             />
           )}
         </SettingsListColumn>
@@ -368,7 +437,7 @@ export function CredentialBindingsPage() {
       <ConfirmDialog
         open={confirmDelete !== null}
         title={confirmDelete ? `Delete credential binding ${confirmDelete.credentialRef}?` : "Delete credential binding?"}
-        description="Bindings resolve at preflight for runtime profiles and model providers."
+        description={projectId ? "Tasks will inherit the global binding if one exists for this reference." : "Bindings resolve at preflight for runtime profiles and model providers."}
         confirmLabel="Delete"
         destructive
         onConfirm={() => {
@@ -378,6 +447,6 @@ export function CredentialBindingsPage() {
         }}
         onCancel={() => setConfirmDelete(null)}
       />
-    </SettingsPageShell>
+    </PageShell>
   );
 }

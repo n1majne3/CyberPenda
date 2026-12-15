@@ -6,25 +6,26 @@ import (
 	"strings"
 
 	"pentest/internal/credential"
+	"pentest/internal/modelprovider"
 	"pentest/internal/owner"
 	"pentest/internal/runtimeprofile"
 )
 
 func resolveMaterializedCredentials(profile runtimeprofile.Profile, req ProjectionRequest) (map[string]string, error) {
-	// Global Environment Variables: every active global Credential Binding
-	// projects into every Runtime as a base layer, independent of the
-	// profile's credential_refs. Profile-scoped sources below override these
-	// so explicit references still win.
+	// Effective Credential Bindings form the base layer independently of
+	// the profile's credential_refs. Task owners can override global bindings;
+	// Non-Project Sessions use global bindings only. Explicit references
+	// retain their existing priority.
 	//
 	// Deadlock constraint: this function runs BOTH outside Store transactions
 	// (via MaterializeLaunchCredentials) AND inside them (the
-	// MaterializedCredentials snapshot path). ResolveGlobalEnv queries SQLite,
-	// so it must only run on the pre-transaction path — once global env lands in
+	// MaterializedCredentials snapshot path). ResolveLaunchBindingEnv queries SQLite,
+	// so it must only run on the pre-transaction path — once effective env lands in
 	// the MaterializedCredentials snapshot, the in-transaction path reuses it
 	// and never touches the Service again.
 	env := make(map[string]string)
 	if req.MaterializedCredentials != nil {
-		// In-transaction path: the snapshot already contains global env vars
+		// In-transaction path: the snapshot already contains effective env vars
 		// (merged by MaterializeLaunchCredentials before the TX began).
 		for key, value := range req.MaterializedCredentials {
 			env[key] = value
@@ -35,16 +36,23 @@ func resolveMaterializedCredentials(profile runtimeprofile.Profile, req Projecti
 		return credentialsForBlackboardProjection(env, req.BlackboardProjection), nil
 	}
 	if req.Credentials != nil {
-		globalEnv, err := req.Credentials.ResolveGlobalEnv()
+		var projectID, modelKeyEnv string
+		if req.Owner.IsTask() {
+			projectID = req.Owner.ProjectID
+		}
+		if req.ModelSnapshot != nil {
+			modelKeyEnv = req.ModelSnapshot.APIKeyEnv
+		}
+		launchEnv, err := ResolveLaunchBindingEnv(req.Credentials, projectID, profile.Provider, req.ModelProviders, req.GlobalModelProviderSnapshot, modelKeyEnv)
 		if err != nil {
 			return nil, err
 		}
-		for key, value := range globalEnv {
+		for key, value := range launchEnv {
 			env[key] = value
 		}
 	}
 	if req.ModelSnapshot != nil && req.ModelSnapshot.APIKeyEnv != "" {
-		if value, ok := materializeModelProviderAPIKey(req); ok {
+		if value, ok := modelprovider.MaterializeAPIKeyBinding(req.Credentials, req.Owner.ProjectID, req.ModelSnapshot.APIKeyEnv); ok {
 			env[req.ModelSnapshot.APIKeyEnv] = value
 		} else {
 			value := strings.TrimSpace(os.Getenv(req.ModelSnapshot.APIKeyEnv))
@@ -83,6 +91,48 @@ func resolveMaterializedCredentials(profile runtimeprofile.Profile, req Projecti
 		return nil, nil
 	}
 	return credentialsForBlackboardProjection(env, req.BlackboardProjection), nil
+}
+
+func ResolveLaunchBindingEnv(creds *credential.Service, projectID string, runtime runtimeprofile.Provider, providers modelprovider.ProviderGetter, captured *GlobalModelProviderSnapshot, modelKeyEnv string) (map[string]string, error) {
+	if creds == nil {
+		return nil, nil
+	}
+	if projectID == "" {
+		return creds.ResolveGlobalEnv()
+	}
+	var all []modelprovider.Provider
+	if captured != nil {
+		all = captured.Providers
+	} else if lister, ok := providers.(modelprovider.ProviderLister); ok {
+		var err error
+		all, err = lister.List()
+		if err != nil {
+			return nil, fmt.Errorf("list model provider credential names: %w", err)
+		}
+	}
+	modelKeyEnvs := NativeAuthEnvNames(runtime)
+	if modelKeyEnv != "" {
+		modelKeyEnvs = append(modelKeyEnvs, modelKeyEnv)
+	}
+	for _, provider := range all {
+		if provider.APIKeyEnv != "" {
+			modelKeyEnvs = append(modelKeyEnvs, provider.APIKeyEnv)
+		}
+	}
+	return creds.ResolveEffectiveEnv(projectID, modelKeyEnvs...)
+}
+
+func NativeAuthEnvNames(runtimes ...runtimeprofile.Provider) []string {
+	var names []string
+	for _, runtime := range runtimes {
+		switch runtime {
+		case runtimeprofile.ProviderClaudeCode:
+			names = append(names, "ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN")
+		case runtimeprofile.ProviderCodex:
+			names = append(names, "OPENAI_API_KEY")
+		}
+	}
+	return names
 }
 
 func profileForBlackboardProjection(profile runtimeprofile.Profile, projection BlackboardProjection) runtimeprofile.Profile {
@@ -187,30 +237,4 @@ func cloneMaterializedCredentials(source map[string]string) map[string]string {
 		cloned[key] = value
 	}
 	return cloned
-}
-
-func materializeModelProviderAPIKey(req ProjectionRequest) (string, bool) {
-	if req.ModelSnapshot == nil || strings.TrimSpace(req.ModelSnapshot.APIKeyEnv) == "" {
-		return "", false
-	}
-	if req.MaterializedCredentials != nil {
-		value := strings.TrimSpace(req.MaterializedCredentials[req.ModelSnapshot.APIKeyEnv])
-		return value, value != ""
-	}
-	if req.Credentials == nil {
-		return "", false
-	}
-	resolution, err := req.Credentials.Resolve(req.ModelSnapshot.APIKeyEnv, req.Owner.ProjectID)
-	if err != nil || !resolution.Found || resolution.Disabled || resolution.Source == nil {
-		return "", false
-	}
-	value, err := credential.Materialize(*resolution.Source)
-	if err != nil {
-		return "", false
-	}
-	value = strings.TrimSpace(value)
-	if value == "" {
-		return "", false
-	}
-	return value, true
 }

@@ -243,6 +243,7 @@ export function useRuntimeLaunchControls({ projectId, defaultBlackboardMode = "d
 
   return {
     plugins,
+    modelProviders,
     profiles,
     project,
     form,

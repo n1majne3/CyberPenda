@@ -11,7 +11,6 @@ import (
 	"sync"
 	"time"
 
-	"pentest/internal/credential"
 	"pentest/internal/modeskill"
 	"pentest/internal/runner"
 	"pentest/internal/runtimeextension"
@@ -376,11 +375,14 @@ func trim(s string) string {
 	return strings.TrimSpace(s)
 }
 
-func globalEnvCheckDetail(creds *credential.Service) (string, bool) {
-	if creds == nil {
-		return "", true
+func (s *Service) launchBindingCheckDetail(request Request, runtime runtimeprofile.Provider, preview *ModelProviderPreview) (string, bool) {
+	var modelKeyEnv string
+	if request.ModelProviderSnapshot != nil {
+		modelKeyEnv = request.ModelProviderSnapshot.APIKeyEnv
+	} else if preview != nil {
+		modelKeyEnv = preview.APIKeyEnv
 	}
-	if _, err := creds.ResolveGlobalEnv(); err != nil {
+	if _, err := runner.ResolveLaunchBindingEnv(s.creds, request.ProjectID, runtime, s.modelProviders, nil, modelKeyEnv); err != nil {
 		return err.Error(), false
 	}
 	return "", true

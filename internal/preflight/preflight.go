@@ -416,14 +416,15 @@ func (s *Service) Run(ctx context.Context, request Request) Result {
 	}
 
 	// Check 3: inline profile API keys, every credential reference, and every
-	// global environment variable resolve. Global bindings inject into every
+	// effective environment binding resolve. These bindings inject into the
 	// Runtime independent of credential_refs, so they are validated even when
 	// the profile declares no references.
 	refs := collectRefs(profile, request, runtimeprofile.HasInlineAPIKeys(profile))
+	bindingDetail, bindingsReady := s.launchBindingCheckDetail(request, profile.Provider, result.ModelProvider)
 	if runtimeprofile.HasInlineAPIKeys(profile) && len(refs) == 0 {
-		// Inline keys cover model auth, but global env vars still must resolve.
-		if detail, ok := globalEnvCheckDetail(s.creds); !ok {
-			result.add(Check{Name: "credentials", Status: CheckFail, Detail: detail})
+		// Inline keys cover model auth, but effective bindings still must resolve.
+		if !bindingsReady {
+			result.add(Check{Name: "credentials", Status: CheckFail, Detail: bindingDetail})
 		} else {
 			result.add(Check{Name: "credentials", Status: CheckPass, Detail: "inline profile API keys configured"})
 		}
@@ -431,11 +432,11 @@ func (s *Service) Run(ctx context.Context, request Request) Result {
 	}
 	anyMissing := false
 	var failDetails []string
-	// Global environment variables are validated first so a broken global
+	// Effective bindings are validated first so a broken automatic
 	// binding blocks launch even when the profile has no credential_refs.
-	if detail, ok := globalEnvCheckDetail(s.creds); !ok {
+	if !bindingsReady {
 		anyMissing = true
-		failDetails = append(failDetails, detail)
+		failDetails = append(failDetails, bindingDetail)
 	}
 	if len(refs) == 0 {
 		if !anyMissing {
