@@ -35,6 +35,23 @@ func TestPreflightProviderKeyIgnoresDisabledProjectBinding(t *testing.T) {
 		Fields: runtimeprofile.Fields{BinaryPath: "/bin/true", ModelProviderID: provider.ID},
 	}
 	snapshot := modelprovider.Snapshot{ModelProviderID: provider.ID, APIKeyEnv: provider.APIKeyEnv}
+	checkProviderKeyPreflight(t, svc, profile, snapshot)
+
+	if _, err := svc.creds.Upsert(provider.APIKeyEnv, credential.ScopeGlobal, "", credential.Source{}, true); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := svc.creds.Upsert(provider.APIKeyEnv, credential.ScopeProject, "p1", credential.Source{
+		Kind: credential.SourceLiteral, Value: "fake-project-key", DestinationEnv: provider.APIKeyEnv,
+	}, false); err != nil {
+		t.Fatal(err)
+	}
+	t.Run("disabled global falls back to project", func(t *testing.T) {
+		checkProviderKeyPreflight(t, svc, profile, snapshot)
+	})
+}
+
+func checkProviderKeyPreflight(t *testing.T, svc services, profile runtimeprofile.Profile, snapshot modelprovider.Snapshot) {
+	t.Helper()
 	for _, scenario := range []struct {
 		name     string
 		snapshot *modelprovider.Snapshot
@@ -44,7 +61,7 @@ func TestPreflightProviderKeyIgnoresDisabledProjectBinding(t *testing.T) {
 				Profile: &profile, ProjectID: "p1", Runner: "host", HostActivated: true, ModelProviderSnapshot: scenario.snapshot,
 			})
 			if !checkPassed(result, "model_provider") || !checkPassed(result, "credentials") {
-				t.Fatalf("expected inherited key to pass preflight, got %#v", result.Checks)
+				t.Fatalf("expected enabled key to pass preflight, got %#v", result.Checks)
 			}
 		})
 	}

@@ -68,12 +68,17 @@ export function LaunchSummaryRail({
   const profileDisplay = presetMode ? t("launch.runtimeProfilePrefix", { name: profiles.find((profile) => profile.id === presetId)?.name ?? presetId }) : t("launch.directConfiguration");
   const apiKeyEnv = summaryProvider?.api_key_env ?? "";
   const bindings = bindingData?.projectId === projectId ? bindingData?.bindings : undefined;
-  const configuredBinding = bindings?.global.find((binding) => binding.credential_ref === apiKeyEnv)
-    ?? bindings?.project.find((binding) => binding.credential_ref === apiKeyEnv);
-  const credentialConfigured = configuredBinding && !configuredBinding.disabled;
+  const globalKeyBinding = bindings?.global.find((binding) => binding.credential_ref === apiKeyEnv && !binding.disabled);
+  const projectKeyBinding = bindings?.project.find((binding) => binding.credential_ref === apiKeyEnv && !binding.disabled);
+  const configuredBinding = globalKeyBinding ?? projectKeyBinding;
   const projectBindings = projectId && bindings
     ? effectiveProjectCredentialBindings(bindings.global, bindings.project, modelCredentialEnvNames(modelProviders, form.runtime))
     : [];
+  if (projectId && configuredBinding?.scope === "project") {
+    const index = projectBindings.findIndex((binding) => binding.credential_ref === apiKeyEnv);
+    if (index >= 0) projectBindings[index] = configuredBinding;
+    else projectBindings.push(configuredBinding);
+  }
 
   return (
     <aside className="h-fit pb-24 lg:sticky lg:top-6 lg:pb-0">
@@ -102,7 +107,7 @@ export function LaunchSummaryRail({
             <>
               {" · "}
               <span className="font-mono">{apiKeyEnv}</span>
-              {bindings && (credentialConfigured
+              {bindings && (configuredBinding
                 ? <span className="text-success"> {t("launch.configured")}</span>
                 : <span className="text-warning"> {t("launch.notConfigured")}</span>)}
             </>

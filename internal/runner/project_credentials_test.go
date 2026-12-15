@@ -35,6 +35,21 @@ func TestProjectCredentialsDoNotMaskSelectedModelProviderKey(t *testing.T) {
 	if materialized[modelKey] != "fake-global-key" {
 		t.Fatal("expected the inherited Model Provider key")
 	}
+	if _, err := creds.Upsert(modelKey, credential.ScopeGlobal, "", credential.Source{}, true); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := creds.Upsert(modelKey, credential.ScopeProject, "first", credential.Source{
+		Kind: credential.SourceLiteral, Value: "fake-project-key", DestinationEnv: modelKey,
+	}, false); err != nil {
+		t.Fatal(err)
+	}
+	materialized, err = runner.MaterializeLaunchCredentials(profile, req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if materialized[modelKey] != "fake-project-key" {
+		t.Fatal("expected the enabled project Model Provider key")
+	}
 }
 
 func TestProjectCredentialsDoNotReplaceClaudeNativeAuth(t *testing.T) {
