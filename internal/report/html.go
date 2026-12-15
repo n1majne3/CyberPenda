@@ -6,7 +6,6 @@ import (
 	"encoding/base64"
 	"encoding/hex"
 	"html/template"
-	"net/http"
 	"os"
 	"strings"
 	"time"
@@ -97,7 +96,7 @@ func documentHTMLView(document Document, generatedAt time.Time, artifactRoot str
 		for _, evidence := range item.Evidence {
 			renderedEvidence := htmlEvidence{Evidence: evidence}
 			if artifactRoot != "" {
-				renderedEvidence.ImageData = findingImageDataURI(artifactRoot, evidence.ArtifactRef, evidence.MediaType, evidence.SHA256)
+				renderedEvidence.ImageData = findingImageDataURI(artifactRoot, document.Project.ID, item.ID, evidence.ArtifactRef, evidence.MediaType, evidence.SHA256)
 			}
 			rendered.Evidence = append(rendered.Evidence, renderedEvidence)
 		}
@@ -143,16 +142,17 @@ func scopeRows(scope project.Scope) []htmlLabelValue {
 	return rows
 }
 
-func findingImageDataURI(artifactRoot, artifactRef, mediaType, sha256Hex string) template.URL {
-	if mediaType != "image/png" && mediaType != "image/jpeg" && mediaType != "image/gif" && mediaType != "image/webp" {
+func findingImageDataURI(artifactRoot, projectID, findingID, artifactRef, mediaType, sha256Hex string) template.URL {
+	if mediaType != "image/png" && mediaType != "image/jpeg" && mediaType != "image/gif" {
 		return ""
 	}
-	artifactPath, err := finding.ManagedArtifactPath(artifactRoot, artifactRef)
+	artifactPath, err := finding.ManagedFindingArtifactPath(artifactRoot, projectID, findingID, artifactRef)
 	if err != nil {
 		return ""
 	}
 	raw, err := os.ReadFile(artifactPath)
-	if err != nil || len(raw) > 8<<20 || http.DetectContentType(raw) != mediaType {
+	validatedMediaType, _, validImage := finding.ManagedImageType(raw)
+	if err != nil || !validImage || validatedMediaType != mediaType {
 		return ""
 	}
 	sum := sha256.Sum256(raw)

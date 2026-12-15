@@ -17,7 +17,7 @@ import (
 )
 
 const (
-	maxFindingImageBytes        = 8 << 20
+	maxFindingImageBytes        = finding.MaxManagedImageBytes
 	maxFindingImageRequestBytes = maxFindingImageBytes + (1 << 20)
 )
 
@@ -48,11 +48,11 @@ func parseFindingImageUpload(response http.ResponseWriter, request *http.Request
 		return findingImageUpload{}, err
 	}
 	if len(raw) == 0 || len(raw) > maxFindingImageBytes {
-		return findingImageUpload{}, fmt.Errorf("%w: image must be between 1 byte and 8 MiB", errInvalidFindingImage)
+		return findingImageUpload{}, fmt.Errorf("%w: image must be between 1 byte and 5 MiB", errInvalidFindingImage)
 	}
-	mediaType, extension, ok := findingImageMediaType(raw)
+	mediaType, extension, ok := finding.ManagedImageType(raw)
 	if !ok {
-		return findingImageUpload{}, fmt.Errorf("%w: image must be PNG, JPEG, GIF, or WebP", errInvalidFindingImage)
+		return findingImageUpload{}, fmt.Errorf("%w: image must be PNG, JPEG, or GIF", errInvalidFindingImage)
 	}
 	sum := sha256.Sum256(raw)
 	return findingImageUpload{
@@ -64,26 +64,12 @@ func parseFindingImageUpload(response http.ResponseWriter, request *http.Request
 	}, nil
 }
 
-func findingImageMediaType(raw []byte) (string, string, bool) {
-	switch http.DetectContentType(raw) {
-	case "image/png":
-		return "image/png", ".png", true
-	case "image/jpeg":
-		return "image/jpeg", ".jpg", true
-	case "image/gif":
-		return "image/gif", ".gif", true
-	case "image/webp":
-		return "image/webp", ".webp", true
-	default:
-		return "", "", false
-	}
-}
-
 func (server *Server) attachFindingImageEvidence(ctx context.Context, projectID, findingID string, upload findingImageUpload, origin finding.Origin) (finding.Finding, error) {
-	artifactRef, err := server.writeFindingImageArtifact(projectID, findingID, upload)
+	stage, err := server.stageFindingImageArtifact(projectID, findingID, upload)
 	if err != nil {
 		return finding.Finding{}, err
 	}
+	defer stage.cleanup()
 	summary := upload.summary
 	if summary == "" {
 		summary = "Browser screenshot"
@@ -94,55 +80,96 @@ func (server *Server) attachFindingImageEvidence(ctx context.Context, projectID,
 	}
 	input := finding.EvidenceInput{
 		ID: evidenceID, ArtifactType: "browser_screenshot", Summary: summary,
-		MediaType: upload.mediaType, ArtifactRef: artifactRef, SHA256: upload.contentHash,
+		MediaType: upload.mediaType, ArtifactRef: stage.artifactRef, SHA256: upload.contentHash,
 		Size: int64(len(upload.data)), CapturedAt: upload.capturedAt,
 	}
 	updated, err := server.findings.AppendEvidence(ctx, projectID, findingID, input, origin)
 	if err != nil {
 		return finding.Finding{}, err
 	}
+	if err := stage.commit(upload.contentHash); err != nil {
+		return finding.Finding{}, err
+	}
 	return updated, nil
 }
 
-func (server *Server) writeFindingImageArtifact(projectID, findingID string, upload findingImageUpload) (string, error) {
+type findingImageArtifactStage struct {
+	artifactRef   string
+	absolutePath  string
+	temporaryPath string
+	commitNeeded  bool
+}
+
+func (server *Server) stageFindingImageArtifact(projectID, findingID string, upload findingImageUpload) (findingImageArtifactStage, error) {
 	relative := path.Join("findings", projectID, findingID, upload.contentHash+upload.extension)
-	absolute, err := finding.ManagedArtifactPath(server.artifactRoot, relative)
+	absolute, err := finding.ManagedFindingArtifactPath(server.artifactRoot, projectID, findingID, relative)
 	if err != nil {
-		return "", err
+		return findingImageArtifactStage{}, err
+	}
+	stage := findingImageArtifactStage{artifactRef: filepath.ToSlash(relative), absolutePath: absolute}
+	if err := verifyFindingImageArtifact(absolute, upload.contentHash); err == nil {
+		return stage, nil
+	} else if !errors.Is(err, os.ErrNotExist) {
+		return findingImageArtifactStage{}, err
 	}
 	if err := os.MkdirAll(filepath.Dir(absolute), 0o700); err != nil {
-		return "", err
-	}
-	if existing, err := os.ReadFile(absolute); err == nil {
-		sum := sha256.Sum256(existing)
-		if hex.EncodeToString(sum[:]) != upload.contentHash {
-			return "", fmt.Errorf("managed Finding image artifact content mismatch")
-		}
-		return filepath.ToSlash(relative), nil
-	} else if !errors.Is(err, os.ErrNotExist) {
-		return "", err
+		return findingImageArtifactStage{}, err
 	}
 	temporary, err := os.CreateTemp(filepath.Dir(absolute), ".finding-image-*")
 	if err != nil {
-		return "", err
+		return findingImageArtifactStage{}, err
 	}
-	temporaryName := temporary.Name()
-	defer func() { _ = os.Remove(temporaryName) }()
+	stage.temporaryPath = temporary.Name()
+	stage.commitNeeded = true
+	removeOnError := true
+	defer func() {
+		if removeOnError {
+			_ = os.Remove(stage.temporaryPath)
+		}
+	}()
 	if _, err := temporary.Write(upload.data); err != nil {
 		_ = temporary.Close()
-		return "", err
+		return findingImageArtifactStage{}, err
 	}
 	if err := temporary.Chmod(0o600); err != nil {
 		_ = temporary.Close()
-		return "", err
+		return findingImageArtifactStage{}, err
 	}
 	if err := temporary.Close(); err != nil {
-		return "", err
+		return findingImageArtifactStage{}, err
 	}
-	if err := os.Rename(temporaryName, absolute); err != nil {
-		return "", err
+	removeOnError = false
+	return stage, nil
+}
+
+func (stage findingImageArtifactStage) cleanup() {
+	if stage.temporaryPath != "" {
+		_ = os.Remove(stage.temporaryPath)
 	}
-	return filepath.ToSlash(relative), nil
+}
+
+func (stage findingImageArtifactStage) commit(contentHash string) error {
+	if !stage.commitNeeded {
+		return nil
+	}
+	if err := os.Rename(stage.temporaryPath, stage.absolutePath); err != nil {
+		if verifyErr := verifyFindingImageArtifact(stage.absolutePath, contentHash); verifyErr != nil {
+			return fmt.Errorf("commit Finding image artifact: %w", err)
+		}
+	}
+	return nil
+}
+
+func verifyFindingImageArtifact(absolute, contentHash string) error {
+	existing, err := os.ReadFile(absolute)
+	if err != nil {
+		return err
+	}
+	sum := sha256.Sum256(existing)
+	if hex.EncodeToString(sum[:]) != contentHash {
+		return fmt.Errorf("managed Finding image artifact content mismatch")
+	}
+	return nil
 }
 
 func (server *Server) readFindingImageArtifact(ctx context.Context, projectID, findingID, evidenceID string) ([]byte, string, error) {
@@ -154,10 +181,10 @@ func (server *Server) readFindingImageArtifact(ctx context.Context, projectID, f
 		if evidence.ID != evidenceID {
 			continue
 		}
-		if evidence.MediaType != "image/png" && evidence.MediaType != "image/jpeg" && evidence.MediaType != "image/gif" && evidence.MediaType != "image/webp" {
+		if evidence.MediaType != "image/png" && evidence.MediaType != "image/jpeg" && evidence.MediaType != "image/gif" {
 			return nil, "", fmt.Errorf("Finding artifact is not image evidence")
 		}
-		artifactPath, err := finding.ManagedArtifactPath(server.artifactRoot, evidence.ArtifactRef)
+		artifactPath, err := finding.ManagedFindingArtifactPath(server.artifactRoot, projectID, findingID, evidence.ArtifactRef)
 		if err != nil {
 			return nil, "", err
 		}
@@ -165,7 +192,7 @@ func (server *Server) readFindingImageArtifact(ctx context.Context, projectID, f
 		if err != nil {
 			return nil, "", err
 		}
-		mediaType, _, ok := findingImageMediaType(raw)
+		mediaType, _, ok := finding.ManagedImageType(raw)
 		if !ok || mediaType != evidence.MediaType {
 			return nil, "", fmt.Errorf("Finding image artifact media type mismatch")
 		}

@@ -14,6 +14,12 @@ import (
 
 func newReportHTTPServer(t *testing.T) *daemon.Server {
 	t.Helper()
+	server, _ := newReportHTTPServerWithRoot(t)
+	return server
+}
+
+func newReportHTTPServerWithRoot(t *testing.T) (*daemon.Server, string) {
+	t.Helper()
 	root := t.TempDir()
 	server, err := daemon.NewServer(daemon.Config{
 		Version: "test", DBPath: filepath.Join(root, "test.db"), RuntimeRoot: filepath.Join(root, "runs"), ArtifactRoot: filepath.Join(root, "artifacts"),
@@ -23,7 +29,7 @@ func newReportHTTPServer(t *testing.T) *daemon.Server {
 		t.Fatalf("NewServer: %v", err)
 	}
 	t.Cleanup(func() { _ = server.Close() })
-	return server
+	return server, root
 }
 
 func TestOperatorReportDocumentRenderAndDownloadAPI(t *testing.T) {

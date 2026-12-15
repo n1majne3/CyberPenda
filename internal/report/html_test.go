@@ -159,6 +159,29 @@ func TestRenderDocumentHTMLEmbedsManagedFindingImageEvidence(t *testing.T) {
 	if strings.Contains(html, `src="data:image/png;base64,`) {
 		t.Fatal("tampered image evidence embedded")
 	}
+
+	if err := os.WriteFile(artifactPath, png, 0600); err != nil {
+		t.Fatal(err)
+	}
+	otherProject := testDocumentProject()
+	otherProject.ID = "project-2"
+	ownedRef := "findings/project-2/finding-1/proof.png"
+	ownedPath := filepath.Join(root, filepath.FromSlash(ownedRef))
+	if err := os.MkdirAll(filepath.Dir(ownedPath), 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(ownedPath, png, 0600); err != nil {
+		t.Fatal(err)
+	}
+	items[0].Evidence[0].ArtifactRef = ownedRef
+	items[0].Evidence = append(items[0].Evidence, finding.Evidence{ID: "cross-project", ArtifactType: "browser_screenshot", Summary: "borrowed", MediaType: "image/png", ArtifactRef: artifactRef, SHA256: "c414cd0e204de974f73753c7e28d7638e7b3691bb8b1a2bab6b25bb7fed7ce77"})
+	html, err = RenderDocumentHTMLWithArtifactRoot(BuildDocument(otherProject, items, DefaultInput(otherProject)), time.Now().UTC(), root)
+	if err != nil {
+		t.Fatalf("render cross-project reference: %v", err)
+	}
+	if count := strings.Count(html, `src="data:image/png;base64,`); count != 1 {
+		t.Fatalf("cross-project artifact embedded %d images, want only the owned image", count)
+	}
 }
 
 func TestCanonicalDocumentAndHTMLGoldenHashes(t *testing.T) {

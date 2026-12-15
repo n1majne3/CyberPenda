@@ -8,6 +8,8 @@ import (
 	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -115,7 +117,7 @@ func testPNG(t *testing.T) []byte {
 }
 
 func TestFindingImageEvidenceUploadAndArtifactAPI(t *testing.T) {
-	server := newReportHTTPServer(t)
+	server, _ := newReportHTTPServerWithRoot(t)
 	projectID := createAssetHTTPProject(t, server, "Acme")
 	response, decoded := assetRequest(t, server, http.MethodPost, "/api/projects/"+projectID+"/findings", map[string]any{
 		"title": "Reflected XSS", "severity": "high", "status": "draft",
@@ -175,6 +177,56 @@ func TestFindingImageEvidenceUploadAndArtifactAPI(t *testing.T) {
 	}
 	if items, _ := repeated["evidence"].([]any); len(items) != 1 {
 		t.Fatalf("repeat upload duplicated evidence: %#v", repeated)
+	}
+
+	otherProjectID := createAssetHTTPProject(t, server, "Other")
+	response, malicious := assetRequest(t, server, http.MethodPost, "/api/projects/"+otherProjectID+"/findings", map[string]any{
+		"title": "Cross-project reference", "severity": "low", "status": "draft",
+		"evidence": []map[string]any{{
+			"id": "borrowed-image", "artifact_type": "browser_screenshot", "summary": "borrowed",
+			"media_type": row["media_type"], "artifact_ref": row["artifact_ref"], "sha256": row["sha256"],
+		}},
+	})
+	if response.Code != http.StatusCreated {
+		t.Fatalf("create cross-project reference: %d %#v", response.Code, malicious)
+	}
+	crossRequest := httptest.NewRequest(http.MethodGet, "/api/projects/"+otherProjectID+"/findings/"+malicious["id"].(string)+"/evidence/borrowed-image/artifact", nil)
+	crossResponse := httptest.NewRecorder()
+	server.ServeHTTP(crossResponse, crossRequest)
+	if crossResponse.Code == http.StatusOK || bytes.Equal(crossResponse.Body.Bytes(), png) {
+		t.Fatalf("cross-project artifact read succeeded: status %d len %d", crossResponse.Code, crossResponse.Body.Len())
+	}
+}
+
+func TestFindingImageRejectedUploadLeavesNoArtifact(t *testing.T) {
+	server, root := newReportHTTPServerWithRoot(t)
+	projectID := createAssetHTTPProject(t, server, "Acme")
+	response, decoded := assetRequest(t, server, http.MethodPost, "/api/projects/"+projectID+"/findings", map[string]any{
+		"title": "Rejected evidence", "severity": "low", "status": "draft",
+	})
+	if response.Code != http.StatusCreated {
+		t.Fatalf("create finding: %d %#v", response.Code, decoded)
+	}
+	request := findingImageUploadRequest(t, http.MethodPost, "/api/projects/"+projectID+"/findings/"+decoded["id"].(string)+"/evidence/image", testPNG(t), map[string]string{"evidence_id": "invalid!"})
+	upload := httptest.NewRecorder()
+	server.ServeHTTP(upload, request)
+	if upload.Code != http.StatusBadRequest {
+		t.Fatalf("invalid evidence upload status %d body %s", upload.Code, upload.Body.String())
+	}
+	files := 0
+	if err := filepath.WalkDir(filepath.Join(root, "artifacts"), func(path string, entry os.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if entry.Type().IsRegular() {
+			files++
+		}
+		return nil
+	}); err != nil && !os.IsNotExist(err) {
+		t.Fatal(err)
+	}
+	if files != 0 {
+		t.Fatalf("rejected upload left %d artifact files", files)
 	}
 }
 
