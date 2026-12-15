@@ -61,8 +61,9 @@ func TestTSecBenchHostedImageHasSeparateBuildAndInventoryCommands(t *testing.T) 
 	makefile := string(contents)
 	for _, required := range []string{
 		"TSECBENCH_HOSTED_IMAGE ?= cyberpenda-tsecbench-hosted:local",
+		"RUNTIME_RELEASE_CACHE_BUST ?= $(shell date +%s)",
 		"build-tsecbench-hosted-image:",
-		"docker buildx build --platform linux/amd64 --load",
+		"docker buildx build --platform linux/amd64 --load --build-arg RUNTIME_RELEASE_CACHE_BUST=$(RUNTIME_RELEASE_CACHE_BUST)",
 		"smoke-tsecbench-hosted-image:",
 		"CYBERPENDA_TSECBENCH_HOSTED_IMAGE=$(TSECBENCH_HOSTED_IMAGE)",
 		"tsecbench-hosted-runtime-inventory:",
@@ -81,13 +82,11 @@ func TestTSecBenchHostedDockerfileInstallsAndChecksTheBoundedToolBaseline(t *tes
 	dockerfile := string(contents)
 
 	for _, required := range []string{
-		"ARG PI_VERSION=1.6.1",
-		"@earendil-works/pi-coding-agent@${PI_VERSION}",
+		"@earendil-works/pi-coding-agent@latest",
 		"@tintinweb/pi-subagents@latest",
 		"@openai/codex@latest",
 		"@anthropic-ai/claude-code@latest",
-		"ARG DSH_VERSION=0.2.3-alpha.4",
-		"@deepseek-ai/dsh@${DSH_VERSION}",
+		"@deepseek-ai/dsh@latest",
 		"ARG NODE_VERSION=24.22.3",
 		"ENV PATH=/opt/node-v${NODE_VERSION}/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
 		"agent-browser@latest",
@@ -143,6 +142,12 @@ func TestTSecBenchHostedDockerfileInstallsAndChecksTheBoundedToolBaseline(t *tes
 		"pentest-knowledge-lookup",
 	} {
 		assertContains(t, dockerfile, required)
+	}
+
+	for _, pinned := range []string{"ARG PI_VERSION=", "ARG DSH_VERSION="} {
+		if strings.Contains(dockerfile, pinned) {
+			t.Fatalf("Hosted Image Dockerfile retains Runtime pin %q", pinned)
+		}
 	}
 
 	for _, executable := range []string{

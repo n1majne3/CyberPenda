@@ -44,7 +44,7 @@ func TestSandboxLiveSmokeRunsFGSContainerAcceptance(t *testing.T) {
 	assertContains(t, smoke, "COPY --from=pentestctl-build /out/pentestctl /usr/local/bin/pentestctl")
 }
 
-func TestSandboxDockerfilePinsAndChecksPi(t *testing.T) {
+func TestSandboxDockerfileUsesLatestRuntimeReleases(t *testing.T) {
 	dockerfileBytes, err := os.ReadFile(filepath.Join(repoRoot(t), "docker", "pentest-sandbox", "Dockerfile"))
 	if err != nil {
 		t.Fatalf("read sandbox Dockerfile: %v", err)
@@ -52,47 +52,37 @@ func TestSandboxDockerfilePinsAndChecksPi(t *testing.T) {
 	dockerfile := string(dockerfileBytes)
 
 	for _, required := range []string{
-		"ARG PI_VERSION=1.8.0",
-		"@earendil-works/pi-coding-agent@${PI_VERSION}",
+		"@earendil-works/pi-coding-agent@latest",
+		"@deepseek-ai/dsh@latest",
 		"command -v pi",
-		"ARG DSH_VERSION=0.2.3-alpha.4",
-		"@deepseek-ai/dsh@${DSH_VERSION}",
 		"command -v dsh",
-		"ARG CLAUDE_CODE_VERSION=2.1.346",
-		"@anthropic-ai/claude-code@${CLAUDE_CODE_VERSION}",
-		"ARG CODEX_VERSION=0.177.3",
-		"@openai/codex@${CODEX_VERSION}",
-		"ARG PI_SUBAGENTS_VERSION=0.26.3",
-		"@tintinweb/pi-subagents@${PI_SUBAGENTS_VERSION}",
-		"ARG PI_WEB_ACCESS_VERSION=0.48.0",
-		"pi-web-access@${PI_WEB_ACCESS_VERSION}",
-		"ARG HTTPX_VERSION=v1.9.0",
-		"github.com/projectdiscovery/httpx/cmd/httpx@${HTTPX_VERSION}",
-		"ARG AGENT_BROWSER_VERSION=0.45.0",
-		"agent-browser@${AGENT_BROWSER_VERSION}",
-		"ARG NODE_VERSION=24.22.3",
-		"ENV PATH=/opt/node-v${NODE_VERSION}/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
-	} {
-		if !strings.Contains(dockerfile, required) {
-			t.Fatalf("sandbox Dockerfile must pin and check Pi; missing %q", required)
-		}
-	}
-	if strings.Contains(dockerfile, "@earendil-works/pi-coding-agent@latest") {
-		t.Fatal("sandbox Dockerfile must not resolve Pi from a mutable latest tag")
-	}
-	if strings.Contains(dockerfile, "@deepseek-ai/dsh@latest") {
-		t.Fatal("sandbox Dockerfile must not resolve DSH from a mutable latest tag")
-	}
-	for _, mutable := range []string{
 		"@anthropic-ai/claude-code@latest",
 		"@openai/codex@latest",
 		"@tintinweb/pi-subagents@latest",
 		"pi-web-access@latest",
-		"httpx@latest",
+		"github.com/projectdiscovery/httpx/cmd/httpx@latest",
 		"agent-browser@latest",
+		"ARG RUNTIME_RELEASE_CACHE_BUST",
+		`test -n "${RUNTIME_RELEASE_CACHE_BUST}"`,
+		"ARG NODE_VERSION=24.22.3",
+		"ENV PATH=/opt/node-v${NODE_VERSION}/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
 	} {
-		if strings.Contains(dockerfile, mutable) {
-			t.Fatalf("sandbox Dockerfile must not resolve %s from a mutable latest tag", mutable)
+		if !strings.Contains(dockerfile, required) {
+			t.Fatalf("sandbox Dockerfile must use latest Runtime releases; missing %q", required)
+		}
+	}
+	for _, pinned := range []string{
+		"ARG PI_VERSION=",
+		"ARG DSH_VERSION=",
+		"ARG CLAUDE_CODE_VERSION=",
+		"ARG CODEX_VERSION=",
+		"ARG PI_SUBAGENTS_VERSION=",
+		"ARG PI_WEB_ACCESS_VERSION=",
+		"ARG HTTPX_VERSION=",
+		"ARG AGENT_BROWSER_VERSION=",
+	} {
+		if strings.Contains(dockerfile, pinned) {
+			t.Fatalf("sandbox Dockerfile retains Runtime pin %q", pinned)
 		}
 	}
 }
@@ -304,6 +294,8 @@ func TestPullRequestSandboxSmokeSkipsFullKaliImageBuild(t *testing.T) {
 	}
 	makefile := string(makefileBytes)
 	assertContains(t, makefile, "SANDBOX_SMOKE_IMAGE ?= cyberpenda-sandbox-smoke:ci")
+	assertContains(t, makefile, "RUNTIME_RELEASE_CACHE_BUST ?= $(shell date +%s)")
+	assertContains(t, makefile, "docker build --build-arg RUNTIME_RELEASE_CACHE_BUST=$(RUNTIME_RELEASE_CACHE_BUST) -t $(SANDBOX_IMAGE) -f docker/pentest-sandbox/Dockerfile .")
 	assertContains(t, makefile, "docker build --target smoke -t $(SANDBOX_SMOKE_IMAGE) -f docker/pentest-sandbox/Dockerfile .")
 	assertContains(t, makefile, "go test -timeout 20m ./cmd/... ./internal/... ./scripts")
 
@@ -358,6 +350,7 @@ func TestManualSandboxWorkflowBuildsAndPublishesImagePerPlatform(t *testing.T) {
 	assertContains(t, workflow, "publish-sandbox-image:")
 	assertContains(t, workflow, "publish-sandbox-manifest:")
 	assertContains(t, workflow, "file: docker/pentest-sandbox/Dockerfile")
+	assertContains(t, workflow, "RUNTIME_RELEASE_CACHE_BUST=${{ github.run_id }}-${{ github.run_attempt }}-${{ github.sha }}")
 	assertContains(t, workflow, "Free disk space for sandbox image")
 	assertContains(t, workflow, "/usr/share/dotnet")
 	assertContains(t, workflow, "/usr/local/lib/android")

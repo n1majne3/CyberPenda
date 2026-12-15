@@ -115,9 +115,8 @@ RUN bash /tmp/install-knowledge-baseline.sh && rm -f /tmp/install-knowledge-base
 COPY docker/knowledge-baseline/pentest-knowledge-lookup.sh /usr/local/bin/pentest-knowledge-lookup
 RUN chmod 0755 /usr/local/bin/pentest-knowledge-lookup
 
-# Pi and DSH are pinned to verified releases. Other Runtime CLIs resolve
-# current releases when the image is built; exact resolved versions are
-# captured below for the delivery inventory.
+# Runtime CLIs resolve current releases when the image is built; exact
+# resolved versions are captured below for the delivery inventory.
 ARG NODE_VERSION=24.22.3
 ENV PATH=/opt/node-v${NODE_VERSION}/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 RUN set -eux; \
@@ -135,18 +134,16 @@ RUN set -eux; \
     ln -sf /opt/node-v${NODE_VERSION}/bin/npx /usr/local/bin/npx; \
     node --version | grep -Fx "v${NODE_VERSION}"
 
-ARG PI_VERSION=1.6.1
-ARG DSH_VERSION=0.2.3-alpha.4
 ARG RUNTIME_RELEASE_CACHE_BUST=local
 RUN --mount=type=cache,target=/root/.npm \
     test -n "${RUNTIME_RELEASE_CACHE_BUST}" \
   && npm install -g \
-      @earendil-works/pi-coding-agent@${PI_VERSION} \
+      @earendil-works/pi-coding-agent@latest \
       @tintinweb/pi-subagents@latest \
       pi-web-access@latest \
       @openai/codex@latest \
       @anthropic-ai/claude-code@latest \
-      @deepseek-ai/dsh@${DSH_VERSION} \
+      @deepseek-ai/dsh@latest \
       agent-browser@latest
 
 # Host Claude uses a persistent public Agent SDK Query. Install from the
