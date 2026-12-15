@@ -82,7 +82,7 @@ func TestSandboxFGSOutboxLive(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	cont, bound, err := server.prepareBlackboardV2ContinuationLaunch(found, plan, found.Goal)
+	cont, bound, err := server.prepareTaskContinuationLaunch(found, plan, found.Goal)
 	if err != nil {
 		t.Fatal(err)
 	}

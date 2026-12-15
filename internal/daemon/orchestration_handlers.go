@@ -30,7 +30,7 @@ func (server *Server) registerOrchestrationV2Routes() {
 }
 
 func (server *Server) orchestrationActor(response http.ResponseWriter, request *http.Request, write bool) (orchestration.Actor, bool) {
-	principal, err := server.authenticateBlackboardV2(request)
+	principal, err := server.authenticateProjectContinuationInterface(request)
 	if err != nil {
 		writeError(response, http.StatusUnauthorized, err.Error())
 		return orchestration.Actor{}, false
@@ -45,7 +45,7 @@ func (server *Server) orchestrationActor(response http.ResponseWriter, request *
 	return orchestration.Actor{Kind: "runtime", ActorID: principal.grant.ActorID, TaskID: principal.taskID, ContinuationID: principal.continuationID}, true
 }
 func (server *Server) orchestrationSessionActor(response http.ResponseWriter, request *http.Request, write bool) (orchestration.Actor, bool) {
-	principal, err := server.authenticateSessionBlackboardV2(request)
+	principal, err := server.authenticateSessionContinuationInterface(request)
 	if err != nil {
 		writeError(response, http.StatusUnauthorized, err.Error())
 		return orchestration.Actor{}, false

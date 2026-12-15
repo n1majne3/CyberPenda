@@ -2,7 +2,9 @@
 
 ## Status
 
-Proposed — September 6, 2026.
+Accepted for FGS working model; legacy Blackboard v2 retirement authorized by ADR 0049 (December 15, 2026).
+
+Originally Proposed — September 6, 2026.
 
 The user has confirmed the model replacement, product purpose, and seven FGS
 Protocol Principles and AGENTS.md / CLAUDE.md instruction delivery in `GLOSSARY.md`.

@@ -3,8 +3,6 @@ package runner
 import (
 	"crypto/rand"
 	"encoding/hex"
-	"encoding/json"
-	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -12,111 +10,9 @@ import (
 	"runtime"
 	"strings"
 
-	"pentest/internal/blackboardv2"
-	"pentest/internal/project"
 	"pentest/internal/runtimeprofile"
-	"pentest/internal/task"
 )
 
-const historicalBlackboardInstructions = "# Blackboard compatibility\n\n" +
-	"`.pentest/blackboard.json` is a historical read-only snapshot. Legacy semantic Blackboard writes are retired and unavailable. " +
-	"Do not use legacy Blackboard write commands or trusted tools. Keep Runtime output in the normal result files and treat `.pentest/scope.json` as the authorization boundary.\n"
-
-// ProjectCodexBlackboardV2Files installs Codex's one persistent checklist and
-// immutable Scope projection. The compact launch header travels in argv once.
-func ProjectCodexBlackboardV2Files(layout Layout, header blackboardv2.LaunchHeader, scope project.Scope, taskType task.Type) error {
-	return ProjectBlackboardV2Files(layout, runtimeprofile.ProviderCodex, header, scope, taskType)
-}
-
-// ProjectBlackboardV2Files installs the shared one-time checklist and immutable
-// Scope Snapshot for any supported Blackboard v2 Runtime. Instruction channel
-// is provider-native; content is identical across adapters.
-func ProjectBlackboardV2Files(layout Layout, provider runtimeprofile.Provider, header blackboardv2.LaunchHeader, scope project.Scope, taskType task.Type) error {
-	if err := validateBlackboardV2Header(header); err != nil {
-		return err
-	}
-	info, err := os.Lstat(layout.Workdir)
-	if err != nil {
-		return fmt.Errorf("inspect Runtime workdir: %w", err)
-	}
-	if !info.IsDir() || info.Mode()&os.ModeSymlink != 0 {
-		return fmt.Errorf("Runtime workdir must be a real directory")
-	}
-	root, err := os.OpenRoot(layout.Workdir)
-	if err != nil {
-		return fmt.Errorf("open Runtime workdir: %w", err)
-	}
-	defer root.Close()
-	if err := root.Mkdir(".pentest", 0o700); err != nil && !errors.Is(err, os.ErrExist) {
-		return fmt.Errorf("prepare task context directory: %w", err)
-	}
-	pentestRoot, err := root.OpenRoot(".pentest")
-	if err != nil {
-		return fmt.Errorf("open confined task context directory: %w", err)
-	}
-	defer pentestRoot.Close()
-
-	scopeJSON, err := json.MarshalIndent(scope, "", "  ")
-	if err != nil {
-		return fmt.Errorf("encode Scope Snapshot: %w", err)
-	}
-	if err := writeRootFileAtomically(pentestRoot, "scope.json", scopeJSON); err != nil {
-		return fmt.Errorf("project Scope Snapshot: %w", err)
-	}
-	instructionsText := historicalBlackboardInstructions
-	if taskTypeInstructions := taskType.RuntimeInstructions(); taskTypeInstructions != "" {
-		instructionsText = "# Task type\n\n" + taskTypeInstructions + "\n\n" + instructionsText
-	}
-	instructions := []byte(instructionsText)
-	instructionName := blackboardV2InstructionFile(provider)
-	if err := writeRootFileAtomically(root, instructionName, instructions); err != nil {
-		return fmt.Errorf("project Runtime checklist: %w", err)
-	}
-	// Keep the checklist on exactly one discovery path per adapter.
-	for _, obsolete := range blackboardV2ObsoleteInstructionFiles(provider) {
-		if err := root.Remove(obsolete); err != nil && !errors.Is(err, os.ErrNotExist) {
-			return fmt.Errorf("remove duplicate Runtime context %s: %w", obsolete, err)
-		}
-	}
-	if err := pentestRoot.Remove("context.json"); err != nil && !errors.Is(err, os.ErrNotExist) {
-		return fmt.Errorf("remove legacy Runtime context.json: %w", err)
-	}
-	entries, err := pentestRoot.Open(".")
-	if err != nil {
-		return fmt.Errorf("inspect task context directory: %w", err)
-	}
-	defer entries.Close()
-	contents, err := entries.ReadDir(-1)
-	if err != nil {
-		return fmt.Errorf("list task context directory: %w", err)
-	}
-	for _, entry := range contents {
-		if entry.Name() != "blackboard.json" && entry.Name() != "scope.json" {
-			return fmt.Errorf("task context directory contains unapproved file %q", entry.Name())
-		}
-		if entry.Type()&os.ModeSymlink != 0 || entry.IsDir() {
-			return fmt.Errorf("task context file %q is not a confined regular file", entry.Name())
-		}
-	}
-	return nil
-}
-
-func blackboardV2InstructionFile(provider runtimeprofile.Provider) string {
-	if provider == runtimeprofile.ProviderClaudeCode {
-		return "CLAUDE.md"
-	}
-	return "AGENTS.md"
-}
-
-func blackboardV2ObsoleteInstructionFiles(provider runtimeprofile.Provider) []string {
-	if provider == runtimeprofile.ProviderClaudeCode {
-		return []string{"AGENTS.md"}
-	}
-	return []string{"CLAUDE.md"}
-}
-
-// BlackboardV2ProcessEnv strips model-visible Project Interface identity and
-// transport credentials while retaining runtime/model credentials.
 func BlackboardV2ProcessEnv(env map[string]string, layout Layout, sandbox bool) map[string]string {
 	clean := make(map[string]string, len(env))
 	for key, value := range env {
@@ -139,8 +35,6 @@ func BlackboardV2ProcessEnv(env map[string]string, layout Layout, sandbox bool) 
 	return clean
 }
 
-// BlackboardV2SupportsProvider reports whether the provider participates in the
-// shared Blackboard v2 Launch Pin / Working Snapshot contract.
 func BlackboardV2SupportsProvider(provider runtimeprofile.Provider) bool {
 	switch provider {
 	case runtimeprofile.ProviderFake, runtimeprofile.ProviderCodex, runtimeprofile.ProviderClaudeCode, runtimeprofile.ProviderPi, runtimeprofile.ProviderDSH:
@@ -148,19 +42,6 @@ func BlackboardV2SupportsProvider(provider runtimeprofile.Provider) bool {
 	default:
 		return false
 	}
-}
-
-func validateBlackboardV2Header(header blackboardv2.LaunchHeader) error {
-	if strings.TrimSpace(header.Runner) == "" || strings.ContainsAny(header.Runner, "\r\n") {
-		return fmt.Errorf("Runner header is invalid")
-	}
-	if header.ScopePath != ".pentest/scope.json" || header.BlackboardPath != ".pentest/blackboard.json" {
-		return fmt.Errorf("Blackboard v2 task-local paths are invalid")
-	}
-	if header.Schema != "runtime-blackboard/v2" || header.Revision < 0 {
-		return fmt.Errorf("Blackboard v2 Snapshot header is invalid")
-	}
-	return nil
 }
 
 func writeRootFileAtomically(root *os.Root, name string, data []byte) error {

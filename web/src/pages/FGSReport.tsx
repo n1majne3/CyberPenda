@@ -1,22 +1,13 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useState } from "react";
 import { useParams } from "react-router-dom";
-import { apiGet, type Project } from "@/lib/api";
+import { apiGet } from "@/lib/api";
 import { ProjectPageShell } from "@/components/ProjectPageShell";
 import { Button, Card } from "@/components/ui";
 import { downloadMarkdown } from "@/lib/download";
 
-export function ProjectReportProtocol({ legacy, fgs }: { legacy: ReactNode; fgs?: ReactNode }) {
+export function FGSReportPage() {
   const { projectId = "" } = useParams();
-  const [project, setProject] = useState<Project>();
-  const [failure, setFailure] = useState<{ projectId: string; message: string }>();
-  useEffect(() => {
-    let active = true;
-    apiGet<Project>(`/api/projects/${projectId}`).then((p) => { if (active) setProject(p); }).catch((e: unknown) => { if (active) setFailure({ projectId, message: e instanceof Error ? e.message : "Cannot load Project" }); });
-    return () => { active = false; };
-  }, [projectId]);
-  if (failure?.projectId === projectId) return <p role="alert">{failure.message}</p>;
-  if (!project || project.id !== projectId) return <p className="p-6">Loading report…</p>;
-  return project.blackboard_protocol === "fgs" ? fgs ?? <FGSReport key={projectId} projectId={projectId} /> : legacy;
+  return <FGSReport key={projectId} projectId={projectId} />;
 }
 
 function FGSReport({ projectId }: { projectId: string }) {
@@ -24,7 +15,9 @@ function FGSReport({ projectId }: { projectId: string }) {
   const [error, setError] = useState("");
   useEffect(() => {
     let active = true;
-    apiGet<{ revision: number; markdown: string }>(`/api/v2/projects/${projectId}/fgs/report`).then((value) => { if (active) setReport(value); }).catch((e: unknown) => { if (active) setError(e instanceof Error ? e.message : "Cannot load report"); });
+    apiGet<{ revision: number; markdown: string }>(`/api/v2/projects/${projectId}/fgs/report`)
+      .then((value) => { if (active) setReport(value); })
+      .catch((e: unknown) => { if (active) setError(e instanceof Error ? e.message : "Cannot load report"); });
     return () => { active = false; };
   }, [projectId]);
   const download = () => {

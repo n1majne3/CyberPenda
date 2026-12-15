@@ -7,7 +7,6 @@ import (
 	"strings"
 	"testing"
 
-	"pentest/internal/blackboardv2"
 	"pentest/internal/modeskill"
 	"pentest/internal/owner"
 	"pentest/internal/project"
@@ -44,10 +43,10 @@ func TestRuntimeProvidersRejectRequiredArtifactsWithoutChangingLayout(t *testing
 			if _, err := runner.ProjectBlackboardV2RuntimeConfig(layout, profile, required); err != nil {
 				t.Fatalf("project required Runtime config: %v", err)
 			}
-			if err := runner.ProjectBlackboardV2Files(layout, profile.Provider, blackboardv2.LaunchHeader{
-				Runner: "sandbox", ScopePath: ".pentest/scope.json", BlackboardPath: ".pentest/blackboard.json",
-				Schema: "runtime-blackboard/v2", Revision: 9,
-			}, required.ScopeSnapshot, task.TypePentest); err != nil {
+			if err := runner.ProjectFGSFiles(layout, runner.RuntimeOwnerContext{
+				Owner: required.Owner, TaskType: task.TypePentest, BlackboardProtocol: "fgs",
+				ScopeSnapshot: required.ScopeSnapshot, Provider: profile.Provider, Sandbox: true,
+			}); err != nil {
 				t.Fatalf("project required Blackboard files: %v", err)
 			}
 			legacyProjection, err := runner.ProjectRuntimeConfig(layout, profile, required)
@@ -98,10 +97,10 @@ func TestRuntimeProvidersRejectModifiedGeneratedInstructionsWithoutChangingLayou
 				t.Fatalf("prepare Runtime layout: %v", err)
 			}
 			scope := project.Scope{Domains: []string{"scope.example.test"}}
-			if err := runner.ProjectBlackboardV2Files(layout, provider, blackboardv2.LaunchHeader{
-				Runner: "sandbox", ScopePath: ".pentest/scope.json", BlackboardPath: ".pentest/blackboard.json",
-				Schema: "runtime-blackboard/v2", Revision: 9,
-			}, scope, task.TypePentest); err != nil {
+			if err := runner.ProjectFGSFiles(layout, runner.RuntimeOwnerContext{
+				Owner: owner.NewTaskContract(taskID, "project-1", layout.Workdir), TaskType: task.TypePentest,
+				BlackboardProtocol: "fgs", ScopeSnapshot: scope, Provider: provider, Sandbox: true,
+			}); err != nil {
 				t.Fatalf("project required Blackboard files: %v", err)
 			}
 			instructionPath := filepath.Join(layout.Workdir, "AGENTS.md")
@@ -112,17 +111,9 @@ func TestRuntimeProvidersRejectModifiedGeneratedInstructionsWithoutChangingLayou
 			if err != nil {
 				t.Fatalf("read generated instructions: %v", err)
 			}
-			modified := append([]byte(nil), generated...)
-			for _, marker := range [][]byte{
-				[]byte("`.pentest/blackboard.json` is a historical read-only snapshot"),
-				[]byte("retired and unavailable"),
-				[]byte("Do not use legacy Blackboard write commands"),
-			} {
-				changedAt := bytes.Index(modified, marker)
-				if changedAt < 0 {
-					t.Fatalf("generated checklist does not contain marker %q", marker)
-				}
-				modified[changedAt] += 'a' - 'A'
+			modified := bytes.Replace(generated, []byte("<!-- cyberpenda:fgs:start -->"), []byte("<!-- cyberpenda:fgs:START -->"), 1)
+			if bytes.Equal(modified, generated) {
+				t.Fatal("generated checklist did not contain FGS start marker")
 			}
 			if err := os.WriteFile(instructionPath, modified, 0o600); err != nil {
 				t.Fatalf("modify generated instructions: %v", err)

@@ -109,9 +109,6 @@ func TestFGSReadGrantCannotCrossSessionBoundary(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := server.blackboardV2.BindSessionContinuation(t.Context(), a.ID, cont.ID); err != nil {
-		t.Fatal(err)
-	}
 	token, _, err := server.projectInterfaceGrants.IssueSession(t.Context(), projectinterface.IssueSessionGrantRequest{SessionID: a.ID, ContinuationID: cont.ID, RuntimeConfigVersionID: cont.RuntimeConfigID, RuntimeProfileID: cont.RuntimeProfileID, RuntimePluginID: cont.RuntimeProvider, Runner: string(cont.Runner), Access: projectinterface.GrantAccessReadOnly})
 	if err != nil {
 		t.Fatal(err)

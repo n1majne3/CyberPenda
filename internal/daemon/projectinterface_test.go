@@ -18,8 +18,19 @@ func TestRetiredV1ProjectInterfaceRouteReturnsStableGoneOnFreshV2(t *testing.T) 
 	}
 	defer server.Close()
 
-	request := httptest.NewRequest(http.MethodPost, "/api/projects/any/blackboard/mutations", nil)
-	response := httptest.NewRecorder()
-	server.ServeHTTP(response, request)
-	assertBlackboardV1RouteNotFound(t, response)
+	for _, tc := range []struct {
+		method string
+		path   string
+	}{
+		{http.MethodPost, "/api/projects/any/blackboard/mutations"},
+		{http.MethodGet, "/api/v2/projects/any/blackboard/snapshot"},
+		{http.MethodPost, "/api/v2/projects/any/tasks/any/blackboard/evidence:retain"},
+	} {
+		request := httptest.NewRequest(tc.method, tc.path, nil)
+		response := httptest.NewRecorder()
+		server.ServeHTTP(response, request)
+		if response.Code != http.StatusNotFound {
+			t.Fatalf("%s %s = %d, want 404", tc.method, tc.path, response.Code)
+		}
+	}
 }

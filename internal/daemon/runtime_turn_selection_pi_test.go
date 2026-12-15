@@ -395,7 +395,7 @@ func TestPiV2LaunchDoesNotDeadlockListingGlobalProviders(t *testing.T) {
 			done <- fmt.Errorf("launch plan missing prepared Config Projection")
 			return
 		}
-		_, bound, err := server.prepareBlackboardV2ContinuationLaunch(created, plan, created.Goal)
+		_, bound, err := server.prepareTaskContinuationLaunch(created, plan, created.Goal)
 		if err != nil {
 			done <- err
 			return

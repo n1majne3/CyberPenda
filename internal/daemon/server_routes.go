@@ -124,7 +124,6 @@ func (server *Server) routes() {
 	server.mux.HandleFunc("POST /api/projects/{id}/tasks/{task_id}/steer/queue/control", server.handleQueueControl)
 	server.mux.HandleFunc("POST /api/projects/{id}/tasks/{task_id}/steer", server.handleSteerTask)
 	server.mux.HandleFunc("POST /api/projects/{id}/tasks/{task_id}/permissions/{permission_id}/respond", server.handleProviderPermissionResponse)
-	server.registerBlackboardV2Routes()
 	server.registerExecutionRoutes()
 	server.registerAssetV2Routes()
 	server.registerFindingV2Routes()

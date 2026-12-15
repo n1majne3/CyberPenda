@@ -1,12 +1,10 @@
 package daemon
 
 import (
-	"context"
 	"os"
 	"path/filepath"
 	"testing"
 
-	"pentest/internal/blackboardv2"
 	"pentest/internal/fgs"
 	"pentest/internal/project"
 	"pentest/internal/runtimeprofile"
@@ -42,15 +40,11 @@ func TestTaskFGSSettlementPreservesLegacyOutboxAtLifecycleBoundary(t *testing.T)
 	if err != nil || created.RunControls.BlackboardMode != task.BlackboardModeInteractive {
 		t.Fatalf("historical mode = %s, err=%v", created.RunControls.BlackboardMode, err)
 	}
-	launch, err := server.blackboardV2Continuity.CreateContinuation(context.Background(), blackboardv2.ContinuationLaunchRequest{
-		ProjectID: createdProject.ID, TaskID: created.ID, RuntimeProfileID: profile.ID,
-		RuntimeProvider: string(runtimeprofile.ProviderCodex), Runner: task.RunnerHost,
-		RuntimeConfig: map[string]any{"provider": "codex", "model": "gpt-test"},
-	})
+	continuation, err := server.tasks.CreateContinuation(created.ID, profile.ID, string(runtimeprofile.ProviderCodex), task.RunnerHost)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := server.tasks.UpdateContinuationStatus(launch.Continuation.ID, task.StatusRunning); err != nil {
+	if _, err := server.tasks.UpdateContinuationStatus(continuation.ID, task.StatusRunning); err != nil {
 		t.Fatal(err)
 	}
 	workdir := filepath.Join(runtimeRoot, created.ID, "workdir")
@@ -66,7 +60,7 @@ func TestTaskFGSSettlementPreservesLegacyOutboxAtLifecycleBoundary(t *testing.T)
 	if err := os.WriteFile(legacyPath, legacy, 0600); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := fgs.Emit(t.Context(), contract, launch.Continuation.ID, []fgs.Operation{{Op: "goal.create", Key: "goal:check", Title: "Check", SuccessCriteria: "Checked"}}); err != nil {
+	if _, err := fgs.Emit(t.Context(), contract, continuation.ID, []fgs.Operation{{Op: "goal.create", Key: "goal:check", Title: "Check", SuccessCriteria: "Checked"}}); err != nil {
 		t.Fatal(err)
 	}
 	settled, err := server.settleTaskWorkingGraph(t.Context(), created, false)

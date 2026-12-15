@@ -54,7 +54,7 @@ func TestBuildTaskLaunchPlanPiSandboxKeepsBarePiWhenFactoryPresent(t *testing.T)
 	if err != nil {
 		t.Fatalf("build plan: %v", err)
 	}
-	_, bound, err := server.prepareBlackboardV2ContinuationLaunch(createdTask, plan, createdTask.Goal)
+	_, bound, err := server.prepareTaskContinuationLaunch(createdTask, plan, createdTask.Goal)
 	if err != nil {
 		t.Fatalf("prepare continuation: %v", err)
 	}
@@ -130,7 +130,7 @@ func TestBuildTaskLaunchPlanPiSandboxAlwaysKeepsBarePi(t *testing.T) {
 	if err != nil {
 		t.Fatalf("build plan: %v", err)
 	}
-	_, bound, err := server.prepareBlackboardV2ContinuationLaunch(createdTask, plan, createdTask.Goal)
+	_, bound, err := server.prepareTaskContinuationLaunch(createdTask, plan, createdTask.Goal)
 	if err != nil {
 		t.Fatalf("prepare continuation: %v", err)
 	}

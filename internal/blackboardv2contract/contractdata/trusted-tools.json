@@ -1,6 +1,0 @@
-{
-  "schema": "trusted-blackboard-tools/v2",
-  "authentication": "continuation_interface_grant",
-  "authority": "server_owned",
-  "tools": []
-}
