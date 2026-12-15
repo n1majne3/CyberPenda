@@ -22,7 +22,7 @@ func (server *Server) prepareTaskContinuationLaunch(created task.Task, plan task
 	_, continuation, err := server.tasks.CreateContinuationLaunchWithoutBlackboard(context.Background(), task.ContinuationLaunchRequest{
 		ProjectID: created.ProjectID, TaskID: created.ID, RuntimeProfileID: created.RuntimeProfileID,
 		RuntimeProvider: string(plan.ResolvedProfile.Provider), Runner: created.Runner,
-		RuntimeConfig: plan.CapturedRuntimeConfig, SteeringEventIDs: plan.BlackboardV2SteeringEventIDs,
+		RuntimeConfig: plan.CapturedRuntimeConfig, SteeringEventIDs: plan.SteeringEventIDs,
 		NativeSessionID: plan.NativeResumeSessionID, NativeSessionPath: plan.NativeResumeSessionPath,
 	})
 	if err != nil {
@@ -97,7 +97,7 @@ func (server *Server) prepareFGSContinuationLaunch(created task.Task, plan taskL
 		provider = profile.Provider
 		plan.ResolvedProfile = profile
 	}
-	if !runner.BlackboardV2SupportsProvider(provider) {
+	if !runner.SupportsConfinedTaskLayout(provider) {
 		return task.TaskContinuation{}, taskLaunchPlan{}, fmt.Errorf("Blackboard launch projection is unsupported for provider %q", provider)
 	}
 	if plan.PreparedProjection == nil {
@@ -108,7 +108,7 @@ func (server *Server) prepareFGSContinuationLaunch(created task.Task, plan taskL
 		}
 		plan.PreparedProjection = prepared
 	}
-	layout, err := runner.PrepareBlackboardV2TaskLayout(server.runtimeRoot, created.ID, provider)
+	layout, err := runner.PrepareConfinedTaskLayout(server.runtimeRoot, created.ID, provider)
 	if err != nil {
 		return task.TaskContinuation{}, taskLaunchPlan{}, err
 	}
@@ -133,7 +133,7 @@ func (server *Server) prepareFGSContinuationLaunch(created task.Task, plan taskL
 	config, continuation, err := server.tasks.CreateContinuationLaunchTx(ctx, tx, task.ContinuationLaunchRequest{
 		ProjectID: created.ProjectID, TaskID: created.ID, RuntimeProfileID: created.RuntimeProfileID,
 		RuntimeProvider: string(provider), Runner: created.Runner, RuntimeConfig: plan.CapturedRuntimeConfig,
-		SteeringEventIDs: plan.BlackboardV2SteeringEventIDs,
+		SteeringEventIDs: plan.SteeringEventIDs,
 		NativeSessionID:  plan.NativeResumeSessionID, NativeSessionPath: plan.NativeResumeSessionPath,
 	})
 	if err != nil {
@@ -211,14 +211,14 @@ func (server *Server) recoverActiveFGSContinuationFiles(ctx context.Context) err
 	}
 	for _, item := range items {
 		provider := runtimeprofile.Provider(item.provider)
-		if !runner.BlackboardV2SupportsProvider(provider) {
+		if !runner.SupportsConfinedTaskLayout(provider) {
 			continue
 		}
 		created, getErr := server.tasks.Get(item.taskID)
 		if getErr != nil {
 			return fmt.Errorf("recover FGS Continuation Task: %w", getErr)
 		}
-		layout, layoutErr := runner.PrepareBlackboardV2TaskLayout(server.runtimeRoot, item.taskID, provider)
+		layout, layoutErr := runner.PrepareConfinedTaskLayout(server.runtimeRoot, item.taskID, provider)
 		if layoutErr != nil {
 			return fmt.Errorf("recover FGS layout: %w", layoutErr)
 		}

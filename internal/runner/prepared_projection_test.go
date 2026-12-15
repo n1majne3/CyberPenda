@@ -48,7 +48,7 @@ func TestPreparedConfigProjectionKeepsNativeCredentialsAndLimits(t *testing.T) {
 				profile := runtimeprofile.Profile{Provider: providerKind, Fields: runtimeprofile.Fields{
 					ModelProviderID: provider.ID, Env: map[string]string{"FIXED_SETTING": "captured"},
 				}}
-				layout, err := runner.PrepareBlackboardV2TaskLayout(t.TempDir(), "owner", providerKind)
+				layout, err := runner.PrepareConfinedTaskLayout(t.TempDir(), "owner", providerKind)
 				if err != nil {
 					t.Fatal(err)
 				}
@@ -59,7 +59,7 @@ func TestPreparedConfigProjectionKeepsNativeCredentialsAndLimits(t *testing.T) {
 						ModelProviders: providers, GlobalModelProviderSnapshot: global,
 						DaemonAddr: "127.0.0.1:8080", BlackboardProtocol: "fgs",
 					},
-					BlackboardV2: v2,
+					Confined: v2,
 				})
 				if err != nil {
 					t.Fatal(err)

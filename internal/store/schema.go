@@ -10,9 +10,9 @@ import (
 	"time"
 )
 
-const baselineSchemaVersion = 5
+const baselineSchemaVersion = 6
 
-const baselineSchemaName = "baseline_blackboard_v2"
+const baselineSchemaName = "baseline_fgs"
 
 // ErrUnsupportedStoreSchema reports a database outside the supported schema
 // lineage. This binary migrates known canonical schemas and refuses unknown schemas.

@@ -21,9 +21,9 @@ func TestOpenCreatesBaselineSchemaMarker(t *testing.T) {
 		_ = db.Close()
 		t.Fatalf("read baseline marker: %v", err)
 	}
-	if version != 5 || name != "baseline_blackboard_v2" {
+	if version != 6 || name != "baseline_fgs" {
 		_ = db.Close()
-		t.Fatalf("baseline marker = %d %q, want version 5 baseline_blackboard_v2", version, name)
+		t.Fatalf("baseline marker = %d %q, want version 6 baseline_fgs", version, name)
 	}
 	if err := db.Close(); err != nil {
 		t.Fatalf("close store: %v", err)

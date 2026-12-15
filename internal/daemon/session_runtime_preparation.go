@@ -114,7 +114,7 @@ func (server *Server) prepareSessionRuntime(ctx context.Context, mode session.Bl
 	resolvedModelSnapshot := modelprovider.Snapshot{}
 	if modelSnapshot != nil {
 		resolvedModelSnapshot = *modelSnapshot
-		continuationProfile = runner.BlackboardV2ProfileWithModelSnapshot(profile, *modelSnapshot)
+		continuationProfile = runner.ProfileWithModelSnapshot(profile, *modelSnapshot)
 	}
 	runtimeConfig, err := server.resolveSessionSnapshot(continuationProfile, run, input, resolvedModelSnapshot, previous)
 	if err != nil {

@@ -59,18 +59,15 @@ func TestFGSTaskContinuationLaunchAvoidsBlackboardV2StateAndFiles(t *testing.T) 
 	}
 	defer boundPlan.ControlPlaneLease.Release()
 
-	var pinCount, stateCount, grantCount int
-	if err := server.db.QueryRow(`SELECT COUNT(*) FROM blackboard_v2_continuation_pins WHERE continuation_id=?`, continuation.ID).Scan(&pinCount); err != nil {
-		t.Fatalf("count v2 pins: %v", err)
-	}
-	if err := server.db.QueryRow(`SELECT COUNT(*) FROM blackboard_v2_continuation_state WHERE continuation_id=?`, continuation.ID).Scan(&stateCount); err != nil {
-		t.Fatalf("count v2 state: %v", err)
+	var legacyTableCount, grantCount int
+	if err := server.db.QueryRow(`SELECT COUNT(*) FROM sqlite_master WHERE lower(name) LIKE '%blackboard_v2%'`).Scan(&legacyTableCount); err != nil {
+		t.Fatalf("count legacy schema objects: %v", err)
 	}
 	if err := server.db.QueryRow(`SELECT COUNT(*) FROM blackboard_continuation_grants WHERE continuation_id=?`, continuation.ID).Scan(&grantCount); err != nil {
 		t.Fatalf("count grants: %v", err)
 	}
-	if pinCount != 0 || stateCount != 0 {
-		t.Fatalf("expected zero Blackboard v2 rows for FGS continuation, got pins=%d state=%d", pinCount, stateCount)
+	if legacyTableCount != 0 {
+		t.Fatalf("expected zero blackboard_v2 schema objects, got %d", legacyTableCount)
 	}
 	if grantCount != 1 {
 		t.Fatalf("expected 1 Continuation Interface grant, got %d", grantCount)
@@ -92,7 +89,7 @@ func TestFGSTaskContinuationLaunchAvoidsBlackboardV2StateAndFiles(t *testing.T) 
 	if _, err := os.Stat(filepath.Join(workdir, "AGENTS.md")); err != nil {
 		t.Fatalf("expected recovered AGENTS.md: %v", err)
 	}
-	layout, err := runner.PrepareBlackboardV2TaskLayout(server.runtimeRoot, createdTask.ID, runtimeprofile.ProviderCodex)
+	layout, err := runner.PrepareConfinedTaskLayout(server.runtimeRoot, createdTask.ID, runtimeprofile.ProviderCodex)
 	if err != nil {
 		t.Fatalf("prepare layout: %v", err)
 	}

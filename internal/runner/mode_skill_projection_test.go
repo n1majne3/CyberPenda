@@ -69,8 +69,8 @@ func TestProjectRuntimeConfigRejectsEmptyBlackboardMode(t *testing.T) {
 	if _, err := runner.ProjectRuntimeConfig(layout, profile, req); err == nil {
 		t.Fatal("expected ProjectRuntimeConfig to reject empty Blackboard Mode")
 	}
-	if _, err := runner.ProjectBlackboardV2RuntimeConfig(layout, profile, req); err == nil {
-		t.Fatal("expected ProjectBlackboardV2RuntimeConfig to reject empty Blackboard Mode")
+	if _, err := runner.ProjectConfinedRuntimeConfig(layout, profile, req); err == nil {
+		t.Fatal("expected ProjectConfinedRuntimeConfig to reject empty Blackboard Mode")
 	}
 	if _, err := runner.PrepareConfigProjection(profile, runner.ConfigProjectionInput{ProjectionRequest: req}); err == nil {
 		t.Fatal("expected PrepareConfigProjection to reject empty Blackboard Mode")

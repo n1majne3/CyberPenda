@@ -208,26 +208,26 @@ func (server *Server) handleCreateTask(response http.ResponseWriter, request *ht
 }
 
 type taskLaunchPlan struct {
-	Adapter                      runtime.Adapter
-	RuntimeConfig                map[string]any
-	CapturedRuntimeConfig        map[string]any
-	MaterializedCredentials      map[string]string
-	Metadata                     func() (runtime.NativeSessionMetadata, error)
-	StopConfirmation             runtime.StopConfirmation
-	LaunchModelOverride          string
-	LaunchReasoningEffort        string
-	NativeResumeSessionID        string
-	NativeResumeSessionPath      string
-	ResolvedProfile              runtimeprofile.Profile
-	ModelSnapshot                *modelprovider.Snapshot
-	PreparedProjection           *runner.PreparedConfigProjection
-	LaunchGoal                   string
-	BlackboardProjection         runner.BlackboardProjection
-	BlackboardV2                 bool
-	ValidatedLayout              *runner.Layout
-	BlackboardV2SteeringEventIDs []string
-	Facts                        ProviderSessionLaunchFacts
-	ControlPlaneLease            *sandboxControlPlaneLease
+	Adapter                 runtime.Adapter
+	RuntimeConfig           map[string]any
+	CapturedRuntimeConfig   map[string]any
+	MaterializedCredentials map[string]string
+	Metadata                func() (runtime.NativeSessionMetadata, error)
+	StopConfirmation        runtime.StopConfirmation
+	LaunchModelOverride     string
+	LaunchReasoningEffort   string
+	NativeResumeSessionID   string
+	NativeResumeSessionPath string
+	ResolvedProfile         runtimeprofile.Profile
+	ModelSnapshot           *modelprovider.Snapshot
+	PreparedProjection      *runner.PreparedConfigProjection
+	LaunchGoal              string
+	BlackboardProjection    runner.BlackboardProjection
+	ConfinedLayout          bool
+	ValidatedLayout         *runner.Layout
+	SteeringEventIDs        []string
+	Facts                   ProviderSessionLaunchFacts
+	ControlPlaneLease       *sandboxControlPlaneLease
 }
 
 type continuationLaunchBinding struct {
@@ -249,8 +249,8 @@ func (server *Server) launchTaskInBackground(created task.Task, plan taskLaunchP
 			_ = server.closeHostBrowser(context.Background(), created.ID)
 		}
 	}()
-	if plan.BlackboardProjection != runner.BlackboardProjectionOmitted && !plan.BlackboardV2 {
-		return fmt.Errorf("Blackboard v2 launch projection is required")
+	if plan.BlackboardProjection != runner.BlackboardProjectionOmitted && !plan.ConfinedLayout {
+		return fmt.Errorf("confined launch projection is required")
 	}
 	// Replacement launches must not start while a prior Runtime is still owned
 	// or not proven absent.

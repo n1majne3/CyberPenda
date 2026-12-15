@@ -13,7 +13,7 @@ import (
 	"pentest/internal/runtimeprofile"
 )
 
-func BlackboardV2ProcessEnv(env map[string]string, layout Layout, sandbox bool) map[string]string {
+func ConfinedProcessEnv(env map[string]string, layout Layout, sandbox bool) map[string]string {
 	clean := make(map[string]string, len(env))
 	for key, value := range env {
 		switch key {
@@ -35,7 +35,7 @@ func BlackboardV2ProcessEnv(env map[string]string, layout Layout, sandbox bool) 
 	return clean
 }
 
-func BlackboardV2SupportsProvider(provider runtimeprofile.Provider) bool {
+func SupportsConfinedTaskLayout(provider runtimeprofile.Provider) bool {
 	switch provider {
 	case runtimeprofile.ProviderFake, runtimeprofile.ProviderCodex, runtimeprofile.ProviderClaudeCode, runtimeprofile.ProviderPi, runtimeprofile.ProviderDSH:
 		return true

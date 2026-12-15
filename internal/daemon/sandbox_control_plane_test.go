@@ -15,7 +15,7 @@ import (
 	"pentest/internal/controlplane"
 )
 
-func TestSandboxControlPlaneServesOnlyBlackboardV2OverUnixSocket(t *testing.T) {
+func TestSandboxControlPlaneServesOnlyContinuationInterfaceOverUnixSocket(t *testing.T) {
 	server, err := NewServer(Config{DBPath: ":memory:", RuntimeRoot: t.TempDir(), DisableBuiltinSkills: true})
 	if err != nil {
 		t.Fatal(err)
