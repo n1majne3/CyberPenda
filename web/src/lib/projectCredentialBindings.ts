@@ -45,3 +45,14 @@ export function effectiveProjectCredentialBindings(
   }
   return [...effective.values()].sort((a, b) => a.credential_ref.localeCompare(b.credential_ref));
 }
+
+export function projectCredentialBindingsForManagement(
+  defaults: CredentialBinding[],
+  local: CredentialBinding[],
+  protectedEnvs: ReadonlySet<string>,
+) {
+  const effective = effectiveProjectCredentialBindings(defaults, local, protectedEnvs);
+  const visibleIds = new Set(effective.map((binding) => binding.id));
+  return [...effective, ...local.filter((binding) => !visibleIds.has(binding.id))]
+    .sort((a, b) => a.credential_ref.localeCompare(b.credential_ref));
+}

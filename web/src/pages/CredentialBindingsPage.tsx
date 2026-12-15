@@ -7,7 +7,7 @@ import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { ProjectPageShell } from "@/components/ProjectPageShell";
 import { SettingsAlert, SettingsPageHeader, SettingsPanel, SettingsSplitLayout, SettingsPageShell } from "@/components/shared";
 import { SettingsListColumn } from "@/components/settingsLibrary";
-import { credentialBindingsPath, effectiveProjectCredentialBindings, isModelKeyBinding, loadCredentialBindings, modelCredentialEnvNames } from "@/lib/projectCredentialBindings";
+import { credentialBindingsPath, isModelKeyBinding, loadCredentialBindings, modelCredentialEnvNames, projectCredentialBindingsForManagement } from "@/lib/projectCredentialBindings";
 import { cn } from "@/lib/utils";
 import { CredentialBindingDetails } from "./CredentialBindingDetails";
 import { CredentialBindingsTable } from "./CredentialBindingsTable";
@@ -49,7 +49,7 @@ export function CredentialBindingsPage({ projectId }: { projectId?: string }) {
         apiGet<{ profiles: RuntimeProfile[] }>("/api/runtime-profiles"),
         apiGet<{ providers: ModelProvider[] }>("/api/model-providers"),
       ]);
-      setBindings(projectId ? effectiveProjectCredentialBindings(d.global, d.project, modelCredentialEnvNames(providers.providers ?? [])) : d.global);
+      setBindings(projectId ? projectCredentialBindingsForManagement(d.global, d.project, modelCredentialEnvNames(providers.providers ?? [])) : d.global);
       setProfiles(p.profiles ?? []);
       setModelProviders(providers.providers ?? []);
       setError(null);
@@ -83,8 +83,8 @@ export function CredentialBindingsPage({ projectId }: { projectId?: string }) {
   }
 
   function startEdit(binding: CredentialBinding) {
-    if (projectId && isModelKeyBinding(binding, modelKeys)) return;
     if (projectId && binding.scope === "global") {
+      if (isModelKeyBinding(binding, modelKeys)) return;
       startCreate(binding);
       return;
     }
@@ -104,10 +104,18 @@ export function CredentialBindingsPage({ projectId }: { projectId?: string }) {
     setForm(emptyForm);
   }
 
+  function hasProtectedGlobalBinding(ref: string) {
+    const inherited = bindings.find((binding) => binding.scope === "global" && binding.credential_ref === ref);
+    return !!inherited && isModelKeyBinding(inherited, modelKeys);
+  }
+
+  function isProtectedProjectBinding(binding: CredentialBinding) {
+    return !!projectId && (isModelKeyBinding(binding, modelKeys) || hasProtectedGlobalBinding(binding.credential_ref));
+  }
+
   function canSaveProjectBinding(ref: string, destinationEnv: string) {
     if (!projectId) return true;
-    const inherited = bindings.find((binding) => binding.scope === "global" && binding.credential_ref === ref);
-    if (modelKeys.has(ref) || modelKeys.has(destinationEnv) || (inherited && isModelKeyBinding(inherited, modelKeys))) {
+    if (modelKeys.has(ref) || modelKeys.has(destinationEnv) || hasProtectedGlobalBinding(ref)) {
       setError("Model Provider and runtime authentication credentials are managed globally.");
       return false;
     }
@@ -176,7 +184,7 @@ export function CredentialBindingsPage({ projectId }: { projectId?: string }) {
   }
 
   async function disableForProject(binding: CredentialBinding) {
-    if (!projectId || isModelKeyBinding(binding, modelKeys)) return;
+    if (!projectId || isProtectedProjectBinding(binding)) return;
     setSaving(true);
     setError(null);
     try {
@@ -407,7 +415,7 @@ export function CredentialBindingsPage({ projectId }: { projectId?: string }) {
               onEdit={() => startEdit(selectedBinding)}
               projectScoped={!!projectId}
               saving={saving}
-              protectedBinding={!!projectId && isModelKeyBinding(selectedBinding, modelKeys)}
+              protectedBinding={isProtectedProjectBinding(selectedBinding)}
               onDisable={() => void disableForProject(selectedBinding)}
               onDelete={() => setConfirmDelete({ id: selectedBinding.id, credentialRef: selectedBinding.credential_ref })} /> :
               <p data-testid="credential-binding-create-panel" className="py-8 text-xs text-muted-foreground">Select a credential or create a binding.</p>

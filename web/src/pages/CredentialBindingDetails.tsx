@@ -21,10 +21,10 @@ export function CredentialBindingDetails({ binding, provider, profileNames, onEd
     <header className="flex items-center justify-between gap-4">
       <h2 className="break-all font-mono text-[15px] font-semibold">{binding.credential_ref}</h2>
       <div className="flex flex-wrap items-center justify-end gap-2">
-        {protectedBinding
-          ? <span className="text-xs text-muted-foreground">Managed globally</span>
-          : inherited
-          ? <Button size="sm" variant="outline" onClick={onEdit} disabled={saving}>Override for this project</Button>
+        {inherited
+          ? protectedBinding
+            ? <span className="text-xs text-muted-foreground">Managed globally</span>
+            : <Button size="sm" variant="outline" onClick={onEdit} disabled={saving}>Override for this project</Button>
           : <ActionMenu label="More"><Button variant="ghost" onClick={onEdit}>Edit binding</Button><Button variant="ghost" onClick={onDelete} className="text-destructive">Delete binding</Button></ActionMenu>}
         {projectScoped && !binding.disabled && !protectedBinding && <Button size="sm" variant="outline" onClick={onDisable} disabled={saving}>Disable for this project</Button>}
       </div>

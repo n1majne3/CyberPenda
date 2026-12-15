@@ -9,18 +9,27 @@ it.each([
   { destination: "EXAMPLE_PROVIDER_API_KEY", providerKey: "EXAMPLE_PROVIDER_API_KEY" },
   { destination: "ANTHROPIC_API_KEY", providerKey: "EXAMPLE_PROVIDER_API_KEY" },
   { destination: "ANTHROPIC_AUTH_TOKEN", providerKey: "EXAMPLE_PROVIDER_API_KEY" },
-])("shows protected global $destination as read-only instead of showing an ignored override", async ({ destination, providerKey }) => {
+])("shows protected global $destination as read-only and lets operators delete an existing override", async ({ destination, providerKey }) => {
   const inherited = {
     id: "global", credential_ref: "provider-alias", scope: "global",
     source: { kind: "literal", value: "[configured]", destination_env: destination },
   };
-  mockApi({
-    "/api/projects/first/credential-bindings": {
-      bindings: [{ ...inherited, id: "ignored", scope: "project", disabled: true, source: {} }],
-    },
+  const path = "/api/projects/first/credential-bindings";
+  const local = { ...inherited, id: "legacy", scope: "project", source: { ...inherited.source, destination_env: "OTHER_ENV" } };
+  const api = mockApi({
     "/api/credential-bindings": { bindings: [inherited] },
     "/api/model-providers": { providers: [{ id: "example", api_key_env: providerKey }] },
   });
+  let deleted = false;
+  const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+    if (String(input) === path) return Response.json({ bindings: deleted ? [] : [local] });
+    if (String(input) === path + "/legacy" && init?.method === "DELETE") {
+      deleted = true;
+      return new Response(null, { status: 204 });
+    }
+    return api(input);
+  });
+  vi.stubGlobal("fetch", fetchMock);
   render(
     <MemoryRouter initialEntries={["/projects/first/credentials"]}>
       <Routes>
@@ -29,19 +38,25 @@ it.each([
     </MemoryRouter>,
   );
   expect(await screen.findByTestId("credential-row-global")).toHaveTextContent("Inherited");
-  expect(screen.queryByTestId("credential-row-ignored")).not.toBeInTheDocument();
+  const localRow = screen.getByTestId("credential-row-legacy");
+  expect(localRow).toHaveTextContent("Project binding");
   const user = userEvent.setup();
-  await user.click(screen.getByRole("button", { name: "View provider-alias binding" }));
+  await user.click(within(screen.getByTestId("credential-row-global")).getByRole("button", { name: "View provider-alias binding" }));
   expect(screen.getByText("Managed globally")).toBeInTheDocument();
   expect(screen.queryByRole("button", { name: "Override for this project" })).not.toBeInTheDocument();
   expect(screen.queryByRole("button", { name: "Disable for this project" })).not.toBeInTheDocument();
+  await user.click(within(localRow).getByRole("button", { name: "Delete provider-alias binding" }));
+  await user.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Delete" }));
+  expect(await screen.findByTestId("credential-row-global")).toHaveTextContent("Inherited");
+  expect(screen.queryByTestId("credential-row-legacy")).not.toBeInTheDocument();
   await user.click(screen.getByRole("button", { name: "New binding" }));
   await user.type(screen.getByLabelText("Credential reference"), "provider-alias");
   await user.type(screen.getByLabelText("Secret value"), "fake-project-value");
   await user.type(screen.getByLabelText("Runtime environment variable name"), "OTHER_ENV");
   await user.click(screen.getByRole("button", { name: "Create binding" }));
   expect(screen.getByText("Model Provider and runtime authentication credentials are managed globally.")).toBeInTheDocument();
-  expect(vi.mocked(fetch).mock.calls.some(([, init]) => init?.method === "PUT")).toBe(false);
+  expect(fetchMock.mock.calls.filter(([, init]) => init?.method).map(([url, init]) => [url, init?.method]))
+    .toEqual([[path + "/legacy", "DELETE"]]);
 });
 
 it("manages isolated project overrides and restores inheritance", async () => {
