@@ -151,8 +151,11 @@ func findingImageDataURI(artifactRoot, projectID, findingID, artifactRef, mediaT
 		return ""
 	}
 	raw, err := os.ReadFile(artifactPath)
+	if err != nil {
+		return ""
+	}
 	validatedMediaType, _, validImage := finding.ManagedImageType(raw)
-	if err != nil || !validImage || validatedMediaType != mediaType {
+	if !validImage || validatedMediaType != mediaType {
 		return ""
 	}
 	sum := sha256.Sum256(raw)
