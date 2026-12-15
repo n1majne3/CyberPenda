@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Rocket, ShieldCheck } from "lucide-react";
 import type { Skill } from "@/lib/api";
-import { bindingDestination, effectiveProjectCredentialBindings, loadCredentialBindings } from "@/lib/projectCredentialBindings";
+import { bindingDestination, effectiveProjectCredentialBindings, loadCredentialBindings, modelCredentialEnvNames } from "@/lib/projectCredentialBindings";
 import { Button } from "@/components/ui";
 import { displayReasoningEffortForProvider } from "@/pages/runtimeProfileForm";
 import type { RuntimeLaunchController } from "./useRuntimeLaunchControls";
@@ -72,7 +72,7 @@ export function LaunchSummaryRail({
     ?? bindings?.global.find((binding) => binding.credential_ref === apiKeyEnv);
   const credentialConfigured = configuredBinding && !configuredBinding.disabled;
   const projectBindings = projectId && bindings
-    ? effectiveProjectCredentialBindings(bindings.global, bindings.project, new Set(modelProviders.map((provider) => provider.api_key_env)))
+    ? effectiveProjectCredentialBindings(bindings.global, bindings.project, modelCredentialEnvNames(modelProviders, form.runtime))
     : [];
 
   return (

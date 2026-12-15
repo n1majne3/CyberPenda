@@ -7,7 +7,7 @@ import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { ProjectPageShell } from "@/components/ProjectPageShell";
 import { SettingsAlert, SettingsPageHeader, SettingsPanel, SettingsSplitLayout, SettingsPageShell } from "@/components/shared";
 import { SettingsListColumn } from "@/components/settingsLibrary";
-import { credentialBindingsPath, effectiveProjectCredentialBindings, loadCredentialBindings } from "@/lib/projectCredentialBindings";
+import { credentialBindingsPath, effectiveProjectCredentialBindings, isModelKeyBinding, loadCredentialBindings, modelCredentialEnvNames } from "@/lib/projectCredentialBindings";
 import { cn } from "@/lib/utils";
 import { CredentialBindingDetails } from "./CredentialBindingDetails";
 import { CredentialBindingsTable } from "./CredentialBindingsTable";
@@ -39,6 +39,7 @@ export function CredentialBindingsPage({ projectId }: { projectId?: string }) {
   const [editing, setEditing] = useState<CredentialBinding | null>(null);
   const [loading, setLoading] = useState(true);
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const modelKeys = modelCredentialEnvNames(modelProviders);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -48,7 +49,7 @@ export function CredentialBindingsPage({ projectId }: { projectId?: string }) {
         apiGet<{ profiles: RuntimeProfile[] }>("/api/runtime-profiles"),
         apiGet<{ providers: ModelProvider[] }>("/api/model-providers"),
       ]);
-      setBindings(projectId ? effectiveProjectCredentialBindings(d.global, d.project) : d.global);
+      setBindings(projectId ? effectiveProjectCredentialBindings(d.global, d.project, modelCredentialEnvNames(providers.providers ?? [])) : d.global);
       setProfiles(p.profiles ?? []);
       setModelProviders(providers.providers ?? []);
       setError(null);
@@ -82,6 +83,7 @@ export function CredentialBindingsPage({ projectId }: { projectId?: string }) {
   }
 
   function startEdit(binding: CredentialBinding) {
+    if (projectId && isModelKeyBinding(binding, modelKeys)) return;
     if (projectId && binding.scope === "global") {
       startCreate(binding);
       return;
@@ -102,6 +104,16 @@ export function CredentialBindingsPage({ projectId }: { projectId?: string }) {
     setForm(emptyForm);
   }
 
+  function canSaveProjectBinding(ref: string, destinationEnv: string) {
+    if (!projectId) return true;
+    const inherited = bindings.find((binding) => binding.scope === "global" && binding.credential_ref === ref);
+    if (modelKeys.has(ref) || modelKeys.has(destinationEnv) || (inherited && isModelKeyBinding(inherited, modelKeys))) {
+      setError("Model Provider credential bindings are managed globally.");
+      return false;
+    }
+    return true;
+  }
+
   async function saveEdit() {
     if (!editing) return;
     const destinationEnv =
@@ -110,6 +122,7 @@ export function CredentialBindingsPage({ projectId }: { projectId?: string }) {
         : form.destination_env.trim();
     const trimmedValue = form.value.trim();
     const value = form.kind === "literal" && !trimmedValue ? "[configured]" : trimmedValue;
+    if (!canSaveProjectBinding(editing.credential_ref, destinationEnv)) return;
     setSaving(true);
     setError(null);
     try {
@@ -133,12 +146,13 @@ export function CredentialBindingsPage({ projectId }: { projectId?: string }) {
       form.kind === "env"
         ? (form.destination_env.trim() || form.value.trim())
         : form.destination_env.trim();
-    if (!form.credential_ref.trim() || !form.value.trim() || !destinationEnv) return;
+    const ref = form.credential_ref.trim();
+    if (!ref || !form.value.trim() || !destinationEnv || !canSaveProjectBinding(ref, destinationEnv)) return;
     setSaving(true);
     setError(null);
     try {
       await apiPut(path, {
-        credential_ref: form.credential_ref.trim(),
+        credential_ref: ref,
         source: { kind: form.kind, value: form.value.trim(), destination_env: destinationEnv },
       });
       setForm(emptyForm);
@@ -162,7 +176,7 @@ export function CredentialBindingsPage({ projectId }: { projectId?: string }) {
   }
 
   async function disableForProject(binding: CredentialBinding) {
-    if (!projectId) return;
+    if (!projectId || isModelKeyBinding(binding, modelKeys)) return;
     setSaving(true);
     setError(null);
     try {
@@ -393,6 +407,7 @@ export function CredentialBindingsPage({ projectId }: { projectId?: string }) {
               onEdit={() => startEdit(selectedBinding)}
               projectScoped={!!projectId}
               saving={saving}
+              protectedBinding={!!projectId && isModelKeyBinding(selectedBinding, modelKeys)}
               onDisable={() => void disableForProject(selectedBinding)}
               onDelete={() => setConfirmDelete({ id: selectedBinding.id, credentialRef: selectedBinding.credential_ref })} /> :
               <p data-testid="credential-binding-create-panel" className="py-8 text-xs text-muted-foreground">Select a credential or create a binding.</p>

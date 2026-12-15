@@ -2,7 +2,43 @@ import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Link, MemoryRouter, Route, Routes } from "react-router-dom";
 import { expect, it, vi } from "vitest";
+import { mockApi } from "@/test/mockApi";
 import { ProjectCredentialBindingsPage } from "./CredentialBindingsPage";
+
+it("shows protected global provider bindings as read-only instead of showing an ignored override", async () => {
+  const inherited = {
+    id: "global", credential_ref: "provider-alias", scope: "global",
+    source: { kind: "literal", value: "[configured]", destination_env: "EXAMPLE_PROVIDER_API_KEY" },
+  };
+  mockApi({
+    "/api/projects/first/credential-bindings": {
+      bindings: [{ ...inherited, id: "ignored", scope: "project", disabled: true, source: {} }],
+    },
+    "/api/credential-bindings": { bindings: [inherited] },
+    "/api/model-providers": { providers: [{ id: "example", api_key_env: "EXAMPLE_PROVIDER_API_KEY" }] },
+  });
+  render(
+    <MemoryRouter initialEntries={["/projects/first/credentials"]}>
+      <Routes>
+        <Route path="/projects/:projectId/credentials" element={<ProjectCredentialBindingsPage />} />
+      </Routes>
+    </MemoryRouter>,
+  );
+  expect(await screen.findByTestId("credential-row-global")).toHaveTextContent("Inherited");
+  expect(screen.queryByTestId("credential-row-ignored")).not.toBeInTheDocument();
+  const user = userEvent.setup();
+  await user.click(screen.getByRole("button", { name: "View provider-alias binding" }));
+  expect(screen.getByText("Managed globally")).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Override for this project" })).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Disable for this project" })).not.toBeInTheDocument();
+  await user.click(screen.getByRole("button", { name: "New binding" }));
+  await user.type(screen.getByLabelText("Credential reference"), "provider-alias");
+  await user.type(screen.getByLabelText("Secret value"), "fake-project-value");
+  await user.type(screen.getByLabelText("Runtime environment variable name"), "OTHER_ENV");
+  await user.click(screen.getByRole("button", { name: "Create binding" }));
+  expect(screen.getByText("Model Provider credential bindings are managed globally.")).toBeInTheDocument();
+  expect(vi.mocked(fetch).mock.calls.some(([, init]) => init?.method === "PUT")).toBe(false);
+});
 
 it("manages isolated project overrides and restores inheritance", async () => {
   const path = "/api/projects/first/credential-bindings";
