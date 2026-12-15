@@ -1,23 +1,7 @@
 
-export type FGSNode = {
-  key: string;
-  type: "goal" | "step" | "fact";
-  version: number;
-  state?: string;
-  title?: string;
-  action?: string;
-  summary?: string;
-  body?: string;
-  reason?: string;
-  success_criteria?: string;
-  executor?: string;
-  parent_goal?: string;
-  goal?: string;
-  step?: string;
-  facts?: string[];
-  outputs?: string[];
-  inputs?: string[];
-};
+import type { FGSNode } from "@/lib/fgsTypes";
+
+export type { FGSNode };
 
 export type FGSEdge = { from: string; to: string; relation: string };
 

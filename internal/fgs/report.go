@@ -55,11 +55,39 @@ func (s *Service) Report(ctx context.Context, c owner.Contract, title string) (R
 		}
 		for _, step := range steps[goal.Key] {
 			fmt.Fprintf(&b, "### %s\n\nStep: %s · %s\n\n", step.Action, step.Key, step.State)
+			if step.Executor != "" {
+				fmt.Fprintf(&b, "Executor: %s\n\n", step.Executor)
+			}
+			if step.Handoff != nil {
+				fmt.Fprintf(&b, "Handoff target: %s\n\nHandoff scope: %s\n\nExpected output: %s\n\n", step.Handoff.Target, step.Handoff.Scope, step.Handoff.ExpectedOutput)
+				if len(step.Handoff.DoNotRepeat) > 0 {
+					fmt.Fprintf(&b, "Do not repeat: %s\n\n", strings.Join(step.Handoff.DoNotRepeat, ", "))
+				}
+			}
 			if step.Reason != "" {
 				fmt.Fprintf(&b, "Reason: %s\n\n", step.Reason)
 			}
 			for _, fact := range facts[step.Key] {
 				fmt.Fprintf(&b, "#### %s\n\nFact: %s\n\n", fact.Summary, fact.Key)
+				if fact.Source != "" || fact.Outcome != "" {
+					parts := []string{}
+					if fact.Source != "" {
+						parts = append(parts, "Source: "+fact.Source)
+					}
+					if fact.Outcome != "" {
+						parts = append(parts, "Outcome: "+fact.Outcome)
+					}
+					fmt.Fprintf(&b, "%s\n\n", strings.Join(parts, " · "))
+				}
+				if fact.ObservationScope != nil {
+					scopeParts := formatObservationScopeParts(fact.ObservationScope)
+					if len(scopeParts) > 0 {
+						fmt.Fprintf(&b, "Observation scope: %s\n\n", strings.Join(scopeParts, ", "))
+					}
+					if len(fact.ObservationScope.Untested) > 0 {
+						fmt.Fprintf(&b, "Untested: %s\n\n", strings.Join(fact.ObservationScope.Untested, ", "))
+					}
+				}
 				if fact.Body != "" {
 					fmt.Fprintf(&b, "%s\n\n", fact.Body)
 				}
@@ -79,4 +107,23 @@ func (s *Service) Report(ctx context.Context, c owner.Contract, title string) (R
 		b.WriteString("No accepted Goals, Steps, or Facts.\n")
 	}
 	return Report{Revision: graph.Revision, Markdown: b.String()}, nil
+}
+
+func formatObservationScopeParts(scope *ObservationScope) []string {
+	parts := []string{}
+	for _, field := range []struct {
+		name  string
+		value string
+	}{
+		{"target", scope.Target},
+		{"path", scope.Path},
+		{"method", scope.Method},
+		{"actor", scope.Actor},
+		{"status", scope.Status},
+	} {
+		if field.value != "" {
+			parts = append(parts, field.name+"="+field.value)
+		}
+	}
+	return parts
 }

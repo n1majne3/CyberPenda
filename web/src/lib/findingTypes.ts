@@ -2,6 +2,28 @@ export type FindingStatus = "draft" | "open" | "confirmed" | "fixed" | "retested
 export type FindingSeverity = "critical" | "high" | "medium" | "low" | "info";
 export type FindingProofBasis = "" | "executed_live" | "executed_lab" | "static_unexecuted";
 
+export const findingProofBases: { value: FindingProofBasis; label: string }[] = [
+  { value: "", label: "not set" },
+  { value: "executed_live", label: "executed live" },
+  { value: "executed_lab", label: "executed in lab" },
+  { value: "static_unexecuted", label: "static, not executed" },
+];
+
+export function findingProofBasisLabel(basis?: FindingProofBasis | string): string {
+  return findingProofBases.find((item) => item.value === basis)?.label ?? basis ?? "";
+}
+
+export function findingProofBasisVariant(basis?: FindingProofBasis | string): "success" | "info" | "warning" | "outline" {
+  if (basis === "executed_live") return "success";
+  if (basis === "executed_lab") return "info";
+  if (basis === "static_unexecuted") return "warning";
+  return "outline";
+}
+
+export function isConfirmedStatusWithStaticProof(status: FindingStatus, basis: FindingProofBasis): boolean {
+  return (status === "confirmed" || status === "fixed" || status === "retested") && basis === "static_unexecuted";
+}
+
 export interface FindingFactAnchor {
   project_id: string;
   finding_id: string;
@@ -71,6 +93,8 @@ export interface FindingInput {
   summary?: string;
   description?: string;
   proof?: string;
+  proof_basis?: FindingProofBasis;
+  counterevidence?: string;
   impact?: string;
   recommendation?: string;
   reproduction_steps?: string;
