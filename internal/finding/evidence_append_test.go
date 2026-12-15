@@ -5,7 +5,6 @@ import (
 	"strings"
 	"sync"
 	"testing"
-	"time"
 
 	"pentest/internal/finding"
 )
@@ -57,16 +56,15 @@ func TestAppendEvidenceExactDuplicateDoesNotRewriteFinding(t *testing.T) {
 	input := finding.EvidenceInput{
 		ID: "evidence-one", ArtifactType: "http_traffic_exchange", Summary: "proof", SHA256: strings.Repeat("a", 64), Snapshot: "proof",
 	}
-	first, err := service.AppendEvidence(context.Background(), found.ID, created.ID, input, finding.Origin{Kind: finding.OriginOperator})
+	first, err := service.AppendEvidence(context.Background(), found.ID, created.ID, input, finding.Origin{Kind: finding.OriginOperator, ActorID: "first-operator"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	time.Sleep(time.Millisecond)
-	second, err := service.AppendEvidence(context.Background(), found.ID, created.ID, input, finding.Origin{Kind: finding.OriginOperator})
+	second, err := service.AppendEvidence(context.Background(), found.ID, created.ID, input, finding.Origin{Kind: finding.OriginOperator, ActorID: "second-operator"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(second.Evidence) != 1 || !second.UpdatedAt.Equal(first.UpdatedAt) {
-		t.Fatalf("duplicate append rewrote Finding: first=%s second=%s evidence=%#v", first.UpdatedAt, second.UpdatedAt, second.Evidence)
+	if len(second.Evidence) != 1 || !second.UpdatedAt.Equal(first.UpdatedAt) || second.UpdatedByActorID != "first-operator" {
+		t.Fatalf("duplicate append rewrote Finding: first=%s second=%s actor=%q evidence=%#v", first.UpdatedAt, second.UpdatedAt, second.UpdatedByActorID, second.Evidence)
 	}
 }
