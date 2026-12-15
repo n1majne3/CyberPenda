@@ -2,7 +2,11 @@ package report
 
 import (
 	"bytes"
+	"crypto/sha256"
+	"encoding/base64"
+	"encoding/hex"
 	"html/template"
+	"os"
 	"strings"
 	"time"
 
@@ -18,8 +22,14 @@ type htmlSection struct {
 	Appendix bool
 }
 
+type htmlEvidence struct {
+	finding.Evidence
+	ImageData template.URL
+}
+
 type htmlFinding struct {
 	finding.Finding
+	Evidence           []htmlEvidence
 	DescriptionHTML    template.HTML
 	ProofHTML          template.HTML
 	ReproductionHTML   template.HTML
@@ -45,7 +55,11 @@ type htmlLabelValue struct {
 }
 
 func RenderDocumentHTML(document Document, generatedAt time.Time) (string, error) {
-	view, err := documentHTMLView(document, generatedAt)
+	return RenderDocumentHTMLWithArtifactRoot(document, generatedAt, "")
+}
+
+func RenderDocumentHTMLWithArtifactRoot(document Document, generatedAt time.Time, artifactRoot string) (string, error) {
+	view, err := documentHTMLView(document, generatedAt, artifactRoot)
 	if err != nil {
 		return "", err
 	}
@@ -56,7 +70,7 @@ func RenderDocumentHTML(document Document, generatedAt time.Time) (string, error
 	return output.String(), nil
 }
 
-func documentHTMLView(document Document, generatedAt time.Time) (htmlView, error) {
+func documentHTMLView(document Document, generatedAt time.Time, artifactRoot string) (htmlView, error) {
 	view := htmlView{
 		Title:       document.Title,
 		GeneratedAt: generatedAt.UTC().Format(time.RFC3339),
@@ -79,6 +93,13 @@ func documentHTMLView(document Document, generatedAt time.Time) (htmlView, error
 	}
 	for _, item := range document.Findings {
 		rendered := htmlFinding{Finding: item}
+		for _, evidence := range item.Evidence {
+			renderedEvidence := htmlEvidence{Evidence: evidence}
+			if artifactRoot != "" {
+				renderedEvidence.ImageData = findingImageDataURI(artifactRoot, document.Project.ID, item.ID, evidence.ArtifactRef, evidence.MediaType, evidence.SHA256)
+			}
+			rendered.Evidence = append(rendered.Evidence, renderedEvidence)
+		}
 		var err error
 		if rendered.DescriptionHTML, err = markdownFragment(item.Description); err != nil {
 			return htmlView{}, err
@@ -119,4 +140,27 @@ func scopeRows(scope project.Scope) []htmlLabelValue {
 		rows = append(rows, htmlLabelValue{Label: "Notes", Value: scope.Notes})
 	}
 	return rows
+}
+
+func findingImageDataURI(artifactRoot, projectID, findingID, artifactRef, mediaType, sha256Hex string) template.URL {
+	if mediaType != "image/png" && mediaType != "image/jpeg" && mediaType != "image/gif" {
+		return ""
+	}
+	artifactPath, err := finding.ManagedFindingArtifactPath(artifactRoot, projectID, findingID, artifactRef)
+	if err != nil {
+		return ""
+	}
+	raw, err := os.ReadFile(artifactPath)
+	if err != nil {
+		return ""
+	}
+	validatedMediaType, _, validImage := finding.ManagedImageType(raw)
+	if !validImage || validatedMediaType != mediaType {
+		return ""
+	}
+	sum := sha256.Sum256(raw)
+	if sha256Hex == "" || hex.EncodeToString(sum[:]) != sha256Hex {
+		return ""
+	}
+	return template.URL("data:" + mediaType + ";base64," + base64.StdEncoding.EncodeToString(raw))
 }

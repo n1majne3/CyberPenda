@@ -2,7 +2,10 @@ package report
 
 import (
 	"crypto/sha256"
+	"encoding/base64"
 	"fmt"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -109,6 +112,78 @@ func TestRenderDocumentHTMLKeepsURLEscapedEmbeddedPNG(t *testing.T) {
 	}
 }
 
+func TestRenderDocumentHTMLEmbedsManagedFindingImageEvidence(t *testing.T) {
+	root := t.TempDir()
+	png, err := base64.StdEncoding.DecodeString("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==")
+	if err != nil {
+		t.Fatal(err)
+	}
+	artifactRef := "findings/project-1/finding-1/proof.png"
+	artifactPath := filepath.Join(root, filepath.FromSlash(artifactRef))
+	if err := os.MkdirAll(filepath.Dir(artifactPath), 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(artifactPath, png, 0600); err != nil {
+		t.Fatal(err)
+	}
+	items := []finding.Finding{{
+		ID: "finding-1", Title: "XSS", Status: finding.StatusConfirmed, Severity: finding.SeverityHigh,
+		Proof: "Verified in browser", Impact: "Script execution", Recommendation: "Encode output",
+		Evidence: []finding.Evidence{{ID: "image-proof", ArtifactType: "browser_screenshot", Summary: "dialog visible", MediaType: "image/png", ArtifactRef: artifactRef, SHA256: "c414cd0e204de974f73753c7e28d7638e7b3691bb8b1a2bab6b25bb7fed7ce77"}},
+	}}
+	document := BuildDocument(testDocumentProject(), items, DefaultInput(testDocumentProject()))
+	html, err := RenderDocumentHTMLWithArtifactRoot(document, time.Now().UTC(), root)
+	if err != nil {
+		t.Fatalf("RenderDocumentHTMLWithArtifactRoot: %v", err)
+	}
+	if !strings.Contains(html, `src="data:image/png;base64,`+base64.StdEncoding.EncodeToString(png)+`"`) || !strings.Contains(html, `class="evidence-image"`) {
+		t.Fatalf("HTML does not embed finding image evidence:\n%s", html)
+	}
+	if err := os.WriteFile(artifactPath, append([]byte{}, png...), 0600); err != nil {
+		t.Fatal(err)
+	}
+	html, err = RenderDocumentHTMLWithArtifactRoot(document, time.Now().UTC(), root)
+	if err != nil {
+		t.Fatalf("rerender after unchanged write: %v", err)
+	}
+	if !strings.Contains(html, `src="data:image/png;base64,`+base64.StdEncoding.EncodeToString(png)+`"`) {
+		t.Fatal("valid digest no longer embedded")
+	}
+	if err := os.WriteFile(artifactPath, append([]byte{}, png[:len(png)-1]...), 0600); err != nil {
+		t.Fatal(err)
+	}
+	html, err = RenderDocumentHTMLWithArtifactRoot(document, time.Now().UTC(), root)
+	if err != nil {
+		t.Fatalf("rerender after tamper: %v", err)
+	}
+	if strings.Contains(html, `src="data:image/png;base64,`) {
+		t.Fatal("tampered image evidence embedded")
+	}
+
+	if err := os.WriteFile(artifactPath, png, 0600); err != nil {
+		t.Fatal(err)
+	}
+	otherProject := testDocumentProject()
+	otherProject.ID = "project-2"
+	ownedRef := "findings/project-2/finding-1/proof.png"
+	ownedPath := filepath.Join(root, filepath.FromSlash(ownedRef))
+	if err := os.MkdirAll(filepath.Dir(ownedPath), 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(ownedPath, png, 0600); err != nil {
+		t.Fatal(err)
+	}
+	items[0].Evidence[0].ArtifactRef = ownedRef
+	items[0].Evidence = append(items[0].Evidence, finding.Evidence{ID: "cross-project", ArtifactType: "browser_screenshot", Summary: "borrowed", MediaType: "image/png", ArtifactRef: artifactRef, SHA256: "c414cd0e204de974f73753c7e28d7638e7b3691bb8b1a2bab6b25bb7fed7ce77"})
+	html, err = RenderDocumentHTMLWithArtifactRoot(BuildDocument(otherProject, items, DefaultInput(otherProject)), time.Now().UTC(), root)
+	if err != nil {
+		t.Fatalf("render cross-project reference: %v", err)
+	}
+	if count := strings.Count(html, `src="data:image/png;base64,`); count != 1 {
+		t.Fatalf("cross-project artifact embedded %d images, want only the owned image", count)
+	}
+}
+
 func TestCanonicalDocumentAndHTMLGoldenHashes(t *testing.T) {
 	input := Input{
 		Title: "ACME Report",
@@ -134,7 +209,7 @@ func TestCanonicalDocumentAndHTMLGoldenHashes(t *testing.T) {
 	if err != nil {
 		t.Fatalf("RenderDocumentHTML: %v", err)
 	}
-	if fmt.Sprintf("%x", sha256.Sum256(canonical)) != "23803bae5d5769a10824caf30526ac919e5c5bc166fb91ebc4f64270a0d4c2a1" || fmt.Sprintf("%x", sha256.Sum256([]byte(html))) != "1c6473fb7a532a08c95070eeb4cde85bf37ad93e985d16d2cd2b60c530ea7d48" {
+	if fmt.Sprintf("%x", sha256.Sum256(canonical)) != "23803bae5d5769a10824caf30526ac919e5c5bc166fb91ebc4f64270a0d4c2a1" || fmt.Sprintf("%x", sha256.Sum256([]byte(html))) != "dfaf3b47a79a8fbeb687aba889cf83709449f3e2559c14a6050fe0a7e89e10b5" {
 		t.Fatalf("golden output changed: canonical=%x html=%x", sha256.Sum256(canonical), sha256.Sum256([]byte(html)))
 	}
 }

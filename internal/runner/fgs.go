@@ -56,7 +56,7 @@ Read accepted state with ` + "`pentestctl working-graph read`" + ` before planni
 
 ### Reporting discipline
 
-Publish before work starts and whenever execution, a blocker, a result, or a decision changes. Before choosing the next experiment, report what the previous one showed, including a negative result, a failed check, or a blocker. Do not leave a long sequence of different experiments inside one unchanged Step until final success. When evidence changes the plan, publish the result and the next plan together: correct the Step text with step.describe when the work is unchanged, cancel the Step with a reason when you abandon the approach and keep its observed Facts, and create a new Step for a different approach. Do not mark an old approach done as if a different approach had executed it. Do not cite a disproved Fact as current support. Do not publish a draft that you already know is false.
+Publish before work starts and whenever execution, a blocker, a result, or a decision changes. Before choosing the next experiment, report what the previous one showed, including negative results, failures, and blockers. When evidence changes the plan, publish result and next plan together: use step.describe for unchanged work, cancel abandoned Steps with a reason while keeping Facts, and create a new Step for a different approach. Do not mark an old approach done as if a different one executed it, cite disproved Facts, or publish known-false drafts.
 
 Updates are atomic: if any operation fails, none of its operations were applied, so resend the complete corrected batch. Operations run in array order: create a Fact before a Step transition that names it. Publication is not acceptance, and a missing Receipt is not a rejection. Check pending Receipts at the next decision boundary with ` + "`pentestctl working-graph status`" + `; do not spend repeated minutes sleeping.
 
@@ -79,6 +79,10 @@ An offline knowledge baseline lives read-only under /opt/knowledge. It is an on-
 When using multiple agents, Decide publishes updates and sets a handoff on each dispatched Step. Execute writes a Step-specific result file for Decide to inspect. One Runtime can perform both roles.
 
 Use graph/ for drafts and Step result files. Blackboard state is the last accepted report, not Runtime liveness. For a Project Task, read .pentest/scope.json and stay within its limits.
+`
+
+const fgsFindingImageInstructions = `
+For visual proof in a Pentest Project Task, attach a browser capture with ` + "`pentestctl findings attach-image --finding-id FINDING --file IMAGE --summary TEXT`" + `; cite its Evidence ID. Never paste base64 images into Facts or Findings.
 `
 
 const fgsProjectWaitInstructions = `
@@ -111,6 +115,9 @@ func writeFGSInstructions(workdir string, ctx RuntimeOwnerContext) error {
 	const start = "<!-- cyberpenda:fgs:start -->"
 	const end = "<!-- cyberpenda:fgs:end -->"
 	instructions := fgsInstructions
+	if ctx.Owner.IsTask() && ctx.TaskType == task.TypePentest {
+		instructions = strings.Replace(instructions, "\nAn offline knowledge baseline", fgsFindingImageInstructions+"\nAn offline knowledge baseline", 1)
+	}
 	if ctx.Owner.IsTask() {
 		if typeInstructions := ctx.TaskType.RuntimeInstructions(); typeInstructions != "" {
 			instructions = "## Task type\n\n" + typeInstructions + "\n\n" + instructions

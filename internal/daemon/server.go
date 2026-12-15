@@ -97,6 +97,7 @@ type Server struct {
 	scopeExpansions               *scopeexpansion.Service
 	assets                        *asset.Service
 	findings                      *finding.Service
+	artifactRoot                  string
 	reports                       *report.Service
 	reportImports                 *reportimport.Service
 	traffic                       *traffic.Service
@@ -332,6 +333,7 @@ func newServer(config Config, openStore func(string) (*store.DB, error)) (*Serve
 	capabilityCache := modelprovider.LoadCapabilityCache(capabilityOverlayDir, modelRefreshClient)
 	server := &Server{
 		mux:                http.NewServeMux(),
+		artifactRoot:       artifactRoot,
 		version:            config.Version,
 		logger:             config.Logger,
 		db:                 db,

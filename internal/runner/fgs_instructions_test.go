@@ -51,8 +51,8 @@ func TestFGSInstructionsBudget(t *testing.T) {
 	// error messages. Keep the prompt budget tight so removed detail does
 	// not grow back.
 	const budget = 5200
-	if len(fgsInstructions) > budget {
-		t.Fatalf("FGS instructions are %d bytes, budget allows %d", len(fgsInstructions), budget)
+	if len(fgsInstructions+fgsFindingImageInstructions) > budget {
+		t.Fatalf("FGS instructions are %d bytes, budget allows %d", len(fgsInstructions+fgsFindingImageInstructions), budget)
 	}
 	if len(FGSLaunchInstruction) > 1300 {
 		t.Fatalf("FGS launch instruction is %d bytes, budget allows 1300", len(FGSLaunchInstruction))

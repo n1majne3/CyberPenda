@@ -92,6 +92,8 @@ func (server *Server) routes() {
 	server.mux.HandleFunc("PATCH /api/projects/{id}/findings/{finding_id}", server.handleOperatorUpdateFinding)
 	server.mux.HandleFunc("DELETE /api/projects/{id}/findings/{finding_id}", server.handleOperatorDeleteFinding)
 	server.mux.HandleFunc("GET /api/projects/{id}/findings/{finding_id}/export", server.handleOperatorExportFinding)
+	server.mux.HandleFunc("POST /api/projects/{id}/findings/{finding_id}/evidence/image", server.handleOperatorAttachFindingImage)
+	server.mux.HandleFunc("GET /api/projects/{id}/findings/{finding_id}/evidence/{evidence_id}/artifact", server.handleOperatorGetFindingImageArtifact)
 	server.mux.HandleFunc("GET /api/projects/{id}/traffic/exchanges", server.handleOperatorListTraffic)
 	server.mux.HandleFunc("POST /api/projects/{id}/traffic/exchanges", server.handleOperatorRecordTraffic)
 	server.mux.HandleFunc("GET /api/projects/{id}/traffic/exchanges/{exchange_id}", server.handleOperatorGetTraffic)

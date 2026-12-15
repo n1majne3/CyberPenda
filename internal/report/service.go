@@ -150,7 +150,7 @@ func (s *Service) Preview(ctx context.Context, projectID string) (string, error)
 	if err != nil {
 		return "", err
 	}
-	return RenderDocumentHTML(BuildDocument(found, items, input), s.now().UTC())
+	return RenderDocumentHTMLWithArtifactRoot(BuildDocument(found, items, input), s.now().UTC(), s.artifactRoot)
 }
 
 func (s *Service) Render(ctx context.Context, projectID string, origin finding.Origin, options RenderOptions) (Snapshot, error) {

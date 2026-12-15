@@ -15,11 +15,13 @@ import (
 	highlighting "github.com/yuin/goldmark-highlighting/v2"
 	"github.com/yuin/goldmark/extension"
 	xhtml "golang.org/x/net/html"
+
+	"pentest/internal/finding"
 )
 
 const (
-	maxEmbeddedImageBytes  = 5 << 20
-	maxEmbeddedImagePixels = 25_000_000
+	maxEmbeddedImageBytes  = finding.MaxManagedImageBytes
+	maxEmbeddedImagePixels = finding.MaxManagedImagePixels
 )
 
 var markdownRenderer = goldmark.New(
