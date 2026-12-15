@@ -39,8 +39,9 @@ describe("icon source policy", () => {
       const source = readFileSync(file, "utf8");
       const found = [];
       const graphSource = rel === "pages/FGSPage.tsx";
+      const contentImagesRemoved = source.replace(/<img\b[^\n]*evidence-image[^\n]*\/?>/g, "");
       if (/<svg\b/.test(source) && !graphSource) found.push("inline svg");
-      if (/<img\b/.test(source)) found.push("image icon");
+      if (/<img\b/.test(contentImagesRemoved)) found.push("image icon");
       if (emojiPattern.test(source)) found.push("emoji icon");
       return found.map((kind) => `${rel}: ${kind}`);
     });

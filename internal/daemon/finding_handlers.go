@@ -22,6 +22,8 @@ func (server *Server) registerFindingV2Routes() {
 	server.mux.HandleFunc("PATCH /api/v2/projects/{id}/findings/{finding_id}", server.handleUpdateFindingV2)
 	server.mux.HandleFunc("DELETE /api/v2/projects/{id}/findings/{finding_id}", server.handleDeleteFindingV2)
 	server.mux.HandleFunc("GET /api/v2/projects/{id}/findings/{finding_id}/export", server.handleExportFindingV2)
+	server.mux.HandleFunc("POST /api/v2/projects/{id}/findings/{finding_id}/evidence/image", server.handleAttachFindingImageV2)
+	server.mux.HandleFunc("GET /api/v2/projects/{id}/findings/{finding_id}/evidence/{evidence_id}/artifact", server.handleGetFindingImageArtifactV2)
 }
 
 type findingListResponse struct {

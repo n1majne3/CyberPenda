@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Download, Trash2, X } from "lucide-react";
-import { apiDelete, apiPatch, type Finding, type FindingProofBasis, type FindingStatus } from "@/lib/api";
+import { apiDelete, apiPatch, type Finding, type FindingEvidence, type FindingProofBasis, type FindingStatus } from "@/lib/api";
 import { findingProofBases, isConfirmedStatusWithStaticProof } from "@/lib/findingTypes";
 import { formatDateTime } from "@/lib/format";
 import { Badge, Button, Card, CardDescription, CardTitle, Select, Textarea } from "@/components/ui";
@@ -22,6 +22,31 @@ function TextBlock({ label, value }: { label: string; value?: string }) {
 
 function EditBlock({ label, value, onChange }: { label: string; value: string; onChange: (value: string) => void }) {
   return <label className="block text-xs font-medium text-muted-foreground"><SectionLabel>{label}</SectionLabel><Textarea className="mt-1 min-h-20 text-sm" value={value} onChange={(event) => onChange(event.target.value)} /></label>;
+}
+
+function findingEvidenceArtifactURL(projectId: string, findingId: string, evidenceId: string): string {
+  return `/api/projects/${encodeURIComponent(projectId)}/findings/${encodeURIComponent(findingId)}/evidence/${encodeURIComponent(evidenceId)}/artifact`;
+}
+
+function isImageEvidence(item: FindingEvidence): boolean {
+  return Boolean(item.artifact_ref && item.media_type?.startsWith("image/"));
+}
+
+function EvidenceCard({ projectId, findingId, item }: { projectId: string; findingId: string; item: FindingEvidence }) {
+  const artifactURL = findingEvidenceArtifactURL(projectId, findingId, item.id);
+  return (
+    <li className="rounded-md border p-2 text-sm">
+      <p className="font-medium">{item.summary}</p>
+      <p className="text-xs text-muted-foreground">{item.artifact_type} · {item.artifact_ref || "inline snapshot"}</p>
+      {isImageEvidence(item) && (
+        <a className="mt-2 block" href={artifactURL} target="_blank" rel="noreferrer">
+          <img className="evidence-image max-h-80 w-auto rounded border bg-muted object-contain" src={artifactURL} alt={item.summary} />
+        </a>
+      )}
+      {item.sha256 && <p className="mt-1 break-all font-mono text-xs">sha256 {item.sha256}</p>}
+      {item.snapshot && <pre className="mt-2 max-h-48 overflow-auto whitespace-pre-wrap rounded bg-muted p-2 text-xs">{item.snapshot}</pre>}
+    </li>
+  );
 }
 
 export function FindingDetailPanel({
@@ -174,7 +199,7 @@ export function FindingDetailPanel({
           <section>
             <SectionLabel>Evidence</SectionLabel>
             {finding.evidence.length === 0 ? <p className="mt-1 text-sm text-muted-foreground">No evidence attached.</p> : (
-              <ul className="mt-2 space-y-2">{finding.evidence.map((item) => <li key={item.id} className="rounded-md border p-2 text-sm"><p className="font-medium">{item.summary}</p><p className="text-xs text-muted-foreground">{item.artifact_type} · {item.artifact_ref || "inline snapshot"}</p>{item.sha256 && <p className="mt-1 break-all font-mono text-xs">sha256 {item.sha256}</p>}{item.snapshot && <pre className="mt-2 max-h-48 overflow-auto whitespace-pre-wrap rounded bg-muted p-2 text-xs">{item.snapshot}</pre>}</li>)}</ul>
+              <ul className="mt-2 space-y-2">{finding.evidence.map((item) => <EvidenceCard key={item.id} projectId={projectId} findingId={finding.id} item={item} />)}</ul>
             )}
           </section>
         </div>

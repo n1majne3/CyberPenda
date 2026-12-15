@@ -17,7 +17,7 @@ import (
 
 func (s *Service) renderNewSnapshot(ctx context.Context, found project.Project, origin finding.Origin, options RenderOptions, document Document, documentJSON []byte, hash string) (Snapshot, error) {
 	generatedAt := s.now().UTC()
-	html, err := RenderDocumentHTML(document, generatedAt)
+	html, err := RenderDocumentHTMLWithArtifactRoot(document, generatedAt, s.artifactRoot)
 	if err != nil {
 		return Snapshot{}, err
 	}

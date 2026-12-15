@@ -41,6 +41,7 @@ th { background: #f2f4f7; }
 pre { white-space: pre-wrap; overflow-wrap: anywhere; border: 1px solid #d0d5dd; border-radius: 5px; padding: 9px !important; font-size: 8.5pt; line-height: 1.4; }
 code { font-family: "Geist Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
 .evidence { border-left: 3px solid #98a2b3; padding-left: 12px; margin: 10px 0; }
+.evidence-image { display: block; max-width: 100%; max-height: 150mm; object-fit: contain; border: 1px solid #d0d5dd; border-radius: 5px; margin: 8px 0; }
 .small { color: #667085; font-size: 8.5pt; }
 @media screen { main { max-width: none; padding: 20px; } }
 @media print { main { max-width: none; padding: 0; } a { color: inherit; } }
@@ -82,7 +83,7 @@ code { font-family: "Geist Mono", ui-monospace, SFMono-Regular, Menlo, Consolas,
 {{if .References}}<h4>References</h4><ul>{{range .References}}<li>{{.}}</li>{{end}}</ul>{{end}}
 {{if .Assets}}<h4>Affected assets</h4><ul>{{range .Assets}}<li>{{.AssetValue}} <span class="small">({{.AssetType}})</span></li>{{end}}</ul>{{end}}
 {{if .FactAnchors}}<h4>FGS fact anchors</h4><ul>{{range .FactAnchors}}<li>{{.Summary}} <span class="small">({{.FactKey}}, version {{.Version}})</span></li>{{end}}</ul>{{end}}
-{{if .Evidence}}<h4>Evidence</h4>{{range .Evidence}}<div class="evidence"><strong>{{.Summary}}</strong><dl><dt>Evidence ID</dt><dd>{{.ID}}</dd><dt>Type</dt><dd>{{.ArtifactType}}</dd>{{if .ArtifactRef}}<dt>Artifact</dt><dd>{{.ArtifactRef}}</dd>{{end}}{{if .SHA256}}<dt>SHA-256</dt><dd>{{.SHA256}}</dd>{{end}}{{if .CapturedAt}}<dt>Captured</dt><dd>{{.CapturedAt}}</dd>{{end}}</dl>{{if .Snapshot}}<pre><code>{{.Snapshot}}</code></pre>{{end}}</div>{{end}}{{end}}
+{{if .Evidence}}<h4>Evidence</h4>{{range .Evidence}}<div class="evidence"><strong>{{.Summary}}</strong><dl><dt>Evidence ID</dt><dd>{{.ID}}</dd><dt>Type</dt><dd>{{.ArtifactType}}</dd>{{if .ArtifactRef}}<dt>Artifact</dt><dd>{{.ArtifactRef}}</dd>{{end}}{{if .SHA256}}<dt>SHA-256</dt><dd>{{.SHA256}}</dd>{{end}}{{if .CapturedAt}}<dt>Captured</dt><dd>{{.CapturedAt}}</dd>{{end}}</dl>{{if .ImageData}}<img class="evidence-image" src="{{.ImageData}}" alt="{{.Summary}}">{{end}}{{if .Snapshot}}<pre><code>{{.Snapshot}}</code></pre>{{end}}</div>{{end}}{{end}}
 </article>{{end}}
 </section>
 {{range .Appendices}}<section id="{{.Anchor}}"><h2>{{.Title}}</h2>{{.HTML}}</section>{{end}}

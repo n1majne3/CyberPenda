@@ -48,7 +48,16 @@ describe("FindingsPage proof basis and counterevidence", () => {
       recommendation: "Enforce authentication middleware.",
       fact_anchors: [],
       assets: [],
-      evidence: [],
+      evidence: [{
+        project_id: "project-1",
+        finding_id: "finding-1",
+        id: "image-proof",
+        artifact_type: "browser_screenshot",
+        summary: "XSS dialog visible",
+        media_type: "image/png",
+        artifact_ref: "findings/project-1/finding-1/hash.png",
+        created_at: "2026-01-02T00:00:00Z",
+      }],
       created_at: "2026-01-02T00:00:00Z",
       updated_at: "2026-01-02T00:00:00Z",
     };
@@ -128,6 +137,7 @@ describe("FindingsPage proof basis and counterevidence", () => {
     expect(detail).toBeTruthy();
     await userEvent.selectOptions(within(detail!).getByLabelText("Lifecycle status"), "confirmed");
     expect(within(detail!).getByText(/cannot use static, not executed/i)).toBeInTheDocument();
+    expect(within(detail!).getByAltText("XSS dialog visible")).toHaveAttribute("src", "/api/projects/project-1/findings/finding-1/evidence/image-proof/artifact");
     await userEvent.click(within(detail!).getByRole("button", { name: /Save Finding/i }));
 
     expect(await within(detail!).findByRole("alert")).toHaveTextContent(/static_unexecuted/i);
