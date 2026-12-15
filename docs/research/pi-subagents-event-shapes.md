@@ -279,8 +279,8 @@ unattributed; the parent's `subagents:record` entries can be stranded).
   **file** format is versioned: `CURRENT_SESSION_VERSION = 3`
   (`dist/core/session-manager.d.ts:4`), carried in the header's `version`
   field. Pi `@earendil-works/pi-coding-agent` is pre-1.0 (0.84.4) and the
-  subagents extension pins only `>=0.84.0`; the Dockerfile tracks `@latest`, so
-  shapes must be treated as moving — pin and re-verify at image build time.
+  subagents extension requires `>=0.84.0`; the Dockerfile tracks `@latest`, so
+  shapes move and each image build must re-verify them.
 - The nicobailon package versions its async lifecycle artifacts
   (`SUBAGENT_LIFECYCLE_ARTIFACT_VERSION` referenced at
   `src/runs/background/async-execution.ts:1420` of `pi-subagents@0.59.0`) and

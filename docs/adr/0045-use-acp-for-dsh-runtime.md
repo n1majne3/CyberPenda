@@ -6,17 +6,17 @@ Accepted
 
 ## Context
 
-CyberPenda integrates DeepSeek Harness (DSH) `@deepseek-ai/dsh` 0.2.3-alpha.4. The upstream source revision is `da0d9842537f4ce472691d53ad9467eaa5a0b0a8` (`dsh-v0.2.3-alpha.4`, 2026-12-05, MIT license).
+CyberPenda integrates DeepSeek Harness (DSH) `@deepseek-ai/dsh`. Compatibility analysis used 0.2.3-alpha.4; Runtime images resolve npm `latest` at build time.
 
 DSH headless mode is a one-shot task runner. It can stream machine-readable output and resume a native session in a later process, but it does not expose live permission responses, follow-up turns in the same process, or semantic interrupt-then-replace control. DSH ACP mode exposes a persistent JSON-RPC Session with `session/new`, `session/resume`, `session/prompt`, cancellation, permission responses, close, model selection, and reasoning-effort selection. ACP rejects a concurrent prompt while one prompt is in flight.
 
 ## Decision
 
-CyberPenda uses a narrow ProviderSession bridge over DSH ACP as the DSH Runtime control plane. CyberPenda does not implement a custom DSH driver because the observed ACP protocol supplies the required Runtime semantics. The pinned ACP command accepts no positional or option arguments beyond help, so persistent launch rejects Runtime custom CLI arguments explicitly; advanced customization belongs in Custom Configuration.
+CyberPenda uses a narrow ProviderSession bridge over DSH ACP as the DSH Runtime control plane. CyberPenda does not implement a custom DSH driver because the observed ACP protocol supplies the required Runtime semantics. The observed ACP command accepts no positional or option arguments beyond help, so persistent launch rejects Runtime custom CLI arguments explicitly; advanced customization belongs in Custom Configuration.
 
 The bridge owns ACP process setup and the `initialize`, `session/new`, and `session/resume` exchange. CyberPenda owns opaque turn correlation because ACP does not expose a provider-native turn id. ACP `session/prompt` completes only at turn end, so the bridge returns turn-start metadata after the prompt write and emits the terminal result when the ACP response arrives.
 
-`session/resume` returns an empty success object for the pinned revision. The durable identity after resume is therefore the validated native Session id that CyberPenda supplied.
+`session/resume` returned an empty success object for the observed revision. The durable identity is therefore the validated native Session id that CyberPenda supplied.
 
 ACP updates are committed semantic updates, not token deltas. Runtime Output normalization treats agent text and reasoning chunks as completed items.
 
@@ -33,12 +33,12 @@ MCP configuration is a separate ACP document. MCP stdio environment values and H
 - DSH can truthfully declare persistent Session, follow-up turn, interruption, interrupt-then-replace, permission response, and native resume capabilities.
 - DSH declares in-turn steering false because ACP rejects a concurrent prompt.
 - The bridge is a semantic translation boundary, not a transparent raw stream. Provider diagnostics are copied through redaction.
-- The exact upstream pin and the ACP-only choice make future DSH upgrades explicit compatibility work.
+- Runtime images float to `latest`; image builds must re-verify DSH ACP compatibility.
 - The advanced Runtime overlay cannot use DSH `!!js` patch expressions. Configuration that needs environment data must use CyberPenda fields and credential references.
 
 - Generated pi-ai model entries do not declare `reasoningEfforts` because CyberPenda has no vendor-verified per-model reasoning capability data. DSH treats hand-declared models without that metadata as non-reasoning and rejects unsupported effort selection instead of silently falling back. DSH therefore has no implicit reasoning-effort request; operators can declare accurate endpoint-specific levels in custom configuration and then select a level explicitly.
 - Profile Config Import treats the generated patch prefix as projection-owned. It stores only entries after that prefix as the Custom Config File. This preserves DSH patch ordering: operators customize behavior by appending later overriding entries rather than editing generated entries in place.
 - The bridge receives only the names of projected credential environment variables through non-secret metadata. It uses those names to collect exact values already present in the process environment for diagnostic redaction. The metadata never carries credential values in argv, configuration, snapshots, events, or transcripts.
 - Config Projection rejects exact materialized credential values copied into Custom Configuration. Credential references must stay references.
-- The pinned ACP child sometimes exits nonzero after abrupt standard-input EOF. The bridge treats child exit after owner-initiated input close as completed shutdown, while a child exit before input close remains a transport failure.
+- The observed ACP child sometimes exits nonzero after abrupt standard-input EOF. The bridge treats child exit after owner-initiated input close as completed shutdown, while a child exit before input close remains a transport failure.
 - `@deepseek-ai/dsh-subprocess` scrubs inherited variables matching `/KEY|PASSWORD|SECRET|TOKEN/i` from bash subprocesses, removing `PENTEST_INTERFACE_TOKEN`. CyberPenda also projects the Continuation grant as `PENTEST_INTERFACE_AUTH` for DSH, the DSH bridge forwards it when absent, and `pentestctl` falls back to it under the same redaction and Omitted Blackboard rules.

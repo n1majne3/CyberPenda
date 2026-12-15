@@ -77,7 +77,7 @@ docs/adr/0041-pi-steering-replaces-the-in-flight-turn.md	1892
 docs/adr/0042-record-pi-native-recovery-coordinates-in-continuations.md	2448
 docs/adr/0043-interrupt-live-busy-hosted-runtimes-without-progress.md	2405
 docs/adr/0044-opt-in-no-progress-runtime-recovery.md	4320
-docs/adr/0045-use-acp-for-dsh-runtime.md	6245
+docs/adr/0045-use-acp-for-dsh-runtime.md	6179
 docs/adr/0046-continuation-interface-grant-authority.md	2663
 docs/adr/0047-report-document-pipeline.md	4682
 docs/adr/0048-live-turn-queue.md	4009
@@ -96,7 +96,7 @@ docs/research/cyberpenda-blackboard-and-task-surfaces-today.md	24331
 docs/research/hermes-acp-delegation-events.md	16544
 docs/research/paseo-provider-native-steer-matrix.md	7063
 docs/research/paseo-runtime-interactive-sandbox-comparison.md	16907
-docs/research/pi-subagents-event-shapes.md	22309
+docs/research/pi-subagents-event-shapes.md	22286
 docs/research/runtime-control-comparison.md	15702
 docs/research/sysreptor-parity.md	3235
 docs/research/tsecbench-agent-12662.md	40077
