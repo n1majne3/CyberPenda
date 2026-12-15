@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"errors"
 	"strings"
+
+	"pentest/internal/task"
 )
 
 func (s *providerSessionAdapter) run(ctx context.Context, mode ProviderSessionMode, capability ProviderSessionCapability, request ProviderSessionRequest, emit ProviderSessionEmit, method string) (ProviderSessionResult, error) {
@@ -42,7 +44,7 @@ func (s *providerSessionAdapter) run(ctx context.Context, mode ProviderSessionMo
 	result, err := s.native(ctx, mode, request, method, request.RequestID)
 	if err != nil {
 		s.storeFailure(request.RequestID, mode, fingerprint, err)
-		s.emit(emit, mode, "failed", request.RequestID, s.currentTurn())
+		s.emitFailure(emit, mode, request, err)
 		return ProviderSessionResult{}, err
 	}
 	// Same-turn steering correlates a control request with an existing provider
@@ -76,6 +78,29 @@ func (s *providerSessionAdapter) run(ctx context.Context, mode ProviderSessionMo
 	result.Mode, result.Outcome = mode, outcome
 	s.store(request.RequestID, mode, fingerprint, result, nil)
 	return result, nil
+}
+
+func (s *providerSessionAdapter) emitFailure(emit ProviderSessionEmit, mode ProviderSessionMode, request ProviderSessionRequest, err error) {
+	// Report the rejected field without copying the provider's RPC payload.
+	var rpc *SandboxBridgeRPCError
+	var message string
+	if errors.As(err, &rpc) {
+		switch rpc.Kind {
+		case SandboxBridgeRPCErrorModelRejected:
+			message = "DSH rejected the selected model. Check the Model Provider catalog."
+		case SandboxBridgeRPCErrorEffortRejected:
+			message = "DSH rejected reasoning effort " + request.RequestedReasoningEffort + " for the selected model."
+		}
+	}
+	if message == "" {
+		s.emit(emit, mode, "failed", request.RequestID, s.currentTurn())
+		return
+	}
+	s.forwardEvent(emit, task.EventKindLifecycle, task.EventPayload{
+		"provider": s.provider, "request_id": request.RequestID, "session_id": s.SessionID(),
+		"provider_turn_id": s.currentTurn(), "mode": string(mode), "outcome": "failed",
+		"phase": "provider_turn_failed", "error_code": string(rpc.Kind), "error": s.redactErrorMessage(message),
+	})
 }
 
 func (s *providerSessionAdapter) native(ctx context.Context, mode ProviderSessionMode, request ProviderSessionRequest, method, wireID string) (ProviderSessionResult, error) {

@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 
 	"pentest/internal/credential"
@@ -274,6 +275,10 @@ func CloneGlobalModelProviderSnapshot(providers []modelprovider.Provider) *Globa
 	for i, provider := range providers {
 		cloned[i] = provider
 		cloned[i].Catalog.Limits = maps.Clone(provider.Catalog.Limits)
+		cloned[i].Catalog.ReasoningEfforts = maps.Clone(provider.Catalog.ReasoningEfforts)
+		for model, levels := range provider.Catalog.ReasoningEfforts {
+			cloned[i].Catalog.ReasoningEfforts[model] = slices.Clone(levels)
+		}
 		if len(provider.Protocols) > 0 {
 			cloned[i].Protocols = append([]modelprovider.Protocol(nil), provider.Protocols...)
 		}

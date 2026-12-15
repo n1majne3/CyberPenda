@@ -71,6 +71,7 @@ function RuntimeOwnerWorkspace({ ownerKind }: { ownerKind: RuntimeOwnerKind }) {
     continuationModelOverride,
     setContinuationModelOverride,
     continuationReasoningEffort,
+    continuationReasoningOptions,
     setContinuationReasoningEffort,
     setTurnSelectionSeeded,
     currentRuntimeProvider,
@@ -453,7 +454,7 @@ function RuntimeOwnerWorkspace({ ownerKind }: { ownerKind: RuntimeOwnerKind }) {
           continuationModelOverride={continuationModelOverride}
           continuationModelOptions={continuationModelOptions}
           continuationReasoningEffort={continuationReasoningEffort}
-          currentRuntimeProvider={currentRuntimeProvider}
+          continuationReasoningOptions={continuationReasoningOptions}
           onSelectProvider={selectContinuationModelProvider}
           onSelectModel={setContinuationModelOverride}
           onSelectReasoningEffort={setContinuationReasoningEffort}

@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { apiGet, type ModelProvider, type RuntimePlugin, type RuntimeProfile } from "@/lib/api";
 import type { RuntimeOwnerView } from "@/lib/runtimeOwner/types";
-import { displayReasoningEffortForProvider, selectableModelProviders } from "./runtimeProfileForm";
+import { displayReasoningEffortForProvider, modelReasoning, selectableModelProviders } from "./runtimeProfileForm";
 import { modelsForProvider } from "./taskLaunchForm";
 
 export function useContinuationCatalog() {
@@ -80,16 +80,19 @@ export function useContinuationSelection({
     }
   }
 
+  const reasoning = modelReasoning(
+    currentRuntimeProvider ?? "", selectedContinuationModelProvider, continuationModelOverride, continuationReasoningEffort,
+  );
+
   function continuationModelPayload() {
     const providerID = continuationModelProvider.trim();
     const model = continuationModelOverride.trim();
-    const effort = displayReasoningEffortForProvider(currentRuntimeProvider ?? "", continuationReasoningEffort);
     const payload: {
       model_provider_id?: string;
       model?: string;
       reasoning_effort: string;
     } = {
-      reasoning_effort: effort,
+      reasoning_effort: reasoning.value,
     };
     if (providerID) payload.model_provider_id = providerID;
     if (model) {
@@ -109,7 +112,8 @@ export function useContinuationSelection({
     continuationModelProvider,
     continuationModelOverride,
     setContinuationModelOverride,
-    continuationReasoningEffort,
+    continuationReasoningEffort: reasoning.value,
+    continuationReasoningOptions: reasoning.options,
     setContinuationReasoningEffort,
     setTurnSelectionSeeded,
     currentRuntimeProvider,

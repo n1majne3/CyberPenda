@@ -5,6 +5,7 @@ import {
   buildProfileFields,
   displayReasoningEffort,
   displayReasoningEffortForProvider,
+  modelReasoning,
   REASONING_EFFORT_VALUES,
   isModelProviderCompatibleWithRuntime,
   profileListModelHint,
@@ -38,6 +39,18 @@ const codexPlugin: RuntimePlugin = {
 };
 
 const plugins = [codexPlugin];
+
+it("uses the capabilities of the selected model and clears stale effort", () => {
+  const provider: ModelProvider = {
+    id: "fixture", name: "Fixture", base_url: "https://example.test", api_key_env: "TEST_API_KEY",
+    catalog: { default_model: "chat", reasoning_efforts: { chat: ["low", "medium"], plain: [] } },
+  };
+  expect(modelReasoning("dsh", provider, "", "medium")).toEqual({ options: ["", "low", "medium"], value: "medium" });
+  expect(modelReasoning("dsh", provider, "chat", "max").value).toBe("");
+  expect(modelReasoning("dsh", provider, "legacy", "max")).toEqual({ options: [""], value: "" });
+  expect(modelReasoning("pi", provider, "plain", "high")).toEqual({ options: [""], value: "" });
+  expect(modelReasoning("pi", provider, "chat", "max")).toEqual({ options: ["low", "medium"], value: "low" });
+});
 
 const mimoChatProvider: ModelProvider = {
   id: "mimo",

@@ -71,6 +71,32 @@ function renderPage(initialEntries = ["/sessions#new-session"], view: "open" | "
 }
 
 describe("SessionHomePage", () => {
+  it("filters launch choices and submits the effort of the newly selected model", async () => {
+    const catalog = {
+      manual: ["chat", "small"], default_model: "chat",
+      reasoning_efforts: { chat: ["low", "max"], small: ["medium"] },
+    };
+    const fetchMock = mockApi({
+      ...sessionLaunchRoutes,
+      "/api/model-providers": { providers: [{ ...mimoProvider, catalog }] },
+      "/api/sessions?lifecycle=archived": { sessions: [] },
+      "/api/sessions": { sessions: [] },
+    });
+    const user = userEvent.setup();
+    renderPage();
+    await user.click(await screen.findByRole("button", { name: "max" }));
+    expect(screen.queryByRole("button", { name: "high" })).not.toBeInTheDocument();
+    await user.selectOptions(screen.getByLabelText("Model"), "small");
+    expect(screen.queryByRole("button", { name: "max" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "medium" })).toHaveAttribute("aria-pressed", "true");
+    await user.type(screen.getByLabelText("What do you want to explore?"), "Check this selection");
+    await user.click(screen.getByRole("button", { name: /launch session/i }));
+    await waitFor(() => {
+      const call = fetchMock.mock.calls.find(([url, init]) => url === "/api/sessions" && init?.method === "POST");
+      expect(JSON.parse(String(call?.[1]?.body))).toMatchObject({ model: "small", reasoning_effort: "medium" });
+    });
+  });
+
   it("sends explicit Host Browser enablement through Session preflight and launch", async () => {
     const fetchMock = mockApi({
       ...sessionLaunchRoutes,

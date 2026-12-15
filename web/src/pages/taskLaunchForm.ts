@@ -112,9 +112,9 @@ export function formFromPreset(
 export function launchSelectionPayload(
   presetId: string,
   form: Pick<LaunchForm, "runtime" | "modelProviderId" | "modelOverride" | "reasoningEffort">,
+  reasoningEffort: string = displayReasoningEffortForProvider(form.runtime, form.reasoningEffort),
 ): { runtime_profile_id: string; model?: string; reasoning_effort?: string } | { runtime_plugin_id: string; model_provider_id: string; model?: string; reasoning_effort?: string } {
   const profileId = presetId.trim();
-  const reasoningEffort = displayReasoningEffortForProvider(form.runtime, form.reasoningEffort);
   if (profileId) {
     const model = form.modelOverride.trim();
     return {

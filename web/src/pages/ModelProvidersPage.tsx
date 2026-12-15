@@ -327,7 +327,7 @@ export function ModelProvidersPage() {
   }
 
   return (
-    <SettingsPageShell>
+    <SettingsPageShell className="shrink-0 lg:min-h-0 lg:flex-1">
       <SettingsPageHeader
         className="mb-4 shrink-0"
         title="Model providers"

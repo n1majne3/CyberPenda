@@ -261,7 +261,7 @@ func writeModelProviderError(response http.ResponseWriter, err error) {
 		errors.Is(err, modelprovider.ErrDuplicateEndpointProtocol),
 		errors.Is(err, modelprovider.ErrInvalidEndpointBaseURL):
 		writeError(response, http.StatusBadRequest, err.Error())
-	case errors.Is(err, modelprovider.ErrInvalidCatalogLimits):
+	case errors.Is(err, modelprovider.ErrInvalidCatalogLimits), errors.Is(err, modelprovider.ErrInvalidReasoningEfforts):
 		writeError(response, http.StatusBadRequest, err.Error())
 	case errors.Is(err, modelprovider.ErrInUse):
 		writeError(response, http.StatusConflict, err.Error())

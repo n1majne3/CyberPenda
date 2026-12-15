@@ -3,7 +3,6 @@ import { useLocation } from "react-router-dom";
 import { Square, ChevronsUpDown, ArrowUp, CheckCircle2, CircleX, KeyRound, ListPlus, Loader2, Flag, Paperclip, PlugZap } from "lucide-react";
 import type { ModelProvider, ProviderPermissionRequest, QueueAction, SteeringDelivery } from "@/lib/api";
 import { Button, Badge, Select, Textarea } from "@/components/ui";
-import { displayReasoningEffortForProvider, REASONING_EFFORT_VALUES } from "./runtimeProfileForm";
 import { conversationModeText } from "@/lib/runtimeOwner/conversationKernel";
 import { type ConversationSendMode } from "@/lib/runtimeOwner/types";
 import { conversationStatus, type ConversationState } from "@/lib/runtimeOwner/conversationState";
@@ -90,7 +89,7 @@ export function RuntimeOwnerComposer({
   continuationModelOverride,
   continuationModelOptions,
   continuationReasoningEffort,
-  currentRuntimeProvider,
+  continuationReasoningOptions,
   onSelectProvider,
   onSelectModel,
   onSelectReasoningEffort,
@@ -129,7 +128,7 @@ export function RuntimeOwnerComposer({
   continuationModelOverride: string;
   continuationModelOptions: string[];
   continuationReasoningEffort: string;
-  currentRuntimeProvider?: string;
+  continuationReasoningOptions: string[];
   onSelectProvider: (providerID: string) => void;
   onSelectModel: (model: string) => void;
   onSelectReasoningEffort: (effort: string) => void;
@@ -245,13 +244,13 @@ export function RuntimeOwnerComposer({
                   size="sm"
                   className="h-7 w-full appearance-none whitespace-nowrap border-0 bg-transparent px-1.5 pr-6 text-xs shadow-none focus-visible:ring-2"
                   name="continuation_reasoning_effort"
-                  value={displayReasoningEffortForProvider(currentRuntimeProvider ?? "", continuationReasoningEffort)}
+                  value={continuationReasoningEffort}
+                  disabled={continuationReasoningOptions.length === 1}
                   onChange={(event) => onSelectReasoningEffort(event.target.value)}
                   aria-label="Continuation reasoning effort"
                 >
-                  {currentRuntimeProvider === "dsh" && <option value="">default</option>}
-                  {REASONING_EFFORT_VALUES.map((effort) => (
-                    <option key={effort} value={effort}>{effort}</option>
+                  {continuationReasoningOptions.map((effort) => (
+                    <option key={effort} value={effort}>{effort || "default"}</option>
                   ))}
                 </Select>
                 <ChevronsUpDown className="pointer-events-none absolute right-1 top-1/2 h-3 w-3 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />

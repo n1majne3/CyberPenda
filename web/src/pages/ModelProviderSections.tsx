@@ -5,7 +5,47 @@ import { Button, Input, Label, Select, Textarea, Badge } from "@/components/ui";
 import { SectionLabel } from "@/components/shared";
 import type { ModelProviderForm } from "./modelProviderForm";
 import { endpointBaseURLForProtocol, providerApiKeyPlaceholder } from "./modelProviderForm";
-import { PROTOCOLS, toggleProtocol, PROTOCOL_LABELS } from "./modelProviderProtocols";
+import { PROTOCOLS, toggle, toggleProtocol, PROTOCOL_LABELS } from "./modelProviderProtocols";
+import { REASONING_EFFORT_VALUES } from "./runtimeProfileForm";
+
+function ModelReasoningFields({ model, levels, onChange }: {
+  model: string;
+  levels?: string[];
+  onChange: (levels: string[] | undefined) => void;
+}) {
+  return (
+    <fieldset className="min-w-0 text-xs">
+      <legend className="mb-1.5 font-medium">Reasoning effort<span className="sr-only"> for {model}</span></legend>
+      <div className="flex flex-wrap gap-x-3 gap-y-2">
+        {REASONING_EFFORT_VALUES.map((level) => (
+          <label key={level} className="flex cursor-pointer items-center gap-1.5">
+            <input
+              type="checkbox"
+              className="accent-foreground"
+              aria-label={`${model} ${level}`}
+              checked={levels?.includes(level) ?? false}
+              onChange={(event) => {
+                const next = toggle(levels ?? [], level, event.target.checked);
+                onChange(next.length ? next : undefined);
+              }}
+            />
+            {level}
+          </label>
+        ))}
+        <label className="flex cursor-pointer items-center gap-1.5">
+          <input
+            type="checkbox"
+            className="accent-foreground"
+            aria-label={`${model} no reasoning`}
+            checked={levels?.length === 0}
+            onChange={(event) => onChange(event.target.checked ? [] : undefined)}
+          />
+          No reasoning
+        </label>
+      </div>
+    </fieldset>
+  );
+}
 
 export function ModelProviderCatalogSection({
   selected,
@@ -36,9 +76,9 @@ export function ModelProviderCatalogSection({
 }) {
   return (
     <section className="rounded-lg border border-border bg-card shadow-sm">
-      <div className="flex items-center justify-between border-b border-border px-4 py-3">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-4 py-3">
         <span className="text-sm font-medium">Catalog</span>
-        <div className="flex items-center gap-1.5">
+        <div className="flex flex-wrap items-center gap-1.5">
           <Button variant="outline" size="sm" onClick={() => void listModels()} disabled={listDisabled}>
             <RefreshCw className={`h-3 w-3 ${listingModels ? "animate-spin motion-reduce:animate-none" : ""}`} /> {listLabel}
           </Button>
@@ -75,8 +115,13 @@ export function ModelProviderCatalogSection({
             <option value="">No default</option>
             {models.map((model) => <option key={model} value={model}>{model}</option>)}
           </Select>
+        </div>
+        <div className="min-w-0 md:col-span-2">
           {models.length > 0 && (
-            <div className="mt-3 space-y-2">
+            <div className="divide-y divide-border">
+              <p className="pb-3 text-xs text-muted-foreground">
+                Select the levels each model supports. Leave all boxes clear to use runtime defaults.
+              </p>
               {cacheRefreshedAt && (
                 <p className="text-[11px] text-muted-foreground">
                   Capability cache updated {cacheRefreshedAt}.
@@ -86,27 +131,41 @@ export function ModelProviderCatalogSection({
                 const override = form.limits?.[model] ?? {};
                 const hint = cacheHints[model];
                 return (
-                  <div key={model} className="grid grid-cols-2 gap-2">
-                    <div className="col-span-2 text-[11px] font-mono text-muted-foreground">{model}</div>
-                    <Input
-                      inputMode="numeric"
-                      placeholder={hint?.context_window ? String(hint.context_window) : "Context window"}
-                      value={override.context_window ?? ""}
-                      onChange={(e) => setForm({
-                        ...form,
-                        limits: { ...(form.limits ?? {}), [model]: { ...override, context_window: e.target.value } },
+                  <div key={model} className="grid min-w-0 gap-3 py-3 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.5fr)]">
+                    <div className="min-w-0">
+                      <div className="mb-1.5 break-all font-mono text-xs font-medium">{model}</div>
+                      <div className="grid grid-cols-2 gap-2">
+                        <Input
+                          inputMode="numeric"
+                          placeholder={hint?.context_window ? String(hint.context_window) : "Context window"}
+                          value={override.context_window ?? ""}
+                          onChange={(e) => setForm({
+                            ...form,
+                            limits: { ...(form.limits ?? {}), [model]: { ...override, context_window: e.target.value } },
+                          })}
+                          aria-label={`${model} context window`}
+                        />
+                        <Input
+                          inputMode="numeric"
+                          placeholder={hint?.max_output_tokens ? String(hint.max_output_tokens) : "Max output"}
+                          value={override.max_output_tokens ?? ""}
+                          onChange={(e) => setForm({
+                            ...form,
+                            limits: { ...(form.limits ?? {}), [model]: { ...override, max_output_tokens: e.target.value } },
+                          })}
+                          aria-label={`${model} max output tokens`}
+                        />
+                      </div>
+                    </div>
+                    <ModelReasoningFields
+                      model={model}
+                      levels={form.reasoning_efforts?.[model]}
+                      onChange={(levels) => setForm((current) => {
+                        const efforts = { ...current.reasoning_efforts };
+                        if (levels === undefined) delete efforts[model];
+                        else efforts[model] = levels;
+                        return { ...current, reasoning_efforts: efforts };
                       })}
-                      aria-label={`${model} context window`}
-                    />
-                    <Input
-                      inputMode="numeric"
-                      placeholder={hint?.max_output_tokens ? String(hint.max_output_tokens) : "Max output"}
-                      value={override.max_output_tokens ?? ""}
-                      onChange={(e) => setForm({
-                        ...form,
-                        limits: { ...(form.limits ?? {}), [model]: { ...override, max_output_tokens: e.target.value } },
-                      })}
-                      aria-label={`${model} max output tokens`}
                     />
                   </div>
                 );
