@@ -52,7 +52,7 @@ func resolveMaterializedCredentials(profile runtimeprofile.Profile, req Projecti
 		}
 	}
 	if req.ModelSnapshot != nil && req.ModelSnapshot.APIKeyEnv != "" {
-		if value, ok := materializeModelProviderAPIKey(req); ok {
+		if value, ok := modelprovider.MaterializeAPIKeyBinding(req.Credentials, req.Owner.ProjectID, req.ModelSnapshot.APIKeyEnv); ok {
 			env[req.ModelSnapshot.APIKeyEnv] = value
 		} else {
 			value := strings.TrimSpace(os.Getenv(req.ModelSnapshot.APIKeyEnv))
@@ -237,30 +237,4 @@ func cloneMaterializedCredentials(source map[string]string) map[string]string {
 		cloned[key] = value
 	}
 	return cloned
-}
-
-func materializeModelProviderAPIKey(req ProjectionRequest) (string, bool) {
-	if req.ModelSnapshot == nil || strings.TrimSpace(req.ModelSnapshot.APIKeyEnv) == "" {
-		return "", false
-	}
-	if req.MaterializedCredentials != nil {
-		value := strings.TrimSpace(req.MaterializedCredentials[req.ModelSnapshot.APIKeyEnv])
-		return value, value != ""
-	}
-	if req.Credentials == nil {
-		return "", false
-	}
-	resolution, err := req.Credentials.Resolve(req.ModelSnapshot.APIKeyEnv, req.Owner.ProjectID)
-	if err != nil || !resolution.Found || resolution.Disabled || resolution.Source == nil {
-		return "", false
-	}
-	value, err := credential.Materialize(*resolution.Source)
-	if err != nil {
-		return "", false
-	}
-	value = strings.TrimSpace(value)
-	if value == "" {
-		return "", false
-	}
-	return value, true
 }

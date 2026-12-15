@@ -6,9 +6,49 @@ import (
 	"testing"
 
 	"pentest/internal/credential"
+	"pentest/internal/modelprovider"
 	"pentest/internal/preflight"
 	"pentest/internal/runtimeprofile"
 )
+
+func TestPreflightProviderKeyIgnoresDisabledProjectBinding(t *testing.T) {
+	svc := newTestServices(t)
+	provider, err := svc.modelProviders.Create(modelprovider.CreateRequest{
+		Name: "Legacy Check", BaseURL: "https://api.example.test/v1",
+		Protocols: []modelprovider.Protocol{modelprovider.ProtocolOpenAIResponses},
+		Catalog:   modelprovider.Catalog{Manual: []string{"example-model"}, DefaultModel: "example-model"},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv(provider.APIKeyEnv, "")
+	if _, err := svc.creds.Upsert(provider.APIKeyEnv, credential.ScopeProject, "p1", credential.Source{}, true); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := svc.creds.Upsert(provider.APIKeyEnv, credential.ScopeGlobal, "", credential.Source{
+		Kind: credential.SourceLiteral, Value: "fake-global-key", DestinationEnv: provider.APIKeyEnv,
+	}, false); err != nil {
+		t.Fatal(err)
+	}
+	profile := runtimeprofile.Profile{
+		ID: "example-codex", Name: "Example Codex", Provider: runtimeprofile.ProviderCodex,
+		Fields: runtimeprofile.Fields{BinaryPath: "/bin/true", ModelProviderID: provider.ID},
+	}
+	snapshot := modelprovider.Snapshot{ModelProviderID: provider.ID, APIKeyEnv: provider.APIKeyEnv}
+	for _, scenario := range []struct {
+		name     string
+		snapshot *modelprovider.Snapshot
+	}{{"selected provider", nil}, {"captured provider", &snapshot}} {
+		t.Run(scenario.name, func(t *testing.T) {
+			result := svc.preflight.Run(context.Background(), preflight.Request{
+				Profile: &profile, ProjectID: "p1", Runner: "host", HostActivated: true, ModelProviderSnapshot: scenario.snapshot,
+			})
+			if !checkPassed(result, "model_provider") || !checkPassed(result, "credentials") {
+				t.Fatalf("expected inherited key to pass preflight, got %#v", result.Checks)
+			}
+		})
+	}
+}
 
 func TestPreflightProjectCredentialCollisionIsScoped(t *testing.T) {
 	svc := newTestServices(t)

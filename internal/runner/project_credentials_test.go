@@ -11,6 +11,32 @@ import (
 	"pentest/internal/runtimeprofile"
 )
 
+func TestProjectCredentialsDoNotMaskSelectedModelProviderKey(t *testing.T) {
+	creds := newGlobalEnvTestService(t)
+	const modelKey = "LEGACY_CHECK_API_KEY"
+	t.Setenv(modelKey, "")
+	if _, err := creds.Upsert(modelKey, credential.ScopeProject, "first", credential.Source{}, true); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := creds.Upsert(modelKey, credential.ScopeGlobal, "", credential.Source{
+		Kind: credential.SourceLiteral, Value: "fake-global-key", DestinationEnv: modelKey,
+	}, false); err != nil {
+		t.Fatal(err)
+	}
+	profile := runtimeprofile.Profile{Provider: runtimeprofile.ProviderClaudeCode}
+	req := runner.ProjectionRequest{
+		Owner: owner.NewTaskContract("first-task", "first", ""), Credentials: creds,
+		ModelSnapshot: &modelprovider.Snapshot{APIKeyEnv: modelKey}, BlackboardMode: modeskill.ModeWorkingGraph,
+	}
+	materialized, err := runner.MaterializeLaunchCredentials(profile, req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if materialized[modelKey] != "fake-global-key" {
+		t.Fatal("expected the inherited Model Provider key")
+	}
+}
+
 func TestProjectCredentialsDoNotReplaceClaudeNativeAuth(t *testing.T) {
 	creds := newGlobalEnvTestService(t)
 	const modelKey = "EXAMPLE_PROVIDER_API_KEY"

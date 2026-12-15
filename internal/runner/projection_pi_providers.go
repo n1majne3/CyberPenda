@@ -5,7 +5,6 @@ import (
 	"sort"
 	"strings"
 
-	"pentest/internal/credential"
 	"pentest/internal/modelprovider"
 	"pentest/internal/runtimeplugin"
 	"pentest/internal/runtimeprofile"
@@ -121,22 +120,7 @@ func resolveModelProviderAPIKeyValue(envName string, req ProjectionRequest) (str
 	if value := strings.TrimSpace(os.Getenv(envName)); value != "" {
 		return value, true
 	}
-	if req.Credentials == nil {
-		return "", false
-	}
-	resolution, err := req.Credentials.Resolve(envName, req.Owner.ProjectID)
-	if err != nil || !resolution.Found || resolution.Disabled || resolution.Source == nil {
-		return "", false
-	}
-	value, err := credential.Materialize(*resolution.Source)
-	if err != nil {
-		return "", false
-	}
-	value = strings.TrimSpace(value)
-	if value == "" {
-		return "", false
-	}
-	return value, true
+	return modelprovider.MaterializeAPIKeyBinding(req.Credentials, req.Owner.ProjectID, envName)
 }
 
 func mergePiProjectedCredentials(materialized map[string]string, projected []piProjectedProvider, req ProjectionRequest) (map[string]string, error) {

@@ -68,8 +68,8 @@ export function LaunchSummaryRail({
   const profileDisplay = presetMode ? t("launch.runtimeProfilePrefix", { name: profiles.find((profile) => profile.id === presetId)?.name ?? presetId }) : t("launch.directConfiguration");
   const apiKeyEnv = summaryProvider?.api_key_env ?? "";
   const bindings = bindingData?.projectId === projectId ? bindingData?.bindings : undefined;
-  const configuredBinding = bindings?.project.find((binding) => binding.credential_ref === apiKeyEnv)
-    ?? bindings?.global.find((binding) => binding.credential_ref === apiKeyEnv);
+  const configuredBinding = bindings?.global.find((binding) => binding.credential_ref === apiKeyEnv)
+    ?? bindings?.project.find((binding) => binding.credential_ref === apiKeyEnv);
   const credentialConfigured = configuredBinding && !configuredBinding.disabled;
   const projectBindings = projectId && bindings
     ? effectiveProjectCredentialBindings(bindings.global, bindings.project, modelCredentialEnvNames(modelProviders, form.runtime))
