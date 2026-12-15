@@ -4,11 +4,44 @@ import (
 	"testing"
 
 	"pentest/internal/credential"
+	"pentest/internal/modelprovider"
 	"pentest/internal/modeskill"
 	"pentest/internal/owner"
 	"pentest/internal/runner"
 	"pentest/internal/runtimeprofile"
 )
+
+func TestProjectCredentialsDoNotReplaceClaudeNativeAuth(t *testing.T) {
+	creds := newGlobalEnvTestService(t)
+	const modelKey = "EXAMPLE_PROVIDER_API_KEY"
+	t.Setenv(modelKey, "fake-model-key")
+	for _, name := range []string{"ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN"} {
+		if _, err := creds.Upsert("project-"+name, credential.ScopeProject, "first", credential.Source{
+			Kind: credential.SourceLiteral, Value: "fake-project-key", DestinationEnv: name,
+		}, false); err != nil {
+			t.Fatal(err)
+		}
+	}
+	profile := runtimeprofile.Profile{Provider: runtimeprofile.ProviderClaudeCode}
+	req := runner.ProjectionRequest{
+		Owner: owner.NewTaskContract("first-task", "first", ""), Credentials: creds,
+		ModelSnapshot: &modelprovider.Snapshot{APIKeyEnv: modelKey}, BlackboardMode: modeskill.ModeWorkingGraph,
+	}
+	materialized, err := runner.MaterializeLaunchCredentials(profile, req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	req.MaterializedCredentials = materialized
+	env, err := runner.ClaudeProcessEnv(profile, req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN"} {
+		if env[name] != "fake-model-key" {
+			t.Errorf("%s does not contain the selected Model Provider key", name)
+		}
+	}
+}
 
 func TestPreparedProjectCredentialsUseOnlyTheTaskOwner(t *testing.T) {
 	creds := newGlobalEnvTestService(t)

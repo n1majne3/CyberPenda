@@ -420,7 +420,7 @@ func (s *Service) Run(ctx context.Context, request Request) Result {
 	// Runtime independent of credential_refs, so they are validated even when
 	// the profile declares no references.
 	refs := collectRefs(profile, request, runtimeprofile.HasInlineAPIKeys(profile))
-	bindingDetail, bindingsReady := s.launchBindingCheckDetail(request, result.ModelProvider)
+	bindingDetail, bindingsReady := s.launchBindingCheckDetail(request, profile.Provider, result.ModelProvider)
 	if runtimeprofile.HasInlineAPIKeys(profile) && len(refs) == 0 {
 		// Inline keys cover model auth, but effective bindings still must resolve.
 		if !bindingsReady {

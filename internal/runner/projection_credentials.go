@@ -43,7 +43,7 @@ func resolveMaterializedCredentials(profile runtimeprofile.Profile, req Projecti
 		if req.ModelSnapshot != nil {
 			modelKeyEnv = req.ModelSnapshot.APIKeyEnv
 		}
-		launchEnv, err := ResolveLaunchBindingEnv(req.Credentials, projectID, req.ModelProviders, req.GlobalModelProviderSnapshot, modelKeyEnv)
+		launchEnv, err := ResolveLaunchBindingEnv(req.Credentials, projectID, profile.Provider, req.ModelProviders, req.GlobalModelProviderSnapshot, modelKeyEnv)
 		if err != nil {
 			return nil, err
 		}
@@ -93,7 +93,7 @@ func resolveMaterializedCredentials(profile runtimeprofile.Profile, req Projecti
 	return credentialsForBlackboardProjection(env, req.BlackboardProjection), nil
 }
 
-func ResolveLaunchBindingEnv(creds *credential.Service, projectID string, providers modelprovider.ProviderGetter, captured *GlobalModelProviderSnapshot, modelKeyEnv string) (map[string]string, error) {
+func ResolveLaunchBindingEnv(creds *credential.Service, projectID string, runtime runtimeprofile.Provider, providers modelprovider.ProviderGetter, captured *GlobalModelProviderSnapshot, modelKeyEnv string) (map[string]string, error) {
 	if creds == nil {
 		return nil, nil
 	}
@@ -110,7 +110,13 @@ func ResolveLaunchBindingEnv(creds *credential.Service, projectID string, provid
 			return nil, fmt.Errorf("list model provider credential names: %w", err)
 		}
 	}
-	modelKeyEnvs := make([]string, 0, len(all)+1)
+	modelKeyEnvs := make([]string, 0, len(all)+3)
+	switch runtime {
+	case runtimeprofile.ProviderClaudeCode:
+		modelKeyEnvs = append(modelKeyEnvs, "ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN")
+	case runtimeprofile.ProviderCodex:
+		modelKeyEnvs = append(modelKeyEnvs, "OPENAI_API_KEY")
+	}
 	if modelKeyEnv != "" {
 		modelKeyEnvs = append(modelKeyEnvs, modelKeyEnv)
 	}

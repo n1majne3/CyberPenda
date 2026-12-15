@@ -375,14 +375,14 @@ func trim(s string) string {
 	return strings.TrimSpace(s)
 }
 
-func (s *Service) launchBindingCheckDetail(request Request, preview *ModelProviderPreview) (string, bool) {
+func (s *Service) launchBindingCheckDetail(request Request, runtime runtimeprofile.Provider, preview *ModelProviderPreview) (string, bool) {
 	var modelKeyEnv string
 	if request.ModelProviderSnapshot != nil {
 		modelKeyEnv = request.ModelProviderSnapshot.APIKeyEnv
 	} else if preview != nil {
 		modelKeyEnv = preview.APIKeyEnv
 	}
-	if _, err := runner.ResolveLaunchBindingEnv(s.creds, request.ProjectID, s.modelProviders, nil, modelKeyEnv); err != nil {
+	if _, err := runner.ResolveLaunchBindingEnv(s.creds, request.ProjectID, runtime, s.modelProviders, nil, modelKeyEnv); err != nil {
 		return err.Error(), false
 	}
 	return "", true
