@@ -64,7 +64,7 @@ func dshPrepareSendSelection(ctx context.Context, transport ProviderSessionTrans
 			return err
 		}
 		if len(response.Error) > 0 && string(response.Error) != "null" {
-			return &SandboxBridgeRPCError{RequestID: wireBaseID + ":set_model"}
+			return &SandboxBridgeRPCError{RequestID: wireBaseID + ":set_model", Kind: SandboxBridgeRPCErrorModelRejected}
 		}
 	}
 	if effort := strings.TrimSpace(request.RequestedReasoningEffort); effort != "" {
@@ -81,7 +81,7 @@ func dshPrepareSendSelection(ctx context.Context, transport ProviderSessionTrans
 			return err
 		}
 		if len(response.Error) > 0 && string(response.Error) != "null" {
-			return &SandboxBridgeRPCError{RequestID: wireBaseID + ":set_reasoning_effort"}
+			return &SandboxBridgeRPCError{RequestID: wireBaseID + ":set_reasoning_effort", Kind: SandboxBridgeRPCErrorEffortRejected}
 		}
 	}
 	return nil

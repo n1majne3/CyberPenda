@@ -4,9 +4,7 @@ import type { BlackboardMode } from "@/lib/api";
 import { Card, Label } from "@/components/ui";
 import { SectionLabel } from "@/components/shared";
 import { cn } from "@/lib/utils";
-import { displayReasoningEffortForProvider, REASONING_EFFORT_VALUES } from "@/pages/runtimeProfileForm";
 import { canPreviewLaunchSkills } from "@/pages/taskLaunchSkills";
-import { automaticLaunchModel } from "@/pages/taskLaunchForm";
 import { type RuntimeLaunchController, launchUnavailableReason } from "./useRuntimeLaunchControls";
 import { PreflightCard } from "./LaunchPreflightCard";
 import { useTranslation } from "react-i18next";
@@ -84,10 +82,9 @@ export function RuntimeLaunchControls({
   const runnerSummary = form.runner === "host"
     ? t("launch.host")
     : `${engineLabel === "podman" ? "Podman" : "Docker"} · ${sandboxNetwork === "host_proxy_only" ? t("launch.hostProxyOnly") : sandboxNetwork || t("launch.defaultBridge")} · VPN TUN ${sandboxVPNTun ? t("launch.on") : t("launch.off")}`;
-  const selectedProvider = compatibleProviders.find((provider) => provider.id === form.modelProviderId);
+  const { automaticModel, reasoning } = controller;
   const selectedPreset = controller.profiles.find((profile) => profile.id === presetId);
   const presetModel = presetMode ? selectedPreset?.fields.model_override?.trim() ?? "" : "";
-  const automaticModel = automaticLaunchModel(selectedProvider, selectedPreset, presetMode);
   const automaticModelLabel = automaticModel
     ? `${presetModel ? t("launch.useProfileModel") : t("launch.useProviderDefault")} (${automaticModel})`
     : t("launch.selectModel");
@@ -146,21 +143,21 @@ export function RuntimeLaunchControls({
           </div>
           <div>
             <Label id="launch-reasoning-effort-label">{t("launch.reasoningEffort")}</Label>
-            <div role="group" aria-labelledby="launch-reasoning-effort-label" className="mt-1.5 flex rounded-lg border border-input p-0.5">
-              {REASONING_EFFORT_VALUES.map((effort) => (
+            <div role="group" aria-labelledby="launch-reasoning-effort-label" className="mt-1.5 flex flex-wrap rounded-lg border border-input p-0.5">
+              {reasoning.options.map((effort) => (
                 <button
                   key={effort}
                   type="button"
-                  aria-pressed={displayReasoningEffortForProvider(form.runtime, form.reasoningEffort) === effort}
+                  aria-pressed={reasoning.value === effort}
                   onClick={() => { setForm((current) => ({ ...current, reasoningEffort: effort })); setPreflight(null); }}
                   className={cn(
                     "flex-1 rounded-md px-2 py-1 text-xs transition-colors",
-                    displayReasoningEffortForProvider(form.runtime, form.reasoningEffort) === effort
+                    reasoning.value === effort
                       ? "bg-primary font-medium text-primary-foreground"
                       : "text-muted-foreground hover:text-foreground",
                   )}
                 >
-                  {effort}
+                  {effort || t("launch.defaultEffort")}
                 </button>
               ))}
             </div>

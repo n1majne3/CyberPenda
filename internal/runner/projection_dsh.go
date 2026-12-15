@@ -176,6 +176,17 @@ func dshModelEntries(models []string, catalog modelprovider.Catalog, cache model
 		entry := map[string]any{
 			"id": modelID, "name": modelID,
 		}
+		if levels, configured := catalog.ReasoningEfforts[modelID]; configured {
+			if len(levels) == 0 {
+				entry["reasoningEfforts"] = false
+			} else {
+				wireLevels := make(map[string]string, len(levels))
+				for _, level := range levels {
+					wireLevels[level] = level
+				}
+				entry["reasoningEfforts"] = wireLevels
+			}
+		}
 		resolved := modelprovider.ResolveLimits(modelID, catalog, cache)
 		if resolved.ContextWindow >= 1 {
 			entry["contextWindow"] = resolved.ContextWindow

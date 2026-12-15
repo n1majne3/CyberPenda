@@ -179,7 +179,7 @@ export function RuntimeProfilesPage() {
       const created = await apiPost<RuntimeProfile>("/api/runtime-profiles", {
         name: form.name,
         provider: form.provider,
-        fields: buildProfileFields(form, effectivePlugins),
+        fields: buildProfileFields(form, effectivePlugins, modelProviders),
       });
       setForm(emptyForm);
       setCreating(false);
@@ -213,7 +213,7 @@ export function RuntimeProfilesPage() {
         name: draft.name,
         provider: draft.provider,
         fields: {
-          ...buildProfileFields(draft, effectivePlugins),
+          ...buildProfileFields(draft, effectivePlugins, modelProviders),
           custom_config_file: confirmProviderSwitch ? "" : (selected.fields.custom_config_file ?? ""),
         },
         ...(confirmProviderSwitch ? { confirm_provider_switch_clears_overlay: true } : {}),

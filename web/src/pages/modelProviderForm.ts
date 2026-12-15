@@ -15,6 +15,7 @@ export type ModelProviderForm = {
   refreshed_models?: string[];
   api_key: string;
   limits?: Record<string, CatalogLimitFields>;
+  reasoning_efforts?: Record<string, string[]>;
 };
 
 export function canSubmitModelProvider(
@@ -53,13 +54,19 @@ export function providerToModelProviderForm(provider: ModelProvider, binding?: C
     refreshed_models: provider.catalog?.refreshed ?? [],
     api_key: binding?.source.kind === "literal" && binding.source.value === "[configured]" ? "[configured]" : "",
     limits: catalogLimitsToForm(provider.catalog?.limits),
+    reasoning_efforts: provider.catalog?.reasoning_efforts,
   };
 }
 
 export function buildModelProviderPayload(form: ModelProviderForm, draftRefreshedModels?: string[]) {
   const manual = splitLines(form.manual_models);
   const catalogRefreshed = draftRefreshedModels ?? form.refreshed_models ?? [];
-  const limits = formLimitsPayload(form.limits, [...manual, ...catalogRefreshed]);
+  const modelIDs = [...manual, ...catalogRefreshed];
+  const limits = formLimitsPayload(form.limits, modelIDs);
+  const knownModels = new Set(modelIDs);
+  const efforts = Object.fromEntries(
+    Object.entries(form.reasoning_efforts ?? {}).filter(([model]) => knownModels.has(model)),
+  );
   const replacingRefreshed = draftRefreshedModels !== undefined;
   const defaultAvailable = !replacingRefreshed || manual.includes(form.default_model) || (draftRefreshedModels ?? []).includes(form.default_model);
   return {
@@ -74,6 +81,7 @@ export function buildModelProviderPayload(form: ModelProviderForm, draftRefreshe
       ...(replacingRefreshed ? { refreshed: draftRefreshedModels } : {}),
       ...(form.default_model && defaultAvailable ? { default_model: form.default_model } : {}),
       ...(limits ? { limits } : replacingRefreshed ? { limits: {} } : {}),
+      ...(form.reasoning_efforts ? { reasoning_efforts: efforts } : {}),
     },
   };
 }

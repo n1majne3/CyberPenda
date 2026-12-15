@@ -22,6 +22,18 @@ export function displayReasoningEffortForProvider(provider: string, stored?: str
   return storedReasoningEffort(stored) || (provider === "dsh" ? "" : "high");
 }
 
+export function modelReasoning(runtime: string, provider: ModelProvider | undefined, model: string, stored: string) {
+  const id = model.trim() || provider?.catalog?.default_model?.trim() || "";
+  const declared = provider?.catalog?.reasoning_efforts?.[id];
+  const defaults = runtime === "dsh" ? [] : REASONING_EFFORT_VALUES;
+  const levels = Array.isArray(declared) ? declared : defaults;
+  const options: string[] = REASONING_EFFORT_VALUES.filter((level) => levels.includes(level));
+  if (runtime === "dsh" || options.length === 0) options.unshift("");
+  const preferred = displayReasoningEffortForProvider(runtime, stored);
+  const fallback = options.includes("") || !options.includes("high") ? options[0] : "high";
+  return { options, value: options.includes(preferred) ? preferred : fallback };
+}
+
 export type RuntimeProfileFormInput = {
   name: string;
   provider: string;
@@ -144,7 +156,7 @@ export function profileListModelHint(
   return legacyModel || undefined;
 }
 
-export function buildProfileFields(form: RuntimeProfileFormInput, plugins: RuntimePlugin[]): RuntimeProfileFields {
+export function buildProfileFields(form: RuntimeProfileFormInput, plugins: RuntimePlugin[], providers: ModelProvider[] = []): RuntimeProfileFields {
   const fields: RuntimeProfileFields = {};
   const binaryPath = emptyToUndefined(form.binary_path);
   const modelProviderID = emptyToUndefined(form.model_provider_id);
@@ -175,7 +187,8 @@ export function buildProfileFields(form: RuntimeProfileFormInput, plugins: Runti
   if (modelProviderID) fields.model_provider_id = modelProviderID;
   if (modelProviderProtocol) fields.model_provider_protocol = modelProviderProtocol;
   if (modelOverride) fields.model_override = modelOverride;
-  const reasoningEffort = displayReasoningEffortForProvider(form.provider, form.reasoning_effort);
+  const selected = providers.find((provider) => provider.id === modelProviderID);
+  const reasoningEffort = modelReasoning(form.provider, selected, form.model_override, form.reasoning_effort).value;
   if (reasoningEffort) fields.reasoning_effort = reasoningEffort;
   if (customArgs.length > 0) fields.custom_args = customArgs;
   if (Object.keys(env).length > 0) fields.env = env;

@@ -133,11 +133,18 @@ test("command stop moves focus to Resume when a Task stops", async ({ page }) =>
   await expect(page.getByRole("button", { name: "Resume", exact: true })).toBeFocused();
 });
 
+async function resumeFromPalette(page: Page) {
+  const resume = page.getByRole("option", { name: "Resume task" });
+  await expect(resume).toBeVisible();
+  await page.getByRole("combobox", { name: "Command palette" }).fill("resume");
+  await expect(resume).toHaveAttribute("aria-selected", "true");
+  await page.keyboard.press("Enter");
+}
+
 test("command resume moves focus to the Task message composer", async ({ page }) => {
   await openTask(page, "stopped");
   await page.keyboard.press("Control+k");
-  await page.getByRole("combobox", { name: "Command palette" }).fill("resume");
-  await page.keyboard.press("Enter");
+  await resumeFromPalette(page);
 
   await expect(page.getByRole("textbox", { name: "Task message" })).toBeFocused();
 });
@@ -145,8 +152,7 @@ test("command resume moves focus to the Task message composer", async ({ page })
 test("topbar command resume moves focus to the Task message composer", async ({ page }) => {
   await openTask(page, "stopped");
   await page.getByRole("button", { name: "Open command palette" }).click();
-  await page.getByRole("combobox", { name: "Command palette" }).fill("resume");
-  await page.keyboard.press("Enter");
+  await resumeFromPalette(page);
 
   await expect(page.getByRole("textbox", { name: "Task message" })).toBeFocused();
 });

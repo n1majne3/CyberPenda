@@ -9,6 +9,8 @@ import (
 	"sort"
 	"strings"
 	"time"
+
+	"pentest/internal/runtimeprofile"
 )
 
 type Protocol string
@@ -37,6 +39,8 @@ type Catalog struct {
 	Refreshed    []string                 `json:"refreshed,omitempty"`
 	DefaultModel string                   `json:"default_model,omitempty"`
 	Limits       map[string]CatalogLimits `json:"limits,omitempty"`
+	// An absent model uses runtime defaults. An empty list disables reasoning.
+	ReasoningEfforts map[string][]string `json:"reasoning_efforts,omitempty"`
 }
 
 type Endpoint struct {
@@ -82,6 +86,7 @@ var (
 	ErrInUse                     = errors.New("model provider is referenced by a runtime profile")
 	ErrCatalogResponseTooLarge   = errors.New("model catalog response exceeds size limit")
 	ErrInvalidCatalogLimits      = errors.New("model catalog limits are invalid")
+	ErrInvalidReasoningEfforts   = errors.New("model reasoning efforts are invalid")
 )
 
 func NormalizeBaseURL(input string) (string, error) {
@@ -345,7 +350,23 @@ func mergeCatalog(existing, incoming Catalog) (Catalog, error) {
 	if incoming.Limits != nil {
 		next.Limits = incoming.Limits
 	}
+	next.ReasoningEfforts = incoming.ReasoningEfforts
+	if next.ReasoningEfforts == nil {
+		next.keepReasoningEfforts(existing)
+	}
 	return normalizeCatalog(next)
+}
+
+func (c *Catalog) keepReasoningEfforts(previous Catalog) {
+	if len(previous.ReasoningEfforts) == 0 {
+		return
+	}
+	c.ReasoningEfforts = make(map[string][]string)
+	for _, model := range c.Models() {
+		if levels, ok := previous.ReasoningEfforts[model]; ok {
+			c.ReasoningEfforts[model] = levels
+		}
+	}
 }
 
 func incomingCatalogForMerge(incoming Catalog) Catalog {
@@ -370,6 +391,19 @@ func normalizeCatalog(catalog Catalog) (Catalog, error) {
 	catalog.Manual = manual
 	catalog.DefaultModel = strings.TrimSpace(catalog.DefaultModel)
 	known := set(catalog.Models())
+	for model, levels := range catalog.ReasoningEfforts {
+		if !known[model] || levels == nil {
+			return Catalog{}, fmt.Errorf("%w: model %q", ErrInvalidReasoningEfforts, model)
+		}
+		seen := make(map[string]bool, len(levels))
+		for _, level := range levels {
+			normalized, err := runtimeprofile.NormalizeReasoningEffort(level)
+			if err != nil || string(normalized) != level || seen[level] {
+				return Catalog{}, fmt.Errorf("%w: model %q, level %q", ErrInvalidReasoningEfforts, model, level)
+			}
+			seen[level] = true
+		}
+	}
 	if len(catalog.Limits) == 0 {
 		catalog.Limits = nil
 		return catalog, nil
@@ -411,6 +445,7 @@ func mergeRefreshed(catalog Catalog, refreshed []string) Catalog {
 		DefaultModel: catalog.DefaultModel,
 		Limits:       catalog.Limits,
 	}
+	next.keepReasoningEfforts(catalog)
 	normalized, err := normalizeCatalog(next)
 	if err != nil {
 		next.Limits = nil
