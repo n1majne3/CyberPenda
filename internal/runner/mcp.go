@@ -233,7 +233,10 @@ func writeRuntimeSmokeInstructions(workdir string, ctx RuntimeOwnerContext) erro
 	if ctx.Sandbox {
 		b.WriteString("\n## Sandbox skills and browser\n\n")
 		fmt.Fprintf(&b, "Enabled task skills are linked at `%s/` and materialized under the task-local skills root.\n", SkillsWorkdirRelPath(ctx.Provider))
-		b.WriteString("For interactive web testing, use the `agent-browser` CLI. For visual proof, save a capture with `mkdir -p graph/evidence && agent-browser screenshot graph/evidence/NAME.png` and attach it with `pentestctl findings attach-image`.\n")
+		b.WriteString("For interactive web testing, use the `agent-browser` CLI.\n")
+		if ctx.Owner.IsTask() && ctx.TaskType == task.TypePentest {
+			b.WriteString("For visual proof, save a capture with `mkdir -p graph/evidence && agent-browser screenshot graph/evidence/NAME.png` and attach it with `pentestctl findings attach-image`.\n")
+		}
 		b.WriteString("\n## Host-reachable targets\n\n")
 		b.WriteString("Loopback targets (`127.0.0.1`, `localhost`) in your task goal have been rewritten to `host.docker.internal` so you can reach services running on the host. Use the `host.docker.internal` addresses exactly as given; do not try to reinstall or relaunch the target service yourself.\n")
 	}

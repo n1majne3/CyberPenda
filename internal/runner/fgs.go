@@ -74,13 +74,15 @@ Publish with ` + "`pentestctl working-graph emit --input update.json`" + `.
 
 For a Project Task, report observed attack-surface inventory as Assets with ` + "`pentestctl assets observe --input assets.json`" + `. Use root_domain, subdomain, ip, service, and endpoint. Assets are observations, never authorization; .pentest/scope.json remains the authorization boundary. Observe is idempotent: resending a normalized Asset updates last_seen_at. Read inventory with ` + "`pentestctl assets list`" + ` and coverage with ` + "`pentestctl assets coverage`" + `. After a Fact is accepted and its receipt is applied, anchor it to each Asset it materially tested or characterized with ` + "`pentestctl assets anchor`" + `. Only Fact anchors count as coverage; Goal and Step anchors are navigation aids. Do not anchor unaccepted or speculative node keys.
 
-For visual proof, attach a browser capture with ` + "`pentestctl findings attach-image --finding-id FINDING --file IMAGE --summary TEXT`" + `; cite its Evidence ID. Never paste base64 images into Facts or Findings.
-
 An offline knowledge baseline lives read-only under /opt/knowledge. It is an on-demand resource, not a required first step. Follow your own judgment first; when work stalls, run ` + "`pentest-knowledge-lookup <keyword>`" + ` and read the matched reference files in full. Payload and bypass details are usually deep in the file.
 
 When using multiple agents, Decide publishes updates and sets a handoff on each dispatched Step. Execute writes a Step-specific result file for Decide to inspect. One Runtime can perform both roles.
 
 Use graph/ for drafts and Step result files. Blackboard state is the last accepted report, not Runtime liveness. For a Project Task, read .pentest/scope.json and stay within its limits.
+`
+
+const fgsFindingImageInstructions = `
+For visual proof in a Pentest Project Task, attach a browser capture with ` + "`pentestctl findings attach-image --finding-id FINDING --file IMAGE --summary TEXT`" + `; cite its Evidence ID. Never paste base64 images into Facts or Findings.
 `
 
 const fgsProjectWaitInstructions = `
@@ -113,6 +115,9 @@ func writeFGSInstructions(workdir string, ctx RuntimeOwnerContext) error {
 	const start = "<!-- cyberpenda:fgs:start -->"
 	const end = "<!-- cyberpenda:fgs:end -->"
 	instructions := fgsInstructions
+	if ctx.Owner.IsTask() && ctx.TaskType == task.TypePentest {
+		instructions = strings.Replace(instructions, "\nAn offline knowledge baseline", fgsFindingImageInstructions+"\nAn offline knowledge baseline", 1)
+	}
 	if ctx.Owner.IsTask() {
 		if typeInstructions := ctx.TaskType.RuntimeInstructions(); typeInstructions != "" {
 			instructions = "## Task type\n\n" + typeInstructions + "\n\n" + instructions

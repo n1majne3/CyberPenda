@@ -134,6 +134,10 @@ func TestFGSProjectionRendersTaskTypeSemantics(t *testing.T) {
 				if !strings.Contains(text, test.wantType) || !strings.Contains(text, test.wantSemantic) || !strings.Contains(text, test.wantBoundary) || strings.Contains(text, test.forbidden) {
 					t.Fatalf("%s does not render %s semantics:\n%s", name, test.wantType, text)
 				}
+				hasImageInstruction := strings.Contains(text, "findings attach-image")
+				if hasImageInstruction != (test.taskType == task.TypePentest) {
+					t.Fatalf("%s image evidence instruction presence=%v for %s", name, hasImageInstruction, test.taskType)
+				}
 			}
 		})
 	}
@@ -151,7 +155,7 @@ func TestFGSProjectionLeavesSessionsWithoutTaskTypeSemantics(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if strings.Contains(string(raw), "Task Type:") {
+	if strings.Contains(string(raw), "Task Type:") || strings.Contains(string(raw), "findings attach-image") {
 		t.Fatalf("Session instructions invent a Project Task Type:\n%s", raw)
 	}
 }
