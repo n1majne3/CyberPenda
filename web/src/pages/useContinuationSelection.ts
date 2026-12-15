@@ -1,8 +1,24 @@
 import { useEffect, useState } from "react";
-import type { ModelProvider, RuntimePlugin, RuntimeProfile } from "@/lib/api";
+import { apiGet, type ModelProvider, type RuntimePlugin, type RuntimeProfile } from "@/lib/api";
 import type { RuntimeOwnerView } from "@/lib/runtimeOwner/types";
 import { displayReasoningEffortForProvider, selectableModelProviders } from "./runtimeProfileForm";
 import { modelsForProvider } from "./taskLaunchForm";
+
+export function useContinuationCatalog() {
+  const [profiles, setProfiles] = useState<RuntimeProfile[]>([]);
+  const [modelProviders, setModelProviders] = useState<ModelProvider[]>([]);
+  const [runtimePlugins, setRuntimePlugins] = useState<RuntimePlugin[]>([]);
+
+  useEffect(() => {
+    Promise.all([
+      apiGet<{ profiles: RuntimeProfile[] }>("/api/runtime-profiles").then((d) => setProfiles(d.profiles ?? [])),
+      apiGet<{ providers: ModelProvider[] }>("/api/model-providers").then((d) => setModelProviders(d.providers ?? [])),
+      apiGet<{ plugins: RuntimePlugin[] }>("/api/runtime-plugins").then((d) => setRuntimePlugins(d.plugins ?? [])),
+    ]).catch(() => {});
+  }, []);
+
+  return { profiles, modelProviders, runtimePlugins };
+}
 
 export function useContinuationSelection({
   owner,

@@ -5,8 +5,8 @@ import (
 	"encoding/json"
 	"errors"
 	"strings"
-	"sync"
 	"testing"
+	"testing/synctest"
 
 	"pentest/internal/owner"
 	"pentest/internal/runtime"
@@ -17,85 +17,76 @@ func TestFormalRuntimeSteeringReplaceWaitsForSettlement(t *testing.T) {
 	for _, rt := range formalRealRuntimes() {
 		rt := rt
 		t.Run(rt.name, func(t *testing.T) {
-			var mu sync.Mutex
-			settled := false
-			advanced := false
-			replaceSentBeforeSettle := false
-			interruptDone := make(chan struct{})
-			releaseSettlement := make(chan struct{})
-			var handler runtime.ProviderSessionEventHandler
+			synctest.Test(t, func(t *testing.T) {
+				settled := false
+				advanced := false
+				replaceSentBeforeSettle := false
+				interrupted := false
 
-			tr := &formalScriptedTransport{
-				onSend: func(ctx context.Context, req runtime.SandboxBridgeRequest) (runtime.SandboxBridgeResponse, error) {
-					switch req.Method {
-					case rt.interrupt:
-						close(interruptDone)
-						return runtime.SandboxBridgeResponse{
-							ID:     req.ID,
-							Result: formalJSONResult(map[string]any{"session_id": "sess-1", "threadId": "sess-1", "turn_id": "turn-1", "turnId": "turn-1"}),
-						}, nil
-					case rt.sendMethod:
-						mu.Lock()
-						if !settled || !advanced {
-							replaceSentBeforeSettle = true
+				tr := &formalScriptedTransport{
+					onSend: func(ctx context.Context, req runtime.SandboxBridgeRequest) (runtime.SandboxBridgeResponse, error) {
+						switch req.Method {
+						case rt.interrupt:
+							interrupted = true
+							return runtime.SandboxBridgeResponse{
+								ID:     req.ID,
+								Result: formalJSONResult(map[string]any{"session_id": "sess-1", "threadId": "sess-1", "turn_id": "turn-1", "turnId": "turn-1"}),
+							}, nil
+						case rt.sendMethod:
+							if !settled || !advanced {
+								replaceSentBeforeSettle = true
+							}
+							return runtime.SandboxBridgeResponse{
+								ID:     req.ID,
+								Result: formalJSONResult(map[string]any{"session_id": "sess-1", "threadId": "sess-1", "turn_id": "turn-2", "turnId": "turn-2"}),
+							}, nil
+						default:
+							return runtime.SandboxBridgeResponse{
+								ID:     req.ID,
+								Result: formalJSONResult(map[string]any{"session_id": "sess-1", "status": "acknowledged"}),
+							}, nil
 						}
-						mu.Unlock()
-						return runtime.SandboxBridgeResponse{
-							ID:     req.ID,
-							Result: formalJSONResult(map[string]any{"session_id": "sess-1", "threadId": "sess-1", "turn_id": "turn-2", "turnId": "turn-2"}),
-						}, nil
-					default:
-						return runtime.SandboxBridgeResponse{
-							ID:     req.ID,
-							Result: formalJSONResult(map[string]any{"session_id": "sess-1", "status": "acknowledged"}),
-						}, nil
-					}
-				},
-			}
-			sess, h := rt.newSession(tr, "turn-1")
-			handler = h
+					},
+				}
+				sess, handler := rt.newSession(tr, "turn-1")
 
-			go func() {
-				<-interruptDone
-				<-releaseSettlement
-				mu.Lock()
+				result := make(chan steeringExecution, 1)
+				go func() {
+					result <- runNativeSteerTurn(context.Background(), steerExecutionSpec{
+						operation:             sess.InterruptThenReplace,
+						request:               runtime.ProviderSessionRequest{RequestID: "req-rep", Message: "replace", ProviderTurnID: "turn-1"},
+						mode:                  runtime.ProviderSessionModeInterruptThenReplace,
+						providerSessionID:     "sess-1",
+						initialContinuationID: "cont-1",
+						advanceOnSettled:      true,
+						vocabulary:            taskSteerEventVocabulary,
+						persistEvent:          func(string, task.EventKind, task.EventPayload) {},
+						advance: func(string, runtime.ProviderSessionRequest) (string, error) {
+							advanced = true
+							return "cont-2", nil
+						},
+					})
+				}()
+				synctest.Wait()
+				if !interrupted {
+					t.Fatal("provider did not receive interrupt")
+				}
 				settled = true
-				mu.Unlock()
 				handler.HandleEvent(runtime.SandboxBridgeEvent{
 					Method: rt.terminalEvent,
 					Params: formalJSONResult(map[string]any{"session_id": "sess-1", "threadId": "sess-1", "turn_id": "turn-1", "turnId": "turn-1", "status": "interrupted"}),
 				}, nil)
-			}()
-			close(releaseSettlement)
-
-			exec := runNativeSteerTurn(context.Background(), steerExecutionSpec{
-				operation:             sess.InterruptThenReplace,
-				request:               runtime.ProviderSessionRequest{RequestID: "req-rep", Message: "replace", ProviderTurnID: "turn-1"},
-				mode:                  runtime.ProviderSessionModeInterruptThenReplace,
-				providerSessionID:     "sess-1",
-				initialContinuationID: "cont-1",
-				advanceOnSettled:      true,
-				vocabulary:            taskSteerEventVocabulary,
-				persistEvent:          func(string, task.EventKind, task.EventPayload) {},
-				advance: func(string, runtime.ProviderSessionRequest) (string, error) {
-					mu.Lock()
-					advanced = true
-					mu.Unlock()
-					return "cont-2", nil
-				},
+				exec := <-result
+				if exec.state != owner.SteeringApplied {
+					t.Fatalf("%s InterruptThenReplace failed: state=%s reason=%s msg=%s", rt.name, exec.state, exec.reason, exec.message)
+				}
+				if replaceSentBeforeSettle {
+					t.Fatalf("REPLACE_BEFORE_SETTLE: %s sent replacement %s before active turn settled and continuation advanced", rt.name, rt.sendMethod)
+				}
+				if providerSessionTurnState(sess).ControlBusy {
+					t.Fatalf("STUCK_CONTROL_BUSY: %s ControlBusy remained true", rt.name)
+				}
 			})
-			if exec.state != owner.SteeringApplied {
-				t.Fatalf("%s InterruptThenReplace failed: state=%s reason=%s msg=%s", rt.name, exec.state, exec.reason, exec.message)
-			}
-			mu.Lock()
-			badOrder := replaceSentBeforeSettle
-			mu.Unlock()
-			if badOrder {
-				t.Fatalf("REPLACE_BEFORE_SETTLE: %s sent replacement %s before active turn settled and continuation advanced", rt.name, rt.sendMethod)
-			}
-			if providerSessionTurnState(sess).ControlBusy {
-				t.Fatalf("STUCK_CONTROL_BUSY: %s ControlBusy remained true", rt.name)
-			}
 		})
 	}
 }

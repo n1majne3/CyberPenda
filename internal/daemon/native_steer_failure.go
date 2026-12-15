@@ -3,6 +3,8 @@ package daemon
 import (
 	"context"
 	"errors"
+	"io"
+	"net"
 	"strings"
 
 	"pentest/internal/owner"
@@ -30,8 +32,10 @@ func classifyNativeSteerFailure(operationErr error) nativeSteerFailure {
 		return nativeSteerFailure{owner.SteeringActionRequired, owner.SteeringReasonTargetTurnChanged, string(owner.SteeringReasonTargetTurnChanged), "target provider Runtime Turn changed"}
 	case errors.Is(operationErr, runtime.ErrProviderTurnNotSteerable):
 		return nativeSteerFailure{owner.SteeringActionRequired, owner.SteeringReasonActiveTurnNotSteerable, string(owner.SteeringReasonActiveTurnNotSteerable), "active provider Runtime Turn is not steerable"}
-	case errors.Is(operationErr, runtime.ErrProviderSessionClosed):
-		return nativeSteerFailure{owner.SteeringFailed, owner.SteeringReasonSessionClosed, string(owner.SteeringReasonSessionClosed), "provider session is closed"}
+	case errors.Is(operationErr, runtime.ErrProviderSessionClosed), errors.Is(operationErr, runtime.ErrHostBridgeClosed), errors.Is(operationErr, runtime.ErrSandboxBridgeClosed),
+		errors.Is(operationErr, io.EOF),
+		errors.Is(operationErr, io.ErrUnexpectedEOF), errors.Is(operationErr, io.ErrClosedPipe), errors.Is(operationErr, net.ErrClosed):
+		return nativeSteerFailure{owner.SteeringActionRequired, owner.SteeringReasonDeliveryAmbiguous, string(owner.SteeringReasonDeliveryAmbiguous), "Provider disconnected before delivery could be confirmed."}
 	case errors.Is(operationErr, runtime.ErrProviderSessionControlConflict):
 		return nativeSteerFailure{owner.SteeringFailed, owner.SteeringReasonControlConflict, string(owner.SteeringReasonControlConflict), "provider session control conflict"}
 	case errors.Is(operationErr, runtime.ErrProviderMethodUnavailable):

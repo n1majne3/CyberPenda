@@ -53,6 +53,7 @@ export function deriveConversationControls({
     !piNativeCrossProvider;
   const providerSwitchAvailable = owner.kind === "session" || queueSteerAvailable;
   const queueActionAvailable = queueSteerAvailable;
+  const queueNextTurn = controls?.next_turn_available === true && !providerSwitchRequested;
   const currentTurnModel = controls?.turn_selection?.model?.trim() ?? "";
   const currentTurnEffort = controls?.turn_selection?.reasoning_effort?.trim() ?? "";
   const selectedTurnModel = continuationModelOverride.trim();
@@ -82,7 +83,8 @@ export function deriveConversationControls({
     providerSwitchRequested,
     providerSwitchAvailable,
     queueActionAvailable,
-    sendActionLabel,
+    queueNextTurn,
+    sendActionLabel: sendMode === "queue" && queueNextTurn ? "Queue for next turn" : sendActionLabel,
     replacementRecoveryAvailable,
   };
 }

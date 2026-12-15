@@ -366,6 +366,22 @@ type nativeSteerPreparation struct {
 	ExpectedProviderTurnID string
 }
 
+func canQueueNextTurn(provider runtime.ProviderSession) bool {
+	_, reportsTurn := provider.(runtime.ProviderSessionTurnStateReporter)
+	caps := provider.Capabilities()
+	return reportsTurn && caps.PersistentSession && caps.SendTurn && !sessionOffline(provider) && !sessionHealthUnknown(provider)
+}
+
+func prepareOperatorSteer(ctx context.Context, providerSession runtime.ProviderSession, provider runtimeprofile.Provider, selectionChanged, forceReplace bool, settlement providerControlSettlement, nextTurn bool) (nativeSteerPreparation, error) {
+	if !nextTurn {
+		return prepareAcceptedNativeSteerForProvider(ctx, providerSession, provider, selectionChanged, forceReplace, settlement)
+	}
+	if forceReplace || !canQueueNextTurn(providerSession) {
+		return nativeSteerPreparation{}, errors.New("cannot queue the next turn on this Runtime")
+	}
+	return nativeSteerPreparation{Mode: runtime.ProviderSessionModeSendTurn}, nil
+}
+
 // prepareNativeSteer chooses the provider operation and its durable target
 // fence from one TurnState snapshot. Task and Session handlers must not read
 // TurnState again while accepting the same Steering request.

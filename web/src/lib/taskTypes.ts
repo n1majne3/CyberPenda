@@ -53,7 +53,25 @@ export interface RuntimeTurnSelection {
   reasoning_effort?: string;
 }
 
+export type QueueAction = "cancel" | "in_turn_steer" | "interrupt_then_replace";
+
+export interface SteeringDelivery {
+  id: string;
+  request_id: string;
+  text: string;
+  state: "pending" | "dispatch_started" | "applied" | "failed" | "action_required";
+  mode: "send_turn" | "in_turn_steer" | "interrupt_then_replace";
+  error_code?: string;
+  error?: string;
+  model?: string;
+  reasoning_effort?: string;
+  promote_mode?: Exclude<QueueAction, "cancel">;
+  target_turn_id?: string;
+}
+
 export interface RuntimeControls {
+  next_turn_available?: boolean;
+  deliveries?: SteeringDelivery[];
   native_resume_available: boolean;
   native_resume_reason?: string;
   native_steer_available?: boolean;

@@ -44,6 +44,8 @@ func (server *Server) recoverTaskPendingSteering(ctx context.Context, record own
 	case found.Status == task.StatusRunning || found.Status == task.StatusPaused:
 		if _, bound := server.providerSessions.get(record.OwnerID); bound {
 			server.enqueueAcceptedSteeringDispatch(taskSteeringAdapter(server, record.OwnerID, server.taskWorkingGraphSettlementForID(record.OwnerID)))
+		} else {
+			server.settleUnboundSteering(ctx, record)
 		}
 	case found.Status == task.StatusStopped:
 		server.settleOwnerSteeringRecord(ctx, record, owner.SteeringFailed, owner.SteeringReasonOwnerStopped, "Task was stopped before the accepted steering dispatched")
@@ -52,7 +54,13 @@ func (server *Server) recoverTaskPendingSteering(ctx context.Context, record own
 	case found.Status == task.StatusCompleted:
 		server.settleOwnerSteeringRecord(ctx, record, owner.SteeringFailed, owner.SteeringReasonOwnerFinished, "Task finished before the accepted steering dispatched")
 	default:
+		server.settleUnboundSteering(ctx, record)
 	}
+}
+
+func (server *Server) settleUnboundSteering(ctx context.Context, record owner.SteeringRecord) {
+	server.settleOwnerSteeringRecord(ctx, record, owner.SteeringFailed, owner.SteeringReasonOwnerRuntimeLost,
+		"The original Runtime could not be recovered after restart. The message was not sent.")
 }
 
 func (server *Server) recoverSessionPendingSteering(ctx context.Context, record owner.SteeringRecord) {
@@ -65,6 +73,8 @@ func (server *Server) recoverSessionPendingSteering(ctx context.Context, record 
 	case found.Lifecycle == session.LifecycleOpen:
 		if _, bound := server.sessionProviderSessions.get(record.OwnerID); bound {
 			server.enqueueAcceptedSteeringDispatch(sessionSteeringAdapter(server, record.OwnerID, server.sessionWorkingGraphSettlementForID(record.OwnerID)))
+		} else {
+			server.settleUnboundSteering(ctx, record)
 		}
 	default:
 		server.settleOwnerSteeringRecord(ctx, record, owner.SteeringFailed, owner.SteeringReasonOwnerArchived, "Session was archived before the accepted steering dispatched")

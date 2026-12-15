@@ -576,5 +576,9 @@ func isStoppedDockerContainerError(err error) bool {
 		return true
 	}
 	var commandErr dockerContainerCommandError
-	return errors.As(err, &commandErr) && strings.Contains(strings.ToLower(commandErr.output), "is not running")
+	if !errors.As(err, &commandErr) {
+		return false
+	}
+	text := strings.ToLower(commandErr.output)
+	return strings.Contains(text, "is not running") || strings.Contains(text, " is in state exited: container state improper")
 }

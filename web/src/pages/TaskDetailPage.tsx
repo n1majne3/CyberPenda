@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { useParams, useNavigate, useSearchParams } from "react-router-dom";
 import { ArrowDown, ArrowUp, Loader2 } from "lucide-react";
-import { apiGet, type FinishReadiness, type ModelProvider, type RuntimePlugin, type RuntimeProfile } from "@/lib/api";
+import type { FinishReadiness } from "@/lib/api";
 import { Button } from "@/components/ui";
 import { ErrorState, LoadingState } from "@/components/shared";
 import { AgentTranscriptView } from "@/components/task-transcript/AgentTranscriptView";
@@ -18,7 +18,7 @@ import { deriveConversationControls } from "./runtimeOwnerConversationControls";
 import { useRuntimeOwnerActions } from "./useRuntimeOwnerActions";
 import { useOwnerHistoryState, useRuntimeOwnerHistory } from "./useRuntimeOwnerHistory";
 import { useConversationFollow } from "./useConversationFollow";
-import { useContinuationSelection } from "./useContinuationSelection";
+import { useContinuationCatalog, useContinuationSelection } from "./useContinuationSelection";
 import { RuntimeOwnerViewTabs } from "./RuntimeOwnerViewTabs";
 import { RuntimeOwnerShell } from "./RuntimeOwnerChrome";
 import { useUndoableSessionLifecycle } from "./useUndoableSessionLifecycle";
@@ -65,9 +65,7 @@ function RuntimeOwnerWorkspace({ ownerKind }: { ownerKind: RuntimeOwnerKind }) {
   const [actionError, setActionError] = useState<string | null>(null);
   const [steering, setSteering] = useState("");
   const [forceReplaceNext, setForceReplaceNext] = useState(false);
-  const [profiles, setProfiles] = useState<RuntimeProfile[]>([]);
-  const [modelProviders, setModelProviders] = useState<ModelProvider[]>([]);
-  const [runtimePlugins, setRuntimePlugins] = useState<RuntimePlugin[]>([]);
+  const { profiles, modelProviders, runtimePlugins } = useContinuationCatalog();
   const {
     continuationModelProvider,
     continuationModelOverride,
@@ -128,11 +126,6 @@ function RuntimeOwnerWorkspace({ ownerKind }: { ownerKind: RuntimeOwnerKind }) {
     resetTimelineTail();
     commitHistory(emptyHistory());
     loadAll("initial");
-    Promise.all([
-      apiGet<{ profiles: RuntimeProfile[] }>("/api/runtime-profiles").then((d) => setProfiles(d.profiles ?? [])),
-      apiGet<{ providers: ModelProvider[] }>("/api/model-providers").then((d) => setModelProviders(d.providers ?? [])),
-      apiGet<{ plugins: RuntimePlugin[] }>("/api/runtime-plugins").then((d) => setRuntimePlugins(d.plugins ?? [])),
-    ]).catch(() => {});
     return () => {
       abortRef.current?.abort();
       cancelAutoFollowSettlement();
@@ -160,6 +153,7 @@ function RuntimeOwnerWorkspace({ ownerKind }: { ownerKind: RuntimeOwnerKind }) {
     deleteTask,
     resumeNative,
     queueSteer,
+    controlQueue,
     sendConversationMessage,
     handleComposerKeyDown,
     respondToPermission,
@@ -245,6 +239,7 @@ function RuntimeOwnerWorkspace({ ownerKind }: { ownerKind: RuntimeOwnerKind }) {
     providerSwitchRequested,
     providerSwitchAvailable,
     queueActionAvailable,
+    queueNextTurn,
     sendActionLabel,
     replacementRecoveryAvailable,
   } = deriveConversationControls({
@@ -432,6 +427,10 @@ function RuntimeOwnerWorkspace({ ownerKind }: { ownerKind: RuntimeOwnerKind }) {
           onKeyDown={handleComposerKeyDown}
           onSend={() => void sendConversationMessage()}
           onQueue={() => void queueSteer()}
+          queueNextTurn={queueNextTurn}
+          deliveries={controls?.deliveries}
+          onQueueControl={controlQueue}
+          waitingForPermission={providerPermissions.length > 0}
           onStop={() => setConfirmAction("stop")}
           onFinish={() => setConfirmAction("finish")}
           finishAvailable={finishAvailable}

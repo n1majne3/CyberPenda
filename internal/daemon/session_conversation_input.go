@@ -30,6 +30,10 @@ func createSessionInputFromRuntime(message string, input sessionRuntimeInput) cr
 }
 
 func (server *Server) handleSessionQueueSteer(response http.ResponseWriter, request *http.Request) {
+	if request.URL.Query().Get("delivery") == "next_turn" {
+		server.handleSessionSteer(response, request)
+		return
+	}
 	if strings.HasPrefix(request.Header.Get("Content-Type"), "multipart/form-data") {
 		request.Body = http.MaxBytesReader(response, request.Body, maxTotalUploadBytes)
 	}

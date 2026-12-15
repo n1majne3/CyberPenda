@@ -33,6 +33,19 @@ func TestDockerStopConfirmsAlreadyStoppedContainer(t *testing.T) {
 			wantCalls: "stop\nkill\n",
 		},
 		{
+			name:      "Podman reports exit during fallback kill",
+			stopError: "stop request timed out",
+			killError: "Error: can only kill running containers. ctr-stopped is in state exited: container state improper",
+			wantCalls: "stop\nkill\n",
+		},
+		{
+			name:      "Podman paused state cannot confirm exit",
+			stopError: "stop request timed out",
+			killError: "Error: can only kill running containers. ctr-stopped is in state paused: container state improper",
+			wantCalls: "stop\nkill\n",
+			wantError: "state paused",
+		},
+		{
 			name:      "unconfirmed stop retains the error",
 			stopError: "Error response from daemon: permission denied",
 			killError: "Error response from daemon: permission denied",

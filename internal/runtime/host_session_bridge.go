@@ -232,8 +232,8 @@ func (b *HostSessionBridge) Start(ctx context.Context) error {
 		handle.IO.Stdin, handle.IO.Stdout, handle.IO.Wait, handle.KillProcessGroup, handle.ProcessGroupID, "running"
 	b.mu.Unlock()
 	go b.readLoop(handle.IO.Stdout)
-	if handle.IO.Diagnostics != nil && b.config.Diagnostics != nil {
-		go b.diagnosticLoop(handle.IO.Diagnostics)
+	if handle.IO.Diagnostics != nil {
+		go drainBridgeDiagnostics(handle.IO.Diagnostics, b.config.Diagnostics)
 	}
 	return nil
 }
@@ -317,7 +317,7 @@ func (b *HostSessionBridge) BeginSend(request SandboxBridgeRequest) (ProviderSes
 	_, err = stdin.Write(frame)
 	b.writeMu.Unlock()
 	if err != nil {
-		writeErr := fmt.Errorf("write host bridge request: %w", err)
+		writeErr := fmt.Errorf("write host bridge request: %w: %w", ErrHostBridgeClosed, err)
 		b.finish(request.ID, SandboxBridgeResponse{}, writeErr)
 		return nil, writeErr
 	}
@@ -351,20 +351,13 @@ func (b *HostSessionBridge) readLoop(reader io.Reader) {
 		b.state = "failed"
 	}
 	b.mu.Unlock()
-	b.failPending(fmt.Errorf("host bridge protocol stream ended"))
+	err := scanner.Err()
+	if err == nil {
+		err = io.EOF
+	}
+	b.failPending(fmt.Errorf("host bridge protocol stream ended: %w: %w", ErrHostBridgeClosed, err))
 	if unexpected {
 		b.signalTerminated()
-	}
-}
-
-func (b *HostSessionBridge) diagnosticLoop(reader io.Reader) {
-	scanner := bufio.NewScanner(reader)
-	for scanner.Scan() {
-		if b.config.Diagnostics != nil {
-			// Match sandbox bridge redaction so host provider diagnostics cannot
-			// leak secrets into daemon logs.
-			b.config.Diagnostics(redactedDockerString(scanner.Text()))
-		}
 	}
 }
 

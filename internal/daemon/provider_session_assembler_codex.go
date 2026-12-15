@@ -30,11 +30,11 @@ func (a codexAssembler) HostCommand(assembly providerSessionAssembly) (string, [
 }
 
 func (a codexAssembler) SandboxCommand(assembly providerSessionAssembly) ([]string, error) {
-	providerBinary, err := assembly.providerBinary(a.plugins, assembly.request.Provider)
+	providerBinary, args, err := a.HostCommand(assembly)
 	if err != nil {
 		return nil, err
 	}
-	return []string{a.bridge, "--provider", "codex", "--", providerBinary, "app-server"}, nil
+	return append([]string{a.bridge, "--provider", "codex", "--", providerBinary}, args...), nil
 }
 
 func (a codexAssembler) Setup(ctx context.Context, bridge productionBridgeTransport, assembly providerSessionAssembly) (providerSessionSetup, error) {

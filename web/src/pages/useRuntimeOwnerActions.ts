@@ -1,9 +1,10 @@
-import type { Dispatch, KeyboardEvent, SetStateAction } from "react";
+import { useRef, type Dispatch, type KeyboardEvent, type SetStateAction } from "react";
 import type { NavigateFunction } from "react-router-dom";
+import type { QueueAction, SteeringDelivery } from "@/lib/api";
 import type { RuntimeOwnerAdapter } from "@/lib/runtimeOwner/adapter";
 import { conversationQueueUnavailable, resolveConversationAction } from "@/lib/runtimeOwner/conversationKernel";
 import { ACTIVE_OWNER_STATUSES } from "@/lib/runtimeOwner/status";
-import type { RuntimeOwnerView } from "@/lib/runtimeOwner/types";
+import type { ConversationSelection, RuntimeOwnerView } from "@/lib/runtimeOwner/types";
 import { conversationBusy, type ConversationOperation } from "@/lib/runtimeOwner/conversationState";
 import type { useContinuationSelection } from "./useContinuationSelection";
 import { deriveConversationControls } from "./runtimeOwnerConversationControls";
@@ -64,6 +65,18 @@ export function useRuntimeOwnerActions({
 }) {
   const { operation, state: conversationState } = useConversationOperation(ownerAdapter.base, owner, pollError);
   const sending = conversationBusy(conversationState);
+  const unconfirmed = useRef<{ id: string; intent: string; files: File[] } | null>(null);
+
+  function deliveryID(requestID: string, action: "send" | "queue", selection: ConversationSelection) {
+    const intent = JSON.stringify([ownerAdapter.base, action, steering.trim(), selection, forceReplaceNext]);
+    const previous = unconfirmed.current;
+    if (previous?.intent === intent && previous.files.length === attachments.length &&
+        previous.files.every((file, index) => file === attachments[index])) {
+      return previous.id;
+    }
+    unconfirmed.current = { id: requestID, intent, files: attachments };
+    return requestID;
+  }
 
   async function runOperation(
     kind: ConversationOperation,
@@ -99,6 +112,7 @@ export function useRuntimeOwnerActions({
   }
 
   function clearSubmittedDraft() {
+    unconfirmed.current = null;
     setSteering((current) => current === steering ? "" : current);
     if (!owner?.capabilities.attachments) return;
     setAttachments((current) => current.filter((file) => !attachments.includes(file)));
@@ -154,9 +168,17 @@ export function useRuntimeOwnerActions({
       setActionError("Queue cannot switch a Session model provider; use Switch provider and resume.");
       return;
     }
-    await runOperation("queue", () => ownerAdapter.queueSteer(
-      directive, continuationModelPayload(), owner.capabilities.attachments ? attachments : [],
+    const selection = continuationModelPayload();
+    await runOperation("queue", (_, requestID) => ownerAdapter.queueSteer(
+      directive, selection, owner.capabilities.attachments ? attachments : [],
+      controls.queueNextTurn ? deliveryID(requestID, "queue", selection) : undefined,
     ), clearSubmittedDraft);
+  }
+
+  async function controlQueue(delivery: SteeringDelivery, action: QueueAction) {
+    await runOperation("queue", () => ownerAdapter.controlQueue(
+      delivery.request_id, action, action === "cancel" ? undefined : delivery.target_turn_id,
+    ));
   }
 
   async function sendConversationMessage() {
@@ -178,7 +200,7 @@ export function useRuntimeOwnerActions({
         runtimeProvider: currentRuntimeProvider ?? "",
         nativeSteerMode: owner.runtimeControls?.native_steer_mode,
         forceReplace: forceReplaceNext,
-      }, requestID);
+      }, deliveryID(requestID, controls.sendMode === "queue" ? "queue" : "send", modelPayload));
       await action.run(message, modelPayload, ownerAdapter, owner.capabilities.attachments ? attachments : [], isCurrent, () => {
         if (!operation.isActive()) return;
         clearSubmittedDraft();
@@ -226,6 +248,7 @@ export function useRuntimeOwnerActions({
     deleteTask,
     resumeNative,
     queueSteer,
+    controlQueue,
     sendConversationMessage,
     handleComposerKeyDown,
     respondToPermission,

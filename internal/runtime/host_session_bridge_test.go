@@ -184,6 +184,35 @@ func (s *terminalHostStarter) Start(context.Context, runtime.HostProcessSpec) (r
 	}, nil
 }
 
+func TestHostSessionBridgeExitAfterReadingRequest(t *testing.T) {
+	starter := &terminalHostStarter{}
+	bridge, err := runtime.NewHostSessionBridge(runtime.HostSessionBridgeConfig{
+		TaskID: "host-lost-ack", Program: "host-provider", Starter: starter,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithTimeout(t.Context(), 2*time.Second)
+	defer cancel()
+	if err := bridge.Start(ctx); err != nil {
+		t.Fatal(err)
+	}
+	defer bridge.Close(context.Background())
+	result := make(chan error, 1)
+	go func() {
+		_, err := bridge.Send(ctx, runtime.SandboxBridgeRequest{ID: "queued", Method: "turn/start"})
+		result <- err
+	}()
+	var frame runtime.SandboxBridgeRequest
+	if err := json.NewDecoder(starter.stdin).Decode(&frame); err != nil || frame.ID != "queued" {
+		t.Fatalf("request = %#v, err=%v", frame, err)
+	}
+	_ = starter.stdout.Close()
+	if err := <-result; !errors.Is(err, runtime.ErrHostBridgeClosed) || !errors.Is(err, io.EOF) {
+		t.Fatalf("lost acknowledgement = %v, want host disconnect and EOF", err)
+	}
+}
+
 func TestHostSessionBridgeProtocolExitSignalsTerminatedWithoutClosing(t *testing.T) {
 	starter := &terminalHostStarter{}
 	bridge, err := runtime.NewHostSessionBridge(runtime.HostSessionBridgeConfig{

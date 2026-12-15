@@ -129,7 +129,7 @@ func (s *providerSessionAdapter) SteerInTurn(ctx context.Context, request Provid
 		s.forwardEvent(emit, kind, payload)
 	}
 	result, err := s.run(ctx, ProviderSessionModeInTurnSteer, ProviderSessionCapabilityInTurnSteer, request, steerEmit, s.methods.steer)
-	if !errors.Is(err, ErrProviderMethodUnavailable) || !s.Capabilities().InterruptThenReplace {
+	if request.RequireSameTurn || !errors.Is(err, ErrProviderMethodUnavailable) || !s.Capabilities().InterruptThenReplace {
 		if deferredFailure != nil {
 			s.forwardEvent(emit, deferredFailureKind, deferredFailure)
 		}

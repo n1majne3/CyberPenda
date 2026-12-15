@@ -168,16 +168,7 @@ func (s *Service) Latest(kind owner.Kind, ownerID string) (*owner.SteeringRecord
 // owner, or nil when the owner queue is empty. Dispatch order is strictly the
 // durable queue order, independent of goroutine scheduling.
 func (s *Service) OldestPending(kind owner.Kind, ownerID string) (*owner.SteeringRecord, error) {
-	record, err := scanSteeringRecord(s.db.QueryRow(`SELECT `+steeringRecordColumns+`
-		FROM accepted_steering WHERE owner_kind=? AND owner_id=? AND state=? ORDER BY queue_order ASC LIMIT 1`,
-		string(kind), ownerID, string(owner.SteeringPending)))
-	if errors.Is(err, sql.ErrNoRows) {
-		return nil, nil
-	}
-	if err != nil {
-		return nil, fmt.Errorf("load pending Accepted Steering: %w", err)
-	}
-	return record, nil
+	return s.oldestPending(kind, ownerID, false)
 }
 
 // NonTerminal returns every Accepted Steering record that has not reached a
@@ -228,6 +219,10 @@ func (s *Service) MarkDispatchStarted(ctx context.Context, id, continuationID st
 // MarkApplied records the terminal delivered outcome with the redacted
 // provider result as delivery evidence.
 func (s *Service) MarkApplied(ctx context.Context, id string, mode owner.SteeringMode, result map[string]any) (*owner.SteeringRecord, error) {
+	return s.MarkAppliedWithProjection(ctx, id, mode, result, nil)
+}
+
+func (s *Service) MarkAppliedWithProjection(ctx context.Context, id string, mode owner.SteeringMode, result map[string]any, project func(*sql.Tx) error) (*owner.SteeringRecord, error) {
 	if mode != owner.SteeringModeSendTurn && mode != owner.SteeringModeInTurnSteer && mode != owner.SteeringModeInterruptThenReplace {
 		return nil, fmt.Errorf("invalid applied Accepted Steering mode %q", mode)
 	}
@@ -244,6 +239,11 @@ func (s *Service) MarkApplied(ctx context.Context, id string, mode owner.Steerin
 			SET state=?, mode=?, result_json=?, updated_at=? WHERE id=?`,
 			string(owner.SteeringApplied), string(mode), string(evidence), stamp, id); err != nil {
 			return err
+		}
+		if project != nil {
+			if err := project(tx); err != nil {
+				return err
+			}
 		}
 		current.State = owner.SteeringApplied
 		current.Mode = mode

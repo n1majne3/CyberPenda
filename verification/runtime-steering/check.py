@@ -63,20 +63,20 @@ def replace_once(text, old, new):
     return text.replace(old, new, 1)
 
 
-def run_tlc(jar, scratch, label, overrides=None):
+def run_tlc(jar, scratch, label, overrides=None, module="RuntimeSteering"):
     work = scratch / label
     work.mkdir()
-    shutil.copyfile(HERE / "RuntimeSteering.tla", work / "RuntimeSteering.tla")
-    config = (HERE / "RuntimeSteering.cfg").read_text(encoding="utf-8")
+    shutil.copyfile(HERE / f"{module}.tla", work / f"{module}.tla")
+    config = (HERE / f"{module}.cfg").read_text(encoding="utf-8")
     for old, new in (overrides or []):
         config = replace_once(config, old, new)
-    (work / "RuntimeSteering.cfg").write_text(config, encoding="utf-8")
+    (work / f"{module}.cfg").write_text(config, encoding="utf-8")
     modules = work / "modules"
     modules.mkdir()
     print(f"\nTLC: {label}", flush=True)
     return run(["java", f"-Djava.io.tmpdir={modules}", "-XX:+UseParallelGC", "-Xmx256m", "-cp", str(jar), "tlc2.TLC",
                 "-workers", "1", "-fp", "0", "-seed", "1", "-metadir", str(work / "states"),
-                "-config", "RuntimeSteering.cfg", "RuntimeSteering.tla"], work)
+                "-config", f"{module}.cfg", f"{module}.tla"], work)
 
 
 def skip_wait_for_settlement(source):
@@ -157,8 +157,15 @@ def main():
 
     with tempfile.TemporaryDirectory(prefix="cyberpenda-runtime-steering-") as directory:
         scratch = Path(directory)
+        queue = run_tlc(jar, scratch, "turn-queue", module="TurnQueue")
+        if queue.returncode != 0 or "Model checking completed. No error has been found." not in queue.stdout:
+            return 1
         if args.self_test:
             checks = []
+            for toggle, invariant in [("AllowBusySend", "NoBusySend"), ("ReplayUnknown", "NoDuplicate"), ("SkipHead", "FIFO")]:
+                mutation = run_tlc(jar, scratch, f"queue-mutant-{toggle}",
+                                   [(f"{toggle} = FALSE", f"{toggle} = TRUE")], module="TurnQueue")
+                checks.append(mutation.returncode != 0 and f"Invariant {invariant} is violated." in mutation.stdout)
             # 1. Baseline model and real code must satisfy all 4 invariants.
             base_model = run_tlc(jar, scratch, "model-baseline")
             checks.append(base_model.returncode == 0 and "Model checking completed. No error has been found." in base_model.stdout)
@@ -197,7 +204,7 @@ def main():
             if not all(checks):
                 print("FAIL: self-test sensitivity check failed. See output above.")
                 return 1
-            print("PASS: self-test confirmed baseline passes and all 6 model/real-code mutations fail.")
+            print("PASS: self-test confirmed baseline passes and all 9 model/real-code mutations fail.")
             return 0
 
         model_res = run_tlc(jar, scratch, "model-current")

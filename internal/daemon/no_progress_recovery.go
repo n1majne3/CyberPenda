@@ -285,7 +285,17 @@ func (server *Server) hasNonTerminalNoProgressSteering(kind owner.Kind, ownerID 
 	return false, nil
 }
 
-func (server *Server) activeTurnSelectionForRecovery(found task.Task) (runtime.ProviderSessionRequest, error) {
+func (server *Server) activeTurnSelectionForRecovery(found task.Task, sessionID, turnID string) (runtime.ProviderSessionRequest, error) {
+	applied, err := server.steering.AppliedWorkTurn(owner.KindTask, found.ID, sessionID, turnID)
+	if err != nil {
+		return runtime.ProviderSessionRequest{}, err
+	}
+	if applied != nil {
+		return runtime.ProviderSessionRequest{
+			ModelProviderID: applied.ModelProviderID, Model: applied.Model,
+			RequestedReasoningEffort: applied.RequestedReasoningEffort,
+		}, nil
+	}
 	convSelection, convAt, convOK := server.latestAppliedConversationTurnSelectionTimed(found.ID, server.runtimeProviderForTaskSelection(found))
 	var version *task.RuntimeConfigVersion
 	active, err := server.tasks.ActiveContinuation(found.ID)
@@ -318,16 +328,16 @@ func (server *Server) acceptTaskNoProgressRecoverySteering(ctx context.Context, 
 	if !bound || boundSession == nil {
 		return fmt.Errorf("provider session is unavailable")
 	}
-	selection, err := server.activeTurnSelectionForRecovery(found)
-	if err != nil {
-		return err
-	}
 	runtimeProfile, err := server.resolveTaskRuntimeProfile(found)
 	if err != nil {
 		return err
 	}
 	settlement := server.taskWorkingGraphSettlementForID(found.ID)
 	prepared, err := prepareNoProgressRecoverySteer(ctx, boundSession, runtimeProfile.Provider, settlement)
+	if err != nil {
+		return err
+	}
+	selection, err := server.activeTurnSelectionForRecovery(found, boundSession.SessionID(), prepared.ExpectedProviderTurnID)
 	if err != nil {
 		return err
 	}

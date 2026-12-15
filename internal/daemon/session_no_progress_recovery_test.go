@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -20,6 +21,11 @@ import (
 
 func newNoProgressSessionFixture(t *testing.T, seconds int) (*Server, *fakeprovider.Session, session.Session) {
 	t.Helper()
+	return newSessionControlFixture(t, seconds, session.RunnerHost)
+}
+
+func newSessionControlFixture(t *testing.T, seconds int, runner session.Runner) (*Server, *fakeprovider.Session, session.Session) {
+	t.Helper()
 	provider := fakeprovider.New(fakeprovider.Config{
 		SessionID: "session-watchdog-provider",
 		Capabilities: runtimeplugin.Capabilities{
@@ -29,23 +35,41 @@ func newNoProgressSessionFixture(t *testing.T, seconds int) (*Server, *fakeprovi
 	closed := make(chan struct{})
 	t.Cleanup(func() { close(closed) })
 	factory := &recordingProviderSessionFactory{session: provider, adapter: runtime.NewProviderSessionRunAdapter(provider, closed), bindContinuation: true}
-	server, err := NewServer(Config{
-		Version: "test", DBPath: filepath.Join(t.TempDir(), "pentest.db"), RuntimeRoot: t.TempDir(),
-		DisableBuiltinSkills: true, ProviderSessionFactory: factory,
-	})
+	server, created := launchControlSession(t, seconds, runner, Config{ProviderSessionFactory: factory})
+	waitForSessionRunning(t, server, created.ID)
+	waitForProviderRequests(t, provider, 1)
+	found, err := server.sessions.Get(created.ID)
+	if err != nil {
+		t.Fatalf("reload Session: %v", err)
+	}
+	return server, provider, found
+}
+
+func launchControlSession(t *testing.T, seconds int, runner session.Runner, config Config) (*Server, session.Session) {
+	t.Helper()
+	config.Version = "test"
+	config.DBPath = filepath.Join(t.TempDir(), "pentest.db")
+	config.RuntimeRoot = t.TempDir()
+	config.DisableBuiltinSkills = true
+	server, err := NewServer(config)
 	if err != nil {
 		t.Fatalf("NewServer: %v", err)
 	}
 	t.Cleanup(func() { _ = server.Close() })
+	binary := "/bin/sh"
+	if runner == session.RunnerSandbox {
+		binary = ""
+		SetPreflightContainerRunnerForTest(server, ReadySandboxPreflightProbeForTest)
+	}
 	profile, err := server.profiles.Create("Session Codex", runtimeprofile.ProviderCodex, runtimeprofile.Fields{
-		DefaultRunner: "host", BinaryPath: "/bin/sh",
+		DefaultRunner: string(runner), BinaryPath: binary,
 		ModelProviderID: createSnapshotTestModelProvider(t, server, "gpt-session").ID,
 		ModelOverride:   "gpt-session",
 	})
 	if err != nil {
 		t.Fatalf("create profile: %v", err)
 	}
-	body := `{"input":"inspect","runtime_profile_id":"` + profile.ID + `","runner":"host","host_activated":true,"run_controls":{"no_progress_recovery_seconds":` + jsonNumber(seconds) + `}}`
+	body := `{"input":"inspect","runtime_profile_id":"` + profile.ID + `","runner":"` + string(runner) + `","host_activated":` + strconv.FormatBool(runner == session.RunnerHost) + `,"run_controls":{"no_progress_recovery_seconds":` + jsonNumber(seconds) + `}}`
 	response := httptest.NewRecorder()
 	server.ServeHTTP(response, httptest.NewRequest(http.MethodPost, "/api/sessions", strings.NewReader(body)))
 	if response.Code != http.StatusCreated {
@@ -58,13 +82,7 @@ func newNoProgressSessionFixture(t *testing.T, seconds int) (*Server, *fakeprovi
 	if created.RunControls.NoProgressRecoverySeconds != seconds {
 		t.Fatalf("API no-progress seconds = %d, want %d", created.RunControls.NoProgressRecoverySeconds, seconds)
 	}
-	waitForSessionRunning(t, server, created.ID)
-	waitForProviderRequests(t, provider, 1)
-	found, err := server.sessions.Get(created.ID)
-	if err != nil {
-		t.Fatalf("reload Session: %v", err)
-	}
-	return server, provider, found
+	return server, created
 }
 
 func jsonNumber(value int) string {

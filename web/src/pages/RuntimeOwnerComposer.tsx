@@ -1,12 +1,13 @@
 import { useEffect, useRef, type KeyboardEvent } from "react";
 import { useLocation } from "react-router-dom";
 import { Square, ChevronsUpDown, ArrowUp, CheckCircle2, CircleX, KeyRound, ListPlus, Loader2, Flag, Paperclip, PlugZap } from "lucide-react";
-import { type ModelProvider, type ProviderPermissionRequest } from "@/lib/api";
+import type { ModelProvider, ProviderPermissionRequest, QueueAction, SteeringDelivery } from "@/lib/api";
 import { Button, Badge, Select, Textarea } from "@/components/ui";
 import { displayReasoningEffortForProvider, REASONING_EFFORT_VALUES } from "./runtimeProfileForm";
 import { conversationModeText } from "@/lib/runtimeOwner/conversationKernel";
 import { type ConversationSendMode } from "@/lib/runtimeOwner/types";
 import { conversationStatus, type ConversationState } from "@/lib/runtimeOwner/conversationState";
+import { RuntimeDeliveries } from "./RuntimeDeliveries";
 import { mutationFocusTarget } from "@/lib/mutationFocus";
 
 export function ProviderPermissionRequests({
@@ -63,6 +64,10 @@ export function RuntimeOwnerComposer({
   onKeyDown,
   onSend,
   onQueue,
+  queueNextTurn,
+  deliveries,
+  onQueueControl,
+  waitingForPermission,
   onStop,
   onFinish,
   finishAvailable,
@@ -98,6 +103,10 @@ export function RuntimeOwnerComposer({
   onKeyDown: (event: KeyboardEvent<HTMLTextAreaElement>) => void;
   onSend: () => void;
   onQueue: () => void;
+  queueNextTurn: boolean;
+  deliveries?: SteeringDelivery[];
+  onQueueControl: (delivery: SteeringDelivery, action: QueueAction) => void;
+  waitingForPermission: boolean;
   onStop: () => void;
   onFinish: () => void;
   finishAvailable: boolean;
@@ -143,14 +152,19 @@ export function RuntimeOwnerComposer({
   const turnPhase = conversationState.runtime.turn;
   const steeringPhase = conversationState.runtime.steering;
   const stopping = conversationState.request?.operation === "stop" && sending;
+  const queueLabel = queueNextTurn ? "Queue for next turn" : "Queue message";
+  const awaitingPermission = waitingForPermission && !sending && turnPhase === "busy";
   const statusText = runtimeOffline
     ? `Offline — sending resumes this ${ownerLabel} with a new Runtime`
-    : conversationStatus(conversationState, turnPhase);
+    : awaitingPermission ? "Waiting for permission" : conversationStatus(conversationState, turnPhase);
   return (
     <div data-testid="task-composer" className="fixed inset-x-0 bottom-0 z-30 shrink-0 bg-background/95 px-3 py-1.5 shadow-[0_-8px_24px] shadow-black/15 backdrop-blur-sm sm:px-4 md:static md:z-10 md:shadow-none lg:px-0">
       <div className="mx-auto max-w-3xl space-y-1.5">
+        {deliveries && deliveries.length > 0 && (
+          <RuntimeDeliveries deliveries={deliveries} onControl={onQueueControl} disabled={sending} />
+        )}
         {actionError && <p role="alert" className="text-xs text-destructive">{actionError}</p>}
-        {steeringPhase === "action_required" && (
+        {steeringPhase === "action_required" && (replacementRecoveryAvailable || !deliveries?.length) && (
           <div role="alert" className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-warning/40 bg-warning/10 px-3 py-2 text-xs">
             <span>{steerError || "Steering needs operator action."}</span>
             {replacementRecoveryAvailable && (
@@ -247,17 +261,17 @@ export function RuntimeOwnerComposer({
                   {providerSwitchRequested ? "switch provider" : conversationModeText(sendMode)}
                 </Badge>
               )}
-              {steeringPhase === "pending" && (
+              {steeringPhase === "pending" && !deliveries?.length && (
                 <Badge variant="warning" size="sm" data-testid="steer-pending-badge">
                   Steer pending
                 </Badge>
               )}
-              {steeringPhase === "failed" && (
+              {steeringPhase === "failed" && !deliveries?.length && (
                 <Badge variant="destructive" size="sm" data-testid="steer-failed-badge">
                   Steer failed
                 </Badge>
               )}
-              {steeringPhase === "delivered" && (
+              {steeringPhase === "delivered" && !deliveries?.length && (
                 <Badge variant="outline" size="sm" title="Accepted by Runtime; completion is separate.">
                   Sent
                 </Badge>
@@ -289,8 +303,8 @@ export function RuntimeOwnerComposer({
                   variant="ghost"
                   onClick={onQueue}
                   disabled={!value.trim() || sending || queueDisabled}
-                  aria-label="Queue message"
-                  title={queueDisabled ? "Queue cannot switch a Session model provider" : "Queue message"}
+                  aria-label={queueLabel}
+                  title={queueDisabled ? "Queue cannot switch a Session model provider" : queueNextTurn ? queueLabel : ownerLabel === "Task" ? "Queue for resume" : queueLabel}
                 >
                   <ListPlus className="h-4 w-4" />
                 </Button>

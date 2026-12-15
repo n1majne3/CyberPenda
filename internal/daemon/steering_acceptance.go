@@ -2,10 +2,13 @@ package daemon
 
 import (
 	"context"
+	"crypto/sha256"
 	"database/sql"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"strings"
 
 	"pentest/internal/owner"
@@ -20,24 +23,58 @@ type steeringReplayIdentity struct {
 }
 
 type steeringClientSelectionIdentity struct {
-	ModelProviderID          string `json:"model_provider_id"`
-	Model                    string `json:"model"`
-	RequestedReasoningEffort string `json:"requested_reasoning_effort"`
+	ModelProviderID          string                       `json:"model_provider_id"`
+	Model                    string                       `json:"model"`
+	RequestedReasoningEffort string                       `json:"requested_reasoning_effort"`
+	NextTurn                 bool                         `json:"next_turn,omitempty"`
+	Attachments              []steeringAttachmentIdentity `json:"attachments,omitempty"`
+}
+
+type steeringAttachmentIdentity struct {
+	Name   string `json:"name"`
+	SHA256 string `json:"sha256"`
 }
 
 func canonicalSteeringClientSelectionIdentity(modelProviderID, model, requestedReasoningEffort string) string {
+	return steeringClientSelection(modelProviderID, model, requestedReasoningEffort).canonical()
+}
+
+func steeringClientSelection(modelProviderID, model, requestedReasoningEffort string) steeringClientSelectionIdentity {
 	effort := strings.TrimSpace(requestedReasoningEffort)
 	if effort != "" {
 		if normalized, err := runtimeprofile.NormalizeReasoningEffort(effort); err == nil {
 			effort = string(normalized)
 		}
 	}
-	encoded, _ := json.Marshal(steeringClientSelectionIdentity{
+	return steeringClientSelectionIdentity{
 		ModelProviderID:          strings.TrimSpace(modelProviderID),
 		Model:                    strings.TrimSpace(model),
 		RequestedReasoningEffort: effort,
-	})
+	}
+}
+
+func (identity steeringClientSelectionIdentity) canonical() string {
+	encoded, _ := json.Marshal(identity)
 	return string(encoded)
+}
+
+func (identity *steeringClientSelectionIdentity) bindAttachments(uploads []uploadedAttachment) error {
+	for _, file := range uploads {
+		reader, err := file.open()
+		if err != nil {
+			return err
+		}
+		hash := sha256.New()
+		_, err = io.Copy(hash, reader)
+		_ = reader.Close()
+		if err != nil {
+			return err
+		}
+		identity.Attachments = append(identity.Attachments, steeringAttachmentIdentity{
+			Name: file.filename, SHA256: hex.EncodeToString(hash.Sum(nil)),
+		})
+	}
+	return nil
 }
 
 func steeringReplayIdentityFromAccept(input steering.AcceptRequest) steeringReplayIdentity {

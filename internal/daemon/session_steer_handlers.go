@@ -62,7 +62,15 @@ func (server *Server) handleSessionSteer(response http.ResponseWriter, request *
 		return
 	}
 	adapter := sessionSteeringAdapter(server, id, server.sessionWorkingGraphSettlementForID(id))
-	clientSelectionIdentity := canonicalSteeringClientSelectionIdentity(input.ModelProviderID, input.selectedModel(), input.ReasoningEffort)
+	identity := steeringClientSelection(input.ModelProviderID, input.selectedModel(), input.ReasoningEffort)
+	identity.NextTurn = request.URL.Query().Get("delivery") == "next_turn"
+	if identity.NextTurn {
+		if err := identity.bindAttachments(uploads); err != nil {
+			writeError(response, http.StatusBadRequest, "cannot read queued attachments")
+			return
+		}
+	}
+	clientSelectionIdentity := identity.canonical()
 	replayIdentity := steeringReplayIdentity{
 		requestID: requestID, operatorMessage: message,
 		clientSelectionIdentity: clientSelectionIdentity,
@@ -87,6 +95,10 @@ func (server *Server) handleSessionSteer(response http.ResponseWriter, request *
 		return
 	}
 	if !bound || active == nil || !server.sessionHarness.IsActive(id) {
+		if identity.NextTurn {
+			writeError(response, http.StatusConflict, "next turn requires a live Runtime")
+			return
+		}
 		server.handleSessionMessageInput(response, request, found, createSessionInputFromRuntime(message, input), uploads, false)
 		return
 	}
@@ -111,10 +123,10 @@ func (server *Server) handleSessionSteer(response http.ResponseWriter, request *
 		writeError(response, http.StatusBadRequest, err.Error())
 		return
 	}
-	prepared, err := prepareAcceptedNativeSteerForProvider(
+	prepared, err := prepareOperatorSteer(
 		request.Context(), provider, runtimeprofile.Provider(active.RuntimeProvider),
 		providerSelectionRequiresReplacement(runtimeprofile.Provider(active.RuntimeProvider), currentSelection, selection),
-		input.ForceReplace, adapter.settlement,
+		input.ForceReplace, adapter.settlement, identity.NextTurn,
 	)
 	if err != nil {
 		writeError(response, http.StatusConflict, err.Error())
@@ -156,7 +168,7 @@ func (server *Server) handleSessionSteer(response http.ResponseWriter, request *
 	}
 
 	var turnSelectionConfig map[string]any
-	if sessionInputChangesTurnSelection(input) {
+	if !identity.NextTurn && sessionInputChangesTurnSelection(input) {
 		turnSelectionConfig, err = server.sessionTurnSelectionConfig(id, *active, selection)
 		if err != nil {
 			writeSessionError(response, err)
