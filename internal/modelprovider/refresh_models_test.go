@@ -32,7 +32,10 @@ func TestRefreshModelsPreservesManualCatalogAndUsesGeneratedEnv(t *testing.T) {
 		Name:      "MiMo",
 		BaseURL:   "https://upstream.example.test/v1",
 		Protocols: []modelprovider.Protocol{modelprovider.ProtocolOpenAIChatCompletions},
-		Catalog:   modelprovider.Catalog{Manual: []string{"manual", "local-only"}, DefaultModel: "manual"},
+		Catalog: modelprovider.Catalog{
+			Manual: []string{"manual", "local-only"}, Refreshed: []string{"removed"}, DefaultModel: "manual",
+			ReasoningEfforts: map[string][]string{"manual": {"low"}, "local-only": {}, "removed": {"max"}},
+		},
 	})
 	if err != nil {
 		t.Fatalf("create: %v", err)
@@ -54,6 +57,10 @@ func TestRefreshModelsPreservesManualCatalogAndUsesGeneratedEnv(t *testing.T) {
 	}
 	if !reflect.DeepEqual(refreshed.Catalog.Refreshed, []string{"manual", "refreshed"}) {
 		t.Fatalf("refreshed catalog = %#v", refreshed.Catalog.Refreshed)
+	}
+	expectedEfforts := map[string][]string{"manual": {"low"}, "local-only": {}}
+	if !reflect.DeepEqual(refreshed.Catalog.ReasoningEfforts, expectedEfforts) {
+		t.Fatalf("refreshed efforts = %#v", refreshed.Catalog.ReasoningEfforts)
 	}
 }
 

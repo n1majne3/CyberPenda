@@ -1,5 +1,5 @@
 import type { ModelProvider, RuntimeExtension, RuntimePlugin } from "@/lib/api";
-import { applyModelProviderSelection, displayReasoningEffortForProvider, REASONING_EFFORT_VALUES, isModelProviderCompatibleWithRuntime, modelProviderSupportedProtocols } from "@/pages/runtimeProfileForm";
+import { applyModelProviderSelection, modelReasoning, isModelProviderCompatibleWithRuntime, modelProviderSupportedProtocols } from "@/pages/runtimeProfileForm";
 import { cn } from "@/lib/utils";
 import { Input, Label, Chip, Select } from "@/components/ui";
 import { RUNNERS, type ProfileForm, defaultAPIKeyEnv, compatibleRuntimeExtensionRefs } from "./runtimeProfileEditorModel";
@@ -31,6 +31,7 @@ export function RuntimeProfileBasicsSection({
   has: (field: string) => boolean;
   legacyModelFields: boolean;
 }) {
+  const reasoning = modelReasoning(form.provider, selectedModelProvider, form.model_override, form.reasoning_effort);
   return (
     <section aria-label="Runtime profile basics">
       <div className="grid grid-cols-1 gap-x-4 gap-y-5 sm:grid-cols-2">
@@ -139,24 +140,24 @@ export function RuntimeProfileBasicsSection({
       <div>
         <Label id="profile-reasoning-effort-label">Reasoning effort</Label>
         <div
-          className="mt-1.5 flex rounded-lg border border-input p-0.5"
+          className="mt-1.5 flex flex-wrap rounded-lg border border-input p-0.5"
           role="group"
           aria-labelledby="profile-reasoning-effort-label"
         >
-          {REASONING_EFFORT_VALUES.map((effort) => (
+          {reasoning.options.map((effort) => (
             <button
               key={effort}
               type="button"
-              aria-pressed={displayReasoningEffortForProvider(form.provider, form.reasoning_effort) === effort}
+              aria-pressed={reasoning.value === effort}
               onClick={() => onChange({ ...form, reasoning_effort: effort })}
               className={cn(
                 "flex-1 rounded-md px-2 py-1 text-xs transition-colors",
-                displayReasoningEffortForProvider(form.provider, form.reasoning_effort) === effort
+                reasoning.value === effort
                   ? "bg-primary font-medium text-primary-foreground"
                   : "text-muted-foreground hover:text-foreground",
               )}
             >
-              {effort}
+              {effort || "Default"}
             </button>
           ))}
         </div>

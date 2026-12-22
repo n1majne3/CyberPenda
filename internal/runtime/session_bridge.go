@@ -96,6 +96,8 @@ const (
 	SandboxBridgeRPCErrorTargetTurnCompleted SandboxBridgeRPCErrorKind = "target_turn_completed"
 	SandboxBridgeRPCErrorTargetTurnChanged   SandboxBridgeRPCErrorKind = "target_turn_changed"
 	SandboxBridgeRPCErrorTurnNotSteerable    SandboxBridgeRPCErrorKind = "active_turn_not_steerable"
+	SandboxBridgeRPCErrorModelRejected       SandboxBridgeRPCErrorKind = "model_rejected"
+	SandboxBridgeRPCErrorEffortRejected      SandboxBridgeRPCErrorKind = "reasoning_effort_rejected"
 )
 
 // SandboxBridgeRPCError reports a provider RPC failure without exposing its

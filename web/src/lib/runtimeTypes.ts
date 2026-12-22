@@ -46,6 +46,7 @@ export interface ModelProvider {
     refreshed?: string[];
     default_model?: string;
     limits?: Record<string, { context_window?: number; max_output_tokens?: number }>;
+    reasoning_efforts?: Record<string, string[]>;
   };
   created_at?: string;
   updated_at?: string;

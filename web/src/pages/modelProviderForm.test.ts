@@ -14,6 +14,16 @@ const quickSetupForm = (
   name = "Hub",
 ) => ({ name, base_url: baseURL, protocols, endpoint_base_urls: endpointBaseURLs });
 
+it("round-trips effort overrides and drops removed models", () => {
+  const form = providerToModelProviderForm({
+    id: "test", name: "Test", api_key_env: "TEST_KEY", base_url: "https://example.test",
+    protocols: ["openai_responses"], created_at: "", updated_at: "",
+    catalog: { manual: ["plain"], refreshed: ["a", "b"], reasoning_efforts: { plain: [], a: ["low"], b: ["high"] } },
+  });
+  expect(buildModelProviderPayload(form, ["b"]).catalog.reasoning_efforts).toEqual({ plain: [], b: ["high"] });
+  expect(buildModelProviderPayload({ ...form, reasoning_efforts: {} }).catalog.reasoning_efforts).toEqual({});
+});
+
 describe("canSubmitModelProvider", () => {
   it("requires an API key when creating a provider", () => {
     expect(

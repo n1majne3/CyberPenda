@@ -14,6 +14,29 @@ describe("ModelProvidersPage", () => {
   });
 
 
+  it("saves the selected reasoning efforts for each model", async () => {
+    const user = userEvent.setup();
+    const provider = {
+      id: "demo", name: "Demo", api_key_env: "DEMO_API_KEY", base_url: "https://example.test/v1",
+      protocols: ["openai_responses"], catalog: { manual: ["chat", "plain"], reasoning_efforts: { chat: ["low"] } },
+    };
+    let saved;
+    vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
+      if (init?.method === "PATCH") {
+        saved = JSON.parse(String(init.body)).catalog.reasoning_efforts;
+        return Response.json(provider);
+      }
+      if (url.endsWith("/api/model-providers")) return Response.json({ providers: [provider] });
+      return Response.json({ bindings: [] });
+    }));
+    renderPage();
+    expect(await screen.findByLabelText("chat low")).toBeChecked();
+    await user.click(screen.getByLabelText("chat max"));
+    await user.click(screen.getByLabelText("plain no reasoning"));
+    await user.click(screen.getByRole("button", { name: "Save provider" }));
+    await waitFor(() => expect(saved).toEqual({ chat: ["low", "max"], plain: [] }));
+  });
+
   it("enables Save provider without a configured API key binding", async () => {
     vi.stubGlobal(
       "fetch",

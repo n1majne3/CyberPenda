@@ -65,6 +65,34 @@ func TestDSHProviderSessionProjectsSelectionBeforePrompt(t *testing.T) {
 	}
 }
 
+func TestDSHSelectionRejectionReachesTranscript(t *testing.T) {
+	for _, field := range []string{"model", "reasoning effort"} {
+		t.Run(field, func(t *testing.T) {
+			transport := &fakeProviderTransport{responses: map[string]SandboxBridgeResponse{
+				"dsh/set_config_option": {Error: json.RawMessage(`{"message":"Invalid params: unknown reasoning effort for example/chat: max secret-value"}`)},
+			}}
+			session := NewDSHProviderSession(DSHProviderSessionConfig{
+				Transport: transport, SessionID: "session-1", Capabilities: dshTestCapabilities(),
+			})
+			req := ProviderSessionRequest{RequestID: "send-1", Message: "Hello", RequestedReasoningEffort: "max"}
+			if field == "model" {
+				req.Model = "chat"
+			}
+			var events []transcript.Event
+			_, err := session.SendTurn(context.Background(), req, func(kind task.EventKind, payload task.EventPayload) {
+				events = append(events, transcript.Event{ID: "event", Seq: 1, Kind: string(kind), Payload: payload})
+			})
+			entries := transcript.Build(transcript.Subject{}, events)
+			if err == nil || len(transport.snapshot()) != 1 || len(entries) != 1 || entries[0].Kind != transcript.KindError {
+				t.Fatalf("expected a single visible error before the prompt, got %v, %v", err, entries)
+			}
+			if !strings.Contains(entries[0].Text, field) || strings.Contains(entries[0].Text, "secret-value") {
+				t.Fatalf("unsafe or missing diagnostic: %v", entries[0])
+			}
+		})
+	}
+}
+
 func TestDSHProviderSessionDoesNotAdvertiseInTurnSteer(t *testing.T) {
 	session := NewDSHProviderSession(DSHProviderSessionConfig{
 		Transport: &fakeProviderTransport{}, SessionID: "session-1", Capabilities: dshTestCapabilities(),

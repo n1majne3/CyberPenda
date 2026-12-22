@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { apiGet, apiPost, type BlackboardMode, type Health, type ModelProvider, type PreflightResult, type Project, type RuntimePlugin, type RuntimeProfile, type Skill } from "@/lib/api";
-import { selectableModelProviders } from "@/pages/runtimeProfileForm";
+import { modelReasoning, selectableModelProviders } from "@/pages/runtimeProfileForm";
 import { automaticLaunchModel, canLaunch, formFromPreset, initialLaunchState, launchSelectionPayload, launchRuntimes, launchableProfiles, modelsForProvider, launchReadyModelProviders, preferredLaunchProvider, presetMatchesRuntime, simpleLaunchFormForRuntime, type LaunchForm } from "@/pages/taskLaunchForm";
 import { canPreviewLaunchSkills, enabledLaunchSkills, launchProfileIdForSkillsPreview } from "@/pages/taskLaunchSkills";
 
@@ -141,6 +141,9 @@ export function useRuntimeLaunchControls({ projectId, defaultBlackboardMode = "d
     [compatibleProviders, form.modelProviderId],
   );
   const modelOptions = useMemo(() => modelsForProvider(selectedProvider), [selectedProvider]);
+  const selectedPreset = profiles.find((profile) => profile.id === presetId);
+  const automaticModel = automaticLaunchModel(selectedProvider, selectedPreset, presetMode);
+  const reasoning = modelReasoning(form.runtime, selectedProvider, form.modelOverride || automaticModel, form.reasoningEffort);
 
   useEffect(() => {
     if (!canPreviewLaunchSkills(form, presetId)) {
@@ -215,7 +218,7 @@ export function useRuntimeLaunchControls({ projectId, defaultBlackboardMode = "d
   }
 
   function launchPayload() {
-    const selection = launchSelectionPayload(presetId, form);
+    const selection = launchSelectionPayload(presetId, form, reasoning.value);
     return {
       ...selection,
       runner: form.runner,
@@ -232,9 +235,8 @@ export function useRuntimeLaunchControls({ projectId, defaultBlackboardMode = "d
   }
 
   function launchReady(input: string) {
-    const selectedPreset = profiles.find((profile) => profile.id === presetId);
     const usesModelProvider = presetMode ? Boolean(selectedPreset?.fields.model_provider_id?.trim()) : Boolean(form.modelProviderId.trim());
-    const explicitModelRequired = usesModelProvider && automaticLaunchModel(selectedProvider, selectedPreset, presetMode) === "";
+    const explicitModelRequired = usesModelProvider && automaticModel === "";
     return canLaunch(input, form, { presetId })
       && (presetMode || compatibleProviders.length > 0)
       && (!explicitModelRequired || form.modelOverride.trim() !== "")
@@ -277,6 +279,8 @@ export function useRuntimeLaunchControls({ projectId, defaultBlackboardMode = "d
     launchProfiles,
     compatibleProviders,
     modelOptions,
+    automaticModel,
+    reasoning,
     error,
     setError,
     updateRuntime,
