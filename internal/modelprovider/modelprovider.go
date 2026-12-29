@@ -1,4 +1,3 @@
-// Package modelprovider owns reusable non-secret model-service configuration.
 package modelprovider
 
 import (

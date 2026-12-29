@@ -81,7 +81,6 @@ func (s *providerSessionAdapter) run(ctx context.Context, mode ProviderSessionMo
 }
 
 func (s *providerSessionAdapter) emitFailure(emit ProviderSessionEmit, mode ProviderSessionMode, request ProviderSessionRequest, err error) {
-	// Report the rejected field without copying the provider's RPC payload.
 	var rpc *SandboxBridgeRPCError
 	var message string
 	if errors.As(err, &rpc) {
