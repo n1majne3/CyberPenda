@@ -9,6 +9,7 @@ import (
 	"pentest/internal/runtime"
 	"pentest/internal/runtimeplugin"
 	"pentest/internal/runtimeprofile"
+	"pentest/internal/task"
 )
 
 // providerSessionAssembler is the per-Runtime-family seam behind the
@@ -63,8 +64,9 @@ func (a providerSessionAssembly) providerBinary(registry *runtimeplugin.Registry
 // native provider session bound to the bridge transport, plus the durable
 // native session path recorded in restart metadata.
 type providerSessionSetup struct {
-	Session    runtime.ProviderSession
-	NativePath string
+	SandboxImage task.EventPayload
+	Session      runtime.ProviderSession
+	NativePath   string
 }
 
 // manifestSessionCapabilities returns the Runtime Plugin manifest capabilities
@@ -231,6 +233,11 @@ func (f *ProductionProviderSessionFactory) openSandboxWithAssembler(ctx context.
 		closeBridge(ctx)
 		return ProviderSessionBinding{}, err
 	}
+	if inspector, ok := bridgeDocker.(interface {
+		SandboxImageEvent(context.Context, string) task.EventPayload
+	}); ok {
+		setup.SandboxImage = inspector.SandboxImageEvent(ctx, bridge.ContainerID())
+	}
 	return f.finishProviderSessionBinding(ctx, request, taskID, bridge, &runAdapter, &runAdapterMu, closeBridge, bridge.ContainerID(), setup)
 }
 
@@ -264,6 +271,7 @@ func (f *ProductionProviderSessionFactory) finishProviderSessionBinding(
 	// Unexpected process/protocol exit (Terminated) and explicit cleanup
 	// (Closed) both end the harness wait; they remain distinct bridge signals.
 	*runAdapter = runtime.NewProviderSessionRunAdapter(session, runtime.FirstSignal(bridge.Closed(), bridge.Terminated()))
+	(*runAdapter).SetSandboxImageEvent(setup.SandboxImage)
 	runAdapterMu.Unlock()
 	(*runAdapter).BindContinuation(request.Continuation.ID)
 	(*runAdapter).SetSessionMetadata(func() runtime.NativeSessionMetadata {

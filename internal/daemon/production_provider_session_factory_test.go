@@ -58,6 +58,10 @@ func (d *productionFactoryDocker) Stop(context.Context, string) error {
 
 func (*productionFactoryDocker) Remove(context.Context, string) error { return nil }
 
+func (*productionFactoryDocker) SandboxImageEvent(_ context.Context, containerID string) task.EventPayload {
+	return task.EventPayload{"phase": "image_resolved", "container_id": containerID, "image": "sandbox:test"}
+}
+
 func TestProductionProviderSessionFactoryOpensCodexAppServerBridgeWithoutPTY(t *testing.T) {
 	docker := newProductionFactoryDocker()
 	factory := NewProductionProviderSessionFactory(ProductionProviderSessionFactoryConfig{Docker: docker})
@@ -104,10 +108,20 @@ func TestProductionProviderSessionFactoryOpensCodexAppServerBridgeWithoutPTY(t *
 
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan error, 1)
-	go func() { done <- binding.Adapter.Run(ctx, "inspect target", func(task.EventKind, task.EventPayload) {}) }()
+	var identity task.EventPayload
+	go func() {
+		done <- binding.Adapter.Run(ctx, "inspect target", func(kind task.EventKind, payload task.EventPayload) {
+			if kind == task.EventKindLifecycle && payload["phase"] == "image_resolved" {
+				identity = payload
+			}
+		})
+	}()
 	cancel()
 	if err := <-done; !errors.Is(err, context.Canceled) {
 		t.Fatalf("persistent adapter Run error = %v", err)
+	}
+	if identity["container_id"] != "bridge-container" || identity["image"] != "sandbox:test" {
+		t.Fatalf("sandbox image event = %#v", identity)
 	}
 }
 
