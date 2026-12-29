@@ -18,6 +18,7 @@ type ProviderSessionRunAdapter struct {
 	closed  <-chan struct{}
 
 	mu           sync.Mutex
+	sandboxImage task.EventPayload
 	continuation string
 	emit         func(task.EventKind, task.EventPayload)
 	record       func(NativeSessionMetadata) error
@@ -68,6 +69,12 @@ func (a *ProviderSessionRunAdapter) SetInitialTurnSelection(selection ProviderSe
 	a.mu.Unlock()
 }
 
+func (a *ProviderSessionRunAdapter) SetSandboxImageEvent(payload task.EventPayload) {
+	a.mu.Lock()
+	a.sandboxImage = payload
+	a.mu.Unlock()
+}
+
 func (a *ProviderSessionRunAdapter) SetEventObserver(observer func(task.EventKind, task.EventPayload)) {
 	a.mu.Lock()
 	a.observer = observer
@@ -81,10 +88,14 @@ func (a *ProviderSessionRunAdapter) Run(ctx context.Context, goal string, emit f
 	a.mu.Lock()
 	continuation := a.continuation
 	selection := a.initialTurn
+	image := a.sandboxImage
 	a.emit = emit
 	a.mu.Unlock()
 	if continuation == "" {
 		return fmt.Errorf("provider session continuation is required")
+	}
+	if image != nil {
+		emit(task.EventKindLifecycle, image)
 	}
 	requestID := "launch:" + continuation
 	request := ProviderSessionRequest{

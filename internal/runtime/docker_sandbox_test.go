@@ -115,6 +115,71 @@ func TestDockerSandboxAdapterPullsMissingImageBeforeCreateAndStreamsProgress(t *
 	}
 }
 
+func TestDockerSandboxAdapterReportsCreatedImageIdentity(t *testing.T) {
+	skipUnlessPOSIXProcessDoubles(t)
+	docker := filepath.Join(t.TempDir(), "docker")
+	id := strings.Repeat("a", 64)
+	digest := strings.Repeat("b", 64)
+	script := `#!/bin/sh
+case "$1 $2" in
+  "create "*) echo ctr-1 ;;
+  "container inspect") echo 'registry.example/sandbox:latest|sha256:` + id + `' ;;
+  "image inspect")
+    if [ "$5" = "sha256:` + id + `" ]; then
+      echo '["other/image@sha256:` + id + `","registry.example/sandbox@sha256:` + digest + `"]|linux/amd64'
+    fi ;;
+  "start "*|"rm "*) exit 0 ;;
+  *) exit 1 ;;
+esac
+`
+	if err := os.WriteFile(docker, []byte(script), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	var identity task.EventPayload
+	adapter := runtime.NewDockerSandboxAdapter(runtime.DockerSandboxConfig{
+		ContainerCLI: docker, Image: "registry.example/sandbox:latest",
+		CreateArgs: []string{"create", "registry.example/sandbox:latest", "codex"},
+	})
+	if err := adapter.Run(context.Background(), "", func(kind task.EventKind, payload task.EventPayload) {
+		if kind == task.EventKindLifecycle && payload["phase"] == "image_resolved" {
+			identity = payload
+		}
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if identity["image"] != "registry.example/sandbox:latest" ||
+		identity["image_id_sha256"] != id || identity["image_digest_sha256"] != digest ||
+		identity["platform"] != "linux/amd64" || identity["container_id"] != "ctr-1" {
+		t.Fatalf("image identity = %#v", identity)
+	}
+}
+
+func TestSandboxImageEventRedactsReferenceAndKeepsPinnedDigestOnMetadataFailure(t *testing.T) {
+	skipUnlessPOSIXProcessDoubles(t)
+	cli := filepath.Join(t.TempDir(), "podman")
+	id := strings.Repeat("a", 64)
+	digest := strings.Repeat("b", 64)
+	script := `#!/bin/sh
+if [ "$1 $2" = "container inspect" ]; then
+  echo 'registry.example/private-value@sha256:` + digest + `|` + id + `'
+  exit 0
+fi
+echo "private-value" >&2
+exit 1
+`
+	if err := os.WriteFile(cli, []byte(script), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	transport := runtime.DockerCLISandboxBridgeDocker{
+		ContainerCLI: cli, CreateEnv: map[string]string{"API_TOKEN": "private-value"},
+	}
+	event := transport.SandboxImageEvent(context.Background(), "ctr")
+	if event["image"] != "registry.example/[REDACTED]" || event["image_id_sha256"] != id ||
+		event["image_digest_sha256"] != digest || event["platform"] != nil {
+		t.Fatalf("partial image event = %#v", event)
+	}
+}
+
 func TestDockerSandboxAdapterUsesCachedImageWithoutPulling(t *testing.T) {
 	skipUnlessPOSIXProcessDoubles(t)
 	dir := t.TempDir()

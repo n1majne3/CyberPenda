@@ -32,7 +32,7 @@ MCP configuration is a separate ACP document. MCP stdio environment values and H
 
 - DSH can truthfully declare persistent Session, follow-up turn, interruption, interrupt-then-replace, permission response, and native resume capabilities.
 - DSH declares in-turn steering false because ACP rejects a concurrent prompt.
-- The bridge is a semantic translation boundary, not a transparent raw stream. Provider diagnostics are copied through redaction.
+- The bridge redacts diagnostics. Turn errors report the rejected field and omit the raw RPC payload.
 - Runtime images float to `latest`; image builds must re-verify DSH ACP compatibility.
 - The advanced Runtime overlay cannot use DSH `!!js` patch expressions. Configuration that needs environment data must use CyberPenda fields and credential references.
 

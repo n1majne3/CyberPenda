@@ -225,6 +225,9 @@ func (a *dockerSandboxAdapter) Run(ctx context.Context, goal string, emit func(t
 			return fmt.Errorf("record sandbox container id: %w", err)
 		}
 	}
+	if identity := inspectSandboxImage(ctx, cli, containerID); identity != nil {
+		safeEmit(task.EventKindLifecycle, identity)
+	}
 	safeEmit(task.EventKindLifecycle, task.EventPayload{
 		"phase":        "container_created",
 		"adapter":      a.Name(),
