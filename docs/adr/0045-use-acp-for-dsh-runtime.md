@@ -28,13 +28,11 @@ Config Projection writes one DSH patch document. A DSH patch entry replaces the 
 
 MCP configuration is a separate ACP document. MCP stdio environment values and HTTP header values never enter the process environment. Provider event and diagnostic redaction reads exact values for secret-shaped environment or header names at the projection boundary and applies the existing redactor length guard.
 
-When DSH rejects a model or reasoning effort, `runtime.providerSessionAdapter.emitFailure` identifies the rejected field in a local message. The raw RPC error stays inside the bridge to protect provider data.
-
 ## Consequences
 
 - DSH can truthfully declare persistent Session, follow-up turn, interruption, interrupt-then-replace, permission response, and native resume capabilities.
 - DSH declares in-turn steering false because ACP rejects a concurrent prompt.
-- The bridge is a semantic translation boundary, not a transparent raw stream. Provider diagnostics are copied through redaction.
+- The bridge redacts diagnostics. Turn errors report the rejected field and omit the raw RPC payload.
 - Runtime images float to `latest`; image builds must re-verify DSH ACP compatibility.
 - The advanced Runtime overlay cannot use DSH `!!js` patch expressions. Configuration that needs environment data must use CyberPenda fields and credential references.
 
